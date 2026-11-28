@@ -1001,47 +1001,82 @@ can't communicate with each other, no user-generated content shared, location is
 shared with other users. Digital purchases: **Yes** (subscription). → PEGI 3, ESRB
 Everyone, USK 0.
 
+## One-time product: TrainRadar Pro for life (€2.99)
+
+Built in the app (`pro_lifetime`, `CONFIG.products`; acknowledged, never consumed; shows "Pago
+único · 2,99 € para siempre" next to the yearly plan once Play has the product). In Play Console:
+
+1. **Monetize with Play → Products → One-time products → Create one-time product.**
+2. **Product ID:** `pro_lifetime` (exactly; it can't be changed later).
+3. **Name:** `TrainRadar Pro para siempre`; **Description:** `Todas las funciones de TrainRadar Pro
+   con un solo pago, mientras se ofrezca TrainRadar Pro.` Add the English (and other) translations
+   if offered: `TrainRadar Pro for life` / `Every TrainRadar Pro feature with one payment, for as
+   long as TrainRadar Pro is offered.`
+4. **Purchase option:** one "Buy" option, ID `buy`, **price €2.99** (Spain, VAT included); let Play
+   convert the other countries' prices, and check the UK's (£2.49 or £2.99).
+5. **Tax and compliance:** digital content (an app feature). This sets the EU right of withdrawal
+   wording Google shows at checkout.
+6. **Save → Activate.**
+7. Test with a licence tester (Setup → License testing) on the internal track: buy, "Restore
+   purchases" on a second phone, then refund it in Order management and check Pro goes.
+
+The button only appears in an app version that knows the product (from the release after 3.7.0).
+
 ## Data safety form
 
-**Does your app collect or share any of the required user data types?** → **No.**
+Since 3.7.0 the app contains travellers' reports (UK), switched on from the server
+(`REPORTS_ENABLED`) without a new release. So the form declares them **now**, before they're
+on: the app can send that data, and Play checks the form against what the app can do. Play
+Console → Policy → **App content → Data safety → Manage** (or Start):
 
-Why that is correct (Google's definitions: "collected" = transmitted off the device):
+**Data collection and security**
+- Does your app collect or share any of the required user data types? → **Yes**.
+- Is all of the user data collected by your app encrypted in transit? → **Yes** (HTTPS only).
+- Which of the following methods of account creation does your app support? → **My app does
+  not allow users to create an account**.
+- Do you provide a way for users to request that their data is deleted? → **Yes** (in the app:
+  Settings → Travellers' reports → Delete my reports; and support@metranos.com). Delete-data URL,
+  if asked: https://mytrainradar.com/legal/privacy.html#reports
 
-- **Location:** used only on the phone ("Am I on this train?", nearest stations); never
-  transmitted, logged or stored. Processing only on the device isn't "collection".
-- **Favourites, trips, settings:** stored on the device only (and in the user's own
-  Android backup, which Google's form doesn't count as collection by the developer).
-- **Purchases:** handled by Google Play; the app receives only whether Pro is active.
-  Google Play's own collection is covered by Google, not declared by the developer.
-- **Network requests:** the app downloads public files (train positions, the history
-  API, map tiles from OpenFreeMap, satellite images from IGN PNOA). They carry no user
-  identifiers; the servers see an IP address as any web request does, and TrainRadar's
-  own servers (Cloudflare) keep no logs of it beyond Cloudflare's standard operation.
-  Third-party map servers: OpenFreeMap and IGN; no personal data is sent to them.
-- **Crash reports / analytics:** none.
+**Data types** (tick only these two):
+- **App activity → Other user-generated content** (a report: the train, what was seen, on the
+  train or at which station, rough distance and accuracy bands, the time).
+- **Device or other IDs** (a random code made on the phone, new every month, stored hashed for
+  48 hours; and the Play Integrity check).
 
-Security practices: **Data is encrypted in transit: Yes** (HTTPS only). **Users can
-request data deletion:** not applicable (no data collected); the app has "Delete all my
-data" for what it stores on the phone.
+**For each of the two:**
+- Is this data collected, shared, or both? → **Collected** (not shared: Cloudflare is our
+  processor and Google provides Play Integrity to us, which Google doesn't count as sharing).
+- Is this data processed ephemerally? → **No** (kept 48 hours).
+- Is this data required for your app, or can users choose whether it's collected? → **Users can
+  choose** (optional: off by default, consent screen).
+- Why is this user data collected? → **App functionality** and **Fraud prevention, security, and
+  compliance**. Not analytics, not advertising, not personalisation, not account management.
 
-### Once travellers' reports are on (UK, docs/plan-crowd-reports.md)
+**Not collected** (leave unticked): Location (the check runs on the phone; no coordinates leave
+it), Personal info (no name, email or account in the app; support emails don't come through
+the app), Financial info (Google Play handles purchases; the app only learns whether Pro is
+active), App info and performance (no crash reporting or analytics of our own), Messages,
+Photos, Contacts, Calendar, Files, Web browsing, Health, Audio.
 
-Before the release that ships with `REPORTS_ENABLED=true`, the answer changes to **Yes**:
+Why the rest stays out (Google's definition: "collected" = sent off the device by the app):
+- **Location:** used only on the phone ("Am I on this train?", nearest stations, the report
+  check); never sent, logged or stored.
+- **Favourites, trips, settings:** on the phone only (and in the user's own Android backup).
+- **Purchases:** Google Play's own collection is declared by Google, not by the developer.
+- **Network requests:** public files (train positions, the history API, map tiles from
+  OpenFreeMap, satellite images from IGN PNOA) with no user identifiers; servers see an IP address
+  as for any request, and TrainRadar keeps no request logs.
+- **"Compartir aviso":** the message goes through the phone's share sheet to the user's own apps;
+  nothing reaches TrainRadar.
 
-- **App activity → Other user-generated content** (the reports: train, what was seen, on the
-  train or at which station, rough distance and accuracy bands, time): **collected**, not shared,
-  **optional** (off by default, consent screen), purposes **App functionality** and **Fraud
-  prevention, security and compliance**. Processed **pseudonymously**.
-- **Device or other IDs** (a random code that changes every month, stored hashed for 48 hours):
-  collected, not shared, optional, same purposes.
-- **Location: not collected.** The check runs on the phone; no coordinates leave it.
-- **Users can request data deletion: Yes** (Settings → Travellers' reports → Delete my reports).
-- Data retention: single reports 48 hours; daily totals without codes or trains.
-- Play Integrity is Google's own processing for the developer: it doesn't add a data type.
+Then: **Data retention**, if asked: single reports 48 hours; daily totals without codes or trains
+60 days. **Independent security review:** No. Preview → **Save** → it's published with the next
+review (no new release needed).
 
 Also: **User Generated Content** policy: users accept the rules when they turn reports on (the
 consent screen and the terms' "Travellers' reports"), "Not right?" flags a count, and reports and
-codes can be dropped.
+codes can be dropped. The one-time "Pro for life" purchase changes nothing in the form.
 
 ## Precise location declaration
 
