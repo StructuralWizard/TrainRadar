@@ -8,6 +8,8 @@
 #                       at the rollout percentage given (100 = everyone)
 #   update-listings     the store listings in every language, from
 #                       docs/play-store.md on main
+#   check               what the Play account may do (key, read, edit);
+#                       changes nothing
 #
 # Secrets: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (the Play service account),
 # ANDROID_UPLOAD_KEYSTORE_BASE64 (the upload keystore, base64),
@@ -23,7 +25,7 @@ on:
       action:
         description: What to do
         type: choice
-        options: [upload-internal, promote-production, update-listings]
+        options: [check, upload-internal, promote-production, update-listings]
         required: true
       tag:
         description: "Release tag, e.g. v3.7.0 (upload and promote)"
@@ -62,7 +64,7 @@ jobs:
       - run: node --test tools/play/play.test.mjs
       - name: Version from the tag
         id: v
-        if: inputs.action != 'update-listings'
+        if: inputs.action != 'update-listings' && inputs.action != 'check'
         env:
           TAG: ${{ inputs.tag }}
         run: |
@@ -109,3 +111,8 @@ jobs:
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: node tools/play/play.mjs listings docs/play-store.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check the Play account
+        if: inputs.action == 'check'
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node tools/play/play.mjs check | tee -a "$GITHUB_STEP_SUMMARY"

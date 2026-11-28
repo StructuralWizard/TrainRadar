@@ -5,6 +5,7 @@
 //   node tools/play/play.mjs upload  <signed.aab> <notes.txt>   → internal testing
 //   node tools/play/play.mjs promote <versionCode> <percent>    → production, staged
 //   node tools/play/play.mjs listings <docs/play-store.md>      → store listings, all languages
+//   node tools/play/play.mjs check                              → what the account may do (changes nothing)
 //
 // Each command is one Play "edit", committed at the end or not at all. The
 // service account key comes from GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (never
@@ -152,12 +153,48 @@ async function listings(mdPath, dry) {
   console.log(`Store listings updated: ${list.map((l) => l.language).join(", ")}.`);
 }
 
+/** Which step works: the key (a token), reading the app (its reviews),
+ * editing it (an edit opened and thrown away). Changes nothing. */
+async function check() {
+  const say = (ok, what, detail = "") => console.log(`${ok ? "✅" : "❌"} ${what}${detail ? `: ${detail}` : ""}`);
+  let token;
+  try {
+    token = await accessToken(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "");
+    say(true, "the service account key gives a Google token");
+  } catch (e) {
+    say(false, "the service account key", e.message);
+    return false;
+  }
+  const call = async (method, url) => {
+    const r = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` } });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, j, msg: j.error?.message || "" };
+  };
+  const reviews = await call("GET", `${API}/reviews?maxResults=1`);
+  say(reviews.ok, "read access to TrainRadar (reviews)", reviews.ok ? "" : `HTTP ${reviews.status} ${reviews.msg}`);
+  const edit = await call("POST", `${API}/edits`);
+  say(edit.ok, "edit access to TrainRadar (open an edit)", edit.ok ? "" : `HTTP ${edit.status} ${edit.msg}`);
+  if (edit.ok && edit.j.id) {
+    const listings = await call("GET", `${API}/edits/${edit.j.id}/listings`);
+    say(listings.ok, "read the store listings", listings.ok ? `${(listings.j.listings || []).map((l) => l.language).join(", ")}` : `HTTP ${listings.status} ${listings.msg}`);
+    await call("DELETE", `${API}/edits/${edit.j.id}`);
+  }
+  return reviews.ok && edit.ok;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [cmd, a, b] = process.argv.slice(2);
   const dry = process.env.DRY_RUN === "1";
-  const run = { upload: () => upload(a, b, dry), promote: () => promote(a, b, dry), listings: () => listings(a, dry) }[cmd];
+  const run = {
+    upload: () => upload(a, b, dry),
+    promote: () => promote(a, b, dry),
+    listings: () => listings(a, dry),
+    check: async () => {
+      if (!(await check())) throw new Error("the account can't do everything the workflow needs (see above)");
+    },
+  }[cmd];
   if (!run) {
-    console.error("usage: play.mjs upload <aab> <notes> | promote <versionCode> <percent> | listings <play-store.md>");
+    console.error("usage: play.mjs upload <aab> <notes> | promote <versionCode> <percent> | listings <play-store.md> | check");
     process.exit(2);
   }
   run().catch((err) => {
