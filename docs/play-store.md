@@ -26,46 +26,45 @@ appears in the description as the data source.
 ### es-ES
 
 - **App name** (≤ 30): `TrainRadar: trenes en directo`
-- **Short description** (≤ 80): `Mapa en directo de los trenes de 25 países, con sus retrasos y avisos.`
+- **Short description** (≤ 80): `Mapa en directo de los trenes de España y 24 países más, con retrasos y avisos.`
 - **Full description** (≤ 4000):
 
 ```
-TrainRadar muestra en un mapa dónde están los trenes, en directo, con colores según el retraso: verde, puntual; ámbar, 5 minutos o más; rojo, 15 o más.
+TrainRadar muestra en un mapa, en directo, dónde están los trenes de Renfe en toda España (Cercanías, AVE, Avlo, Alvia y Media Distancia) y los de OUIGO según su horario, coloreados por su retraso: verde, a su hora; ámbar, 5 minutos o más; rojo, 15 o más.
 
-25 PAÍSES
-España, Reino Unido, Irlanda, Francia, Luxemburgo, Bélgica, Países Bajos, Alemania, Suiza, Austria, Italia, Portugal, Dinamarca, Suecia, Noruega, Finlandia, Estonia, Polonia, Chequia, Eslovaquia, Hungría, Australia (Nueva Gales del Sur, Victoria), Nueva Zelanda (Wellington, Auckland), Singapur y Japón (Tokio, Kōchi). Retrasos en directo donde los operadores los publican; en el resto, trenes situados según su horario y marcados así. Elige un país y una zona, o toca un país vecino en el mapa. Cada país se descarga una vez y luego funciona sin conexión.
-
-21 IDIOMAS
-Español, inglés, portugués, japonés, francés, alemán, italiano, neerlandés, danés, sueco, noruego, finés, polaco, checo, eslovaco, húngaro, estonio, chino (simplificado y tradicional) y tagalo. La app usa el idioma de tu móvil (puedes cambiarlo en Más → Idioma) y se abre en el país en el que estás.
+Y en otros 24 países: Reino Unido, Irlanda, Francia, Alemania, Italia, Portugal, Suiza, Países Bajos, Japón y más. Un toque cambia de país.
 
 EN EL MAPA
-• Cada tren con su sentido, velocidad, próxima parada y retraso.
-• «Seguir» un tren: el mapa lo mantiene a la vista mientras avanza.
-• Estaciones con las próximas salidas y los trenes que llegan.
-• Avisos de los operadores (obras, huelgas, incidencias) en el mapa y por línea.
-• Búsqueda por número de tren, estación o línea; mapa normal o satélite.
-• Trayectos: directos o con transbordos, con el tiempo de cada cambio y los retrasos en directo.
-• Horarios hasta 9 semanas vista: elige fecha y hora para una estación, un trayecto o un tren.
-• ¿Voy en este tren?: con tu ubicación, la app averigua en qué tren vas (tu ubicación nunca sale del móvil).
-• Vídeos desde la cabina: en cada estación, vídeos de YouTube grabados desde la cabina que se abren en el momento en que el tren pasa por ella (unos 2.500 vídeos en 21 países).
+• Cada tren con su dirección, velocidad, próxima parada y retraso, según Renfe o estimado por GPS.
+• Sigue un tren: el mapa lo mantiene a la vista mientras avanza.
+• Estaciones con próximas salidas y trenes que se acercan, AVE y OUIGO incluidos.
+• Avisos de Renfe (obras, huelgas, incidencias) en el mapa y por línea.
+• Busca por número de tren, estación o línea; mapa normal o satélite.
+• Trayectos directos o con transbordo, y horarios hasta 9 semanas vista.
+• ¿Voy en este tren?: con tu ubicación, la app adivina en qué tren vas (tu ubicación no sale del teléfono).
+• Compartir aviso: cuenta a tus grupos que tu tren va con retraso, está parado o no ha pasado.
+• Vídeos desde la cabina: en cada estación, vídeos de YouTube grabados desde la cabina.
 
 GRATIS
-• Todo lo anterior, sin cuentas ni anuncios.
-• 2 favoritos (trenes o estaciones) en cada país.
-• Más sobre cada tren: el tren anterior y el siguiente, los cruces, la vía y el perfil de pendientes y alturas.
-• En España, la puntualidad de cada línea en los últimos 7 días.
+• Todo lo anterior, sin cuentas y sin anuncios.
+• 2 favoritos (trenes o estaciones) y la puntualidad de cada línea en los últimos 7 días.
+• Más datos de cada tren: tren anterior y siguiente, trenes que se cruzan, vía, pendiente y perfil de altura.
 
 TRAINRADAR PRO (suscripción anual, 1,99 €)
-• Favoritos y trayectos ilimitados, y la app se abre con tus próximos trenes.
-• Iconos en la pantalla de inicio que abren directamente una estación, un tren o un trayecto.
-• En España: avisos de retraso de tus trenes favoritos, también con la app cerrada; widgets para la pantalla de inicio; avisos de cancelaciones, transbordos en riesgo y avisos en tus estaciones; un recordatorio antes de salir.
-• En España: Mis viajes, un registro de tus viajes con el retraso en cada parada y un resumen para reclamar a Renfe; el historial completo de puntualidad de líneas, trenes y estaciones (hasta 12 meses); la Moviola, para ver dónde estaba cada tren en cualquier momento pasado; y el histórico de avisos de Renfe.
+TrainRadar es software libre, pero los servidores cuestan dinero: con Pro nos ayudas a mantenerlo.
+• Favoritos ilimitados y trayectos habituales: guarda varios y la app abre con tus próximos trenes.
+• Iconos en la pantalla de inicio que abren una estación, un tren o un trayecto.
+• En España: avisos de retraso de tus trenes favoritos, también con la app cerrada, y widgets para la pantalla de inicio.
+• En España: Mis viajes, registro de tus trayectos con el retraso en cada parada, resumen para reclamar a Renfe, CSV e imagen para compartir.
+• En España: historial completo de puntualidad de líneas, trenes y estaciones (hasta 12 meses).
+• En España: Moviola, para ver dónde estaba cada tren, y con cuánto retraso, en cualquier momento pasado.
+• En España: histórico de avisos de Renfe (obras, huelgas, incidencias) de cualquier día pasado.
 
 PRIVACIDAD
-Sin cuentas, sin anuncios, sin rastreo. Tus favoritos y viajes se quedan en tu móvil (y en la copia de seguridad de Android). TrainRadar es de código abierto: https://github.com/StructuralWizard/TrainRadar
+Sin cuentas, sin anuncios, sin rastreo. Tus favoritos y viajes se guardan solo en tu teléfono (y en la copia de seguridad de Android). TrainRadar es de código abierto: https://github.com/StructuralWizard/TrainRadar
 
 DATOS
-Datos abiertos de los operadores y autoridades de transporte de cada país; todas las fuentes y licencias figuran en la app, en «Licencias y atribución». España: Renfe Operadora (CC BY 4.0) y el Punto de Acceso Nacional de España (MITRAMS). Reino Unido: contiene información de Network Rail Infrastructure Limited con licencia Open Government Licence v3.0. Japón: Toei / ODPT (CC BY 4.0). Mapa © colaboradores de OpenStreetMap, OpenFreeMap. TrainRadar no está vinculada a ningún operador; los datos pueden contener errores y retrasos.
+Datos abiertos de cada país; todas las fuentes y licencias están en la app, en «Licencias y atribución». España: Renfe Operadora (CC BY 4.0) y Punto de Acceso Nacional de transportes (MITRAMS). Reino Unido: contiene información de Network Rail Infrastructure Limited bajo la Open Government Licence v3.0, NaPTAN (DfT), Translink (Irlanda del Norte) y avisos de National Rail vía Rail Data Marketplace. Japón: Toei / ODPT (CC BY 4.0). Mapa © colaboradores de OpenStreetMap, OpenFreeMap. TrainRadar no está afiliado a Renfe, Adif, OUIGO, Network Rail, National Rail, Translink ni ningún otro operador; los datos pueden contener errores y retrasos.
 ```
 
 ### en-GB
