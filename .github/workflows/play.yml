@@ -8,7 +8,8 @@
 #                       at the rollout percentage given (100 = everyone)
 #   update-listings     the store listings in every language, from
 #                       docs/play-store.md on main
-#   check               what the Play account may do (key, read, edit);
+#   check               what the Play account may do (key, read, edit, and
+#                       Play's report bucket if PLAY_REPORTS_BUCKET is set);
 #                       changes nothing
 #
 # Secrets: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (the Play service account),
@@ -115,4 +116,5 @@ jobs:
         if: inputs.action == 'check'
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_REPORTS_BUCKET: ${{ vars.PLAY_REPORTS_BUCKET }}
         run: node tools/play/play.mjs check | tee -a "$GITHUB_STEP_SUMMARY"
