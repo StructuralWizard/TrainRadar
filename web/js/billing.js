@@ -1,6 +1,7 @@
 // Google Play Billing through cordova-plugin-purchase (window.CdvPurchase,
 // only inside the Android app). Products come from CONFIG.products, so more
-// can be added later (yearly, lifetime: phase C8) without UI changes.
+// can be added later without UI changes: the yearly subscription, tips, and
+// "Pro for life" (pro_lifetime, a one-time purchase acknowledged, never consumed).
 // No receipt server: purchases are acknowledged on the phone (see
 // entitlement.js for what that means for Pro).
 
@@ -55,15 +56,20 @@ export class Billing {
     const pro = this.products.filter((p) => p.pro);
     let owned = false;
     let renewing = false;
+    let lifetime = false;
     for (const p of pro) {
       const prod = store.get(p.id);
       if (prod?.owned) {
         owned = true;
+        if (p.kind === "lifetime") {
+          lifetime = true;
+          continue;
+        }
         const tx = store.localTransactions?.find((t) => t.products?.some((x) => x.id === p.id));
         renewing ||= tx?.renewalIntent !== "Lapse" && tx?.isAutoRenewing !== false;
       }
     }
-    return { owned, renewing };
+    return { owned, renewing, lifetime };
   }
 
   /** Products with Play's localized title and price, for the Pro screen. */

@@ -10,21 +10,26 @@
 // reachable → the cached answer, for up to OFFLINE_DAYS.
 
 export const OFFLINE_DAYS = 7;
+/** A one-time purchase ("Pro for life") doesn't expire: offline, it's
+ * trusted longer. A refund still removes it the next time Play answers. */
+export const OFFLINE_LIFETIME_DAYS = 30;
 const DAY = 86_400_000;
 
 /**
- * `play`: what Play said just now — `{ owned, renewing }` — or null when it
- * couldn't be asked (offline, Play services missing). `cache`: the last
- * result. Returns `{ pro, state, checkedAt }`, state one of
- * "active" | "cancelled" | "expired" | "none" | "offline".
+ * `play`: what Play said just now — `{ owned, renewing, lifetime }` — or
+ * null when it couldn't be asked (offline, Play services missing). `cache`:
+ * the last result. Returns `{ pro, state, checkedAt, lifetime? }`, state one
+ * of "lifetime" | "active" | "cancelled" | "expired" | "none" | "offline".
  */
 export function decide(play, cache, now) {
   if (play) {
+    if (play.lifetime) return { pro: true, state: "lifetime", checkedAt: now, lifetime: true };
     if (play.owned) return { pro: true, state: play.renewing ? "active" : "cancelled", checkedAt: now };
     return { pro: false, state: cache?.pro ? "expired" : "none", checkedAt: now };
   }
-  if (cache?.pro && now - cache.checkedAt <= OFFLINE_DAYS * DAY) {
-    return { pro: true, state: "offline", checkedAt: cache.checkedAt };
+  const days = cache?.lifetime ? OFFLINE_LIFETIME_DAYS : OFFLINE_DAYS;
+  if (cache?.pro && now - cache.checkedAt <= days * DAY) {
+    return { pro: true, state: cache.lifetime ? "lifetime" : "offline", checkedAt: cache.checkedAt, ...(cache.lifetime ? { lifetime: true } : {}) };
   }
   return { pro: false, state: cache?.pro ? "expired" : "none", checkedAt: cache?.checkedAt ?? 0 };
 }

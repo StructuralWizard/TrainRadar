@@ -1,6 +1,8 @@
-# Plan: TrainRadar Pro for life, €9.99
+# Plan: TrainRadar Pro for life, €2.99
 
-Status: **proposed 2026-11-22**, nothing built yet. This is roadmap item C8 ("yearly / lifetime,
+Status: **built 2026-11-29** at **€2.99** (the maintainer's price; this plan proposed €9.99):
+the app side (L1) is done; the product is created in Play Console as in
+[play-store.md](play-store.md#one-time-product-trainradar-pro-for-life-299). This is roadmap item C8 ("yearly / lifetime,
 later"): yearly is already live (`pro_yearly`, €1.99 a year), and this adds lifetime.
 
 ## The product

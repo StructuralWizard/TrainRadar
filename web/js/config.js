@@ -51,11 +51,13 @@ export const CONFIG = {
   // phase C5, js/entitlement.js). Always false on the web.
   pro: false,
   // Google Play products (Play Console ids). Pro is sold as a yearly
-  // subscription; `sell: false` products still unlock Pro for whoever has
-  // them but aren't offered (the first, monthly plan).
+  // subscription or once, for life; `sell: false` products still unlock Pro
+  // for whoever has them but aren't offered (the first, monthly plan).
   products: [
     { id: "pro_yearly", kind: "subscription", pro: true },
     { id: "pro_monthly", kind: "subscription", pro: true, sell: false },
+    // "Pro for life": a one-time purchase (Play Console → One-time products).
+    { id: "pro_lifetime", kind: "lifetime", pro: true },
     { id: "tip_small", kind: "tip" },
     { id: "tip_medium", kind: "tip" },
     { id: "tip_large", kind: "tip" },

@@ -75,7 +75,7 @@ test("billing: registers products, reads Pro and prices, tips are consumed and t
   assert.equal(b.proStatus(), null, "unknown before start");
   assert.ok(await b.start());
   assert.deepEqual(cdv.store.registered.map((p) => [p.id, p.type]), [["pro_monthly", "sub"], ["tip_small", "cons"]]);
-  assert.deepEqual(b.proStatus(), { owned: true, renewing: true });
+  assert.deepEqual(b.proStatus(), { owned: true, renewing: true, lifetime: false });
   assert.deepEqual(b.catalogue().map((p) => [p.id, p.price, p.canBuy]), [["pro_monthly", "1,99 €", true], ["tip_small", "1,99 €", true]]);
   await b.buy("pro_monthly");
   assert.deepEqual(cdv.ordered, ["pro_monthly"]);
@@ -134,4 +134,19 @@ test("backup carries the trips log; import merges by id", () => {
   assert.deepEqual(b.trips.map((t) => t.id), ["a", "b"]);
   assert.deepEqual(mergeTrips([trip("b", 2), trip("c", 3)], b.trips).map((t) => t.id), ["a", "b", "c"]);
   assert.deepEqual(parseBackup(makeBackup({})).trips, [], "older backups without trips still import");
+});
+
+test("Pro for life: owned once, never 'cancelled'; trusted 30 days offline; a refund removes it", async () => {
+  const { OFFLINE_LIFETIME_DAYS } = await import("./entitlement.js");
+  const DAY = 86_400_000;
+  const e = decide({ owned: true, renewing: false, lifetime: true }, null, 1000);
+  assert.deepEqual(e, { pro: true, state: "lifetime", checkedAt: 1000, lifetime: true });
+  // With a yearly subscription too: still "lifetime".
+  assert.equal(decide({ owned: true, renewing: true, lifetime: true }, null, 5).state, "lifetime");
+  // Offline: 30 days, not 7.
+  assert.equal(decide(null, e, 1000 + 20 * DAY).pro, true);
+  assert.equal(decide(null, e, 1000 + 20 * DAY).state, "lifetime");
+  assert.equal(decide(null, e, 1001 + OFFLINE_LIFETIME_DAYS * DAY).pro, false);
+  // Refunded: Play no longer lists it.
+  assert.equal(decide({ owned: false, renewing: false, lifetime: false }, e, 2000).pro, false);
 });
