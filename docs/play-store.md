@@ -927,7 +927,7 @@ Built in the app (`pro_lifetime`, `CONFIG.products`; acknowledged, never consume
    con un solo pago, mientras se ofrezca TrainRadar Pro.` Add the English (and other) translations
    if offered: `TrainRadar Pro for life` / `Every TrainRadar Pro feature with one payment, for as
    long as TrainRadar Pro is offered.`
-4. **Purchase option:** one "Buy" option, ID `buy`, **price €2.99** (Spain, VAT included); let Play
+4. **Purchase option:** one "Buy" option (ID `buy-not-rent`, created 2026-11-29; marked backwards compatible), **price €2.99** (Spain, VAT included); let Play
    convert the other countries' prices, and check the UK's (£2.49 or £2.99).
 5. **Tax and compliance:** digital content (an app feature). This sets the EU right of withdrawal
    wording Google shows at checkout.
