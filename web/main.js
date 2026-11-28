@@ -1945,7 +1945,10 @@ function renderSettings() {
       pro: entitlement,
       catalogue: billing?.ready ? billing.catalogue() : billing?.failed ? [] : null,
       message: settingsMsg,
-      onBuy: async (id) => {
+      onBuy: async (id, { hasSub = false } = {}) => {
+        // Buying for life while the yearly plan renews: Play keeps charging
+        // the subscription until it's cancelled there (the app can't).
+        if (hasSub && !window.confirm(t(lang, "proLifetimeHasSub"))) return;
         settingsMsg = "";
         try {
           await billing.buy(id);

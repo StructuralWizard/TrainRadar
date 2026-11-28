@@ -555,24 +555,34 @@ export function settingsPanel(lang, { platform, pro, catalogue, message, onBuy, 
     // Mis viajes, Moviola, Trayecto habitual, alerts and widget: in "Más".
     if (pro?.pro) out.push(el("p", { class: "small muted", id: "pro-in-more" }, t(lang, "proInMore")));
     out.push(el("p", { class: "small muted" }, t(lang, "proSoon")));
+    // Two ways to buy: yearly, or once for life. A yearly subscriber can still
+    // buy for life (told to cancel the subscription in Play themselves).
+    const life = catalogue?.find((p) => p.kind === "lifetime");
+    const lifeBtn = life?.canBuy && pro?.state !== "lifetime"
+      ? el("button", { class: pro?.pro ? "pill" : "pill pill-strong", type: "button", id: "pro-buy-lifetime", onclick: () => onBuy(life.id, { hasSub: pro?.state === "active" }) }, t(lang, "proBuyLifetime", { price: life.price || "" }))
+      : null;
     if (!pro?.pro) {
       out.push(
         el(
           "p",
-          {},
-          sub?.canBuy
-            ? el("button", { class: "pill pill-strong", type: "button", id: "pro-buy", onclick: () => onBuy(sub.id) }, t(lang, "proBuy", { price: sub.price || "" }))
-            : el("span", { class: "small muted" }, t(lang, catalogue ? "proUnavailable" : "proLoading")),
+          { class: "popup-actions" },
+          sub?.canBuy ? el("button", { class: "pill pill-strong", type: "button", id: "pro-buy", onclick: () => onBuy(sub.id) }, t(lang, "proBuy", { price: sub.price || "" })) : null,
+          lifeBtn,
+          !sub?.canBuy && !lifeBtn ? el("span", { class: "small muted" }, t(lang, catalogue ? "proUnavailable" : "proLoading")) : null,
         ),
       );
       out.push(el("p", { class: "small muted" }, t(lang, "proTerms")));
+      if (lifeBtn) out.push(el("p", { class: "small muted", id: "pro-lifetime-note" }, t(lang, "proLifetimeNote")));
+    } else if (lifeBtn && pro?.state === "active") {
+      out.push(el("p", {}, lifeBtn));
+      out.push(el("p", { class: "small muted", id: "pro-lifetime-note" }, `${t(lang, "proLifetimeNote")} ${t(lang, "proLifetimeHasSub")}`));
     }
     out.push(
       el(
         "p",
         { class: "popup-actions" },
         el("button", { class: "pill small", type: "button", id: "pro-restore", onclick: onRestore }, t(lang, "proRestore")),
-        pro?.pro ? el("button", { class: "pill small", type: "button", onclick: onManage }, t(lang, "proManage")) : null,
+        pro?.pro && pro?.state !== "lifetime" ? el("button", { class: "pill small", type: "button", onclick: onManage }, t(lang, "proManage")) : null,
       ),
     );
     const tips = (catalogue || []).filter((p) => p.kind === "tip" && p.canBuy);
