@@ -18,6 +18,8 @@ export const PACKAGE = "com.metranos.trainradar";
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`;
 const UPLOAD = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}`;
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
+/** Read-only Cloud Storage, only for `check`'s test of Play's report bucket. */
+const STORAGE_SCOPE = "https://www.googleapis.com/auth/devstorage.read_only";
 /** Play's limits: release notes per language; listing fields. */
 export const LIMITS = { notes: 500, title: 30, short: 80, full: 4000 };
 
@@ -67,13 +69,13 @@ export function productionRelease(versionCode, percent, releaseNotes, name) {
 
 const b64url = (bytes) => Buffer.from(bytes).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-async function accessToken(saJson) {
+async function accessToken(saJson, scope = SCOPE) {
   const sa = JSON.parse(saJson);
   const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
   const key = await crypto.subtle.importKey("pkcs8", Buffer.from(pem, "base64"), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
   const iat = Math.floor(Date.now() / 1000);
   const unsigned = `${b64url(Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })))}.${b64url(
-    Buffer.from(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud: "https://oauth2.googleapis.com/token", iat, exp: iat + 3000 })),
+    Buffer.from(JSON.stringify({ iss: sa.client_email, scope, aud: "https://oauth2.googleapis.com/token", iat, exp: iat + 3000 })),
   )}`;
   const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, Buffer.from(unsigned));
   const r = await fetch("https://oauth2.googleapis.com/token", {
@@ -178,6 +180,23 @@ async function check() {
     const listings = await call("GET", `${API}/edits/${edit.j.id}/listings`);
     say(listings.ok, "read the store listings", listings.ok ? `${(listings.j.listings || []).map((l) => l.language).join(", ")}` : `HTTP ${listings.status} ${listings.msg}`);
     await call("DELETE", `${API}/edits/${edit.j.id}`);
+  }
+  // Play's report bucket (the dashboard's installs and subscriptions), when
+  // PLAY_REPORTS_BUCKET names it: list a few files of this month's reports.
+  const bucket = (process.env.PLAY_REPORTS_BUCKET || "").replace(/^gs:\/\//, "").replace(/\/.*$/, "");
+  if (bucket) {
+    try {
+      const st = await accessToken(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "", STORAGE_SCOPE);
+      for (const [what, prefix] of [["installs reports", "stats/installs/"], ["subscription reports (needs 'View financial data')", "financial-stats/subscriptions/"]]) {
+        const r = await fetch(`https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket)}/o?prefix=${encodeURIComponent(prefix)}&maxResults=5`, { headers: { Authorization: `Bearer ${st}` } });
+        const j = await r.json().catch(() => ({}));
+        say(r.ok, `read Play's report bucket: ${what}`, r.ok ? `${(j.items || []).length} file(s) found` : `HTTP ${r.status} ${(j.error?.message || "").slice(0, 160)}`);
+      }
+    } catch (e) {
+      say(false, "read Play's report bucket", e.message);
+    }
+  } else {
+    console.log("(PLAY_REPORTS_BUCKET not set: report bucket not tested)");
   }
   return reviews.ok && edit.ok;
 }
