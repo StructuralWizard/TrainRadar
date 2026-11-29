@@ -9,7 +9,8 @@
 #   promote-production  that versionCode from internal testing to production,
 #                       at the rollout percentage given (100 = everyone)
 #   update-listings     the store listings in every language, from
-#                       docs/play-store.md on main
+#                       docs/play-store.md on main, and the phone screenshots
+#                       of any language with store-assets/<lang>/phone/ on main
 #   check               what the Play account may do (key, read, edit, and
 #                       Play's report bucket if PLAY_REPORTS_BUCKET is set);
 #                       changes nothing
@@ -124,7 +125,7 @@ jobs:
         if: inputs.action == 'update-listings'
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-        run: node tools/play/play.mjs listings docs/play-store.md | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node tools/play/play.mjs listings docs/play-store.md store-assets | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check the Play account
         if: inputs.action == 'check'
         env:

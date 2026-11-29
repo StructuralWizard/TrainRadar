@@ -5,7 +5,10 @@
 //   node tools/play/play.mjs upload  <signed.aab> <notes.txt>   → internal testing
 //   node tools/play/play.mjs promote <versionCode> <percent>    → production, staged
 //   node tools/play/play.mjs closed <versionCode> [track]       → closed testing ("alpha")
-//   node tools/play/play.mjs listings <docs/play-store.md>      → store listings, all languages
+//   node tools/play/play.mjs listings <docs/play-store.md> [store-assets]
+//                                                               → store listings, all languages; the
+//                                                                 phone screenshots of any language
+//                                                                 with store-assets/<lang>/phone/
 //   node tools/play/play.mjs check                              → what the account may do (changes nothing)
 //
 // Each command is one Play "edit", committed at the end or not at all. The
@@ -13,7 +16,8 @@
 // printed); DRY_RUN=1 prints what would be sent (without the key) and calls
 // nothing. Production only ever comes from "promote", never from "upload".
 
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { extname, join } from "node:path";
 
 export const PACKAGE = "com.metranos.trainradar";
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`;
@@ -48,14 +52,34 @@ export function parseListings(md) {
     const title = sec.match(/\*\*App name\*\*[^`]*`([^`]+)`/)?.[1];
     const short = sec.match(/\*\*Short description\*\*[^`]*`([^`]+)`/)?.[1];
     const full = sec.match(/\*\*Full description\*\*[\s\S]*?```\n([\s\S]*?)\n```/)?.[1];
+    const video = sec.match(/\*\*Video\*\*[^`]*`([^`]+)`/)?.[1];
     if (!title || !short || !full) continue; // not a listing ("Graphics", …)
     for (const [k, v] of [["title", title], ["short", short], ["full", full]]) {
       if ([...v].length > LIMITS[k]) throw new Error(`${language} ${k}: ${[...v].length} characters (Play allows ${LIMITS[k]})`);
     }
-    out.push({ language, title, shortDescription: short, fullDescription: full });
+    if (video && !/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(video)) throw new Error(`${language} video: give it as https://www.youtube.com/watch?v=<id>`);
+    out.push({ language, title, shortDescription: short, fullDescription: full, ...(video ? { video } : {}) });
   }
   if (!out.length) throw new Error("no listings found");
   return out;
+}
+
+/** Play's phone screenshots: 2 to 8 PNG or JPEG files, up to 8 MB each. */
+export const SHOTS = { min: 2, max: 8, bytes: 8 * 1024 * 1024 };
+const IMAGE_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
+
+/** The phone screenshots in a folder, in the order of the numbers in their
+ * names (1.png, 2.png, … 10.png), checked against Play's limits. */
+export function screenshotFiles(dir, sizeOf = (f) => statSync(f).size) {
+  const files = readdirSync(dir)
+    .filter((f) => !f.startsWith("."))
+    .sort((a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || a.localeCompare(b));
+  for (const f of files) {
+    if (!IMAGE_TYPES[extname(f).toLowerCase()]) throw new Error(`${dir}/${f}: Play takes PNG or JPEG screenshots`);
+    if (sizeOf(join(dir, f)) > SHOTS.bytes) throw new Error(`${dir}/${f}: over 8 MB`);
+  }
+  if (files.length < SHOTS.min || files.length > SHOTS.max) throw new Error(`${dir}: ${files.length} screenshots (Play takes ${SHOTS.min} to ${SHOTS.max})`);
+  return files.map((f) => ({ path: join(dir, f), type: IMAGE_TYPES[extname(f).toLowerCase()] }));
 }
 
 /** A production release at `percent` % (100 = everyone). */
@@ -98,14 +122,14 @@ class Edit {
     this.token = await accessToken(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "");
     this.id = (await this.call("POST", `${API}/edits`, {})).id;
   }
-  async call(method, url, body, raw) {
+  async call(method, url, body, raw, type = "application/octet-stream") {
     if (this.dry) {
       console.log(method, url.replace(API, "…"), raw ? `<${raw.length} bytes>` : JSON.stringify(body ?? null, null, 1).slice(0, 2000));
       return {};
     }
     const r = await fetch(url, {
       method,
-      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": raw ? "application/octet-stream" : "application/json" },
+      headers: { Authorization: `Bearer ${this.token}`, "Content-Type": raw ? type : "application/json" },
       body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
     const j = await r.json().catch(() => ({}));
@@ -164,13 +188,27 @@ async function closed(versionCode, track = "alpha", dry) {
   console.log(`Closed testing (${track}): versionCode ${versionCode}.`);
 }
 
-async function listings(mdPath, dry) {
+async function listings(mdPath, assetsDir, dry) {
   const list = parseListings(readFileSync(mdPath, "utf8"));
+  // Screenshots only for the languages that have a folder of them (checked
+  // before anything is sent); the others keep the ones they have.
+  const shots = list
+    .map((l) => ({ language: l.language, dir: assetsDir && join(assetsDir, l.language, "phone") }))
+    .filter((x) => x.dir && existsSync(x.dir))
+    .map((x) => ({ ...x, files: screenshotFiles(x.dir) }));
   const e = new Edit(dry);
   await e.open();
-  for (const l of list) await e.call("PUT", e.path(`/listings/${encodeURIComponent(l.language)}`), l);
+  // PATCH: what the listing doesn't give (a video, say) stays as it is.
+  for (const l of list) await e.call("PATCH", e.path(`/listings/${encodeURIComponent(l.language)}`), l);
+  for (const s of shots) {
+    const at = `/listings/${encodeURIComponent(s.language)}/phoneScreenshots`;
+    await e.call("DELETE", e.path(at));
+    for (const f of s.files) await e.call("POST", `${UPLOAD}/edits/${e.id}${at}?uploadType=media`, undefined, readFileSync(f.path), f.type);
+  }
   await e.commit();
   console.log(`Store listings updated: ${list.map((l) => l.language).join(", ")}.`);
+  for (const l of list.filter((x) => x.video)) console.log(`Video (${l.language}): ${l.video}`);
+  for (const s of shots) console.log(`Phone screenshots (${s.language}): ${s.files.length}, replacing the old ones.`);
 }
 
 /** Which step works: the key (a token), reading the app (its reviews),
@@ -226,13 +264,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     upload: () => upload(a, b, dry),
     promote: () => promote(a, b, dry),
     closed: () => closed(a, b || "alpha", dry),
-    listings: () => listings(a, dry),
+    listings: () => listings(a, b, dry),
     check: async () => {
       if (!(await check())) throw new Error("the account can't do everything the workflow needs (see above)");
     },
   }[cmd];
   if (!run) {
-    console.error("usage: play.mjs upload <aab> <notes> | promote <versionCode> <percent> | closed <versionCode> [track] | listings <play-store.md> | check");
+    console.error("usage: play.mjs upload <aab> <notes> | promote <versionCode> <percent> | closed <versionCode> [track] | listings <play-store.md> [store-assets] | check");
     process.exit(2);
   }
   run().catch((err) => {
