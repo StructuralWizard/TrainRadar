@@ -305,6 +305,7 @@ export const NL = {
   favNotePro: "Onbeperkt favorieten met Pro. Alleen op dit apparaat bewaard.",
   share: "Delen",
   shareTrain: "{train} live op TrainRadar",
+  navBack: "← Terug naar {name}",
   noticeShare: "Seintje geven",
   noticePick: "Wat is er met deze trein? Het gaat naar wie jij kiest; TrainRadar krijgt niets binnen.",
   noticeLate: "Heeft vertraging",

@@ -72,7 +72,12 @@ export function upcomingStops(stops, nextStop, delaySecs, nowSecs) {
   }
   if (from < 0) from = stops.findIndex((s) => s.time >= nowSecs - 30);
   if (from < 0) return [];
-  return stops.slice(from).map((s) => ({ name: s.name, expected: s.time, sched: s.time - d }));
+  return stops.slice(from).map((s) => ({ name: s.name, expected: s.time, sched: s.time - d, lon: s.lon, lat: s.lat }));
+}
+
+/** "← Back to …" at the top of a sheet reached from another (train ↔ station). */
+function backLink(lang, back) {
+  return back ? el("button", { type: "button", class: "link sheet-back", id: "sheet-back", onclick: back.onBack }, t(lang, "navBack", { name: back.label })) : null;
 }
 
 function closeButton(lang, onClose) {
@@ -107,6 +112,7 @@ function withIcons(rows) {
  * The train sheet. `o`: { regionName, lineColor, stops (tripJson), now (ms),
  * onClose, fav {on, onToggle}, notify {on, onToggle} | {href}, onShare,
  * notice {open, kinds, label(kind), onToggle, onPick(kind)} ("Compartir aviso"),
+ * onStop(stop {name, lon, lat}) (a stop opens its station), back {label, onBack},
  * report {list [{kind, n, last ms, resolved, trust {confirmed, earlierMin}}], onDispute(kind)?, canReport,
  * open, kinds, busy, msg, onUndo?, onToggle, onPick(kind)} (travellers' reports),
  * onHistory, trip {on, pro, onToggle}, onIncidents, history, rows (trainRows
@@ -210,7 +216,7 @@ export function trainSheet(lang, info, o = {}) {
   // with its time and expected delay.
   const up = upcomingStops(stopsAll, info.next_stop, info.delay, now);
   const nextIdx = up.length ? stopsAll.length - up.length : -1;
-  const passed = nextIdx > 0 ? stopsAll.slice(0, nextIdx).map((s) => ({ name: s.name, sched: s.time - (info.delay || 0) })) : [];
+  const passed = nextIdx > 0 ? stopsAll.slice(0, nextIdx).map((s) => ({ name: s.name, sched: s.time - (info.delay || 0), lon: s.lon, lat: s.lat })) : [];
   const key = `${info.trip_id}|${info.number}`;
   const showAll = allStopsFor === key;
   const before = showAll ? passed : passed.slice(-1);
@@ -222,7 +228,8 @@ export function trainSheet(lang, info, o = {}) {
       { class: `tl-stop tl-${kind}` },
       el("span", { class: "tl-time" }, formatClock(kind === "passed" ? s.sched : s.expected)),
       el("span", { class: "tl-dot", "aria-hidden": "true" }),
-      el("span", { class: "tl-name" }, s.name),
+      // A stop opens its station (and "Back to" returns to this train).
+      el("span", { class: "tl-name" }, o.onStop ? el("button", { type: "button", class: "link tl-link", onclick: () => o.onStop(s) }, s.name) : s.name),
       kind !== "passed" && !info.timetable_only && info.delay !== null && info.delay !== undefined
         ? el("span", { class: `tl-delay${late(s) >= 15 ? " tone-text-major" : late(s) >= 5 ? " tone-text-minor" : late(s) <= 0 ? " tone-text-ok" : ""}` }, late(s) > 0 ? `+${late(s)}` : "0")
         : el("span", { class: "tl-delay" }),
@@ -282,6 +289,7 @@ export function trainSheet(lang, info, o = {}) {
   return el(
     "div",
     { class: "popup sheet-train" },
+    backLink(lang, o.back),
     el(
       "div",
       { class: "ts-head sheet-grip" },
@@ -499,6 +507,7 @@ export function stationSheet(lang, station, o = {}) {
   return el(
     "div",
     { class: "popup sheet-station" },
+    backLink(lang, o.back),
     el(
       "div",
       { class: "ss-head sheet-grip" },

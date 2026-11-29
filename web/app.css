@@ -446,6 +446,8 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
   .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .notice-pick { margin-top: 10px; padding: 10px 12px; border-radius: var(--tr-radius); background: var(--tr-ground); }
   .notice-pick p { margin: 0; }
+  .sheet-back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; margin-bottom: 4px; }
+  .tl-link { text-align: left; padding: 6px 0; font: inherit; }
   .crowd-report { margin-top: 10px; padding: 10px 12px; border-radius: var(--tr-radius); border: 1px solid #f59e0b; background: rgba(245,158,11,.08); }
   .crowd-report p { margin: 0; }
   .crowd-count { display: flex; gap: 6px; align-items: center; font-weight: 600; }

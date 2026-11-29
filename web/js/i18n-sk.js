@@ -305,6 +305,7 @@ export const SK = {
   favNotePro: "Neobmedzené obľúbené s Pro. Uložené iba v tomto zariadení.",
   share: "Zdieľať",
   shareTrain: "{train} naživo v TrainRadar",
+  navBack: "← Späť na {name}",
   noticeShare: "Dať vedieť",
   noticePick: "Čo sa deje s týmto vlakom? Správa pôjde len tomu, koho vyberiete; TrainRadar nedostane nič.",
   noticeLate: "Mešká",

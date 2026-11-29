@@ -305,6 +305,7 @@ export const ET = {
   favNotePro: "Proga piiramatult lemmikuid. Salvestatakse ainult selles seadmes.",
   share: "Jaga",
   shareTrain: "{train} reaalajas TrainRadaris",
+  navBack: "← Tagasi: {name}",
   noticeShare: "Anna teada",
   noticePick: "Mis selle rongiga toimub? Sõnum läheb sinu valitud inimestele; TrainRadarini ei jõua midagi.",
   noticeLate: "Hilineb",
