@@ -4,6 +4,7 @@
 //
 //   node tools/play/play.mjs upload  <signed.aab> <notes.txt>   → internal testing
 //   node tools/play/play.mjs promote <versionCode> <percent>    → production, staged
+//   node tools/play/play.mjs closed <versionCode> [track]       → closed testing ("alpha")
 //   node tools/play/play.mjs listings <docs/play-store.md>      → store listings, all languages
 //   node tools/play/play.mjs check                              → what the account may do (changes nothing)
 //
@@ -146,6 +147,23 @@ async function promote(versionCode, percent, dry) {
   console.log(`Production: versionCode ${versionCode} at ${percent}%.`);
 }
 
+/** Copy a versionCode from internal testing to a closed testing track (Play's
+ * default closed track is "alpha"), with the same notes, for all its testers. */
+async function closed(versionCode, track = "alpha", dry) {
+  if (!/^[a-z0-9:_-]+$/i.test(track) || track === "production" || track === "internal") throw new Error(`not a closed testing track: ${track}`);
+  const e = new Edit(dry);
+  await e.open();
+  const internal = await e.call("GET", e.path("/tracks/internal"));
+  const rel = (internal.releases || []).find((r) => (r.versionCodes || []).includes(String(versionCode)));
+  if (!rel && !dry) throw new Error(`versionCode ${versionCode} isn't on internal testing: upload it first`);
+  await e.call("PUT", e.path(`/tracks/${encodeURIComponent(track)}`), {
+    track,
+    releases: [{ name: rel?.name, versionCodes: [String(versionCode)], status: "completed", releaseNotes: rel?.releaseNotes || [] }],
+  });
+  await e.commit();
+  console.log(`Closed testing (${track}): versionCode ${versionCode}.`);
+}
+
 async function listings(mdPath, dry) {
   const list = parseListings(readFileSync(mdPath, "utf8"));
   const e = new Edit(dry);
@@ -207,13 +225,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const run = {
     upload: () => upload(a, b, dry),
     promote: () => promote(a, b, dry),
+    closed: () => closed(a, b || "alpha", dry),
     listings: () => listings(a, dry),
     check: async () => {
       if (!(await check())) throw new Error("the account can't do everything the workflow needs (see above)");
     },
   }[cmd];
   if (!run) {
-    console.error("usage: play.mjs upload <aab> <notes> | promote <versionCode> <percent> | listings <play-store.md> | check");
+    console.error("usage: play.mjs upload <aab> <notes> | promote <versionCode> <percent> | closed <versionCode> [track] | listings <play-store.md> | check");
     process.exit(2);
   }
   run().catch((err) => {
