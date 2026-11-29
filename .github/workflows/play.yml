@@ -4,6 +4,8 @@
 #   upload-internal     the release's bundle (vX.Y.Z, made by the Release
 #                       workflow), signed with the upload key, to internal
 #                       testing with its "What's new" in every language
+#   promote-closed      that versionCode from internal testing to closed testing
+#                       (track "alpha" unless closed_track says otherwise)
 #   promote-production  that versionCode from internal testing to production,
 #                       at the rollout percentage given (100 = everyone)
 #   update-listings     the store listings in every language, from
@@ -26,7 +28,7 @@ on:
       action:
         description: What to do
         type: choice
-        options: [check, upload-internal, promote-production, update-listings]
+        options: [check, upload-internal, promote-closed, promote-production, update-listings]
         required: true
       tag:
         description: "Release tag, e.g. v3.7.0 (upload and promote)"
@@ -35,6 +37,10 @@ on:
         description: "Production rollout % (promote only; 100 = everyone)"
         required: false
         default: "20"
+      closed_track:
+        description: "Closed testing track (promote-closed only)"
+        required: false
+        default: "alpha"
 
 permissions:
   contents: read
@@ -100,6 +106,13 @@ jobs:
           rm -f "$ks"
           node tools/play/play.mjs upload "trainradar-$NAME.aab" "dl/play-release-notes-$NAME.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Next: install it from the internal testing link, then run this workflow with promote-production." >> "$GITHUB_STEP_SUMMARY"
+      - name: Promote to closed testing
+        if: inputs.action == 'promote-closed'
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          CODE: ${{ steps.v.outputs.code }}
+          TRACK: ${{ inputs.closed_track }}
+        run: node tools/play/play.mjs closed "$CODE" "$TRACK" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Promote to production
         if: inputs.action == 'promote-production'
         env:
