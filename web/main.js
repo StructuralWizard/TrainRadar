@@ -2375,15 +2375,17 @@ function toast(text) {
   setTimeout(() => box.remove(), 3500);
 }
 
+/** Free shortcuts: the free edition may have this many home-screen icons. */
+const FREE_SHORTCUTS = 1;
+
 /** "Add to the home screen" for a favourite station, train or commute
- * (Android): with Pro, asks the launcher for an icon that opens it; without,
- * the Pro offer. Null on the web. */
+ * (Android): asks the launcher for an icon that opens it. One icon is free;
+ * Pro has any number (a second one, without Pro, opens the Pro screen).
+ * Null on the web. */
 function shortcutButton({ kind, id, label }) {
   if (CONFIG.platform !== "android" || !appNative.available()) return null;
   const text = t(lang, "shortcutAdd");
-  if (!CONFIG.pro) {
-    return el("button", { class: "pill small shortcut-btn", type: "button", title: text, "aria-label": `${text} (Pro)`, onclick: () => (openSheet("settings"), renderSettings()) }, icon("home", 14), el("span", { class: "pro-tag" }, "Pro"));
-  }
+  const sid = `${kind}-${country}-${id}`;
   return el(
     "button",
     {
@@ -2393,7 +2395,16 @@ function shortcutButton({ kind, id, label }) {
       "aria-label": `${text}: ${label}`,
       "data-kind": kind,
       onclick: async () => {
-        const ok = await appNative.pinShortcut({ id: `${kind}-${country}-${id}`, label: label.slice(0, 24), url: shortcutLink(kind, country, id), kind }).catch(() => false);
+        if (!CONFIG.pro) {
+          const pinned = await appNative.pinnedShortcuts();
+          if (pinned && !pinned.includes(sid) && pinned.length >= FREE_SHORTCUTS) {
+            toast(t(lang, "shortcutFreeUsed"));
+            openSheet("settings");
+            renderSettings();
+            return;
+          }
+        }
+        const ok = await appNative.pinShortcut({ id: sid, label: label.slice(0, 24), url: shortcutLink(kind, country, id), kind }).catch(() => false);
         if (!ok) toast(t(lang, "shortcutNo"));
       },
     },

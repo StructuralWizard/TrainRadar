@@ -152,6 +152,26 @@ public class TrainRadarPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /**
+     * The home-screen icons the user has pinned now (their ids): the free
+     * edition allows one, Pro any number. Removing an icon from the launcher
+     * frees the free one.
+     */
+    @PluginMethod
+    public void pinnedShortcuts(PluginCall call) {
+        JSArray ids = new JSArray();
+        try {
+            for (ShortcutInfoCompat s : ShortcutManagerCompat.getShortcuts(getContext(), ShortcutManagerCompat.FLAG_MATCH_PINNED)) {
+                ids.put(s.getId());
+            }
+        } catch (RuntimeException e) {
+            // Unknown: the app then lets the user pin (it never blocks on an error).
+        }
+        JSObject r = new JSObject();
+        r.put("ids", ids);
+        call.resolve(r);
+    }
+
     /** The app icon's long-press menu: up to four favourites ([] clears it). */
     @PluginMethod
     public void setShortcuts(PluginCall call) {

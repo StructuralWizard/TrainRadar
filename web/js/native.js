@@ -248,6 +248,12 @@ export const appNative = {
     }
   },
   /** The app icon's long-press menu: up to four favourites (Pro), [] to clear. */
+  /** Ids of the home-screen icons pinned now, or null if unknown. */
+  async pinnedShortcuts() {
+    const p = plugin("TrainRadar");
+    if (!p?.pinnedShortcuts) return null;
+    return (await p.pinnedShortcuts().catch(() => null))?.ids ?? null;
+  },
   async setShortcuts(items) {
     await plugin("TrainRadar")?.setShortcuts?.({ items });
   },
