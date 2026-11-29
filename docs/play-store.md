@@ -48,12 +48,13 @@ EN EL MAPA
 GRATIS
 • Todo lo anterior, sin cuentas y sin anuncios.
 • 2 favoritos (trenes o estaciones) y la puntualidad de cada línea en los últimos 7 días.
+• Un icono en la pantalla de inicio que abre una estación o un tren.
 • Más datos de cada tren: tren anterior y siguiente, trenes que se cruzan, vía, pendiente y perfil de altura.
 
 TRAINRADAR PRO (suscripción anual, 1,99 €)
 TrainRadar es software libre, pero los servidores cuestan dinero: con Pro nos ayudas a mantenerlo.
 • Favoritos ilimitados y trayectos habituales: guarda varios y la app abre con tus próximos trenes.
-• Iconos en la pantalla de inicio que abren una estación, un tren o un trayecto.
+• Iconos ilimitados en la pantalla de inicio que abren una estación, un tren o un trayecto.
 • En España: avisos de retraso de tus trenes favoritos, también con la app cerrada, y widgets para la pantalla de inicio.
 • En España: Mis viajes, registro de tus trayectos con el retraso en cada parada, resumen para reclamar a Renfe, CSV e imagen para compartir.
 • En España: historial completo de puntualidad de líneas, trenes y estaciones (hasta 12 meses).
@@ -92,12 +93,13 @@ ON THE MAP
 FREE
 • All of the above, no accounts, no ads.
 • 2 favourites (trains or stations) in each country.
+• One home-screen icon that opens a station or a train.
 • More about each train: the trains ahead and behind, oncoming trains, track, gradient and height profile.
 
 TRAINRADAR PRO (yearly subscription, €1.99)
 TrainRadar is open source, but the servers cost money: Pro helps keep it going.
 • Unlimited favourites and saved commutes: save several and the app opens on your next trains.
-• Home-screen icons that open a station, a train or a commute.
+• Unlimited home-screen icons that open a station, a train or a commute.
 • In Spain, also: delay alerts for favourite trains even with the app closed, home-screen widgets, My trips (a log with the delay at every stop and a summary for Renfe claims), the full punctuality history (up to 12 months), Replay of any past moment, and Renfe's notice history.
 
 PRIVACY
@@ -132,13 +134,14 @@ NO MAPA
 GRÁTIS
 • Tudo o que está acima, sem contas nem anúncios.
 • 2 favoritos (comboios ou estações) em cada país.
+• Um ícone no ecrã principal que abre uma estação ou um comboio.
 • Mais sobre cada comboio: os comboios à frente e atrás, os cruzamentos, a via e o perfil de inclinação e altitude.
 • Em Espanha, também a pontualidade de cada linha nos últimos 7 dias.
 
 TRAINRADAR PRO (subscrição anual, 1,99 €)
 O TrainRadar é software livre, mas os servidores custam dinheiro: com o Pro ajuda a mantê-lo.
 • Favoritos ilimitados e trajetos habituais: guarde vários e a app abre nos seus próximos comboios.
-• Ícones no ecrã principal que abrem uma estação, um comboio ou um trajeto.
+• Ícones ilimitados no ecrã principal que abrem uma estação, um comboio ou um trajeto.
 • Em Espanha, também: alertas de atraso dos comboios favoritos mesmo com a app fechada, widgets no ecrã principal, As minhas viagens (registo com o atraso em cada paragem e resumo para reclamar à Renfe), histórico completo de pontualidade (até 12 meses), Replay de qualquer momento passado e histórico de avisos da Renfe.
 
 PRIVACIDADE
@@ -173,13 +176,14 @@ TrainRadar は、東京の都営地下鉄（浅草線・三田線・新宿線・
 無料
 • 上記のすべてを、アカウント不要・広告なしで。
 • 各国でお気に入り 2 件（列車または駅）。
+• 駅や列車を直接開けるホーム画面アイコン 1 個。
 • 各列車の詳細：前後を走る列車、すれ違う列車、番線、勾配、高低差プロファイル。
 • スペインでは、各路線の過去 7 日間の定時運行率も。
 
 TRAINRADAR PRO（年間サブスクリプション、1.99 ユーロ）
 TrainRadar はオープンソースですが、サーバーには費用がかかります。Pro で運営を支えてください。
 • お気に入りと通勤ルートが無制限。アプリを開くと次の列車を表示します。
-• 駅、列車、通勤ルートを直接開けるホーム画面アイコン。
+• 駅、列車、通勤ルートを直接開けるホーム画面アイコンを無制限に。
 • スペインではさらに：お気に入りの列車の遅延通知（アプリを閉じていても届きます）、ホーム画面ウィジェット、マイトリップ（各停車駅での遅延を記録し、Renfe への請求用の概要つき）、定時運行率の全履歴（最大 12 か月）、過去の任意の時点を再現するリプレイ、Renfe のお知らせの履歴。
 
 プライバシー
@@ -214,13 +218,14 @@ SUR LA CARTE
 GRATUIT
 • Tout ce qui précède, sans compte ni publicité.
 • 2 favoris (trains ou gares) dans chaque pays.
+• Une icône sur l’écran d’accueil qui ouvre une gare ou un train.
 • Plus d’infos sur chaque train : les trains devant et derrière, les croisements, la voie, le profil de pente et d’altitude.
 • En Espagne, la ponctualité de chaque ligne sur les 7 derniers jours.
 
 TRAINRADAR PRO (abonnement annuel, 1,99 €)
 TrainRadar est un logiciel libre, mais les serveurs coûtent de l’argent : avec Pro, vous nous aidez à le faire vivre.
 • Favoris illimités et trajets habituels : enregistrez-en plusieurs, et l’appli s’ouvre sur vos prochains trains.
-• Des icônes sur l’écran d’accueil qui ouvrent une gare, un train ou un trajet.
+• Des icônes illimitées sur l’écran d’accueil qui ouvrent une gare, un train ou un trajet.
 • En Espagne, en plus : alertes de retard pour vos trains favoris, même appli fermée ; widgets d’écran d’accueil ; Mes voyages (journal avec le retard à chaque arrêt, récapitulatif pour une réclamation à Renfe) ; historique complet de ponctualité (jusqu’à 12 mois) ; Replay de n’importe quel moment passé ; et historique des infos trafic de Renfe.
 
 CONFIDENTIALITÉ
@@ -255,13 +260,14 @@ AUF DER KARTE
 KOSTENLOS
 • Alles oben Genannte, ohne Konto, ohne Werbung.
 • 2 Favoriten (Züge oder Bahnhöfe) in jedem Land.
+• Ein Symbol auf dem Startbildschirm, das einen Bahnhof oder einen Zug öffnet.
 • Mehr zu jedem Zug: die Züge davor und dahinter, Gegenzüge, Gleis, Steigung und Höhenprofil.
 • In Spanien die Pünktlichkeit jeder Linie in den letzten 7 Tagen.
 
 TRAINRADAR PRO (Jahresabo, 1,99 €)
 TrainRadar ist freie Software, aber die Server kosten Geld: Mit Pro hilfst du, die App am Laufen zu halten.
 • Unbegrenzt Favoriten und Pendelstrecken: Speichere mehrere, und die App öffnet mit deinen nächsten Zügen.
-• Symbole auf dem Startbildschirm, die einen Bahnhof, einen Zug oder eine Pendelstrecke öffnen.
+• Unbegrenzt Symbole auf dem Startbildschirm, die einen Bahnhof, einen Zug oder eine Pendelstrecke öffnen.
 • In Spanien außerdem: Verspätungsalarme für deine Lieblingszüge, auch bei geschlossener App; Widgets für den Startbildschirm; Meine Fahrten (Protokoll mit der Verspätung an jedem Halt, Zusammenfassung für eine Reklamation bei Renfe); der vollständige Pünktlichkeitsverlauf (bis zu 12 Monate); Wiedergabe jedes vergangenen Zeitpunkts; und der Verlauf der Renfe-Meldungen.
 
 DATENSCHUTZ
@@ -296,13 +302,14 @@ SULLA MAPPA
 GRATIS
 • Tutto quanto sopra, senza account né pubblicità.
 • 2 preferiti (treni o stazioni) in ogni paese.
+• Un'icona nella schermata Home che apre una stazione o un treno.
 • Di più su ogni treno: il treno che precede e quello che segue, gli incroci, i binari, il profilo di pendenza e altimetrico.
 • In Spagna, la puntualità di ogni linea negli ultimi 7 giorni.
 
 TRAINRADAR PRO (abbonamento annuale, 1,99 €)
 TrainRadar è software libero, ma i server costano: con Pro ci aiuti a mantenerlo.
 • Preferiti illimitati e tragitti abituali: salvane più di uno e l'app si apre sui tuoi prossimi treni.
-• Icone nella schermata Home che aprono una stazione, un treno o un tragitto.
+• Icone illimitate nella schermata Home che aprono una stazione, un treno o un tragitto.
 • In Spagna, inoltre: avvisi di ritardo per i tuoi treni preferiti, anche con l'app chiusa; widget per la schermata Home; I miei viaggi (registro con il ritardo a ogni fermata e riepilogo per un reclamo a Renfe); storico completo della puntualità (fino a 12 mesi); Replay di qualsiasi momento passato; e storico degli avvisi di Renfe.
 
 PRIVACY
@@ -337,13 +344,14 @@ OP DE KAART
 GRATIS
 • Alles hierboven, zonder account, zonder advertenties.
 • 2 favorieten (treinen of stations) per land.
+• Eén pictogram op je beginscherm dat een station of een trein opent.
 • Meer over elke trein: de treinen ervoor en erachter, tegemoetkomende treinen, spoor, helling en hoogteprofiel.
 • In Spanje de punctualiteit van elke lijn over de afgelopen 7 dagen.
 
 TRAINRADAR PRO (jaarabonnement, € 1,99)
 TrainRadar is vrije software, maar servers kosten geld: met Pro help je het in de lucht te houden.
 • Onbeperkt favorieten en woon-werkreizen: bewaar er meerdere, en de app opent met je eerstvolgende treinen.
-• Pictogrammen op je beginscherm die een station, een trein of een woon-werkreis openen.
+• Onbeperkt pictogrammen op je beginscherm die een station, een trein of een woon-werkreis openen.
 • In Spanje daarnaast: vertragingsmeldingen voor je favoriete treinen, ook als de app gesloten is; widgets op je beginscherm; Mijn reizen (logboek met de vertraging bij elke halte, samenvatting voor een claim bij Renfe); de volledige punctualiteitsgeschiedenis (tot 12 maanden); Terugkijken naar elk moment in het verleden; en de geschiedenis van de meldingen van Renfe.
 
 PRIVACY
@@ -378,13 +386,14 @@ PÅ KORTET
 GRATIS
 • Alt ovenstående, uden konto og uden reklamer.
 • 2 favoritter (tog eller stationer) i hvert land.
+• Ét ikon på startskærmen, der åbner en station eller et tog.
 • Mere om hvert tog: togene foran og bagved, modkørende tog, spor, stigning og højdeprofil.
 • I Spanien også hver linjes punktlighed de seneste 7 dage.
 
 TRAINRADAR PRO (årligt abonnement, 1,99 €)
 TrainRadar er open source, men serverne koster penge: med Pro hjælper du med at holde det kørende.
 • Ubegrænsede favoritter og pendlerruter: gem flere, og appen åbner med dine næste tog.
-• Ikoner på startskærmen, der åbner en station, et tog eller en pendlerrute.
+• Ubegrænsede ikoner på startskærmen, der åbner en station, et tog eller en pendlerrute.
 • I Spanien desuden: forsinkelsesalarmer for favorittog, også når appen er lukket, widgets på startskærmen, Mine rejser (log med forsinkelsen ved hvert stop og resumé til en klage til Renfe), fuld punktlighedshistorik (op til 12 måneder), Genafspilning af et hvilket som helst tidligere øjeblik og historikken over Renfes meddelelser.
 
 PRIVATLIV
@@ -419,13 +428,14 @@ PÅ KARTAN
 GRATIS
 • Allt ovan, utan konto och utan reklam.
 • 2 favoriter (tåg eller stationer) i varje land.
+• En ikon på hemskärmen som öppnar en station eller ett tåg.
 • Mer om varje tåg: tågen före och efter, mötande tåg, spår, lutning och höjdprofil.
 • I Spanien även varje linjes punktlighet de senaste 7 dagarna.
 
 TRAINRADAR PRO (årsabonnemang, 1,99 €)
 TrainRadar är öppen källkod, men servrarna kostar pengar: med Pro hjälper du till att hålla det igång.
 • Obegränsat antal favoriter och pendlingar: spara flera, och appen öppnas på dina nästa tåg.
-• Ikoner på hemskärmen som öppnar en station, ett tåg eller en pendling.
+• Obegränsat antal ikoner på hemskärmen som öppnar en station, ett tåg eller en pendling.
 • I Spanien dessutom: förseningsaviseringar för favorittåg, även när appen är stängd, widgetar på hemskärmen, Mina resor (logg med förseningen vid varje stopp och sammanfattning för ett krav till Renfe), hela punktlighetshistoriken (upp till 12 månader), Repris av vilket tidigare ögonblick som helst och historiken över Renfes meddelanden.
 
 INTEGRITET
@@ -460,13 +470,14 @@ PÅ KARTET
 GRATIS
 • Alt det ovenfor, uten konto og uten reklame.
 • 2 favoritter (tog eller stasjoner) i hvert land.
+• Ett ikon på startskjermen som åpner en stasjon eller et tog.
 • Mer om hvert tog: togene foran og bak, møtende tog, spor, stigning og høydeprofil.
 • I Spania også punktligheten til hver linje de siste 7 dagene.
 
 TRAINRADAR PRO (årsabonnement, 1,99 €)
 TrainRadar er åpen kildekode, men serverne koster penger: med Pro hjelper du oss å holde det i gang.
 • Ubegrenset med favoritter og pendlingsruter: lagre flere, og appen åpner med de neste togene dine.
-• Ikoner på startskjermen som åpner en stasjon, et tog eller en pendlingsrute.
+• Ubegrenset med ikoner på startskjermen som åpner en stasjon, et tog eller en pendlingsrute.
 • I Spania i tillegg: forsinkelsesvarsler for favorittog, også når appen er lukket, widgeter på startskjermen, Mine reiser (logg med forsinkelsen ved hvert stopp og sammendrag til en klage til Renfe), hele punktlighetshistorikken (opptil 12 måneder), Avspilling av et hvilket som helst tidligere øyeblikk og historikken over Renfes meldinger.
 
 PERSONVERN
@@ -501,13 +512,14 @@ KARTALLA
 ILMAINEN
 • Kaikki edellä mainittu, ilman tiliä ja ilman mainoksia.
 • 2 suosikkia (junia tai asemia) kussakin maassa.
+• Yksi aloitusnäytön kuvake, joka avaa aseman tai junan.
 • Lisää kustakin junasta: edellä ja perässä kulkevat junat, vastaantulevat junat, raide, kaltevuus ja korkeusprofiili.
 • Espanjassa myös kunkin linjan täsmällisyys viimeisten 7 päivän ajalta.
 
 TRAINRADAR PRO (vuositilaus, 1,99 €)
 TrainRadar on avointa lähdekoodia, mutta palvelimet maksavat: Pro auttaa pitämään sen käynnissä.
 • Rajattomasti suosikkeja ja työmatkoja: tallenna useita, ja sovellus avautuu seuraaviin juniisi.
-• Aloitusnäytön kuvakkeet, jotka avaavat aseman, junan tai työmatkan.
+• Rajattomasti aloitusnäytön kuvakkeita, jotka avaavat aseman, junan tai työmatkan.
 • Espanjassa lisäksi: myöhästymishälytykset suosikkijunista myös sovelluksen ollessa suljettuna, aloitusnäytön widgetit, Omat matkat (loki myöhästymisineen jokaisella pysähdyksellä ja yhteenveto Renfelle tehtävää korvausvaatimusta varten), koko täsmällisyyshistoria (jopa 12 kuukautta), Toisto mistä tahansa aiemmasta hetkestä sekä Renfen tiedotteiden historia.
 
 YKSITYISYYS
@@ -542,13 +554,14 @@ NA MAPIE
 ZA DARMO
 • Wszystko powyższe, bez kont i bez reklam.
 • 2 ulubione (pociągi lub stacje) w każdym kraju.
+• Jedna ikona na ekranie głównym, która otwiera stację lub pociąg.
 • Więcej o każdym pociągu: pociągi przed i za nim, pociągi z naprzeciwka, tor, nachylenie i profil wysokości.
 • W Hiszpanii także punktualność każdej linii z ostatnich 7 dni.
 
 TRAINRADAR PRO (subskrypcja roczna, 1,99 €)
 TrainRadar to wolne oprogramowanie, ale serwery kosztują: z Pro pomagasz go utrzymać.
 • Nieograniczona liczba ulubionych i stałe dojazdy: zapisz kilka, a aplikacja otworzy się na Twoich najbliższych pociągach.
-• Ikony na ekranie głównym, które otwierają stację, pociąg lub dojazd.
+• Nieograniczona liczba ikon na ekranie głównym, które otwierają stację, pociąg lub dojazd.
 • W Hiszpanii także: alerty o opóźnieniach ulubionych pociągów, nawet przy zamkniętej aplikacji, widżety na ekranie głównym, Moje podróże (dziennik z opóźnieniem na każdym przystanku i podsumowaniem do reklamacji w Renfe), pełna historia punktualności (do 12 miesięcy), Powtórka dowolnej chwili z przeszłości i historia komunikatów Renfe.
 
 PRYWATNOŚĆ
@@ -583,13 +596,14 @@ NA MAPĚ
 ZDARMA
 • Vše výše uvedené, bez účtů a bez reklam.
 • 2 oblíbené (vlaky nebo stanice) v každé zemi.
+• Jedna ikona na ploše, která otevře stanici nebo vlak.
 • Víc o každém vlaku: vlaky před ním a za ním, protijedoucí vlaky, kolej, sklon a výškový profil.
 • Ve Španělsku také přesnost každé linky za posledních 7 dní.
 
 TRAINRADAR PRO (roční předplatné, 1,99 €)
 TrainRadar je svobodný software, ale servery stojí peníze: s Pro ho pomáháte udržet.
 • Neomezeně oblíbených a tras dojíždění: uložte si jich víc a aplikace se otevře na vašich nejbližších vlacích.
-• Ikony na ploše, které otevřou stanici, vlak nebo trasu dojíždění.
+• Neomezeně ikon na ploše, které otevřou stanici, vlak nebo trasu dojíždění.
 • Ve Španělsku také: upozornění na zpoždění oblíbených vlaků, i když je aplikace zavřená, widgety na plochu, Moje cesty (záznam se zpožděním v každé zastávce a souhrnem pro reklamaci u Renfe), úplná historie přesnosti (až 12 měsíců), Přehrávání kteréhokoli okamžiku v minulosti a historie oznámení Renfe.
 
 SOUKROMÍ
@@ -624,13 +638,14 @@ NA MAPE
 ZADARMO
 • Všetko uvedené, bez účtov a bez reklám.
 • 2 obľúbené položky (vlaky alebo stanice) v každej krajine.
+• Jedna ikona na ploche, ktorá otvorí stanicu alebo vlak.
 • Viac o každom vlaku: vlaky pred ním a za ním, protiidúce vlaky, trať, sklon a výškový profil.
 • V Španielsku aj presnosť každej linky za posledných 7 dní.
 
 TRAINRADAR PRO (ročné predplatné, 1,99 €)
 TrainRadar má otvorený zdrojový kód, ale servery stoja peniaze: s Pro nám pomáhate udržať ho v chode.
 • Neobmedzený počet obľúbených a trasy na dochádzanie: aplikácia sa otvorí na vašich najbližších vlakoch.
-• Ikony na ploche, ktoré otvoria stanicu, vlak alebo trasu dochádzania.
+• Neobmedzený počet ikon na ploche, ktoré otvoria stanicu, vlak alebo trasu dochádzania.
 • V Španielsku navyše: upozornenia na meškanie obľúbených vlakov aj pri zatvorenej aplikácii, miniaplikácie na ploche, Moje cesty (záznam s meškaním v každej zastávke a súhrn na reklamáciu u Renfe), úplná história presnosti (až 12 mesiacov), Prehrávanie ľubovoľného minulého okamihu a história oznamov Renfe.
 
 SÚKROMIE
@@ -665,13 +680,14 @@ A TÉRKÉPEN
 INGYENES
 • Mindez fiók és hirdetések nélkül.
 • 2 kedvenc (vonat vagy állomás) országonként.
+• Egy kezdőképernyő-ikon, amely megnyit egy állomást vagy vonatot.
 • Több adat minden vonatról: az előtte és mögötte haladó vonatok, a szembejövő vonatok, a pálya, a lejtviszonyok és a magassági profil.
 • Spanyolországban minden vonal pontossága az elmúlt 7 napban.
 
 TRAINRADAR PRO (éves előfizetés, 1,99 €)
 A TrainRadar nyílt forráskódú, de a szerverek pénzbe kerülnek: a Pro-val segítesz fenntartani.
 • Korlátlan számú kedvenc és ingázás: az alkalmazás a következő vonataiddal nyílik meg.
-• Kezdőképernyő-ikonok, amelyek megnyitnak egy állomást, vonatot vagy ingázást.
+• Korlátlan számú kezdőképernyő-ikon, amely megnyit egy állomást, vonatot vagy ingázást.
 • Spanyolországban ezen felül: késési értesítések a kedvenc vonataidról bezárt alkalmazás mellett is, kezdőképernyő-widgetek, Utazásaim (napló minden megálló késésével és összefoglaló a Renfe-nél benyújtható panaszhoz), teljes pontossági előzmények (akár 12 hónap), bármely korábbi pillanat Visszajátszása és a Renfe közleményeinek előzményei.
 
 ADATVÉDELEM
@@ -706,13 +722,14 @@ KAARDIL
 TASUTA
 • Kõik ülaltoodu, ilma kontode ja reklaamideta.
 • 2 lemmikut (rongi või jaama) igas riigis.
+• Üks avaekraani ikoon, mis avab jaama või rongi.
 • Rohkem iga rongi kohta: ees ja taga sõitvad rongid, vastutulevad rongid, rööbastee, kalle ja kõrgusprofiil.
 • Hispaanias iga liini täpsus viimase 7 päeva jooksul.
 
 TRAINRADAR PRO (aastatellimus, 1,99 €)
 TrainRadar on avatud lähtekoodiga, kuid serverid maksavad raha: Proga aitad seda käigus hoida.
 • Piiramatult lemmikuid ja igapäevaseid sõite: rakendus avaneb sinu järgmiste rongidega.
-• Avaekraani ikoonid, mis avavad jaama, rongi või igapäevase sõidu.
+• Piiramatult avaekraani ikoone, mis avavad jaama, rongi või igapäevase sõidu.
 • Hispaanias lisaks: lemmikrongide hilinemishäired ka suletud rakendusega, avaekraani vidinad, Minu sõidud (logi hilinemisega igas peatuses ja kokkuvõte Renfele kaebuse esitamiseks), täielik täpsuse ajalugu (kuni 12 kuud), mis tahes varasema hetke Taasesitus ja Renfe teadete ajalugu.
 
 PRIVAATSUS
@@ -747,12 +764,13 @@ TrainRadar 在地图上显示英国大不列颠所有 National Rail 列车的位
 免费
 • 以上所有功能，无需账户，无广告。
 • 每个国家 2 个收藏（列车或车站）。
+• 1 个主屏幕图标，可打开车站或列车。
 • 每趟列车的更多信息：前车和后车、对向列车、轨道、坡度和高程剖面。
 
 TRAINRADAR PRO（年度订阅，€1.99）
 TrainRadar 是开源软件，但服务器需要花钱：订阅 Pro 可以帮助它持续运行。
 • 无限收藏和保存的通勤路线：应用打开时直接显示您的下几趟列车。
-• 主屏幕图标，可打开车站、列车或通勤路线。
+• 无限主屏幕图标，可打开车站、列车或通勤路线。
 • 在西班牙还有：收藏列车的误点提醒（应用关闭时也会提醒）、主屏幕小组件、我的行程（记录每站误点，并生成向 Renfe 索赔的摘要）、完整的准点历史（最长 12 个月）、任一过去时刻的回放，以及 Renfe 的通告历史。
 
 隐私
@@ -787,12 +805,13 @@ TrainRadar 在地圖上顯示英國大不列顛所有 National Rail 列車的位
 免費
 • 以上所有功能，不需帳號，沒有廣告。
 • 每個國家 2 個收藏（列車或車站）。
+• 1 個主畫面圖示，可開啟車站或列車。
 • 每班列車的更多資訊：前車和後車、對向列車、軌道、坡度和高程剖面。
 
 TRAINRADAR PRO（年度訂閱，€1.99）
 TrainRadar 是開源軟體，但伺服器要花錢：訂閱 Pro 能幫助它繼續運作。
 • 無限收藏和儲存的通勤路線：App 開啟時直接顯示您接下來的列車。
-• 主畫面圖示，可開啟車站、列車或通勤路線。
+• 無限主畫面圖示，可開啟車站、列車或通勤路線。
 • 在西班牙還有：收藏列車的誤點通知（App 關閉時也會通知）、主畫面小工具、我的行程（記錄每站誤點，並產生向 Renfe 申請補償的摘要）、完整的準點歷史（最長 12 個月）、任一過去時刻的回放，以及 Renfe 的通告歷史。
 
 隱私
@@ -827,12 +846,13 @@ TrainRadar 在地圖上顯示英國大不列顛所有 National Rail 列車的位
 免費
 • 以上所有功能，毋須帳戶，沒有廣告。
 • 每個國家 2 個收藏（列車或車站）。
+• 1 個主畫面圖示，可打開車站或列車。
 • 每班列車的更多資料：前車和後車、對頭列車、路軌、坡度和高度剖面。
 
 TRAINRADAR PRO（年度訂閱，€1.99）
 TrainRadar 是開源軟件，但伺服器需要錢：訂閱 Pro 有助它繼續運作。
 • 無限收藏和已儲存的通勤路綫：應用程式一打開就顯示您接下來的列車。
-• 主畫面圖示，可打開車站、列車或通勤路綫。
+• 無限主畫面圖示，可打開車站、列車或通勤路綫。
 • 在西班牙還有：收藏列車的延誤通知（應用程式關閉時亦會通知）、主畫面小工具、我的行程（記錄每站延誤，並產生向 Renfe 索償的摘要）、完整的準時紀錄（最長 12 個月）、任何過去時刻的回放，以及 Renfe 的通告紀錄。
 
 私隱
@@ -867,12 +887,13 @@ SA MAPA
 LIBRE
 • Lahat ng nasa itaas, walang account, walang ad.
 • 2 paborito (tren o istasyon) sa bawat bansa.
+• Isang icon sa home screen na nagbubukas ng istasyon o tren.
 • Higit pa tungkol sa bawat tren: ang mga tren sa unahan at likuran, mga kasalubong na tren, riles, gradient at profile ng taas.
 
 TRAINRADAR PRO (taunang subscription, €1.99)
 Open source ang TrainRadar, pero may gastos ang mga server: tinutulungan ng Pro na mapanatili ito.
 • Walang limitasyong mga paborito at naka-save na regular na biyahe: nagbubukas ang app sa iyong mga susunod na tren.
-• Mga icon sa home screen na nagbubukas ng istasyon, tren o regular na biyahe.
+• Walang limitasyong mga icon sa home screen na nagbubukas ng istasyon, tren o regular na biyahe.
 • Sa Spain, mayroon din: mga alerto sa pagkaantala ng mga paboritong tren kahit nakasara ang app, mga widget sa home screen, Aking mga biyahe (talaan na may pagkaantala sa bawat hintuan at buod para sa paghahabol sa Renfe), buong kasaysayan ng pagiging nasa oras (hanggang 12 buwan), Replay ng anumang nakaraang sandali, at ang kasaysayan ng mga abiso ng Renfe.
 
 PRIVACY

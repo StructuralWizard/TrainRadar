@@ -551,7 +551,7 @@ export function settingsPanel(lang, { platform, pro, catalogue, message, onBuy, 
     out.push(el("h3", {}, "TrainRadar Pro"));
     out.push(el("p", { class: pro?.pro ? "pro-on" : "muted", id: "pro-state" }, t(lang, `proState_${pro?.state || "none"}`)));
     out.push(el("p", { class: "small" }, t(lang, "proIncludes")));
-    out.push(el("ul", { class: "small pro-features" }, ["proFavourites", "proTrips", "proAlerts", "proWidget", "proHistory", "proCommute", "proReplay", "proNotices"].map((k) => el("li", {}, t(lang, k)))));
+    out.push(el("ul", { class: "small pro-features" }, ["proFavourites", "proShortcuts", "proTrips", "proAlerts", "proWidget", "proHistory", "proCommute", "proReplay", "proNotices"].map((k) => el("li", {}, t(lang, k)))));
     // Mis viajes, Moviola, Trayecto habitual, alerts and widget: in "Más".
     if (pro?.pro) out.push(el("p", { class: "small muted", id: "pro-in-more" }, t(lang, "proInMore")));
     out.push(el("p", { class: "small muted" }, t(lang, "proSoon")));
