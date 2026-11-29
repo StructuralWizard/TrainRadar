@@ -305,6 +305,7 @@ export const FR = {
   favNotePro: "Favoris illimités avec Pro. Enregistrés uniquement sur cet appareil.",
   share: "Partager",
   shareTrain: "{train} en direct sur TrainRadar",
+  navBack: "← Retour à {name}",
   noticeShare: "Partager une alerte",
   noticePick: "Que se passe-t-il avec ce train ? Le message part à qui vous voulez ; rien n’arrive à TrainRadar.",
   noticeLate: "En retard",

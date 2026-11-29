@@ -303,6 +303,7 @@ export const JA = {
   favNotePro: "Proならお気に入り無制限。この端末にのみ保存されます。",
   share: "共有",
   shareTrain: "TrainRadarで{train}をリアルタイム表示",
+  navBack: "← {name}に戻る",
   noticeShare: "状況を共有",
   noticePick: "この列車はどんな状況ですか？送り先はご自身で選べます。TrainRadarには何も届きません。",
   noticeLate: "遅れている",

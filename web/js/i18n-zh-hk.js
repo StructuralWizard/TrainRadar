@@ -307,6 +307,7 @@ export const ZH_HK = {
   favNotePro: "Pro 可無限收藏。僅保存在此設備上。",
   share: "分享",
   shareTrain: "在 TrainRadar 上實時查看 {train}",
+  navBack: "← 返回{name}",
   noticeShare: "分享動態",
   noticePick: "這趟列車怎麼了？消息只發給您選擇的人，TrainRadar 不會收到任何內容。",
   noticeLate: "晚點了",

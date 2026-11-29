@@ -305,6 +305,7 @@ export const HU = {
   favNotePro: "Korlátlan számú kedvenc a Pro-val. Csak ezen az eszközön tárolva.",
   share: "Megosztás",
   shareTrain: "{train} élőben a TrainRadaron",
+  navBack: "← Vissza ide: {name}",
   noticeShare: "Helyzet megosztása",
   noticePick: "Mi a helyzet ezzel a vonattal? Annak megy, akinek te küldöd; a TrainRadarhoz semmi sem jut el.",
   noticeLate: "Késik",

@@ -319,6 +319,7 @@ export const TL = {
   favNotePro: "Walang limitasyong paborito sa Pro. Sa device na ito lang naka-save.",
   share: "Ibahagi",
   shareTrain: "{train} live sa TrainRadar",
+  navBack: "← Bumalik sa {name}",
   noticeShare: "Magbahagi ng paalala",
   noticePick: "Ano'ng nangyayari sa tren na ito? Mapupunta ito sa pipiliin mo; walang natatanggap ang TrainRadar.",
   noticeLate: "Nahuhuli",

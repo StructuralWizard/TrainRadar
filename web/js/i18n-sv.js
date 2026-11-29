@@ -305,6 +305,7 @@ export const SV = {
   favNotePro: "Obegränsat antal favoriter med Pro. Sparas bara på den här enheten.",
   share: "Dela",
   shareTrain: "{train} i realtid på TrainRadar",
+  navBack: "← Tillbaka till {name}",
   noticeShare: "Tipsa om läget",
   noticePick: "Vad händer med tåget? Det går till dem du väljer; inget når TrainRadar.",
   noticeLate: "Är försenat",

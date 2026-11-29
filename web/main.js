@@ -1023,7 +1023,41 @@ function regionName(code) {
   return ref?.region(code)?.name || "";
 }
 
+// Train ↔ station: a stop in a train's timeline opens its station, a train
+// on a station's board opens the train; the sheet reached that way shows
+// "← Back to …" and Android's Back returns. `pendingBack` is set just before
+// such a jump and taken by the sheet that opens; any other way in clears it.
+let detailBack = null; // { kind: "train", trip_id, number, label } | { kind: "station", f, label }
+let pendingBack = null;
+
+/** The station of a stop in a trip (tripJson stops have a name and a place). */
+function stationForStop(stop) {
+  if (!Number.isFinite(stop?.lon)) return null;
+  const near = (max) =>
+    stationList()
+      .map((s) => ({ s, d: distanceM({ lat: stop.lat, lon: stop.lon }, { lat: s.lat, lon: s.lon }) }))
+      .filter((x) => x.d <= max)
+      .sort((a, b) => a.d - b.d);
+  // The same name close by (a stop's place can sit off the station's), else the nearest.
+  return near(1500).find((x) => x.s.name === stop.name)?.s || near(600)[0]?.s || null;
+}
+
+function goDetailBack() {
+  const b = detailBack;
+  detailBack = null;
+  if (!b) return false;
+  if (b.kind === "station") showStation(b.f);
+  else {
+    const i = engine.findTrain(b.trip_id, b.number);
+    if (i < 0) return false;
+    selectTrain(JSON.parse(engine.trainJson(i, Date.now())), { fly: true });
+  }
+  return true;
+}
+
 function selectTrain(info, { fly = false } = {}) {
+  detailBack = pendingBack;
+  pendingBack = null;
   $("follow-chip").hidden = true;
   selected = { trip_id: info.trip_id, number: info.number };
   popupToTop = true;
@@ -1405,6 +1439,13 @@ function showTrainSheet(info, open, now) {
   const route = info.route || info.line;
   const body = trainSheet(lang, info, {
     now,
+    back: detailBack?.kind === "station" ? { label: detailBack.label, onBack: goDetailBack } : null,
+    onStop: (stop) => {
+      const st = stationForStop(stop);
+      if (!st) return;
+      pendingBack = { kind: "train", trip_id: info.trip_id, number: info.number, label: trainTitle(info) };
+      showStation({ properties: { id: st.id, name: st.name }, geometry: { coordinates: [st.lon, st.lat] } });
+    },
     follow: {
       on: sameTrain(info.number, following),
       onToggle: () => {
@@ -1656,6 +1697,10 @@ function stationVideos(f) {
 }
 
 function showStation(f, { refresh = false } = {}) {
+  if (!refresh) {
+    detailBack = pendingBack;
+    pendingBack = null;
+  }
   const { id, name } = f.properties;
   lastStation = f;
   const [lon, lat] = f.geometry.coordinates;
@@ -1789,12 +1834,18 @@ function showStationSheet(f, regions, refresh) {
       redraw();
     },
     lineColor: (route) => lineColors.get(`${region}|${route}`) || lineColors.get(`|${route}`),
+    back: detailBack?.kind === "train" ? { label: detailBack.label, onBack: goDetailBack } : null,
     onDeparture: (r) => {
       if (when) return openTrainDay(r.number, when);
       const i = engine.findTrain(r.trip_id, r.number);
-      if (i >= 0) selectTrain(JSON.parse(engine.trainJson(i, Date.now())), { fly: true });
+      if (i < 0) return;
+      pendingBack = { kind: "station", f, label: name };
+      selectTrain(JSON.parse(engine.trainJson(i, Date.now())), { fly: true });
     },
-    onTrain: (a) => selectTrain(a, { fly: true }),
+    onTrain: (a) => {
+      pendingBack = { kind: "station", f, label: name };
+      selectTrain(a, { fly: true });
+    },
     onClose: () => (sheet.hidden = true),
     fav: favButton({ type: "station", id, name, lon, lat }, redraw),
     onHistory: CONFIG.apiBase ? () => openHistory({ kind: "station", id, title: t(lang, "histTitleStation", { name }), days: FREE_DAYS }) : null,
@@ -2520,6 +2571,8 @@ function goBack() {
     else stopReplay();
     return true;
   }
+  // Train ↔ station: Back returns to where the jump came from.
+  if (detailBack && !$("detail").hidden && goDetailBack()) return true;
   if (sheets.back()) return true;
   const sheet = SHEETS.map($).find((x) => !x.hidden);
   if (sheet) return (sheet.hidden = true), true;

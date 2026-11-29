@@ -305,6 +305,7 @@ export const DA = {
   favNotePro: "Ubegrænsede favoritter med Pro. Gemmes kun på denne enhed.",
   share: "Del",
   shareTrain: "{train} live på TrainRadar",
+  navBack: "← Tilbage til {name}",
   noticeShare: "Giv besked",
   noticePick: "Hvad sker der med toget? Beskeden går til dem, du vælger; TrainRadar får intet.",
   noticeLate: "Er forsinket",

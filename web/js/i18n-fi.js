@@ -305,6 +305,7 @@ export const FI = {
   favNotePro: "Rajattomasti suosikkeja Prolla. Tallennetaan vain tälle laitteelle.",
   share: "Jaa",
   shareTrain: "{train} reaaliajassa TrainRadarissa",
+  navBack: "← Takaisin: {name}",
   noticeShare: "Kerro tilanne",
   noticePick: "Mitä junalle kuuluu? Viesti menee vain valitsemillesi; TrainRadariin ei lähde mitään.",
   noticeLate: "Myöhässä",
