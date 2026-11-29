@@ -72,6 +72,7 @@ Datos abiertos de cada país; todas las fuentes y licencias están en la app, en
 
 - **App name** (≤ 30): `TrainRadar: live train map`
 - **Short description** (≤ 80): `Live map of trains in the UK and 24 more countries, with delays and notices.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=X8P2nlJyFmQ`
 - **Full description** (≤ 4000):
 
 ```
