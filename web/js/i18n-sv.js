@@ -611,6 +611,7 @@ export const SV = {
   moreSettings: "Inställningar och säkerhetskopia",
   moreSettingsPro: "TrainRadar Pro och inställningar",
   noticesCount: "{n} meddelanden",
+  noticesMarkRead: "Markera alla som lästa",
   country: "Land",
   countryEs: "Spanien",
   countryUk: "Storbritannien",

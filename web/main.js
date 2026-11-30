@@ -753,6 +753,58 @@ function openSheet(id) {
   for (const s of SHEETS) $(s).hidden = s !== id;
 }
 
+/** Notices marked as read (per country, on this phone only): the Notices tab's
+ * badge counts the others. "Mark all as read" keeps just the ids shown then,
+ * so the list never grows past the current notices. */
+// Loaded on first use: the language setup draws the notices early, before
+// this part of the module has run.
+function noticesSeen() {
+  if (!noticesSeen.set) {
+    try {
+      noticesSeen.set = new Set(JSON.parse(store.get(`trainradar.noticesSeen.${country}`) || "[]").map(String));
+    } catch {
+      noticesSeen.set = new Set();
+    }
+  }
+  return noticesSeen.set;
+}
+function unreadNotices(ids) {
+  return ids.filter((id) => !noticesSeen().has(String(id))).length;
+}
+
+/** The Notices tab's badge: how many notices haven't been marked as read. */
+function noticesBadge(ids) {
+  const badge = $("tab-incidents-n");
+  if (!badge) return;
+  const n = unreadNotices(ids);
+  badge.hidden = !n;
+  badge.textContent = n > 99 ? "99+" : String(n);
+  $("tab-incidents").setAttribute("aria-label", n ? `${t(lang, "tabNotices")}: ${t(lang, "noticesCount", { n })}` : t(lang, "tabNotices"));
+}
+
+/** "Mark all as read", at the top of the notices panel while any is unread. */
+function markReadButton(ids) {
+  if (!unreadNotices(ids)) return null;
+  return el(
+    "p",
+    { class: "small notices-read" },
+    el(
+      "button",
+      {
+        class: "link",
+        id: "notices-read",
+        type: "button",
+        onclick: () => {
+          noticesSeen.set = new Set(ids.map(String));
+          store.set(`trainradar.noticesSeen.${country}`, JSON.stringify([...noticesSeen.set]));
+          renderIncidents();
+        },
+      },
+      t(lang, "noticesMarkRead"),
+    ),
+  );
+}
+
 /** Refresh the notices button, map markers and (if open) the panel. */
 /** The UK's notices (uk/rt/incidents.json, plan 3): refreshed every 5 minutes. */
 let ukIncidents = null;
@@ -769,15 +821,12 @@ async function loadUkIncidents() {
 
 function renderUkIncidents() {
   const n = ukIncidents?.incidents?.length || 0;
+  const ids = (ukIncidents?.incidents || []).map((i) => i.id).filter((id) => id != null);
   $("inc-btn").textContent = `⚠ ${t(lang, "incidents")}${n ? ` (${n})` : ""}`;
-  const badge = $("tab-incidents-n");
-  if (badge) {
-    badge.hidden = !n;
-    badge.textContent = n > 99 ? "99+" : String(n);
-    $("tab-incidents").setAttribute("aria-label", n ? `${t(lang, "tabNotices")}: ${t(lang, "noticesCount", { n })}` : t(lang, "tabNotices"));
-  }
+  noticesBadge(ids);
   if (!$("incidents").hidden) {
     $("inc-body").replaceChildren(
+      ...[markReadButton(ids)].filter(Boolean),
       ...ukIncidentsPanel(lang, ukIncidents, {
         ...upcomingView,
         onOperator: (code) => {
@@ -804,12 +853,8 @@ function renderIncidents() {
   if (engine) incidents = JSON.parse(engine.incidentsJson(Date.now()));
   refreshLines();
   $("inc-btn").textContent = `⚠ ${t(lang, "incidents")}${incidents.length ? ` (${incidents.length})` : ""}`;
-  const badge = $("tab-incidents-n");
-  if (badge) {
-    badge.hidden = !incidents.length;
-    badge.textContent = incidents.length > 99 ? "99+" : String(incidents.length);
-    $("tab-incidents").setAttribute("aria-label", incidents.length ? `${t(lang, "tabNotices")}: ${t(lang, "noticesCount", { n: incidents.length })}` : t(lang, "tabNotices"));
-  }
+  const ids = incidents.map((i) => i.id).filter((id) => id != null);
+  noticesBadge(ids);
   // One marker per station, coloured by its most serious shown notice.
   const rank = ["disruption", "strike", "works", "accessibility", "other"];
   const byStop = new Map();
@@ -849,6 +894,8 @@ function renderIncidents() {
   if (!incidents.length && !feeds?.modified("alerts")) {
     $("inc-body").prepend(el("p", { class: "muted" }, t(lang, "incidentsLoading")));
   }
+  const markRead = markReadButton(ids);
+  if (markRead) $("inc-body").prepend(markRead);
   // "Próximas obras" (free): Renfe's notices that haven't started yet.
   const upcoming = engine ? JSON.parse(engine.upcomingIncidentsJson(Date.now())) : [];
   $("inc-body").append(...upcomingSection(lang, upcoming, regionName, (st) => flyToVisible(st.lon, st.lat, 13)));

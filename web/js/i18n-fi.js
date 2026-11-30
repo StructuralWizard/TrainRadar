@@ -611,6 +611,7 @@ export const FI = {
   moreSettings: "Asetukset ja varmuuskopio",
   moreSettingsPro: "TrainRadar Pro ja asetukset",
   noticesCount: "{n} tiedotetta",
+  noticesMarkRead: "Merkitse kaikki luetuiksi",
   country: "Maa",
   countryEs: "Espanja",
   countryUk: "Yhdistynyt kuningaskunta",

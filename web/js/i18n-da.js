@@ -611,6 +611,7 @@ export const DA = {
   moreSettings: "Indstillinger og backup",
   moreSettingsPro: "TrainRadar Pro og indstillinger",
   noticesCount: "{n} meddelelser",
+  noticesMarkRead: "Markér alle som læst",
   country: "Land",
   countryEs: "Spanien",
   countryUk: "Storbritannien",

@@ -611,6 +611,7 @@ export const ET = {
   moreSettings: "Seaded ja varundus",
   moreSettingsPro: "TrainRadar Pro ja seaded",
   noticesCount: "{n} teadet",
+  noticesMarkRead: "Märgi kõik loetuks",
   country: "Riik",
   countryEs: "Hispaania",
   countryUk: "Ühendkuningriik",

@@ -611,6 +611,7 @@ export const IT = {
   moreSettings: "Impostazioni e backup",
   moreSettingsPro: "TrainRadar Pro e impostazioni",
   noticesCount: "{n} avvisi",
+  noticesMarkRead: "Segna tutto come letto",
   country: "Paese",
   countryEs: "Spagna",
   countryUk: "Regno Unito",
