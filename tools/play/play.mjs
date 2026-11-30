@@ -198,8 +198,11 @@ async function listings(mdPath, assetsDir, dry) {
     .map((x) => ({ ...x, files: screenshotFiles(x.dir) }));
   const e = new Edit(dry);
   await e.open();
-  // PATCH: what the listing doesn't give (a video, say) stays as it is.
-  for (const l of list) await e.call("PATCH", e.path(`/listings/${encodeURIComponent(l.language)}`), l);
+  // PATCH: what the listing doesn't give (a video, say) stays as it is. A
+  // language Play doesn't have yet is created (PUT).
+  const have = new Set(((await e.call("GET", e.path("/listings"))).listings || []).map((l) => l.language));
+  for (const l of list) await e.call(have.has(l.language) || dry ? "PATCH" : "PUT", e.path(`/listings/${encodeURIComponent(l.language)}`), l);
+  const added = list.filter((l) => !have.has(l.language) && !dry).map((l) => l.language);
   for (const s of shots) {
     const at = `/listings/${encodeURIComponent(s.language)}/phoneScreenshots`;
     await e.call("DELETE", e.path(at));
@@ -207,6 +210,7 @@ async function listings(mdPath, assetsDir, dry) {
   }
   await e.commit();
   console.log(`Store listings updated: ${list.map((l) => l.language).join(", ")}.`);
+  if (added.length) console.log(`New listings: ${added.join(", ")}.`);
   for (const l of list.filter((x) => x.video)) console.log(`Video (${l.language}): ${l.video}`);
   for (const s of shots) console.log(`Phone screenshots (${s.language}): ${s.files.length}, replacing the old ones.`);
 }
