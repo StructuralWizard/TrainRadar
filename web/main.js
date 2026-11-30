@@ -3153,6 +3153,30 @@ function renderLegend() {
   );
 }
 
+/** The line under the chips while a country's live data isn't arriving
+ * (older than 5 minutes); hidden again by itself when it does. Not right
+ * after the app comes back to the front: its first status read (within
+ * 10 s) may bring everything up to date. Everything it needs is inside: the
+ * language setup draws the chips before this part of the module has run. */
+function renderLiveDown(last, age, now) {
+  const line = $("live-down");
+  if (!line) return;
+  if (!renderLiveDown.watching) {
+    renderLiveDown.watching = true;
+    renderLiveDown.visibleSince = now;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") renderLiveDown.visibleSince = Date.now();
+    });
+  }
+  const down = age > 300 && now - renderLiveDown.visibleSince > 30_000;
+  line.hidden = !down;
+  if (!down) return;
+  // Who sends the country's live data: the notices' operator, or its source.
+  const op = { ...NOTICES_BY, uk: "Network Rail", de: "DB", se: "Samtrafiken", dk: "Rejseplanen", cz: "PID", ch: "SBB" }[country];
+  const since = last ? t(lang, "liveSince", { time: formatClock(last / 1000) }) : "";
+  line.textContent = op ? t(lang, "liveDownOp", { op, since }) : t(lang, "liveDown", { since });
+}
+
 /** Two chips: "498 trenes" with a dot (green live, orange stale, red
  * failing; pulsing while the first trains load) and "Mediana +2 min". */
 function renderLiveChip(st, now) {
@@ -3162,9 +3186,11 @@ function renderLiveChip(st, now) {
     $("live-text").textContent = t(lang, "loadingTrains");
     $("live-chip").dataset.state = "loading";
     median.hidden = true;
+    renderLiveDown(0, 0, now);
     return;
   }
   if (TIMETABLE_ONLY) {
+    renderLiveDown(0, 0, now);
     // A grey dot: by timetable, no live data to be stale or failing.
     $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains + st.scheduled) });
     $("live-chip").dataset.state = "timetable";
@@ -3175,6 +3201,7 @@ function renderLiveChip(st, now) {
   const last = feeds?.lastUpdate() || 0;
   const age = last ? (now - last) / 1000 : Infinity;
   const state = feeds?.failing() ? "bad" : age > 120 ? "stale" : "ok";
+  renderLiveDown(last, age, now);
   // Trains by timetable (Northern Ireland's, OUIGO's) are counted in the
   // delays sheet, not here: the chip stays one short line.
   $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains) });
