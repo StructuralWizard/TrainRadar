@@ -159,9 +159,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .board-main { flex: 1; min-width: 0; }
 .board-delay { font-weight: 600; white-space: nowrap; }
 .link { border: 0; background: none; padding: 0; color: var(--tr-link); text-align: left; min-height: 32px; }
+/* Every plain link in the app's colour (the browser's default dark blue was
+ * nearly invisible on the dark sheets: "Renfe · Long distance live"). Links
+ * styled as buttons or chips set their own colour with a class. */
+a, a:visited { color: var(--tr-link); }
 @media (prefers-color-scheme: dark) {
-  .link, .incidents a, #detail a { text-decoration: underline; text-decoration-color: rgba(191, 219, 254, 0.45); text-underline-offset: 3px; }
-  .incidents a, #detail a, .sheet a { color: var(--tr-link); }
+  .link, a:not([class]), a.small { text-decoration: underline; text-decoration-color: rgba(191, 219, 254, 0.45); text-underline-offset: 3px; }
 }
 .onboard { background: #eff6ff; border-radius: var(--tr-radius-sm); padding: 4px 10px 8px; margin: 8px 0; }
 .onboard h3 { margin-top: 6px; }
