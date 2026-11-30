@@ -513,7 +513,13 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
   .search-results { top: calc(100% + 6px); border-radius: var(--tr-radius); max-height: 60vh; z-index: 8; }
   .search-results button { min-height: 48px; font-size: 15px; display: flex; align-items: center; gap: 6px; }
   .search-station .icon { color: var(--tr-muted); flex: none; }
-  .chips { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+  .live-down {
+    flex-basis: 100%; max-width: 440px; margin: 0; padding: 7px 12px; border-radius: 12px;
+    background: var(--tr-surface, #fff); color: var(--tr-ink); border-left: 4px solid var(--tr-minor);
+    box-shadow: 0 2px 8px rgba(17, 24, 39, 0.12); font-size: 13px; line-height: 1.35; white-space: normal;
+  }
+  .live-down[hidden] { display: none; }
   .map-chip {
     display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 17px;
     background: rgba(255, 255, 255, 0.96); box-shadow: 0 2px 8px rgba(17, 24, 39, 0.12);
