@@ -69,6 +69,11 @@ export const AU = {
   prefix: "au/rt/",
   base: NSW,
   cycleMs: 10_000,
+  // The safety cap, explicit: New South Wales gets half the calls (8,640 a
+  // day at this pace; its quota is 60,000), so twice the planned rate. (The
+  // default, 1.25× the planned rate, fell below the day's calls already made
+  // when the pace was halved mid-day on 2026-11-30 and paused Australia.)
+  dailyMax: 17_280,
   rotate: true,
   feeds: FEEDS,
   parts: {
