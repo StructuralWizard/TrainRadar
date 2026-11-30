@@ -13,6 +13,7 @@
 // disruptions (/api/v1/disruptions) into GTFS-Realtime alerts on the
 // stations they name. Key in the X-API-Key header.
 
+import { persistDue } from "./persist.js";
 import { alertTargets, entityTrip } from "./gtfsrt.js";
 import { alertsFeed, tripUpdatesFeed } from "./encode.js";
 
@@ -165,7 +166,9 @@ async function polishCycle(ctx) {
     plState.fullAt = now;
   }
   if (got.version) plState.version = got.version;
-  await env.LIVE.put("pl/rt/state.json", JSON.stringify(plState), { httpMetadata: { contentType: "application/json", cacheControl: "no-store" } });
+  if (persistDue("pl/rt/state.json", now)) {
+    await env.LIVE.put("pl/rt/state.json", JSON.stringify(plState), { httpMetadata: { contentType: "application/json", cacheControl: "no-store" } });
+  }
   return { bytes: tripUpdatesFeed(Object.values(plState.updates), Math.floor(now / 1000)), pages: got.pages };
 }
 

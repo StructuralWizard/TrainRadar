@@ -189,9 +189,10 @@ export const SE = {
   code: "se",
   prefix: "se/rt/",
   base: "https://opendata.samtrafiken.se/gtfs-rt-sweden/",
-  // A call every 8 s: each region about every 3 minutes (~7,700 calls a
-  // day; Silver allows 2 million a month), Trafikverket every 24 s.
-  cycleMs: 8_000,
+  // A call every 12 s: each region about every 4½ minutes (~5,000 calls a
+  // day; Silver allows 2 million a month), Trafikverket every 36 s. (Every
+  // 8 s until Dec 2026: slowed to cut R2 writes.)
+  cycleMs: 12_000,
   rotate: true,
   feeds,
   parts: { "trip_updates.pb": [...regionFeeds.map((f) => f.name), TV.name] },

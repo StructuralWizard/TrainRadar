@@ -55,7 +55,7 @@ export const NZ = {
   code: "nz",
   prefix: "nz/rt/",
   base: AKL,
-  cycleMs: 8_000,
+  cycleMs: 15_000, // every 8 s until Dec 2026: slowed to cut R2 writes
   rotate: true,
   feeds: TURN,
   parts: {

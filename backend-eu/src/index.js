@@ -30,7 +30,7 @@
 //   → jp/rt/.
 // Each *_ENABLED variable is that country's kill switch.
 
-import { emptyState, runCycle } from "./cycle.js";
+import { emptyState, nextDelayMs, runCycle } from "./cycle.js";
 import { CH, PL } from "./central.js";
 import { FR } from "./france.js";
 import { IE } from "./ireland.js";
@@ -83,7 +83,7 @@ export class FeedIngest {
       await runCycle({ state, env: this.env, now: started, country });
     } finally {
       await this.ctx.storage.put("state", state);
-      await this.ctx.storage.setAlarm(started + country.cycleMs);
+      await this.ctx.storage.setAlarm(started + nextDelayMs(state, country));
     }
   }
 }
