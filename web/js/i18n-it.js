@@ -133,6 +133,8 @@ export const IT = {
   aboutText: "Mappa in tempo reale dei treni Renfe, colorati in base al ritardo. Open source; funziona nel tuo browser, senza account, senza cookie e senza pubblicità.",
   getApp: "Scarica l'app Android",
   appBanner: "TrainRadar per Android: avvisi di ritardo per i tuoi treni",
+  appBannerFree: "Scarica gratis l’app TrainRadar per Android",
+  appBannerDesktop: "Hai un telefono Android? Scarica gratis l’app TrainRadar",
   appAlerts: "Avvisi di ritardo per questo treno → app Android",
   proTrips: "I miei viaggi: un registro dei treni che prendi, con il ritardo a ogni fermata, un riepilogo per un reclamo a Renfe, esportazione CSV e un'immagine da condividere.",
   proHistory: "Storico completo: puntualità di linee, treni e stazioni fino a 12 mesi (7 giorni gratis).",

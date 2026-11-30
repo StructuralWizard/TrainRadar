@@ -133,6 +133,8 @@ export const SV = {
   aboutText: "Karta över Renfes tåg i realtid, färgade efter försening. Öppen källkod; körs i din webbläsare, utan konton, kakor eller annonser.",
   getApp: "Hämta Android-appen",
   appBanner: "TrainRadar för Android: förseningsaviseringar för dina tåg",
+  appBannerFree: "Skaffa den kostnadsfria TrainRadar-appen för Android",
+  appBannerDesktop: "Har du en Android-telefon? Skaffa den kostnadsfria TrainRadar-appen",
   appAlerts: "Förseningsaviseringar för det här tåget → Android-appen",
   proTrips: "Mina resor: en logg över tågen du åker med, förseningen vid varje hållplats, en sammanfattning för ersättningskrav hos Renfe, CSV-export och en bild att dela.",
   proHistory: "Full historik: punktlighet för linjer, tåg och stationer upp till 12 månader bakåt (7 dagar gratis).",

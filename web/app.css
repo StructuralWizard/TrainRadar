@@ -1022,7 +1022,8 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
   .legend-body { padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 6px; }
   .legend-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; color: var(--tr-ink); }
   .legend .legend-sep { display: none; }
-  .app-banner { left: calc(var(--panel-w) + 16px); right: auto; bottom: 16px; }
+  /* Top right, left of the map controls: the legend card holds the bottom left. */
+  .app-banner { left: auto; right: 80px; top: 16px; bottom: auto; }
   .replay-bar { left: calc(var(--panel-w) + 16px); right: auto; }
   .toast { left: calc(50% + var(--panel-w) / 2); }
 }

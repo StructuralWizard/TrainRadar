@@ -133,6 +133,8 @@ export const FR = {
   aboutText: "Carte en direct des trains Renfe, colorés selon leur retard. Open source ; fonctionne dans votre navigateur, sans compte, sans cookies et sans publicité.",
   getApp: "Télécharger l’appli Android",
   appBanner: "TrainRadar pour Android : alertes de retard pour vos trains",
+  appBannerFree: "Téléchargez l’app TrainRadar gratuite pour Android",
+  appBannerDesktop: "Un téléphone Android ? Téléchargez l’app TrainRadar gratuite",
   appAlerts: "Alertes de retard pour ce train → appli Android",
   proTrips: "Mes voyages : un journal des trains que vous prenez, avec le retard à chaque arrêt, un récapitulatif pour une réclamation à Renfe, un export CSV et une image à partager.",
   proHistory: "Historique complet : ponctualité des lignes, trains et gares sur 12 mois maximum (7 jours en gratuit).",

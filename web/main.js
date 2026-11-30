@@ -21,7 +21,7 @@ import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
 import { ARROW_ZOOM, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
-import { countVisit, dismissAppBanner, showAppBanner } from "./js/visits.js";
+import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
 import { FREE_DAYS, HistoryApi, HistoryCache, RANGES, dailySeries, rangeBefore, renfeOfficialUrl } from "./js/history.js";
 import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
@@ -141,6 +141,10 @@ const UK = country === "uk";
 // Spain is where the delay history, the replay, Renfe's links, the núcleos
 // and the Android widgets and alerts are (docs/plan-europe.md A7).
 const ES = country === "es";
+// The kind of device the web runs on, and the Play link for it ("" inside
+// the app, before the listing, and on iPhones/iPads: no iOS app).
+const DEVICE = deviceKind(navigator.userAgent, navigator.maxTouchPoints || 0);
+const APP_URL = appLink(CONFIG, DEVICE);
 /** No live feeds for this country yet (applyCountry): trains go by timetable. */
 const TIMETABLE_ONLY = !CONFIG.liveBase && !CONFIG.rtBase;
 /** Each country's name, its "all of it" label, its credits and how its
@@ -462,7 +466,8 @@ function applyLang() {
   $("more-close").setAttribute("aria-label", t(lang, "close"));
   buildTabs();
   if (!$("more").hidden) renderMore();
-  $("app-banner-link").textContent = `📱 ${t(lang, "appBanner")}`;
+  // Spain's banner names its alerts; elsewhere the free app; on a computer, the phone.
+  $("app-banner-link").textContent = `📱 ${t(lang, DEVICE === "desktop" ? "appBannerDesktop" : ES ? "appBanner" : "appBannerFree")}`;
   $("app-banner-close").setAttribute("aria-label", t(lang, "close"));
   if (!$("about").hidden) renderAbout();
   fillJump();
@@ -1216,7 +1221,7 @@ function showPopup(open = false) {
       napDate: ref?.napDate(),
       profile: info.altitude_m === undefined ? null : selectedProfile(now),
       onTrain: (i) => selectTrain(JSON.parse(engine.trainJson(i, Date.now())), { fly: true }),
-      appUrl: CONFIG.platform === "web" ? CONFIG.playUrl : "",
+      appUrl: APP_URL,
       proLink: CONFIG.platform === "android" && !CONFIG.pro ? () => (openSheet("settings"), renderSettings()) : null,
       trip: CONFIG.platform === "android" && !info.timetable_only ? tripButton(info) : null,
       onHistory: CONFIG.apiBase && info.history_line
@@ -1537,7 +1542,7 @@ function showTrainSheet(info, open, now) {
       napDate: ref?.napDate(),
       profile: info.altitude_m === undefined ? null : selectedProfile(now),
       onTrain: (j) => selectTrain(JSON.parse(engine.trainJson(j, Date.now())), { fly: true }),
-      appUrl: CONFIG.platform === "web" ? CONFIG.playUrl : "",
+      appUrl: APP_URL,
       proLink: CONFIG.platform === "android" && !CONFIG.pro ? () => (openSheet("settings"), renderSettings()) : null,
     },
   });
@@ -1580,7 +1585,7 @@ function notifyAction(info, favItem) {
       },
     };
   }
-  return CONFIG.playUrl ? { href: CONFIG.playUrl } : null;
+  return APP_URL ? { href: APP_URL } : null;
 }
 
 /** Let the user drag a popup out of the way by its title. It then keeps
@@ -2288,8 +2293,8 @@ async function renderHistory() {
           if (CONFIG.platform === "android") {
             openSheet("settings");
             renderSettings();
-          } else if (CONFIG.playUrl) {
-            window.open(CONFIG.playUrl, "_blank", "noopener");
+          } else if (APP_URL) {
+            window.open(APP_URL, "_blank", "noopener");
           }
         },
       }),
@@ -3693,7 +3698,7 @@ function renderAbout() {
       spain: ES,
       countryName: countryName(country),
       credit: attribution(),
-      playUrl: CONFIG.playUrl,
+      playUrl: APP_URL,
       coffeeUrl: CONFIG.coffeeUrl,
       platform: CONFIG.platform,
       feedMode: feeds?.mode() || "fallback",
@@ -3726,7 +3731,7 @@ function setupCountryNote() {
   return true;
 }
 
-/** One-time "get the app" banner from the 3rd visit (only with a listing). */
+/** "Get the Android app" banner (js/visits.js: who sees it and when). */
 function setupAppBanner() {
   let storage;
   try {
@@ -3735,8 +3740,8 @@ function setupAppBanner() {
     storage = undefined;
   }
   const visit = countVisit(storage);
-  if (!showAppBanner(storage, visit, CONFIG)) return;
-  $("app-banner-link").href = CONFIG.playUrl;
+  if (!showAppBanner(storage, visit, CONFIG, DEVICE)) return;
+  $("app-banner-link").href = APP_URL;
   $("app-banner").hidden = false;
   $("app-banner-close").addEventListener("click", () => {
     dismissAppBanner(storage);

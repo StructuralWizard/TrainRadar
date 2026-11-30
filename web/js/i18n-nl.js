@@ -133,6 +133,8 @@ export const NL = {
   aboutText: "Live kaart van Renfe-treinen, gekleurd naar vertraging. Open source; draait in je browser, zonder accounts, cookies of advertenties.",
   getApp: "Download de Android-app",
   appBanner: "TrainRadar voor Android: vertragingsmeldingen voor jouw treinen",
+  appBannerFree: "Download de gratis TrainRadar-app voor Android",
+  appBannerDesktop: "Heb je een Android-telefoon? Download de gratis TrainRadar-app",
   appAlerts: "Vertragingsmeldingen voor deze trein → Android-app",
   proTrips: "Mijn reizen: een logboek van je treinritten, met de vertraging bij elke stop, een overzicht voor een claim bij Renfe, CSV-export en een afbeelding om te delen.",
   proHistory: "Volledige historie: punctualiteit van lijnen, treinen en stations over maximaal 12 maanden (7 dagen gratis).",

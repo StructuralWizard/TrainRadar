@@ -133,6 +133,8 @@ export const PL = {
   aboutText: "Mapa pociągów Renfe na żywo, w kolorach opóźnienia. Otwarte źródło; działa w Twojej przeglądarce, bez kont, bez ciasteczek i bez reklam.",
   getApp: "Pobierz aplikację na Androida",
   appBanner: "TrainRadar na Androida: alerty o opóźnieniach Twoich pociągów",
+  appBannerFree: "Pobierz darmową aplikację TrainRadar na Androida",
+  appBannerDesktop: "Masz telefon z Androidem? Pobierz darmową aplikację TrainRadar",
   appAlerts: "Alerty o opóźnieniach tego pociągu → aplikacja na Androida",
   proTrips: "Moje podróże: dziennik Twoich przejazdów z opóźnieniem na każdej stacji, podsumowanie do reklamacji w Renfe, eksport CSV i obrazek do udostępnienia.",
   proHistory: "Pełna historia: punktualność linii, pociągów i stacji do 12 miesięcy wstecz (7 dni za darmo).",

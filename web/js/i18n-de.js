@@ -133,6 +133,8 @@ export const DE = {
   aboutText: "Live-Karte der Renfe-Züge, nach Verspätung eingefärbt. Open Source; läuft im Browser, ohne Konto, ohne Cookies und ohne Werbung.",
   getApp: "Android-App holen",
   appBanner: "TrainRadar für Android: Verspätungsalarme für deine Züge",
+  appBannerFree: "Hol dir die kostenlose TrainRadar-App für Android",
+  appBannerDesktop: "Android-Handy? Hol dir die kostenlose TrainRadar-App",
   appAlerts: "Verspätungsalarme für diesen Zug → Android-App",
   proTrips: "Meine Fahrten: ein Protokoll deiner Zugfahrten mit der Verspätung an jedem Halt, einer Zusammenfassung für eine Entschädigungsforderung bei Renfe, CSV-Export und einem Bild zum Teilen.",
   proHistory: "Vollständiger Verlauf: Pünktlichkeit von Linien, Zügen und Bahnhöfen über bis zu 12 Monate (7 Tage kostenlos).",

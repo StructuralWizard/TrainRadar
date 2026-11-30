@@ -147,6 +147,8 @@ export const TL = {
   showLinesOther: "Mga linya",
   getApp: "Kunin ang Android app",
   appBanner: "TrainRadar para sa Android: alerto sa pagkaantala ng iyong mga tren",
+  appBannerFree: "Kunin ang libreng TrainRadar app para sa Android",
+  appBannerDesktop: "May Android phone ka? Kunin ang libreng TrainRadar app",
   appAlerts: "Alerto sa pagkaantala ng tren na ito → Android app",
   proTrips: "Aking mga biyahe: talaan ng mga tren na sinasakyan mo, kasama ang pagkaantala sa bawat hintuan, buod para sa claim sa Renfe, CSV export at larawang maibabahagi.",
   proHistory: "Buong history: pagiging nasa oras ng mga linya, tren at istasyon hanggang 12 buwan (7 araw nang libre).",

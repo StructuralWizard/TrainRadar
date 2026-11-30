@@ -134,6 +134,8 @@ export const ZH = {
   aboutText: "Renfe 列车实时地图，按误点着色。开源；在您的浏览器中运行，无需账户，无 cookie，无广告。",
   getApp: "下载 Android 应用",
   appBanner: "TrainRadar Android 版：您的列车误点提醒",
+  appBannerFree: "免费下载 TrainRadar 安卓应用",
+  appBannerDesktop: "使用安卓手机？免费下载 TrainRadar 应用",
   appAlerts: "此列车的误点提醒 → Android 应用",
   proTrips: "我的行程：记录您乘坐的列车及每站的误点，生成向 Renfe 索赔的摘要、导出 CSV 和可分享的图片。",
   proHistory: "完整历史：线路、列车和车站最长 12 个月的准点率（免费版 7 天）。",

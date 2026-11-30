@@ -133,6 +133,8 @@ export const HU = {
   aboutText: "A Renfe vonatainak élő térképe, késés szerint színezve. Nyílt forráskódú; a böngésződben fut, fiók, sütik és hirdetések nélkül.",
   getApp: "Töltsd le az Android-alkalmazást",
   appBanner: "TrainRadar Androidra: késési értesítések a vonataidról",
+  appBannerFree: "Töltsd le az ingyenes TrainRadar alkalmazást Androidra",
+  appBannerDesktop: "Androidos telefonod van? Töltsd le az ingyenes TrainRadar alkalmazást",
   appAlerts: "Késési értesítések erről a vonatról → Android-alkalmazás",
   proTrips: "Utazásaim: a vonatútjaid naplója, minden megállónál a késéssel, összefoglalóval a Renfe-nél benyújtható panaszhoz, CSV-exporttal és megosztható képpel.",
   proHistory: "Teljes előzmények: vonalak, vonatok és állomások pontossága akár 12 hónapra visszamenőleg (7 nap ingyenes).",

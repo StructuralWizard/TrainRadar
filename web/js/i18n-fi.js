@@ -133,6 +133,8 @@ export const FI = {
   aboutText: "Renfen junien reaaliaikainen kartta, väritetty myöhästymisen mukaan. Avointa lähdekoodia; toimii selaimessasi ilman tilejä, evästeitä ja mainoksia.",
   getApp: "Hanki Android-sovellus",
   appBanner: "TrainRadar Androidille: myöhästymishälytykset junistasi",
+  appBannerFree: "Lataa ilmainen TrainRadar-sovellus Androidille",
+  appBannerDesktop: "Onko sinulla Android-puhelin? Lataa ilmainen TrainRadar-sovellus",
   appAlerts: "Myöhästymishälytykset tästä junasta → Android-sovellus",
   proTrips: "Omat matkat: loki junista, joilla matkustat, myöhästyminen jokaisella pysähdyksellä, yhteenveto Renfelle tehtävää korvausvaatimusta varten, CSV-vienti ja jaettava kuva.",
   proHistory: "Koko historia: linjojen, junien ja asemien täsmällisyys jopa 12 kuukauden ajalta (7 päivää ilmaiseksi).",

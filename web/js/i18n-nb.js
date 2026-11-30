@@ -133,6 +133,8 @@ export const NB = {
   aboutText: "Kart over Renfe-tog i sanntid, farget etter forsinkelse. Åpen kildekode; kjører i nettleseren din, uten kontoer, uten informasjonskapsler og uten reklame.",
   getApp: "Last ned Android-appen",
   appBanner: "TrainRadar for Android: forsinkelsesvarsler for togene dine",
+  appBannerFree: "Last ned den gratis TrainRadar-appen for Android",
+  appBannerDesktop: "Har du en Android-telefon? Last ned den gratis TrainRadar-appen",
   appAlerts: "Forsinkelsesvarsler for dette toget → Android-appen",
   proTrips: "Mine reiser: en logg over togene du tar, med forsinkelsen ved hvert stopp, et sammendrag for krav til Renfe, CSV-eksport og et bilde å dele.",
   proHistory: "Full historikk: punktlighet for linjer, tog og stasjoner over opptil 12 måneder (7 dager gratis).",
