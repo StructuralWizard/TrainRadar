@@ -20,12 +20,17 @@ export const STATUS_EVERY_MS = 30_000;
 
 /** While nothing changes (at night, mostly), a country polls less often:
  * after a round of its feeds unchanged, every 2 cycles; after two rounds,
- * every 4. The first change brings it back to every cycle. */
+ * every 4; never slower than QUIET_CAP_MS between calls (nor slower than its
+ * own cycle), so its trains' data stays under the app's 2 minutes before it
+ * calls it stale (a feed of a rotating country, Australia's GPS, comes every
+ * fourth call). The first change brings it back to every cycle. */
 export const QUIET_MAX = 4;
+export const QUIET_CAP_MS = 15_000;
 export function nextDelayMs(state, country) {
   const round = Math.max(1, country.feeds?.length || 1);
   const q = state.quiet || 0;
-  return country.cycleMs * (q >= 2 * round ? QUIET_MAX : q >= round ? 2 : 1);
+  const slowed = country.cycleMs * (q >= 2 * round ? QUIET_MAX : q >= round ? 2 : 1);
+  return Math.max(country.cycleMs, Math.min(slowed, QUIET_CAP_MS));
 }
 
 /** A feed's fingerprint: SHA-256 of its entities (hex), to skip rewriting a

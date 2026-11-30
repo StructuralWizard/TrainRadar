@@ -464,10 +464,14 @@ test("R2 writes: an unchanged feed isn't rewritten, status.json at most every 30
   assert.equal(state.quiet, 1);
   await runCycle({ state, env, fetchFn, now: t0 + 31_000, country: IE1 });
   assert.deepEqual(puts.splice(0), ["ie/rt/status.json"], "status again after 30 s, so the app sees it fetched");
-  // Quiet: once a round of feeds (Ireland: 5) is unchanged, every 2 cycles; after two rounds, every 4.
-  assert.equal(nextDelayMs({ quiet: 0 }, IE1), IE1.cycleMs);
-  assert.equal(nextDelayMs({ quiet: IE1.feeds.length }, IE1), 2 * IE1.cycleMs);
-  assert.equal(nextDelayMs({ quiet: 2 * IE1.feeds.length }, IE1), 4 * IE1.cycleMs);
+  // Quiet: once a round of feeds is unchanged, every 2 cycles; after two
+  // rounds, every 4, but never past 15 s between calls (the app calls data
+  // older than 2 minutes stale); a country slower than that keeps its pace.
+  const fast = { cycleMs: 5_000, feeds: [1, 2, 3] };
+  assert.equal(nextDelayMs({ quiet: 0 }, fast), 5_000);
+  assert.equal(nextDelayMs({ quiet: 3 }, fast), 10_000);
+  assert.equal(nextDelayMs({ quiet: 6 }, fast), 15_000, "capped");
+  assert.equal(nextDelayMs({ quiet: 99 }, IE1), IE1.cycleMs, "Ireland (61 s) keeps its pace");
   // A change: written at once, status too, and back to full speed.
   const other = tripUpdate("a", "6065_100", "DUB-CORK-O").map((b, i, a) => (i === a.length - 1 ? 121 : b));
   const changed = async () => new Response(Uint8Array.from([...header, ...other]), { status: 200 });
