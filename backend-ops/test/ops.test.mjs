@@ -5,6 +5,7 @@ import { body, compose, send } from "../src/notify.js";
 import { accessToken, latestByCountry, parseCsv } from "../src/play.js";
 import { accessUser } from "../src/access.js";
 import { cloudflare } from "../src/cf.js";
+import { allocate, breakdown, costs, estimate, parseFixed, r2Class, storageDaily } from "../src/costs.js";
 import { OpsState, readStatuses } from "../src/index.js";
 
 const NOW = Date.UTC(2026, 10, 28, 12, 0, 0);
@@ -219,4 +220,67 @@ test("the check sends the digest once at 21:00, beside the immediate alerts", as
   assert.match(sent[0].text, /^✅ TrainRadar daily: all fine/);
   await ops.check(Date.UTC(2026, 10, 28, 21, 5), fetchFn);
   assert.equal(sent.length, 1, "once a day");
+});
+
+test("costs: included amounts first, then each day pays for its own use", () => {
+  const p = { included: 10, per: 1, usd: 2 };
+  assert.deepEqual(allocate([["d1", 6], ["d2", 6], ["d3", 6]], p), [["d1", 0], ["d2", 4], ["d3", 12]]);
+  assert.deepEqual(storageDaily([["d1", 12]], { included: 10, usd: 3 }, 30), [["d1", 0.2]]);
+  assert.equal(r2Class("PutObject"), "A");
+  assert.equal(r2Class("ListObjects"), "A");
+  assert.equal(r2Class("GetObject"), "B");
+  assert.equal(r2Class("HeadObject"), "B");
+  assert.equal(r2Class("DeleteObject"), "free");
+  assert.deepEqual(parseFixed("Domain mytrainradar.com: 12/year; Other: 3 / month; junk"), [
+    { name: "Domain mytrainradar.com", monthly: 1 },
+    { name: "Other", monthly: 3 },
+  ]);
+});
+
+test("costs: a month priced by day, service, Worker and store, and projected", () => {
+  const now = Date.UTC(2026, 10, 10, 12);
+  const d = (i) => `2026-11-${String(i).padStart(2, "0")}`;
+  const u = { workers: [], doRequests: [], r2Ops: [], r2Storage: [], d1: [] };
+  for (let i = 1; i <= 10; i++) {
+    u.workers.push({ date: d(i), script: "trainradar-live", requests: 2e6, cpuTimeUs: 5e9 }, { date: d(i), script: "trainradar-ops", requests: 1e4, cpuTimeUs: 1e8 });
+    u.doRequests.push({ date: d(i), script: "trainradar-live", requests: 2e5 });
+    u.r2Ops.push({ date: d(i), bucket: "trainradar-live", action: "PutObject", requests: 3e4 }, { date: d(i), bucket: "trainradar-live", action: "GetObject", requests: 5e5 });
+    u.r2Storage.push({ date: d(i), bucket: "trainradar-live", bytes: 2e9 });
+    u.d1.push({ date: d(i), database: "db", rowsRead: 1e6, rowsWritten: 2e6 });
+  }
+  const e = estimate(u, { now, fixed: parseFixed("Domain: 12/year") });
+  // Workers: 20.1M requests (10.1M over: $3.03) and 51M CPU-ms (21M over: $0.42).
+  const w = e.services.find((s) => s.name === "Workers");
+  assert.ok(Math.abs(w.usd - 3.45) < 1e-9, w.usd);
+  // Durable Objects: 2M requests, 1M over: $0.15. R2 and D1 inside what's included.
+  assert.ok(Math.abs(e.services.find((s) => s.name === "Durable Objects").usd - 0.15) < 1e-9);
+  assert.equal(e.services.find((s) => s.name === "R2").usd, 0);
+  // Fixed: $5 plan + $1 domain a month, a third of it in 10 of 30 days.
+  assert.ok(Math.abs(e.monthToDate - (2 + 3.45 + 0.15)) < 1e-9, e.monthToDate);
+  assert.equal(e.days.length, 10);
+  assert.equal(e.days[0].date, "2026-11-10", "newest first");
+  // Projected: 60.3M requests ($15.09) + 153M CPU-ms ($2.46) + DO 6M ($0.75) + R2 Class B 15M ($1.80) + D1 60M rows written ($10) + $6.
+  assert.ok(Math.abs(e.projected - (15.09 + 2.46 + 0.75 + 1.8 + 10 + 6)) < 1e-9, e.projected);
+  const b = breakdown(u, e);
+  assert.equal(b.perWorker[0].script, "trainradar-live");
+  assert.ok(Math.abs(b.perWorker.reduce((a, x) => a + x.usd, 0) - (w.usd + 0.15)) < 1e-9, "Workers and DO charges shared out in full");
+  assert.deepEqual(b.storage.map((x) => x.name).sort(), ["db", "trainradar-live"]);
+  // The free plan charges nothing.
+  assert.equal(estimate(u, { now, plan: "free" }).monthToDate, 0);
+});
+
+test("costs: Cloudflare's rows by query; a failing query shows its error, the rest still count", async () => {
+  const fetchFn = async (url, init) => {
+    const q = JSON.parse(init.body).query;
+    if (q.includes("durableObjectsPeriodicGroups")) return new Response(JSON.stringify({ errors: [{ message: "unknown field activeTime" }] }));
+    const rows = q.includes("workersInvocationsAdaptive")
+      ? [{ sum: { requests: 12e6, cpuTimeUs: 0 }, dimensions: { date: "2026-11-01", scriptName: "trainradar-live" } }]
+      : [];
+    return new Response(JSON.stringify({ data: { viewer: { accounts: [{ rows }] } } }));
+  };
+  const out = await costs({ CLOUDFLARE_ANALYTICS_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a", FIXED_COSTS: "" }, fetchFn, Date.UTC(2026, 10, 1, 12));
+  assert.match(out.errors.doDuration, /activeTime/);
+  assert.ok(Math.abs(out.services.find((s) => s.name === "Workers").usd - 0.6) < 1e-9);
+  assert.equal(out.perWorker[0].script, "trainradar-live");
+  assert.match((await costs({}, fetchFn)).error, /not set/);
 });
