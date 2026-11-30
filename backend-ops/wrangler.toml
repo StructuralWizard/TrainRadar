@@ -50,3 +50,8 @@ ACCESS_AUD = ""
 # Play's report bucket (Play Console → Download reports → Copy Cloud Storage
 # URI), for installs and subscriptions by country; optional.
 PLAY_REPORTS_BUCKET = ""
+# The costs panel: "paid" (Workers Paid, $5 a month) or "free", and fixed
+# costs Cloudflare doesn't see, e.g. "Domain mytrainradar.com: 12/year".
+# The deploy sets them from the repository variables of the same names.
+WORKERS_PLAN = "paid"
+FIXED_COSTS = ""

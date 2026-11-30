@@ -1,6 +1,19 @@
 # Costs
 
-Monthly running costs of TrainRadar, kept by the maintainer. Estimates come from
+Monthly running costs of TrainRadar, kept by the maintainer.
+
+**Live estimate:** the ops dashboard (https://ops.mytrainradar.com/) has a "Costs this
+month" panel: Cloudflare's usage this month (Workers, Durable Objects, R2, D1), day by
+day, priced at Cloudflare's list prices after what the plan includes, by service, by
+day, by Worker and by bucket or database, with a projection for the whole month
+(`backend-ops/src/costs.js`; the prices are in `PRICES` there). Two repository
+variables set it up: `WORKERS_PLAN` (`paid`, the default, or `free`) and
+`FIXED_COSTS` for what Cloudflare doesn't see, e.g.
+`Domain mytrainradar.com: 12/year; Something: 3/month`. Cloudflare's invoice
+(Billing) stays the real figure. Pages, GitHub Actions (public repository) and Google's
+APIs cost nothing today; Google Play's fee on Pro sales comes out of revenue.
+
+The table below is for the actuals. Estimates come from
 the plan ([plan-c.md](plan-c.md), section 8). Fill in the actuals from the Cloudflare
 dashboard (Workers & Pages → Usage; R2 → Metrics; Billing) once a month.
 

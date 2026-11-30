@@ -1305,12 +1305,15 @@ jobs:
           ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN || secrets.ACCESS_TEAM_DOMAIN }}
           ACCESS_AUD: ${{ vars.ACCESS_AUD || secrets.ACCESS_AUD }}
           PLAY_REPORTS_BUCKET: ${{ vars.PLAY_REPORTS_BUCKET }}
+          WORKERS_PLAN: ${{ vars.WORKERS_PLAN || 'paid' }}
+          FIXED_COSTS: ${{ vars.FIXED_COSTS }}
         run: |
           # Settings that aren't secret (the Access team domain and audience tag,
           # from repository variables or secrets, whichever is set) as --var;
           # secrets on stdin.
           npx --yes "$WRANGLER" deploy --config backend-ops/wrangler.toml --var "OPS_ENABLED:true" \
-            --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" --var "PLAY_REPORTS_BUCKET:$PLAY_REPORTS_BUCKET"
+            --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" --var "PLAY_REPORTS_BUCKET:$PLAY_REPORTS_BUCKET" \
+            --var "WORKERS_PLAN:$WORKERS_PLAN" --var "FIXED_COSTS:$FIXED_COSTS"
           # (A secret left empty in GitHub is skipped, not an error.)
           put() { if [ -n "$2" ]; then printf '%s' "$2" | npx --yes "$WRANGLER" secret put "$1" --config backend-ops/wrangler.toml >/dev/null; fi; }
           put ALERTS_TELEGRAM_BOT_TOKEN "$ALERTS_TELEGRAM_BOT_TOKEN"

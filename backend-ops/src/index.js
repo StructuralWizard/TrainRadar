@@ -10,10 +10,12 @@
 //
 // The dashboard (/, /api/summary, /api/test-mail) answers only requests with
 // a valid Cloudflare Access token (access.js): live feeds, data freshness,
-// Cloudflare's numbers (cf.js) and Google Play's (play.js). Aggregates only.
+// Cloudflare's numbers (cf.js), this month's costs (costs.js) and Google
+// Play's (play.js). Aggregates only.
 
 import { accessUser } from "./access.js";
 import { cloudflare } from "./cf.js";
+import { costs } from "./costs.js";
 import { PAGE } from "./dashboard.js";
 import { composeDigest, due, remember } from "./digest.js";
 import { compose, send } from "./notify.js";
@@ -123,7 +125,11 @@ export class OpsState {
     const state = (await this.ctx.storage.get("alerts")) || {};
     const manifests = (await this.ctx.storage.get("manifests")) || { data: {} };
     const statuses = await readStatuses(this.env);
-    const [cf, gp] = await Promise.all([cloudflare(this.env).catch((e) => ({ error: String(e) })), play(this.env).catch((e) => ({ error: String(e) }))]);
+    const [cf, gp, money] = await Promise.all([
+      cloudflare(this.env).catch((e) => ({ error: String(e) })),
+      play(this.env).catch((e) => ({ error: String(e) })),
+      costs(this.env).catch((e) => ({ error: String(e) })),
+    ]);
     const data = {
       at: new Date(now).toISOString(),
       alerts: state.open || {},
@@ -133,6 +139,7 @@ export class OpsState {
       feeds: feedRows(statuses, now),
       data: Object.entries(manifests.data || {}).map(([country, g]) => ({ country, generatedAt: g ? new Date(g * 1000).toISOString() : null })),
       cloudflare: cf,
+      costs: money,
       play: gp,
     };
     this.summary = { at: now, data };
