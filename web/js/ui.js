@@ -1261,7 +1261,7 @@ export function delayedItem(lang, info, onSelect) {
 }
 
 /** The notices panel body: feed age, optional filter, list, Adif link. */
-export function incidentsPanel(lang, { list, modifiedMs, filter, regionName, onShowAll, onStop, stopped, onTrain, operator = "Renfe" }) {
+export function incidentsPanel(lang, { list, modifiedMs, filter, regionName, onShowAll, onStop, stopped, onTrain, operator = "Renfe", isNew = null }) {
   const out = stopped ? stoppedPanel(lang, stopped, onTrain) : [];
   // Spain's are Renfe's; other countries' name their operator (SNCF, Irish Rail).
   const renfe = operator === "Renfe";
@@ -1286,24 +1286,27 @@ export function incidentsPanel(lang, { list, modifiedMs, filter, regionName, onS
   }
   const shown = filter ? list.filter(filter.test) : list;
   if (!shown.length) out.push(el("p", { class: "muted" }, filter?.none || (filter?.commute ? t(lang, "noIncidentsCommute", { what: filter.label }) : t(lang, "noIncidents"))));
-  out.push(incidentList(lang, shown, regionName, onStop));
+  out.push(incidentList(lang, shown, regionName, onStop, isNew));
   if (renfe) out.push(...officialLinks(lang));
   return out;
 }
 
 /** Renfe notices as a list (feed text shown as text only). `seen`: the
  * notices history's [first, last] unix seconds, shown when present. */
-export function incidentList(lang, shown, regionName, onStop) {
+export function incidentList(lang, shown, regionName, onStop, isNew = null) {
+  const { items, sep } = readOrder(shown, isNew);
   return el(
     "ul",
     { class: "incidents" },
-    shown.map((i) =>
+    items.map((i, k) => [
+      k === sep ? readSeparator(lang, items.length - sep) : null,
       el(
         "li",
-        {},
+        { class: noticeClass(i, isNew) },
         el(
           "div",
           { class: "incident-meta" },
+          isNew?.(i.id) ? el("span", { class: "chip chip-new" }, t(lang, "noticeNew")) : null,
           i.kind ? el("span", { class: `chip chip-kind kind-${i.kind}` }, t(lang, `kind_${i.kind}`)) : null,
           (i.nucleos || []).map((n) => el("span", { class: "chip chip-region" }, regionName(n) || n)),
           (i.lines || []).map((l) => el("span", { class: "chip" }, l)),
@@ -1324,9 +1327,21 @@ export function incidentList(lang, shown, regionName, onStop) {
             )
           : null,
       ),
-    ),
+    ]),
   );
 }
+
+/** Once some notices are marked as read (`isNew` given): the new ones first,
+ * then the read ones after a heading; `sep` is where the read ones start
+ * (-1 when there's no heading to show). Without `isNew`, as they came. */
+export function readOrder(list, isNew) {
+  if (!isNew) return { items: list, sep: -1 };
+  const fresh = list.filter((i) => isNew(i.id));
+  const read = list.filter((i) => !isNew(i.id));
+  return { items: [...fresh, ...read], sep: read.length ? fresh.length : -1 };
+}
+const noticeClass = (i, isNew) => (!isNew ? null : isNew(i.id) ? "notice-new" : "notice-read");
+const readSeparator = (lang, n) => el("li", { class: "notice-sep", "aria-hidden": "false" }, t(lang, "noticesAlreadyRead", { n }));
 
 /** Madrid clock time ("14:05") of unix seconds. */
 function clock(unix) {
@@ -1372,13 +1387,17 @@ export function ukIncidentsPanel(lang, doc, up = {}) {
     el(
       "ul",
       { class: "incidents", id: "uk-incidents" },
-      list.map((i) =>
-        el(
+      ((o) => o.items.map((i, k) => [k === o.sep ? readSeparator(lang, o.items.length - o.sep) : null, ukNotice(i)]))(readOrder(list, up.isNew)),
+    ),
+  );
+  function ukNotice(i) {
+    return el(
           "li",
-          {},
+          { class: noticeClass(i, up.isNew) },
           el(
             "div",
             { class: "incident-meta" },
+            up.isNew?.(i.id) ? el("span", { class: "chip chip-new" }, t(lang, "noticeNew")) : null,
             el("span", { class: `chip chip-kind ${i.planned ? "kind-works" : "kind-disruption"}` }, t(lang, i.planned ? "ukPlanned" : "ukDisruption")),
             (i.operators || []).map((o) => el("span", { class: "chip" }, o.name || o.code)),
             el(
@@ -1395,10 +1414,8 @@ export function ukIncidentsPanel(lang, doc, up = {}) {
           /^https:\/\/www\.nationalrail\.co\.uk\//.test(i.url || "")
             ? el("a", { class: "small", href: i.url, target: "_blank", rel: "noopener" }, t(lang, "ukMore"))
             : null,
-        ),
-      ),
-    ),
-  );
+    );
+  }
   out.push(...ukUpcoming(lang, doc.upcoming || [], up));
   out.push(el("p", { class: "small muted", id: "uk-incidents-source" }, `${doc.notice || ""} ${t(lang, "ukSource", { source: doc.source || "" })}`));
   return out;

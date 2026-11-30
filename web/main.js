@@ -771,6 +771,11 @@ function noticesSeen() {
 function unreadNotices(ids) {
   return ids.filter((id) => !noticesSeen().has(String(id))).length;
 }
+/** For the lists: which notices are new, once some have been marked as read
+ * (until then nothing is marked "New", which would be every notice). */
+function noticeIsNew() {
+  return noticesSeen().size ? (id) => !noticesSeen().has(String(id)) : null;
+}
 
 /** The Notices tab's badge: how many notices haven't been marked as read. */
 function noticesBadge(ids) {
@@ -795,9 +800,11 @@ function markReadButton(ids) {
         id: "notices-read",
         type: "button",
         onclick: () => {
+          const n = unreadNotices(ids);
           noticesSeen.set = new Set(ids.map(String));
           store.set(`trainradar.noticesSeen.${country}`, JSON.stringify([...noticesSeen.set]));
           renderIncidents();
+          toast(t(lang, "noticesMarkedRead", { n }));
         },
       },
       t(lang, "noticesMarkRead"),
@@ -829,6 +836,7 @@ function renderUkIncidents() {
       ...[markReadButton(ids)].filter(Boolean),
       ...ukIncidentsPanel(lang, ukIncidents, {
         ...upcomingView,
+        isNew: noticeIsNew(),
         onOperator: (code) => {
           upcomingView = { operator: code, all: false };
           renderIncidents();
@@ -889,6 +897,7 @@ function renderIncidents() {
       stopped: JSON.parse(engine.stoppedJson(Date.now())),
       onTrain: (i) => selectTrain(i, { fly: true }),
       operator: NOTICES_BY[country] || "Renfe",
+      isNew: noticeIsNew(),
     }),
   );
   if (!incidents.length && !feeds?.modified("alerts")) {
