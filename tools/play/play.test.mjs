@@ -15,9 +15,9 @@ test("the release notes in the repository parse, every language under 500 charac
   assert.throws(() => parseNotes(`<en-GB>\n${"x".repeat(501)}\n</en-GB>`), /500/);
 });
 
-test("the store listings in docs/play-store.md parse: 21 languages within Play's limits", () => {
+test("the store listings in docs/play-store.md parse: 22 languages within Play's limits", () => {
   const list = parseListings(readFileSync(new URL("../../docs/play-store.md", import.meta.url), "utf8"));
-  assert.equal(list.length, 21);
+  assert.equal(list.length, 22);
   const en = list.find((l) => l.language === "en-GB");
   assert.ok(en.title.startsWith("TrainRadar"));
   assert.ok(en.fullDescription.length > 1000 && !en.fullDescription.includes("```"));
