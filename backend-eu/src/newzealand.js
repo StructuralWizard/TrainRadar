@@ -7,9 +7,13 @@
 // trains are the trips "…__RAIL__…" and routes 2–6, Auckland's the routes
 // E-W, S-C, O-W (Auckland One Rail) and HUIA (Te Huia).
 //
-// One call every 8 s, the two regions in turn: each region's GPS about
-// every 32 s, trip updates every 48 s, alerts every 96 s (5,400 calls a
-// day per key). Each region's feed is a part of the country's
+// One call every 15 s, the two regions in turn: each region's GPS every
+// minute, trip updates every 1½ minutes, alerts every 3 (2,880 calls a day
+// per key, ~20,000 a week). Auckland Transport's developer product allows
+// 35,000 calls a week: every 8 s (5,400 a day, 37,800 a week) neared it in
+// Nov 2026 (their warning email). The daily cap (dailyCap, 7,200 a day for
+// the country, so at most 3,600 Auckland calls a day, 25,200 a week) keeps
+// it under even if the alarm misbehaves. Each region's feed is a part of the country's
 // vehicle_positions.pb, trip_updates.pb and alerts.pb.
 
 import { alertTargets, entityTrip } from "./gtfsrt.js";
@@ -55,7 +59,7 @@ export const NZ = {
   code: "nz",
   prefix: "nz/rt/",
   base: AKL,
-  cycleMs: 8_000,
+  cycleMs: 15_000, // every 8 s until Dec 2026: Auckland's weekly quota and R2 writes
   rotate: true,
   feeds: TURN,
   parts: {

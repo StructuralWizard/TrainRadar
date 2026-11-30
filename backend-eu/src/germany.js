@@ -11,6 +11,7 @@
 // DB-Client-Id and DB-Api-Key headers. The free plan allows 10 calls a
 // second; this asks for one a second at most.
 
+import { persistDue } from "./persist.js";
 import { tripUpdatesFeed } from "./encode.js";
 
 const API = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1/departures";
@@ -225,9 +226,11 @@ export async function produce(ctx) {
     st.apply(entries, now);
   }
   const expired = st.expire(now);
-  await env.LIVE.put("de/rt/state.json", JSON.stringify(st), {
-    httpMetadata: { contentType: "application/json", cacheControl: "no-store" },
-  });
+  if (persistDue("de/rt/state.json", now)) {
+    await env.LIVE.put("de/rt/state.json", JSON.stringify(st), {
+      httpMetadata: { contentType: "application/json", cacheControl: "no-store" },
+    });
+  }
   const updates = st.tripUpdates();
   console.log(JSON.stringify({ country: "de", stations: batches.flat().length, departures, journeys: st.journeys.size, expired, trains: updates.length }));
   return { bytes: tripUpdatesFeed(updates, Math.floor(now / 1000)) };

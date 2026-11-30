@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fields, str, sub } from "../src/protobuf.js";
 import { filterFeed } from "../src/gtfsrt.js";
 import { feedFor, irishRailTrips, isIrishRailAlert, isIrishRailRoute } from "../src/ireland.js";
-import { emptyState, runCycle } from "../src/cycle.js";
+import { emptyState, nextDelayMs, runCycle } from "../src/cycle.js";
 
 // A tiny protobuf writer for test feeds.
 const enc = new TextEncoder();
@@ -440,4 +440,58 @@ test("Sweden: Trafikverket's calls become delays by train number; its key only i
   assert.ok(!JSON.stringify(bad).includes("tv-key"));
   const noKey = await runCycle({ state: { ...emptyState(), minute: tvTurn }, env: { ...env, SE_TRAFIKVERKET_KEY: "" }, fetchFn: async () => new Response(new Uint8Array([10, 2, 49, 48])), now, country: SE });
   assert.equal(noKey.fetched, "tu_skane.pb");
+});
+
+test("R2 writes: an unchanged feed isn't rewritten, status.json at most every 30 s, quiet countries slow down", async () => {
+  // The same entities each call, with a header timestamp that changes.
+  let ts = 1795309671;
+  const body = tripUpdate("a", "6065_100", "DUB-CORK-O");
+  const fetchFn = async () => new Response(Uint8Array.from([...bytes(1, [...string(1, "2.0"), ...int(3, ts++)]), ...body]), { status: 200 });
+  const puts = [];
+  const LIVE = fakeBucket();
+  const counted = { ...LIVE, put: async (k, v, o) => (puts.push(k), LIVE.put(k, v, o)) };
+  const env = { IE_NTA_API_KEY: "k", LIVE: counted };
+  const state = { ...emptyState(), minute: 1 };
+  const t0 = Date.parse("2026-11-23T09:00:00Z");
+  const IE1 = { ...(await import("../src/ireland.js")).IE };
+  // Trip updates three times in a row (minute 1, 2, 3), 10 s apart.
+  const s1 = await runCycle({ state, env, fetchFn, now: t0, country: IE1 });
+  assert.deepEqual(puts.splice(0), ["ie/rt/trip_updates.pb", "ie/rt/status.json"]);
+  const lm = s1.feeds["trip_updates.pb"].renfeLastModified;
+  const s2 = await runCycle({ state, env, fetchFn, now: t0 + 10_000, country: IE1 });
+  assert.deepEqual(puts.splice(0), [], "same entities: no feed write, and no status within 30 s");
+  assert.equal(s2.feeds["trip_updates.pb"].renfeLastModified, lm, "the app sees no new version");
+  assert.equal(state.quiet, 1);
+  await runCycle({ state, env, fetchFn, now: t0 + 31_000, country: IE1 });
+  assert.deepEqual(puts.splice(0), ["ie/rt/status.json"], "status again after 30 s, so the app sees it fetched");
+  // Quiet: once a round of feeds is unchanged, every 2 cycles; after two
+  // rounds, every 4, but never past 15 s between calls (the app calls data
+  // older than 2 minutes stale); a country slower than that keeps its pace.
+  const fast = { cycleMs: 5_000, feeds: [1, 2, 3] };
+  assert.equal(nextDelayMs({ quiet: 0 }, fast), 5_000);
+  assert.equal(nextDelayMs({ quiet: 3 }, fast), 10_000);
+  assert.equal(nextDelayMs({ quiet: 6 }, fast), 15_000, "capped");
+  assert.equal(nextDelayMs({ quiet: 99 }, IE1), IE1.cycleMs, "Ireland (61 s) keeps its pace");
+  // A change: written at once, status too, and back to full speed.
+  const other = tripUpdate("a", "6065_100", "DUB-CORK-O").map((b, i, a) => (i === a.length - 1 ? 121 : b));
+  const changed = async () => new Response(Uint8Array.from([...header, ...other]), { status: 200 });
+  state.quiet = 12;
+  state.minute = 1;
+  const s4 = await runCycle({ state, env, fetchFn: changed, now: t0 + 40_000, country: IE1 });
+  assert.deepEqual(puts.splice(0), ["ie/rt/trip_updates.pb", "ie/rt/status.json"]);
+  assert.notEqual(s4.feeds["trip_updates.pb"].renfeLastModified, lm);
+  assert.equal(state.quiet, 0);
+  // Starting to fail is written at once, within the 30 s.
+  await runCycle({ state, env, fetchFn: async () => new Response("", { status: 500 }), now: t0 + 45_000, country: IE1 });
+  assert.deepEqual(puts.splice(0), ["ie/rt/status.json"]);
+});
+
+test("saved state (Germany, Denmark, Poland): at most every 2 minutes per file", async () => {
+  const { persistDue, resetPersist, PERSIST_EVERY_MS } = await import("../src/persist.js");
+  resetPersist();
+  assert.equal(persistDue("de/rt/state.json", 0), true);
+  assert.equal(persistDue("de/rt/state.json", 6_000), false);
+  assert.equal(persistDue("dk/rt/state-x.json", 6_000), true, "each file on its own");
+  assert.equal(persistDue("de/rt/state.json", PERSIST_EVERY_MS), true);
+  resetPersist();
 });

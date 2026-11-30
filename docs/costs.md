@@ -13,6 +13,14 @@ variables set it up: `WORKERS_PLAN` (`paid`, the default, or `free`) and
 (Billing) stays the real figure. Pages, GitHub Actions (public repository) and Google's
 APIs cost nothing today; Google Play's fee on Pro sales comes out of revenue.
 
+**R2 writes** (Class A, $4.50 a million past the first million) were most of the bill:
+every live country wrote its feed and its `status.json` on every poll. Since Dec 2026
+the live-countries Worker (`backend-eu`) writes a feed only when its entities change,
+`status.json` when a feed changed or a country starts or stops failing (else at most
+every 30 s), and each saved state file (Germany, Denmark, Poland) at most every 2
+minutes; a country whose data stops changing (at night) polls 2×, then 4×, less often
+until something changes; Australia, New Zealand and Sweden poll every 10, 15 and 12 s.
+
 The table below is for the actuals. Estimates come from
 the plan ([plan-c.md](plan-c.md), section 8). Fill in the actuals from the Cloudflare
 dashboard (Workers & Pages → Usage; R2 → Metrics; Billing) once a month.

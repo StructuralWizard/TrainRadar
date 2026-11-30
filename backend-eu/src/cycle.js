@@ -13,6 +13,32 @@ import { IE, feedFor } from "./ireland.js";
 /** Ireland's cycle (kept for the tests; each country has its `cycleMs`). */
 export const CYCLE_MS = IE.cycleMs;
 export const CACHE = "public, max-age=30";
+/** status.json is rewritten at most this often, unless a feed changed or the
+ * country started or stopped failing (each write is an R2 Class A
+ * operation, billed past a million a month). The app reads it every 10 s. */
+export const STATUS_EVERY_MS = 30_000;
+
+/** While nothing changes (at night, mostly), a country polls less often:
+ * after a round of its feeds unchanged, every 2 cycles; after two rounds,
+ * every 4; never slower than QUIET_CAP_MS between calls (nor slower than its
+ * own cycle), so its trains' data stays under the app's 2 minutes before it
+ * calls it stale (a feed of a rotating country, Australia's GPS, comes every
+ * fourth call). The first change brings it back to every cycle. */
+export const QUIET_MAX = 4;
+export const QUIET_CAP_MS = 15_000;
+export function nextDelayMs(state, country) {
+  const round = Math.max(1, country.feeds?.length || 1);
+  const q = state.quiet || 0;
+  const slowed = country.cycleMs * (q >= 2 * round ? QUIET_MAX : q >= round ? 2 : 1);
+  return Math.max(country.cycleMs, Math.min(slowed, QUIET_CAP_MS));
+}
+
+/** A feed's fingerprint: SHA-256 of its entities (hex), to skip rewriting a
+ * feed the provider sent again unchanged. */
+export async function fingerprint(bytes) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 /** After a failure, wait 1, 2, 4… minutes before the next call, at most 30. */
 export const BACKOFF_MAX_MS = 30 * 60_000;
 export const backoffMs = (failures) => Math.min(BACKOFF_MAX_MS, 60_000 * 2 ** Math.max(0, failures - 1));
@@ -101,11 +127,19 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       const keep = await country.keep(feed.name, bytes, { env, fetchFn, now });
       const out = filterFeed(bytes, keep || (() => true));
       const meta = { httpMetadata: { contentType: "application/x-protobuf", cacheControl: CACHE } };
-      await env.LIVE.put(country.prefix + feed.name, out.bytes, meta);
+      // The same entities as last time: the file in the bucket stays, and so
+      // does its Last-Modified, so the app doesn't download it again either.
+      const fp = await fingerprint(out.body);
+      const before = state.feeds[feed.name];
+      const same = before?.ok && before.fp === fp && before.lm;
+      if (!same) {
+        await env.LIVE.put(country.prefix + feed.name, out.bytes, meta);
+        cycle.wrote = true;
+      }
       // Parts of one file (Switzerland's planned and unplanned alerts):
       // the file is all its parts' entities, one after the other (repeated
       // protobuf fields concatenate).
-      if (feed.part) {
+      if (feed.part && !same) {
         const parts = [];
         for (const name of country.parts[feed.part]) {
           const o = name === feed.name ? null : await env.LIVE.get(country.prefix + name);
@@ -113,7 +147,7 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
         }
         await env.LIVE.put(country.prefix + feed.part, concat(parts), meta);
       }
-      state.feeds[feed.name] = { ok: true, restUntil: null, fetchedAt: at, lm: new Date(now).toUTCString(), entities: out.total, kept: out.kept, bytes: out.bytes.length };
+      state.feeds[feed.name] = { ok: true, restUntil: null, fetchedAt: at, lm: same ? before.lm : new Date(now).toUTCString(), fp, entities: out.total, kept: out.kept, bytes: out.bytes.length };
       state.failures = 0;
       state.nextAt = null;
       state.failingSince = null;
@@ -171,8 +205,20 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes }]),
     ),
   };
-  await env.LIVE.put(country.prefix + "status.json", JSON.stringify(status), {
-    httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=10" },
-  });
+  // Quiet cycles: a feed fetched and unchanged (failures and skipped turns
+  // don't count either way).
+  if (cycle.wrote) state.quiet = 0;
+  else if (cycle.ok && !cycle.skipped && cycle.feed) state.quiet = (state.quiet || 0) + 1;
+  // Written when a feed changed, when the country starts or stops failing,
+  // and otherwise at most every STATUS_EVERY_MS.
+  const failing = state.failingSince || null;
+  if (cycle.wrote || failing !== (state.statusFailing ?? null) || !state.statusAt || now - state.statusAt >= STATUS_EVERY_MS) {
+    await env.LIVE.put(country.prefix + "status.json", JSON.stringify(status), {
+      httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=10" },
+    });
+    state.statusAt = now;
+    state.statusFailing = failing;
+    status.written = true;
+  }
   return status;
 }
