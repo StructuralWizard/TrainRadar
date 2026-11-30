@@ -467,7 +467,9 @@ function applyLang() {
   buildTabs();
   if (!$("more").hidden) renderMore();
   // Spain's banner names its alerts; elsewhere the free app; on a computer, the phone.
-  $("app-banner-link").textContent = `📱 ${t(lang, DEVICE === "desktop" ? "appBannerDesktop" : ES ? "appBanner" : "appBannerFree")}`;
+  $("app-banner-text").textContent = t(lang, DEVICE === "desktop" ? "appBannerDesktop" : ES ? "appBanner" : "appBannerFree");
+  // Google's official "Get it on Google Play" badge, in the page's language.
+  $("app-banner-badge").src = `icons/play/${lang}.png`;
   $("app-banner-close").setAttribute("aria-label", t(lang, "close"));
   if (!$("about").hidden) renderAbout();
   fillJump();

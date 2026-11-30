@@ -87,10 +87,12 @@ await page.click("#more-about");
 await page.waitForSelector("#about-body a[href='legal/privacy.html']");
 const about = (await page.textContent("#about")).replace(/\s+/g, " ");
 console.log("about:", about.slice(0, 300));
-for (const want of ["Privacidad", "Términos de uso", "Aviso legal", "Licencias y atribución", "servidor central", "Consigue la app"]) {
+for (const want of ["Privacidad", "Términos de uso", "Aviso legal", "Licencias y atribución", "servidor central"]) {
   if (!about.includes(want)) await fail(`about lacks "${want}"`);
 }
 if (about.includes("café")) await fail("coffee link shown without a URL");
+if (!(await page.$("#about-body a.play-badge[href^='https://play.example'] img[src='icons/play/es.png']"))) await fail("about lacks the Google Play badge");
+if (!(await page.evaluate(() => document.querySelector("#about-body a.play-badge img").naturalWidth > 0))) await fail("the badge image didn't load");
 // Guides: linked from About on the web, and readable without JavaScript.
 if (!(await page.$("#about-body a[href='indemnizacion-retrasos-renfe/']"))) await fail("about lacks the compensation guide");
 await page.screenshot({ path: `${out}/about.png` });
