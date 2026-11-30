@@ -611,6 +611,7 @@ export const HU = {
   moreSettings: "Beállítások és biztonsági mentés",
   moreSettingsPro: "TrainRadar Pro és beállítások",
   noticesCount: "{n} közlemény",
+  noticesMarkRead: "Összes olvasottnak jelölése",
   country: "Ország",
   countryEs: "Spanyolország",
   countryUk: "Egyesült Királyság",

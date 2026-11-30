@@ -611,6 +611,7 @@ export const CS = {
   moreSettings: "Nastavení a záloha",
   moreSettingsPro: "TrainRadar Pro a nastavení",
   noticesCount: "Oznámení: {n}",
+  noticesMarkRead: "Označit vše jako přečtené",
   country: "Země",
   countryEs: "Španělsko",
   countryUk: "Spojené království",

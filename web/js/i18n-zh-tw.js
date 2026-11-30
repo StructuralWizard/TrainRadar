@@ -613,6 +613,7 @@ export const ZH_TW = {
   moreSettings: "設定和備份",
   moreSettingsPro: "TrainRadar Pro 和設定",
   noticesCount: "{n} 條通告",
+  noticesMarkRead: "全部標為已讀",
   country: "國家",
   countryEs: "西班牙",
   countryUk: "英國",

@@ -609,6 +609,7 @@ export const PT = {
   moreSettings: "Definições e cópia de segurança",
   moreSettingsPro: "TrainRadar Pro e definições",
   noticesCount: "{n} avisos",
+  noticesMarkRead: "Marcar tudo como lido",
   country: "País",
   countryEs: "Espanha",
   countryUk: "Reino Unido",

@@ -609,6 +609,7 @@ export const JA = {
   moreSettings: "設定とバックアップ",
   moreSettingsPro: "TrainRadar Proと設定",
   noticesCount: "お知らせ{n}件",
+  noticesMarkRead: "すべて既読にする",
   country: "国",
   countryEs: "スペイン",
   countryUk: "イギリス",

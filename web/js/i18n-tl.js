@@ -637,6 +637,7 @@ export const TL = {
   moreSettings: "Mga setting at backup",
   moreSettingsPro: "TrainRadar Pro at mga setting",
   noticesCount: "{n} abiso",
+  noticesMarkRead: "Markahan lahat bilang nabasa na",
   country: "Bansa",
   countryEs: "Espanya",
   countryUk: "United Kingdom",
