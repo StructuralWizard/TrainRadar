@@ -2,7 +2,13 @@
 
 Asia/Taipei (UTC+8 all year) · Chinese and English names · the app's country `tw`.
 
-**Status (2026-11-27): built, waiting for TDX.** The account's GTFS service ("GTFS服務Beta") was
+**Status (2026-11-30): on.** TDX approved the GTFS service on 2026-11-30; `TW_ENABLED` is
+`true`; the first build kept 1,369 rail routes, 496 stations and 16,514 trips in its 8-day window
+(TRA, THSR, Taipei Metro, Taoyuan Airport MRT, Kaohsiung metro and light rail, Danhai light
+rail, Alishan Forest Railway), 3,033 English names from TDX's translations, 1.4 MB. Taiwan is
+offered in the app's country list (out of `hiddenCountries`).
+
+*Before:* **(2026-11-27): built, waiting for TDX.** The account's GTFS service ("GTFS服務Beta") was
 applied for on 2026-11-27 and shows 待審核 (pending review). TDX reviews by hand on weekdays
 (09:00–12:00 and 13:30–18:00 Taiwan time), so expect it by Monday or Tuesday. Until then the
 GTFS endpoint answers 401/403. Taiwan is in `CONFIG.hiddenCountries` (the website opens it only

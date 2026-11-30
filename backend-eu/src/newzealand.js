@@ -11,8 +11,8 @@
 // minute, trip updates every 1½ minutes, alerts every 3 (2,880 calls a day
 // per key, ~20,000 a week). Auckland Transport's developer product allows
 // 35,000 calls a week: every 8 s (5,400 a day, 37,800 a week) neared it in
-// Nov 2026 (their warning email). The daily cap (dailyCap, 7,200 a day for
-// the country, so at most 3,600 Auckland calls a day, 25,200 a week) keeps
+// Nov 2026 (their warning email). The daily cap (dailyMax, 9,000 a day for
+// the country, so at most 4,500 Auckland calls a day, 31,500 a week) keeps
 // it under even if the alarm misbehaves. Each region's feed is a part of the country's
 // vehicle_positions.pb, trip_updates.pb and alerts.pb.
 
@@ -60,6 +60,10 @@ export const NZ = {
   prefix: "nz/rt/",
   base: AKL,
   cycleMs: 15_000, // every 8 s until Dec 2026: Auckland's weekly quota and R2 writes
+  // Safety cap (see above). Explicit: the default (1.25× the planned rate,
+  // 7,200) fell below the day's calls already made when the pace changed
+  // mid-day on 2026-11-30 and paused New Zealand until midnight UTC.
+  dailyMax: 9_000,
   rotate: true,
   feeds: TURN,
   parts: {

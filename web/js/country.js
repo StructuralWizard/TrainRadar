@@ -49,7 +49,7 @@ export const COUNTRY_INFO = {
   // from gtfs-data.jp (Aomori … Kumamoto), by timetable.
   jp: { zone: "Asia/Tokyo", center: [139.75, 35.69], zoom: 10.6, live: true },
   // Taiwan (TRA, THSR, the metros) from TDX's national GTFS, by timetable
-  // (docs/world/tw.md); still being built: CONFIG.hiddenCountries.
+  // (docs/world/tw.md).
   tw: { zone: "Asia/Taipei", center: [120.97, 23.7], zoom: 7, live: false },
 };
 
