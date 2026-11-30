@@ -198,6 +198,7 @@ TrainRadar はオープンソースですが、サーバーには費用がかか
 
 - **App name** (≤ 30): `TrainRadar : trains en direct`
 - **Short description** (≤ 80): `Carte en direct des trains en France et 24 autres pays, retards et infos trafic.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=hvfX2autcXk`
 - **Full description** (≤ 4000):
 
 ```
@@ -282,6 +283,7 @@ Offene Daten aus jedem Land; alle Quellen und Lizenzen stehen in der App unter �
 
 - **App name** (≤ 30): `TrainRadar: treni in diretta`
 - **Short description** (≤ 80): `Mappa dei treni in Italia e altri 24 paesi, con ritardi e avvisi dove ci sono.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=dfgieWTAn0o`
 - **Full description** (≤ 4000):
 
 ```
@@ -366,6 +368,7 @@ Open data uit elk land; elke bron en licentie staat in de app onder ‘Datalicen
 
 - **App name** (≤ 30): `TrainRadar: live togkort`
 - **Short description** (≤ 80): `Live kort over tog i Danmark og 24 andre lande, med deres forsinkelser.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=cH_jIr-BXM0`
 - **Full description** (≤ 4000):
 
 ```
@@ -492,6 +495,7 @@ DATA
 
 - **App name** (≤ 30): `TrainRadar: junat kartalla`
 - **Short description** (≤ 80): `Suomen ja 24 muun maan junat reaaliajassa kartalla, myöhästymiset mukana.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=mgnfhlMsAm0`
 - **Full description** (≤ 4000):
 
 ```
@@ -660,6 +664,7 @@ Otvorené údaje z každej krajiny; všetky zdroje a licencie sú v aplikácii v
 
 - **App name** (≤ 30): `TrainRadar: élő vonattérkép`
 - **Short description** (≤ 80): `Vonatok térképe Magyarországon és 24 további országban, késésekkel, hírekkel.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=dlLir8YUEfY`
 - **Full description** (≤ 4000):
 
 ```
@@ -702,6 +707,7 @@ Nyílt adatok minden országból; minden forrás és licenc megtalálható az al
 
 - **App name** (≤ 30): `TrainRadar: rongid kaardil`
 - **Short description** (≤ 80): `Eesti ja veel 24 riigi rongid kaardil, koos hilinemiste ja teadetega.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=ZRCxhDmVqao`
 - **Full description** (≤ 4000):
 
 ```
