@@ -2,8 +2,11 @@
 
 Status: **approved by the maintainer on 2026-12-01**, with section 9's proposals as the answers
 (the switch in the chips row, coaches from B2, London decided after the probe, nothing
-bus-specific in Pro in B1–B3). B0 in progress: the key `UK_BODS_API_KEY` is set; the probe is in
-the Refdata workflow. Nothing else built yet. Travellers' reports for buses
+bus-specific in Pro in B1–B3). B0 done (2026-12-01): England's live file has about 28,000 buses
+(76 % seen in the last 5 minutes, median age 29 s; 78 % with a trip id, all with a bearing), 3.8 MB,
+read in 5 s; BODS refuses it without a box from some networks, so it is always asked for England's
+box. London: 8,400 buses, and 95 % of those with a trip id are in London's timetable. B1 in
+progress: the buses Worker (`backend-bus/`, off until `BUS_ENABLED`) first, then the app. Travellers' reports for buses
 have their own rules in [plan-crowd-reports.md](plan-crowd-reports.md) (section "Buses"); this
 plan is the map, the data and the costs they need first.
 

@@ -1,0 +1,9 @@
+{
+  "name": "trainradar-bus",
+  "private": true,
+  "type": "module",
+  "description": "UK buses (docs/plan-buses.md B1): BODS's live positions for England, polled once for everyone, served by map tile",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
