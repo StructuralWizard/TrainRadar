@@ -57,8 +57,8 @@ test("Germany: a cycle asks for the next stations with the keys in headers only"
   const state = emptyState();
   const cycle = await runCycle({ state, env, fetchFn, now: T("2026-11-25T08:31:00Z"), country: DE });
   assert.equal(state.feeds["trip_updates.pb"].ok, true, cycle.error);
-  assert.equal(calls.length, 6);
-  assert.deepEqual(calls[0].body.stopPlaceOrStation.dhids.length, 3);
+  assert.equal(calls.length, 8);
+  assert.deepEqual(calls[0].body.stopPlaceOrStation.dhids.length, 1);
   assert.equal(calls[0].body.maxEntriesPerTransportType, 50);
   assert.equal(calls[0].body.timeWindow.timeStart, "2026-11-25T09:26:00+01:00");
   for (const c of calls) {
@@ -68,10 +68,10 @@ test("Germany: a cycle asks for the next stations with the keys in headers only"
   const pb = m.get("de/rt/trip_updates.pb");
   const ids = fields(pb).filter((f) => f.field === 2).map((f) => str(sub(sub(f.value, 3), 1), 1));
   assert.deepEqual(ids.sort(), ["#1104", "#4012"]);
-  // The next cycle goes on from station 18.
+  // The next cycle goes on from station 8.
   calls.length = 0;
   await runCycle({ state, env, fetchFn, now: T("2026-11-25T08:31:06Z"), country: DE });
-  assert.equal(calls[0].body.stopPlaceOrStation.dhids[0], "de:00000:18");
+  assert.equal(calls[0].body.stopPlaceOrStation.dhids[0], "de:00000:8");
 });
 
 test("Germany: refused keys stop the country until the longest backoff", async () => {
@@ -87,10 +87,10 @@ test("Germany: refused keys stop the country until the longest backoff", async (
   assert.equal(state.nextAt, now + 30 * 60_000);
 });
 
-test("OpenBoards: several stations in one call need boardConfigurations NONE (since 2026-11-30)", async () => {
+test("OpenBoards: one station per call (since 2026-11-30)", async () => {
   const { fetchBoard } = await import("../src/germany.js");
   let body = null;
-  await fetchBoard(["de:1", "de:2", "de:3"], { env: { DE_DB_CLIENT_ID: "c", DE_DB_API_KEY: "k" }, now: Date.UTC(2026, 11, 1, 12), fetchFn: async (u, o) => ((body = JSON.parse(o.body)), new Response('{"departures":[]}')) });
-  assert.deepEqual(body.boardConfigurations, ["NONE"]);
-  assert.deepEqual(body.stopPlaceOrStation.dhids, ["de:1", "de:2", "de:3"]);
+  await fetchBoard(["de:1"], { env: { DE_DB_CLIENT_ID: "c", DE_DB_API_KEY: "k" }, now: Date.UTC(2026, 11, 1, 12), fetchFn: async (u, o) => ((body = JSON.parse(o.body)), new Response('{"departures":[]}')) });
+  assert.deepEqual(body.stopPlaceOrStation.dhids, ["de:1"]);
+  assert.equal(body.boardConfigurations, undefined);
 });

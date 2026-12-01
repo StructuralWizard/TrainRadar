@@ -9,7 +9,7 @@
 //
 // Keys: DE_DB_CLIENT_ID and DE_DB_API_KEY (AGENTS.md), only in the
 // DB-Client-Id and DB-Api-Key headers. The free plan allows 10 calls a
-// second; this asks for one a second at most.
+// second; this asks for eight every 6 s.
 
 import { persistDue } from "./persist.js";
 import { providerSaid } from "./said.js";
@@ -17,11 +17,13 @@ import { tripUpdatesFeed } from "./encode.js";
 
 const API = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1/departures";
 const CLIENT = "Metranos-TrainRadar";
-/** Stations per call and calls per cycle. A call returns at most 50
- * departures per transport type (the API's maximum) for all its stations
- * together, so a call takes few. */
-export const PER_CALL = 3;
-export const CALLS = 6;
+/** Stations per call and calls per cycle. Since 2026-11-30 OpenBoards
+ * takes one station per call (HTTP 400: "'dhids' must contain only one
+ * value unless 'boardConfigurations' is 'NONE'", and neither "NONE" nor
+ * ["NONE"] was taken), so a cycle asks for eight boards at once, under the
+ * free plan's 10 calls a second. */
+export const PER_CALL = 1;
+export const CALLS = 8;
 /** The board's window: departures from a few minutes ago to this ahead. */
 const BEHIND_MS = 5 * 60_000;
 const AHEAD_MS = 45 * 60_000;
@@ -176,7 +178,8 @@ export async function boardStations(env, fetchFn, now) {
   return list;
 }
 
-/** One board call: up to 15 stations' departures in the window. */
+/** One board call: the stations' departures in the window (one station
+ * since 2026-11-30, PER_CALL). */
 export async function fetchBoard(dhids, { env, fetchFn, now }) {
   const r = await fetchFn(API, {
     method: "POST",
@@ -191,11 +194,6 @@ export async function fetchBoard(dhids, { env, fetchFn, now }) {
       stopPlaceOrStation: { dhids },
       timeWindow: { timeStart: berlinIso(now - BEHIND_MS), timeEnd: berlinIso(now + AHEAD_MS) },
       maxEntriesPerTransportType: 50,
-      // Since 2026-11-30 OpenBoards takes several stations in one call only
-      // with this, a list (HTTP 400: "'dhids' must contain only one value
-      // unless 'boardConfigurations' is 'NONE'"); the default, DIRECT and
-      // WALK, also adds nearby stop places.
-      boardConfigurations: ["NONE"],
       maxViaStops: 0,
       languages: ["deu"],
     }),
@@ -249,7 +247,7 @@ export const DE = {
   code: "de",
   prefix: "de/rt/",
   base: "https://apis.deutschebahn.com/db-api-marketplace/apis/",
-  // Six calls every 6 s: a call a second; 2,000 stations in about 11 min.
+  // Eight calls every 6 s, one station each: 2,000 stations in about 25 min.
   cycleMs: 6_000,
   feeds,
   source: "DB InfraGO AG, OpenBoards (DB API Marketplace), as GTFS-Realtime",
