@@ -34,16 +34,57 @@ if (!key) {
 }
 
 /** GET a BODS path, the key in the query; an error names the path, never the URL. */
-async function get(path, { withKey = true } = {}) {
-  const url = `${HOST}${path}${withKey ? `?api_key=${encodeURIComponent(key)}` : ""}`;
+async function get(path, { withKey = true, ua = UA, query = "" } = {}) {
+  const q = [query, withKey ? `api_key=${encodeURIComponent(key)}` : ""].filter(Boolean).join("&");
+  const url = `${HOST}${path}${q ? `?${q}` : ""}`;
   let r;
   try {
-    r = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(300_000) });
+    r = await fetch(url, { headers: { "User-Agent": ua }, redirect: "follow", signal: AbortSignal.timeout(300_000) });
   } catch (e) {
     throw new Error(`${path}: ${e.name === "TimeoutError" ? "timed out" : "network error"}`);
   }
-  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}${await said(r)}`);
   return r;
+}
+
+/** The start of an error page, as text, without the key: says who refused
+ * (BODS's API, "Invalid token", or a firewall's page). */
+async function said(r) {
+  const text = (await r.text().catch(() => ""))
+    .split(key).join("[key]")
+    .split(encodeURIComponent(key)).join("[key]")
+    .replace(/api_key=[^&\s"'<>]*/gi, "api_key=[key]")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+  return text ? ` (${text})` : "";
+}
+
+/** The live feed was refused: find out whether it's the key or GitHub's
+ * network. Never the key itself: its shape only (length, hex, a "NAME="
+ * prefix, inner spaces), then the same small call with and without it and
+ * with a browser's User-Agent. */
+async function diagnose() {
+  console.log(
+    `bods diagnose: key ${key.length} chars; hex only: ${/^[0-9a-f]+$/i.test(key)}; ` +
+      `"NAME=" prefix: ${/^[A-Z_]+=/.test(key)}; inner whitespace: ${/\s/.test(key)}`,
+  );
+  const tries = [
+    ["dataset list, our User-Agent", {}],
+    ["dataset list, a browser's User-Agent", { ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }],
+    ["dataset list, without the key", { withKey: false }],
+    // The live feed for a small box (central London) instead of all England.
+    ["live feed, central London only", { path: RT, query: "boundingBox=-0.15,51.49,-0.10,51.52" }],
+  ];
+  for (const [what, { path = "/api/v1/dataset/", query = "limit=1", ...opts }] of tries) {
+    try {
+      const r = await get(path, { query, ...opts });
+      console.log(`bods diagnose: ${what}: HTTP ${r.status}`);
+    } catch (e) {
+      console.log(`bods diagnose: ${what}: ${e.message}`);
+    }
+  }
 }
 
 /** Field `n` of a protobuf message as a number (varint), fixed32 float or fixed64; else null. */
@@ -66,6 +107,7 @@ try {
   rt = new Uint8Array(await (await get(RT)).arrayBuffer());
 } catch (e) {
   console.log(`bods live: ${e.message}`); // the path and status only
+  await diagnose();
   process.exit(1);
 }
 const tookMs = Date.now() - t0;
