@@ -4,7 +4,7 @@
 import init, { Engine } from "./pkg/engine.js";
 import { CONFIG } from "./js/config.js";
 import { COUNTRY_INFO, COUNTRY_KEY, applyCountry, areaKey, areaName, areasOf, pickCountry, viewKey, withPlaces } from "./js/country.js";
-import { RefData, TFL_REGION, isTflTrain, offersTflLayer, tflLayerOn } from "./js/data.js";
+import { RefData, TFL_REGION, isTflStation, isTflTrain, offersTflLayer, tflLayerOn } from "./js/data.js";
 import { Feeds } from "./js/feeds.js";
 import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel } from "./js/format.js";
 import { Sheets, isPhone } from "./js/sheet.js";
@@ -1891,6 +1891,15 @@ let ridesAsked = false;
 let cabDrawn = false;
 /** The "Videos from the cab" layer's lines and stations, drawn once the
  * videos and the stations are in (cabrides.js ridesGeoJson). */
+/** The map's stations: without TfL's when its layer is off, as its trains. */
+function drawStations() {
+  const src = map?.getSource("stations");
+  if (!src || !engine) return;
+  const fc = JSON.parse(engine.stationsGeoJson());
+  if (UK && !show.tfl) fc.features = fc.features.filter((f) => !isTflStation(f.properties.id));
+  src.setData(fc);
+}
+
 function refreshCab() {
   if (!show.cab || cabDrawn || !map?.getSource("cab") || !engine) return;
   const idx = cabIndex();
@@ -4371,7 +4380,7 @@ async function main() {
     document.querySelector('input[name="basemap"][value="satellite"]').checked = true;
   }
   setUserLayers();
-  map.getSource("stations").setData(JSON.parse(engine.stationsGeoJson()));
+  drawStations();
   // The cab-ride layer, if it was left on (once the train layers, added
   // after their images load, are there too).
   if (show.cab) map.once("idle", applyLayerVisibility);
@@ -4693,6 +4702,7 @@ for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "t
       engine?.setRegionHidden?.(TFL_REGION, !show.tfl, Date.now());
       if (selected && isTflTrain(selected.trip_id) && !show.tfl) clearSelection();
       refreshLines();
+      drawStations();
       if (replay) drawReplay();
     }
     if (key === "cab") {
