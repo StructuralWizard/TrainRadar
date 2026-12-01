@@ -28,6 +28,10 @@ export const CONFIG = {
   // trailing slash; "" hides the report button. Reading the counts needs
   // nothing: they're in the live bucket (<cc>/rt/reports.json).
   reportsBase: "",
+  // UK buses (backend-bus, docs/plan-buses.md B1), with a trailing slash;
+  // "" hides the Trains / Buses switch. tools/build-web.sh sets it from
+  // BUS_BASE when the buses are on.
+  busBase: "",
   // Free vector tiles, no API key (https://openfreemap.org).
   style: "https://tiles.openfreemap.org/styles/positron",
   // Initial view: mainland Spain.

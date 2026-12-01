@@ -13,13 +13,14 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MODE_KEY, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { ARROW_ZOOM, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { ARROW_ZOOM, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
@@ -375,6 +376,15 @@ const show = {
   // (kept on this device). The engine leaves their trains and lines out.
   tfl: tflLayerOn(store.get("tfl-layer")),
 };
+// UK buses' state (the Buses mode below, docs/plan-buses.md B1).
+const BUS_OFFERED = busesOffered(country, CONFIG.busBase);
+let buses = busMode(store.get(MODE_KEY), BUS_OFFERED);
+let busTiles = new Map(); // "x/y" → tile document
+let busRoute = ""; // "only this route", or ""
+let busSelected = null; // the bus whose card is open
+let busError = false;
+let busTimer = null;
+let busRun = 0;
 /** Is the "London Underground" switch offered (the UK, TfL's data loaded)? */
 const tflOffered = () => offersTflLayer(country, ref?.loaded);
 /** Show or hide its row in the layers list. */
@@ -454,12 +464,15 @@ function applyLang() {
     ["f-stations-l", "showStations"],
     ["f-cab-l", "cabTitle"],
     ["f-tfl-l", "showTfl"],
+    ["mode-trains", "modeTrains"],
+    ["mode-buses", "modeBuses"],
     ["b-standard-l", "baseStandard"],
     ["b-satellite-l", "baseSatellite"],
   ]) {
     $(id).textContent = t(lang, k);
   }
   $("search-q").placeholder = t(lang, "searchPlaceholderPhone");
+  $("mode-switch").setAttribute("aria-label", t(lang, "modeLabel"));
   phoneChrome();
   // "Cargando trenes…" from the first frame, until the engine has positions.
   if (!engine) renderLiveChip({ trains: 0, scheduled: 0, median_delay: null }, Date.now());
@@ -1159,6 +1172,134 @@ function selectTrain(info, { fly = false } = {}) {
   render(true);
   if (fly) flyToVisible(info.lon, info.lat, 10, { forPopup: true });
   showPopup(true);
+}
+
+// UK buses (docs/plan-buses.md, B1): a Trains / Buses switch in the chips
+// row, only where there are buses and the buses Worker is configured. In
+// Buses mode the trains' markers are hidden (the lines and stations stay),
+// and the buses on screen come from the Worker's tiles every 15 s.
+
+/** Trains' markers or the buses', as the mode says. */
+function applyBusLayers() {
+  if (!BUS_OFFERED || !map?.getLayer("buses")) return;
+  for (const id of TRAIN_LAYERS) {
+    if (!map.getLayer(id)) continue;
+    const trainsOn = id !== "stopped-ring" || show.stopped;
+    map.setLayoutProperty(id, "visibility", !buses && trainsOn ? "visible" : "none");
+  }
+  for (const id of ["buses", "bus-labels"]) map.setLayoutProperty(id, "visibility", buses ? "visible" : "none");
+}
+
+function applyBusMode() {
+  $("mode-switch").hidden = !BUS_OFFERED;
+  if (!BUS_OFFERED) return;
+  $("mode-trains").setAttribute("aria-pressed", String(!buses));
+  $("mode-buses").setAttribute("aria-pressed", String(buses));
+  applyBusLayers();
+  if (buses) refreshBuses();
+  else {
+    clearTimeout(busTimer);
+    busTiles = new Map();
+    map?.getSource("buses")?.setData(busesGeoJson(busTiles));
+  }
+  renderBusChips();
+}
+
+function setBusMode(on) {
+  if (on === buses) return;
+  buses = on;
+  store.set(MODE_KEY, on ? "buses" : "trains");
+  store.set(TIP_KEY, "1");
+  busRoute = "";
+  if (on) clearSelection();
+  if (detailKind === "bus" || (on && detailKind === "train")) $("detail").hidden = true;
+  busSelected = null;
+  applyBusMode();
+}
+
+/** The buses on screen: the tiles covering the view, again every 15 s while shown. */
+async function refreshBuses() {
+  clearTimeout(busTimer);
+  if (!buses || !map) return;
+  const run = ++busRun;
+  const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom()) : [];
+  if (keys.length) {
+    const got = await Promise.all(
+      keys.map((k) =>
+        fetch(tileUrl(CONFIG.busBase, k))
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => (j ? [k, j] : null))
+          .catch(() => null),
+      ),
+    );
+    if (run !== busRun) return; // a newer refresh (the map moved) took over
+    const ok = got.filter(Boolean);
+    busError = ok.length === 0;
+    busTiles = new Map(ok);
+  } else {
+    busError = false;
+    busTiles = new Map();
+  }
+  map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+  if (busSelected) showBus(busSelected, false);
+  renderBusChips();
+  if (document.visibilityState === "visible") busTimer = setTimeout(refreshBuses, BUS_EVERY_MS);
+}
+
+/** The line under the chips (zoom in; none here; not arriving; the one-time
+ * tip) and the "Route 38 ✕" chip. */
+function renderBusChips() {
+  if (!BUS_OFFERED) return;
+  const hint = $("bus-hint");
+  let text = "";
+  if (buses) {
+    const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
+    if (map && map.getZoom() < BUS_ZOOM) text = t(lang, "busZoomHint");
+    else if (busError) text = t(lang, "busesError");
+    else if (busTiles.size && !n) text = t(lang, "busesNone");
+  } else if (!store.get(TIP_KEY)) {
+    text = t(lang, "busTip");
+    store.set(TIP_KEY, "1"); // once
+    setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
+  }
+  hint.textContent = text;
+  hint.hidden = !text;
+  const chip = $("bus-route-chip");
+  chip.hidden = !(buses && busRoute);
+  chip.textContent = busRoute ? `${t(lang, "busRouteChip", { r: busRoute })} ✕` : "";
+}
+
+/** A bus's card in the detail sheet; `open` false only refreshes an open one. */
+function showBus(id, open) {
+  const sheet = $("detail");
+  if (!open && (sheet.hidden || detailKind !== "bus")) return;
+  const bus = findBus(busTiles, id);
+  if (!bus) return; // gone from the tiles: the card keeps its last state
+  if (open) clearSelection();
+  busSelected = id;
+  const body = busSheet(lang, bus, {
+    onClose: () => {
+      sheet.hidden = true;
+      busSelected = null;
+    },
+    onlyRoute: {
+      on: !!busRoute && busRoute === bus.route,
+      onToggle: () => {
+        busRoute = busRoute === bus.route ? "" : bus.route;
+        map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+        renderBusChips();
+        showBus(id, false);
+      },
+    },
+  });
+  $("detail-body").replaceChildren(body);
+  if (open) {
+    detailKind = "bus";
+    stationView = null;
+    if (sheet.hidden) openSheet("detail");
+    sheets.setSnap("detail", "half");
+    sheet.scrollTop = 0;
+  }
 }
 
 function clearSelection() {
@@ -4208,6 +4349,12 @@ async function main() {
   await mapReady;
   setMapLanguage(map, lang);
   addLayers(map);
+  if (BUS_OFFERED) {
+    addBusLayers(map, BUS_ZOOM, LABEL_ZOOM);
+    map.on("moveend", () => buses && refreshBuses());
+    document.addEventListener("visibilitychange", () => buses && document.visibilityState === "visible" && refreshBuses());
+    applyBusMode();
+  }
   if (MULTI_COUNTRY) addCountries(map, country);
   // The overview of every country, zoomed out (the website and the app).
   if (MULTI_COUNTRY) {
@@ -4258,6 +4405,16 @@ async function main() {
       const c = map.queryRenderedFeatures(e.point, { layers: ["countries-all"] })[0]?.properties.code;
       if (c && c !== country && COUNTRY_LIST.includes(c)) return switchCountry(c);
       if (c === country) return map.flyTo({ center: CONFIG.center, zoom: CONFIG.zoom });
+    }
+    if (buses) {
+      const bus = map.queryRenderedFeatures(
+        [
+          [e.point.x - pad, e.point.y - pad],
+          [e.point.x + pad, e.point.y + pad],
+        ],
+        { layers: ["buses"] },
+      )[0];
+      if (bus) return showBus(bus.properties.id, true);
     }
     const hits = map.queryRenderedFeatures(
       [
@@ -4460,6 +4617,15 @@ $("more-close").addEventListener("click", () => ($("more").hidden = true));
 $("net-chip").addEventListener("click", () => openNetworks());
 // The delay key chip opens the full key (in Capas).
 $("legend-chip").addEventListener("click", () => openLayers());
+$("mode-trains").addEventListener("click", () => setBusMode(false));
+$("mode-buses").addEventListener("click", () => setBusMode(true));
+$("bus-hint").addEventListener("click", () => !buses && setBusMode(true));
+$("bus-route-chip").addEventListener("click", () => {
+  busRoute = "";
+  map?.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+  renderBusChips();
+  if (busSelected) showBus(busSelected, false);
+});
 $("pro-chip").addEventListener("click", () => (openSheet("settings"), renderSettings()));
 $("fab-layers").addEventListener("click", () => ($("layers-panel").hidden ? openLayers() : ($("layers-panel").hidden = true)));
 $("networks-close").addEventListener("click", () => ($("networks").hidden = true));
@@ -4511,6 +4677,7 @@ function applyLayerVisibility() {
     if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", show.cab ? 0.3 : id.endsWith("casing") ? 0.9 : id === "lines" ? 0.95 : TRACK_OPACITY);
   }
   if (show.cab) refreshCab();
+  applyBusLayers();
 }
 for (const key of Object.keys(KINDS)) {
   $(`f-k-${key}`).addEventListener("change", (e) => {

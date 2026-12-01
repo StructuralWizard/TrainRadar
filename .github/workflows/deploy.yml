@@ -1176,6 +1176,8 @@ jobs:
           # the site stays on the pass-through. See docs/deploy.md.
           LIVE_BASE: ${{ vars.LIVE_PUBLIC_URL }}
           API_BASE: ${{ vars.API_PUBLIC_URL }}
+          # UK buses (backend-bus): the Trains / Buses switch, once the buses are on.
+          BUS_BASE: ${{ vars.BUS_ENABLED == 'true' && 'https://bus.mytrainradar.com/' || '' }}
           DIST: dist
           DATA_DIR: build/data
           VERSION: ${{ github.sha }}

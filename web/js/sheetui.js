@@ -931,3 +931,45 @@ export function cabTrain(lang, v) {
   if (!v) return [];
   return [el("h3", { class: "sheet-h3", id: "cab-train" }, t(lang, "cabTrain")), el("ul", { class: "cab-list" }, [cabRow({ ...v, real: false })])];
 }
+
+const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
+
+/**
+ * A bus's card (docs/plan-buses.md B1: no timetable yet). `bus`: buses.js
+ * busFromRow. `o`: { now, onClose, onlyRoute: { on, onToggle } }.
+ */
+export function busSheet(lang, bus, o = {}) {
+  const now = (o.now ?? Date.now()) / 1000;
+  const sub = [];
+  if (bus.operator) sub.push(bus.operator);
+  if (bus.seen) sub.push(t(lang, "gpsAgo", { age: formatAgo(lang, Math.max(0, now - bus.seen)) }));
+  if (bus.bearing != null) sub.push(t(lang, "busHeading", { dir: ARROWS[Math.round((((bus.bearing % 360) + 360) % 360) / 45) % 8] }));
+  const chips = [];
+  if (bus.route && o.onlyRoute) {
+    chips.push(
+      el(
+        "button",
+        { class: "chip-btn", type: "button", id: "bus-route-btn", "aria-pressed": String(!!o.onlyRoute.on), onclick: o.onlyRoute.onToggle },
+        t(lang, "busOnlyRoute", { r: bus.route }),
+      ),
+    );
+  }
+  return el(
+    "div",
+    { class: "popup sheet-train sheet-bus" },
+    el(
+      "div",
+      { class: "ts-head sheet-grip" },
+      el(
+        "div",
+        { class: "ts-main" },
+        el("h2", { class: "ts-title popup-title" }, bus.route ? lineBadge(bus.route) : null, el("span", { class: "ts-number" }, t(lang, "busTitle"))),
+        sub.length ? el("p", { class: "ts-meta" }, sub.join(" · ")) : null,
+      ),
+      el("span", { class: "ts-pill tone-none", "aria-label": t(lang, "legendUnknown") }, "—"),
+      closeButton(lang, o.onClose),
+    ),
+    chips.length ? el("div", { class: "chip-row" }, chips) : null,
+    el("p", { class: "small muted" }, t(lang, "busSource")),
+  );
+}

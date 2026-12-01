@@ -1042,3 +1042,17 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
 .consent-body h2 { margin: 8px 0 12px; font-size: 22px; }
 .consent-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin: 20px 0 8px; }
 .consent-acts .pill { min-height: 44px; padding: 0 18px; }
+
+/* UK buses (docs/plan-buses.md B1): the Trains / Buses switch in the chips
+ * row, the "Route 38 ✕" chip and the hint under them. */
+.mode-switch { flex: none; gap: 0; padding: 2px; }
+.mode-switch button {
+  height: 30px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 15px; background: none;
+  color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+.mode-switch button[aria-pressed="true"] { background: var(--tr-brand-fill, #166534); color: var(--tr-on-brand, #fff); }
+.mode-switch button:focus-visible { outline: 3px solid var(--tr-focus, #2563eb); outline-offset: 1px; }
+.bus-route-chip { flex: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.bus-hint { border-left-color: var(--tr-brand, #166534); cursor: pointer; }
+.sheet-bus .line-badge { min-width: 2.2em; text-align: center; }
+.mode-switch[hidden], .bus-route-chip[hidden], .bus-hint[hidden] { display: none; }

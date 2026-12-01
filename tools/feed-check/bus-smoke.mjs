@@ -1,0 +1,114 @@
+// Browser test of UK buses, Buses mode (docs/plan-buses.md B1), on the UK
+// demo (tools/demo-uk.sh) with a stand-in for the buses Worker: the page's
+// config is served with busBase pointing at /bus-stub/, whose tiles this
+// script answers (two buses at Trafalgar Square, route 38 and 73).
+// - Spain: no Trains / Buses switch;
+// - the UK: the switch, Trains first, and a one-time tip;
+// - Buses: the trains' markers hidden; zoomed out, "zoom in" and no tiles
+//   asked; zoomed in, the tiles around the view asked and the buses drawn,
+//   with route numbers from zoom 15;
+// - tapping a bus opens its card (route, operator, "only this route"),
+//   which dims the other route and shows "Route 38 ✕";
+// - the choice is kept; Trains brings the trains back.
+//
+//   tools/demo-uk.sh
+//   DATA=demo/data FIXTURES=demo/rt node tools/dev-server.mjs &
+//   node tools/feed-check/bus-smoke.mjs http://localhost:8080/ OUT_DIR
+import { chromium } from "playwright";
+
+const [url, out = "."] = process.argv.slice(2);
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 780 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const fail = async (msg) => {
+  console.error(`FAIL: ${msg}`);
+  await page.screenshot({ path: `${out}/bus-failure.png` }).catch(() => {});
+  await browser.close();
+  process.exit(1);
+};
+const check = (ok, msg) => (ok ? console.log(`ok: ${msg}`) : fail(msg));
+
+const asked = [];
+const NOW_S = () => Math.round(Date.now() / 1000);
+await page.route("**/js/config.js*", async (route) => {
+  const r = await route.fetch();
+  const body = (await r.text()).replace('busBase: ""', 'busBase: "/bus-stub/"');
+  await route.fulfill({ response: r, body });
+});
+await page.route("**/bus-stub/v1/tile/**", (route) => {
+  const [x, y] = new URL(route.request().url()).pathname.split("/").slice(-2).map(Number);
+  asked.push(`${x}/${y}`);
+  const b =
+    x === 1023 && y === 681
+      ? [
+          ["V1", "38", -0.1281, 51.508, 90, NOW_S() - 20, "VJ1", "R38", "Arriva London"],
+          ["V2", "73", -0.1275, 51.5083, 180, NOW_S() - 40, "VJ2", "R73", "Stagecoach"],
+        ]
+      : [];
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ at: NOW_S(), z: 11, x, y, b }) });
+});
+
+// Spain: no switch.
+await page.goto(url);
+await page.waitForFunction(() => window.__trainradar?.map, null, { timeout: 30000 }).catch(() => fail("no map"));
+check(await page.locator("#mode-switch").isHidden(), "Spain: no Trains / Buses switch");
+
+// The UK: the switch, Trains first, the tip once.
+await page.evaluate(() => localStorage.clear());
+await page.goto(`${url}?country=uk`);
+await page.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 }).catch(() => fail("no UK trains"));
+await page.waitForFunction(() => !document.getElementById("mode-switch").hidden, null, { timeout: 10000 }).catch(() => fail("the UK: no switch"));
+check((await page.getAttribute("#mode-trains", "aria-pressed")) === "true", "Trains first");
+check(await page.locator("#bus-hint").isVisible(), `the one-time tip: ${await page.textContent("#bus-hint")}`);
+await page.screenshot({ path: `${out}/bus-1-switch.png` });
+
+// Buses, zoomed out: the hint, no tiles.
+await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-1.5, 52.5], zoom: 7 }));
+await page.click("#mode-buses");
+await page.waitForTimeout(800);
+check((await page.getAttribute("#mode-buses", "aria-pressed")) === "true", "Buses chosen");
+const vis = (id) => page.evaluate((i) => window.__trainradar.map.getLayoutProperty(i, "visibility"), id);
+check((await vis("trains")) === "none" && (await vis("buses")) === "visible", "the trains' markers hidden, the buses' shown");
+check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${await page.textContent("#bus-hint")}`);
+check(asked.length === 0, "zoomed out: no tiles asked");
+
+// Zoomed in on Trafalgar Square: tiles asked, buses drawn.
+await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.1278, 51.5081], zoom: 16 }));
+await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("buses") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail(`no buses drawn; asked ${asked.join(" ")}`));
+check(asked.includes("1023/681"), `the tile around the view asked (${[...new Set(asked)].join(" ")})`);
+check(await page.locator("#bus-hint").isHidden(), "zoomed in: no hint");
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/bus-2-map.png` });
+
+// Tap the 38.
+const at = await page.evaluate(() => {
+  const p = window.__trainradar.map.project([-0.1281, 51.508]);
+  const r = window.__trainradar.map.getCanvas().getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+});
+await page.mouse.click(at.x, at.y);
+await page.waitForSelector("#detail:not([hidden]) .sheet-bus", { timeout: 10000 }).catch(() => fail("no bus card"));
+const card = await page.textContent("#detail .sheet-bus");
+check(card.includes("38") && card.includes("Arriva London") && /Bus Open Data Service/.test(card), `the bus card: ${card.slice(0, 120)}`);
+await page.screenshot({ path: `${out}/bus-3-card.png` });
+await page.click("#bus-route-btn");
+await page.waitForTimeout(300);
+const dims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("buses").map((f) => [f.properties.r, f.properties.dim])));
+check(dims["38"] === 0 && dims["73"] === 1, `only route 38: ${JSON.stringify(dims)}`);
+check(await page.locator("#bus-route-chip").isVisible(), `the route chip: ${await page.textContent("#bus-route-chip")}`);
+await page.click("#bus-route-chip");
+check(await page.locator("#bus-route-chip").isHidden(), "the route chip clears the filter");
+
+// Kept on reload; Trains brings the trains back.
+await page.reload();
+await page.waitForFunction(() => document.getElementById("mode-buses")?.getAttribute("aria-pressed") === "true", null, { timeout: 30000 }).catch(() => fail("Buses not kept"));
+await page.waitForFunction(() => window.__trainradar?.map?.getLayer("buses"), null, { timeout: 30000 });
+await page.click("#mode-trains");
+await page.waitForTimeout(300);
+check((await vis("trains")) === "visible" && (await vis("buses")) === "none", "Trains again: trains shown, buses hidden");
+check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
+
+if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);
+await browser.close();
+console.log("bus smoke: all good");
