@@ -1,0 +1,37 @@
+# TrainRadar UK buses (docs/plan-buses.md, B1): one Durable Object, BusLive,
+# polls the Bus Open Data Service's live positions for England every 20 s
+# and keeps them in memory by map tile; the Worker serves the tiles at
+# bus.mytrainradar.com/v1/tile/11/<x>/<y>, through Cloudflare's edge cache
+# (15 s), and its health at /v1/status (and bus/rt/status.json in the live
+# bucket, for ops). No R2 writes for positions.
+# No secrets here: UK_BODS_API_KEY is a Worker secret, set by the deploy job
+# from the GitHub Actions secret.
+name = "trainradar-bus"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+
+routes = [{ pattern = "bus.mytrainradar.com", custom_domain = true }]
+
+# Every minute: re-arm the alarm in case it ever stops.
+[triggers]
+crons = ["* * * * *"]
+
+[[durable_objects.bindings]]
+name = "BUS_LIVE"
+class_name = "BusLive"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BusLive"]
+
+[[r2_buckets]]
+binding = "LIVE"
+bucket_name = "trainradar-live"
+
+[vars]
+# Kill switch: anything but "true" stops all calls to BODS, and the tiles
+# answer 503.
+BUS_ENABLED = "false"
+# Route numbers ("38") for BODS's route ids: data/uk/bus-routes.json on the site.
+SITE_URL = "https://mytrainradar.com/"

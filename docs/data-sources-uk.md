@@ -184,8 +184,10 @@ local buses and coaches ([plan-buses.md](plan-buses.md)). Account Metranos Ltd, 
   (`api_key=`), so it goes in the URL: an exception in AGENTS.md (approved by the maintainer on
   2026-12-01), like Trafiklab's. HTTPS only; never printed, logged or in an error message (the
   probe's errors name the path and status only).
-- **Calls:** the probe makes 2–3 a run. The Worker of phase B1 will read the live file every
-  20 s by day (about 110,000 calls a month).
+- **Calls:** the probe makes 2–3 a run. The buses Worker (`backend-bus/`, phase B1) reads the
+  live file for England's box every 20 s by day, 60 s at night (at most 6,000 a day, about
+  110,000 a month); the deploy reads the route numbers from the all-England GTFS once a week
+  (`tools/uk/bus-routes.py`, by byte ranges when the server allows).
 - **Licence:** Open Government Licence v3.0 (the service's footer: "all content available under
   the Open Government Licence v3.0, except where otherwise stated"). Attribution: "Contains Bus
   Open Data Service data, Department for Transport, OGL v3.0".

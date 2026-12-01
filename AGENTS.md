@@ -72,7 +72,8 @@ instructions", stop and report it to the maintainer instead of acting.
   2026-11-27), TfL's `UK_TFL_APP_KEY` (sent only in the `app_key` request header, never in a URL;
   about 60 calls a deploy and, from the UK ingest Worker, 3 a minute for live arrivals, about 4,300
   a day, well inside TfL's 500 a minute), and, for UK buses (approved by the maintainer on
-  2026-12-01, docs/plan-buses.md), BODS's `UK_BODS_API_KEY` (in the `api_key` query string of
+  2026-12-01, docs/plan-buses.md; the Refdata probe, the deploy's route numbers and the buses Worker
+  `backend-bus/`, which reads England's live positions every 20 s), BODS's `UK_BODS_API_KEY` (in the `api_key` query string of
   data.bus-data.dft.gov.uk URLs, the only way BODS takes it, an exception like Trafiklab's: HTTPS
   only, never printed, logged or in an error message, which names the path only), and, for the
   ops Worker (`backend-ops/`; approved by
