@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
+import android.util.Log;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
 import androidx.test.espresso.web.model.Atoms;
@@ -30,6 +31,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 @LargeTest
 public class AppSmokeTest {
+    private static final String TAG = "AppSmokeTest";
     /** JS: how the current page was loaded, for a reload's failure message. */
     private static final String RELOAD_INFO =
             "JSON.stringify({ navigation: (performance.getEntriesByType('navigation')[0] || {}).type, sinceLoadMs: Math.round(performance.now()) })";
@@ -76,32 +78,23 @@ public class AppSmokeTest {
 
     @Test
     public void mapRendersAndATrainPopupOpens() throws Exception {
-        waitFor("window.__trainradar && window.__trainradar.engine && window.__trainradar.engine.positions(Date.now()).length > 0", 90_000);
-        waitFor("document.querySelector('.maplibregl-canvas')", 10_000);
-        // Mark this page load: if the WebView reloads the page mid-test (seen
-        // on CI: the app's state vanished between two checks), the mark goes
-        // and the failure says so instead of a bare null.
-        eval("window.__smokeMark = performance.timeOrigin; return true;");
-
-        String number = (String) eval(
-                "if (!window.__trainradar) return 'RELOADED ' + " + RELOAD_INFO + ";"
-                        + "var e = window.__trainradar.engine, n = e.positions(Date.now()).length / 6;"
-                        + "for (var i = 0; i < n; i++) { var t = JSON.parse(e.trainJson(i, Date.now()));"
-                        + "  if (t.origin && !t.timetable_only && t.next_stop && t.next_stop !== t.destination) return t.number; }"
-                        + "return null;");
-        assertTrue("a matched train", number != null);
-        assertTrue(number, !number.startsWith("RELOADED"));
-        eval("var q = document.getElementById('search-q'); q.value = '" + number + "';"
-                + "q.dispatchEvent(new Event('input', { bubbles: true })); return true;");
-        waitFor("document.querySelector('#search-results li button')", 10_000);
-        onWebView().withTimeout(60, TimeUnit.SECONDS)
-                .withElement(findElement(Locator.CSS_SELECTOR, "#search-results li button")).perform(webClick());
-        // The map flies to the train first: slow on the emulator (one run
-        // took over 10 s), so give it time.
-        waitFor("document.querySelector('.popup .popup-title')", 30_000);
-
-        String popup = (String) eval("var p = document.querySelector('.popup');"
-                + "return p ? p.textContent : 'NO POPUP: ' + (window.__smokeMark ? 'same page, sheet closed' : 'the page reloaded, ' + " + RELOAD_INFO + ");");
+        String[] got = openATrainPopup();
+        if (got == null) {
+            // The page was loaded again under the test (seen on CI, about one
+            // run in six). The app's own reloads say why (main.js leaving());
+            // one of those is a bug and fails here. Otherwise it came from
+            // outside the page (the activity rebuilt, the WebView): log what
+            // the activity saw, and try once more on the new page.
+            String leaving = (String) eval("return sessionStorage.getItem('leaving');");
+            String info = "pagehide at " + eval("return sessionStorage.getItem('smokePagehide');") + " ms, now "
+                    + eval("return " + RELOAD_INFO + ";") + "; activity: " + MainActivity.events();
+            assertTrue("the app itself loaded a new page (" + leaving + "); " + info, leaving == null);
+            Log.w(TAG, "the page was loaded again mid-test, trying once more: " + info);
+            got = openATrainPopup();
+            assertTrue("the page was loaded again twice; activity: " + MainActivity.events(), got != null);
+        }
+        String number = got[0];
+        String popup = got[1];
         assertTrue(popup, popup.contains(number.replaceFirst("^0+", "")));
         // The train details ("Más datos": origin, track…) are free, as on the web. The
         // trains ahead and behind are cards only when there is one.
@@ -110,6 +103,53 @@ public class AppSmokeTest {
                 + "return !p ? 'NO POPUP: ' + (window.__smokeMark ? 'same page, sheet closed' : 'the page reloaded, ' + " + RELOAD_INFO + ")"
                 + " : p.querySelector('.fav-btn') ? 'ok' : 'popup without it: ' + p.className;");
         assertTrue("favourite button: " + fav, "ok".equals(fav));
+    }
+
+    /** True when the page under test is a new one (its mark is gone). */
+    private static boolean reloaded() {
+        return !Boolean.TRUE.equals(eval("return !!window.__smokeMark;"));
+    }
+
+    /**
+     * A matched train, found through the app's search, with its popup open:
+     * {number, the popup's text}, or null if the page was loaded again
+     * meanwhile (the caller says why).
+     */
+    private static String[] openATrainPopup() throws InterruptedException {
+        waitFor("window.__trainradar && window.__trainradar.engine && window.__trainradar.engine.positions(Date.now()).length > 0", 90_000);
+        waitFor("document.querySelector('.maplibregl-canvas')", 10_000);
+        // Mark this page load: a new page has no mark. The tab's
+        // sessionStorage survives a reload and keeps when it was left.
+        eval("window.__smokeMark = performance.timeOrigin; sessionStorage.removeItem('leaving');"
+                + " sessionStorage.removeItem('smokePagehide');"
+                + " addEventListener('pagehide', function () { sessionStorage.setItem('smokePagehide', String(Math.round(performance.now()))); });"
+                + " return true;");
+
+        String number = (String) eval(
+                "if (!window.__trainradar) return 'RELOADED';"
+                        + "var e = window.__trainradar.engine, n = e.positions(Date.now()).length / 6;"
+                        + "for (var i = 0; i < n; i++) { var t = JSON.parse(e.trainJson(i, Date.now()));"
+                        + "  if (t.origin && !t.timetable_only && t.next_stop && t.next_stop !== t.destination) return t.number; }"
+                        + "return null;");
+        if ("RELOADED".equals(number) || reloaded()) return null;
+        assertTrue("a matched train", number != null);
+        eval("var q = document.getElementById('search-q'); q.value = '" + number + "';"
+                + "q.dispatchEvent(new Event('input', { bubbles: true })); return true;");
+        waitFor("document.querySelector('#search-results li button')", 10_000);
+        onWebView().withTimeout(60, TimeUnit.SECONDS)
+                .withElement(findElement(Locator.CSS_SELECTOR, "#search-results li button")).perform(webClick());
+        // The map flies to the train first: slow on the emulator (one run
+        // took over 10 s), so give it time.
+        try {
+            waitFor("document.querySelector('.popup .popup-title')", 30_000);
+        } catch (AssertionError e) {
+            if (reloaded()) return null;
+            throw e;
+        }
+        String popup = (String) eval("var p = document.querySelector('.popup'); return p ? p.textContent : null;");
+        if (popup == null && reloaded()) return null;
+        assertTrue("NO POPUP: same page, sheet closed", popup != null);
+        return new String[] {number, popup};
     }
 
     /**
