@@ -18,6 +18,7 @@ import androidx.test.espresso.web.webdriver.Locator;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -38,6 +39,14 @@ public class AppSmokeTest {
 
     @Rule
     public ActivityScenarioRule<MainActivity> rule = new ActivityScenarioRule<>(MainActivity.class);
+
+    /** Whether this test marked its page (markPage), so a reload can be told. */
+    private static boolean marked;
+
+    @Before
+    public void unmarked() {
+        marked = false;
+    }
 
     /** Run a script in the page. A CI emulator can keep the page busy for
      * longer than Espresso-web's 10 s default (loading data), so allow 60 s
@@ -73,7 +82,13 @@ public class AppSmokeTest {
         } catch (RuntimeException e) {
             state = "page not reachable: " + e;
         }
-        throw new AssertionError("timed out waiting for: " + condition + "\npage: " + state);
+        String reload = "";
+        try {
+            if (marked && reloaded()) reload = "\nthe page reloaded meanwhile: " + whyReloaded();
+        } catch (RuntimeException e) {
+            // page not reachable: said above
+        }
+        throw new AssertionError("timed out waiting for: " + condition + "\npage: " + state + reload);
     }
 
     @Test
@@ -85,13 +100,11 @@ public class AppSmokeTest {
             // one of those is a bug and fails here. Otherwise it came from
             // outside the page (the activity rebuilt, the WebView): log what
             // the activity saw, and try once more on the new page.
-            String leaving = (String) eval("return sessionStorage.getItem('leaving');");
-            String info = "pagehide at " + eval("return sessionStorage.getItem('smokePagehide');") + " ms, now "
-                    + eval("return " + RELOAD_INFO + ";") + "; activity: " + MainActivity.events();
-            assertTrue("the app itself loaded a new page (" + leaving + "); " + info, leaving == null);
+            String info = whyReloaded();
+            assertTrue(info, eval("return sessionStorage.getItem('leaving');") == null);
             Log.w(TAG, "the page was loaded again mid-test, trying once more: " + info);
             got = openATrainPopup();
-            assertTrue("the page was loaded again twice; activity: " + MainActivity.events(), got != null);
+            assertTrue("the page was loaded again twice: " + (marked ? whyReloaded() : "activity: " + MainActivity.events()), got != null);
         }
         String number = got[0];
         String popup = got[1];
@@ -100,14 +113,50 @@ public class AppSmokeTest {
         // trains ahead and behind are cards only when there is one.
         assertTrue("free edition shows the train details: " + popup, popup.contains("Más datos"));
         String fav = (String) eval("var p = document.querySelector('.popup');"
-                + "return !p ? 'NO POPUP: ' + (window.__smokeMark ? 'same page, sheet closed' : 'the page reloaded, ' + " + RELOAD_INFO + ")"
+                + "return !p ? (window.__smokeMark ? 'NO POPUP: same page, sheet closed' : 'RELOADED')"
                 + " : p.querySelector('.fav-btn') ? 'ok' : 'popup without it: ' + p.className;");
+        // A reload after the popup opened: not retried (it would hide how
+        // often this happens), but explained like the one above.
+        if ("RELOADED".equals(fav)) fav = "NO POPUP: the page reloaded after it opened; " + whyReloaded();
         assertTrue("favourite button: " + fav, "ok".equals(fav));
     }
 
     /** True when the page under test is a new one (its mark is gone). */
     private static boolean reloaded() {
         return !Boolean.TRUE.equals(eval("return !!window.__smokeMark;"));
+    }
+
+    /**
+     * Mark this page load: a new page has no mark. The tab's sessionStorage
+     * survives a reload and keeps why the app left (main.js leaving()) and
+     * when the old page went (pagehide).
+     */
+    private static void markPage() {
+        eval("window.__smokeMark = performance.timeOrigin; sessionStorage.removeItem('leaving');"
+                + " sessionStorage.removeItem('smokePagehide');"
+                + " addEventListener('pagehide', function () { sessionStorage.setItem('smokePagehide', String(Math.round(performance.now()))); });"
+                + " return true;");
+        marked = true;
+    }
+
+    /**
+     * Why the marked page was loaded again, for any failure it causes: the
+     * app's own reason (main.js leaving(): one of those is a bug), or "from
+     * outside the page"; when the old page went, how the new one loaded, and
+     * what the activity saw (MainActivity.events(): rebuilt, a page load, a
+     * renderer crash). Never throws.
+     */
+    private static String whyReloaded() {
+        String page;
+        try {
+            Object leaving = eval("return sessionStorage.getItem('leaving');");
+            page = (leaving != null ? "the app itself loaded a new page (" + leaving + ")" : "loaded from outside the page")
+                    + "; pagehide at " + eval("return sessionStorage.getItem('smokePagehide');") + " ms"
+                    + ", now " + eval("return " + RELOAD_INFO + ";");
+        } catch (RuntimeException e) {
+            page = "page not reachable: " + e;
+        }
+        return page + "; activity: " + MainActivity.events();
     }
 
     /**
@@ -118,12 +167,7 @@ public class AppSmokeTest {
     private static String[] openATrainPopup() throws InterruptedException {
         waitFor("window.__trainradar && window.__trainradar.engine && window.__trainradar.engine.positions(Date.now()).length > 0", 90_000);
         waitFor("document.querySelector('.maplibregl-canvas')", 10_000);
-        // Mark this page load: a new page has no mark. The tab's
-        // sessionStorage survives a reload and keeps when it was left.
-        eval("window.__smokeMark = performance.timeOrigin; sessionStorage.removeItem('leaving');"
-                + " sessionStorage.removeItem('smokePagehide');"
-                + " addEventListener('pagehide', function () { sessionStorage.setItem('smokePagehide', String(Math.round(performance.now()))); });"
-                + " return true;");
+        markPage();
 
         String number = (String) eval(
                 "if (!window.__trainradar) return 'RELOADED';"
@@ -195,6 +239,7 @@ public class AppSmokeTest {
     @Test
     public void cabRideVideosOpenOutsideTheApp() throws Exception {
         waitFor("window.__trainradar && window.__trainradar.engine && window.__trainradar.engine.positions(Date.now()).length > 0", 90_000);
+        markPage();
         eval("var q = document.getElementById('search-q'); q.value = 'Barcelona-Sants';"
                 + "q.dispatchEvent(new Event('input', { bubbles: true })); return true;");
         waitFor("Array.prototype.some.call(document.querySelectorAll('#search-results li button'), function (b) { return /Barcelona-Sants/.test(b.textContent); })", 10_000);
@@ -220,6 +265,13 @@ public class AppSmokeTest {
             long settle = System.currentTimeMillis() + 6_000;
             while (!appInFront() && System.currentTimeMillis() < settle) Thread.sleep(250);
         }
+        // Coming back from another app can reload the page: not a failure
+        // here, but logged with why, to tell it from the other reloads.
+        try {
+            if (appInFront() && reloaded()) Log.w(TAG, "the page reloaded while YouTube was in front: " + whyReloaded());
+        } catch (RuntimeException e) {
+            // the page isn't reachable yet: nothing to tell
+        }
     }
 
     /**
@@ -230,6 +282,7 @@ public class AppSmokeTest {
     @Test
     public void exportsReachTheShareSheet() throws Exception {
         waitFor("window.__trainradar && window.__trainradar.exportFile", 90_000);
+        markPage();
         share("window.__trainradar.exportFile('trainradar-test.csv', 'fecha;tren\\n2026-11-08;MD 1\\n', 'text/csv')");
         share("window.__trainradar.tripCard('es', { id: 'x', day: '2026-11-08', trainNo: '13911', label: 'MD 13911',"
                 + " origin: 'Málaga', destination: 'Sevilla', schedArr: 1762600000, stops: [], arrDelayMin: 7, lastDelayMin: 7,"
@@ -255,7 +308,8 @@ public class AppSmokeTest {
                 throw e;
             }
             if (state.startsWith("error") || System.currentTimeMillis() > until) {
-                throw new AssertionError("the share sheet didn't open; export: " + state);
+                throw new AssertionError("the share sheet didn't open; export: " + state
+                        + (reloaded() ? "; the page reloaded: " + whyReloaded() : ""));
             }
             Thread.sleep(1_000);
         }
@@ -274,6 +328,11 @@ public class AppSmokeTest {
         }
         if (!appInFront()) return; // still showing the sheet: the export reached it
         String after = String.valueOf(eval("return window.__shared;"));
+        // A reload behind the sheet isn't what this checks: say so in the log.
+        if (reloaded()) {
+            Log.w(TAG, "the page reloaded behind the share sheet: " + whyReloaded());
+            return;
+        }
         assertFalse("export failed: " + after, after.startsWith("error") && !after.toLowerCase().contains("cancel"));
     }
 
