@@ -19,6 +19,8 @@ import { inEngland, tileBody, Z } from "./tiles.js";
 const TILE_S = 15;
 const STATUS_EVERY_MS = 5 * 60_000;
 const ROUTES_EVERY_MS = 24 * 3600_000;
+/** Until the route numbers have loaded once (the site may not have them yet). */
+const ROUTES_RETRY_MS = 15 * 60_000;
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 const enabled = (env) => env.BUS_ENABLED === "true" && !!String(env.UK_BODS_API_KEY || "").trim();
@@ -44,9 +46,11 @@ export class BusLive {
     return { ...emptyState(), ...((await this.ctx.storage.get("state")) || {}) };
   }
 
-  /** Route numbers for BODS's route ids, from the site, once a day (optional). */
+  /** Route numbers for BODS's route ids, from the site, once a day; every
+   * 15 minutes until they've loaded (the first deploy builds them after the
+   * Worker starts). Optional: without them, buses have no numbers. */
   async loadRoutes(now) {
-    if (now - this.routesAt < ROUTES_EVERY_MS) return;
+    if (now - this.routesAt < (this.routesCount ? ROUTES_EVERY_MS : ROUTES_RETRY_MS)) return;
     this.routesAt = now;
     try {
       const r = await fetch(`${this.env.SITE_URL || "https://mytrainradar.com/"}data/uk/bus-routes.json`);
