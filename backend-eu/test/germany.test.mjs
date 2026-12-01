@@ -91,6 +91,6 @@ test("OpenBoards: several stations in one call need boardConfigurations NONE (si
   const { fetchBoard } = await import("../src/germany.js");
   let body = null;
   await fetchBoard(["de:1", "de:2", "de:3"], { env: { DE_DB_CLIENT_ID: "c", DE_DB_API_KEY: "k" }, now: Date.UTC(2026, 11, 1, 12), fetchFn: async (u, o) => ((body = JSON.parse(o.body)), new Response('{"departures":[]}')) });
-  assert.equal(body.boardConfigurations, "NONE");
+  assert.deepEqual(body.boardConfigurations, ["NONE"]);
   assert.deepEqual(body.stopPlaceOrStation.dhids, ["de:1", "de:2", "de:3"]);
 });
