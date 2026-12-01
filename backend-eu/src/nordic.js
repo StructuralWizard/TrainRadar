@@ -24,8 +24,11 @@ export const FI = {
   source: "Fintraffic / digitraffic.fi, GTFS-Realtime, CC BY 4.0",
   enabled: (env) => env.FI_ENABLED === "true",
   missing: () => null,
-  // Without Digitraffic-User, Digitraffic throttles (HTTP 429).
-  headers: () => ({ "Digitraffic-User": CLIENT, accept: "application/x-protobuf" }),
+  // Without Digitraffic-User, Digitraffic throttles (HTTP 429). Since
+  // 2026-11-22 it serves the feeds only as application/protobuf: asked for
+  // application/x-protobuf, the request falls through to /trains/{date}
+  // (HTTP 400). Gzip is required too (Workers' fetch asks for it).
+  headers: () => ({ "Digitraffic-User": CLIENT, accept: "application/protobuf", "accept-encoding": "gzip" }),
   keep: () => null,
 };
 

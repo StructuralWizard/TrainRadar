@@ -9,6 +9,7 @@
 import { filterFeed } from "./gtfsrt.js";
 import { concat } from "./protobuf.js";
 import { IE, feedFor } from "./ireland.js";
+import { providerSaid } from "./said.js";
 
 /** Ireland's cycle (kept for the tests; each country has its `cycleMs`). */
 export const CYCLE_MS = IE.cycleMs;
@@ -114,7 +115,9 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
         const url = country.url ? country.url(env, feed) : country.base + feed.path;
         const r = await fetchFn(url, { headers: country.headers(env, feed) });
         if (!r.ok) {
-          const err = new Error(`${feed.path}: HTTP ${r.status}`);
+          // With the provider's own words (a quota, a moved API…); keys are
+          // masked when the error is recorded, below.
+          const err = new Error(`${feed.path}: HTTP ${r.status}${await providerSaid(r)}`);
           err.status = r.status;
           if (r.status === 429 || r.status === 503) err.retryAfter = retryAfterMs(r.headers?.get?.("retry-after"), now);
           throw err;
@@ -184,7 +187,7 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       if (e?.fatal) state.nextAt = now + BACKOFF_MAX_MS;
       state.failingSince ||= at;
       state.lastError = cycle.error;
-      if (state.feeds[feed.name]) state.feeds[feed.name].ok = false;
+      if (state.feeds[feed.name]) Object.assign(state.feeds[feed.name], { ok: false, error: cycle.error });
     }
   }
   const status = {
@@ -202,7 +205,7 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
     // The same shape as Spain's and the UK's (renfeLastModified is the
     // field the app reads for "this file changed").
     feeds: Object.fromEntries(
-      Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes }]),
+      Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes, ...(f.ok === false && f.error ? { error: f.error } : {}) }]),
     ),
   };
   // Quiet cycles: a feed fetched and unchanged (failures and skipped turns

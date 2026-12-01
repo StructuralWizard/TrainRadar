@@ -303,13 +303,14 @@ test("uptime: each country's and feed's state now, back-dated to when it really 
       es: { generatedAt: iso(1), feeds: { "vp.pb": { ok: true, fetchedAt: iso(1) }, "alerts.pb": { ok: true, fetchedAt: iso(40) } } },
       de: { updatedAt: iso(1), ok: false, error: "OpenBoards: HTTP 400", failingSince: iso(300), feeds: { "trip_updates.pb": { ok: false, fetchedAt: iso(301) } } },
       fr: { updatedAt: iso(20), ok: true, feeds: { "tu.pb": { ok: true, fetchedAt: iso(20) } } },
-      uk: { updatedAt: iso(1), ok: true, tfl: { ok: false, error: "HTTP 404" }, feeds: { "tfl_updates.pb": { ok: false, fetchedAt: null } } },
+      uk: { updatedAt: iso(1), ok: true, tfl: { ok: false, error: "HTTP 404" }, feeds: { "trip_updates.pb": { ok: true, fetchedAt: iso(1) }, "tfl_updates.pb": { ok: false, fetchedAt: null } } },
       pl: { updatedAt: iso(60 * 24 * 10), ok: false },
       se: null,
     },
     NOW,
   );
-  assert.deepEqual(h.es, { s: "fail", why: "alerts.pb failing", since: null });
+  // Only the notices feed is late: the trains are fine, so "partial".
+  assert.deepEqual(h.es, { s: "partial", why: "alerts.pb failing" });
   assert.equal(h["es/vp.pb"].s, "ok");
   assert.deepEqual(h["es/alerts.pb"], { s: "fail", why: "not fetched for 40 min", since: NOW - 40 * 60_000 });
   assert.deepEqual(h.de, { s: "fail", why: "OpenBoards: HTTP 400", since: NOW - 300 * 60_000 });
@@ -317,9 +318,34 @@ test("uptime: each country's and feed's state now, back-dated to when it really 
   assert.equal(h.fr.s, "stale");
   assert.equal(h.fr.since, NOW - 20 * 60_000);
   assert.equal(h["fr/tu.pb"], undefined, "no feed states while the whole country is stale");
-  assert.equal(h.uk.why, "TfL: HTTP 404");
-  assert.equal(h["uk/tfl_updates.pb"].s, "fail");
+  // London's TfL down: National Rail still fine.
+  assert.equal(h.uk.s, "partial");
+  assert.match(h.uk.why, /TfL: HTTP 404/);
+  assert.equal(h["uk/tfl_updates.pb"].s, "refused", "never fetched: refused from the start");
   assert.deepEqual([h.pl, h.se], [{ s: "off" }, { s: "off" }]);
+});
+
+test("uptime: a blip isn't an outage; a refusal is told apart; one region of several is partial", () => {
+  const h = health(
+    {
+      // One failed fetch 2 minutes ago, the country failing for 3: a blip.
+      au: { updatedAt: iso(1), ok: false, error: "HTTP 502", failingSince: iso(3), feeds: { "vp_a.pb": { ok: true, fetchedAt: iso(1) }, "tu_a.pb": { ok: false, fetchedAt: iso(2) } } },
+      // Refused for hours (a key or a quota).
+      be: { updatedAt: iso(1), ok: false, error: "trip-update?format=protobuf: HTTP 403", failingSince: iso(600), feeds: { "trip_updates.pb": { ok: false, fetchedAt: iso(601) }, "alerts.pb": { ok: false, fetchedAt: iso(632) } } },
+      // One region of two failing for 20 minutes; the other fine.
+      se: { updatedAt: iso(1), ok: true, feeds: { "tu_a.pb": { ok: false, fetchedAt: iso(20) }, "tu_b.pb": { ok: true, fetchedAt: iso(1) } } },
+      // Its notices never fetched (a refused key): trains fine.
+      ch: { updatedAt: iso(1), ok: true, feeds: { "trip_updates.pb": { ok: true, fetchedAt: iso(1) }, "alerts_planned.pb": { ok: false, fetchedAt: null } } },
+    },
+    NOW,
+  );
+  assert.deepEqual([h.au, h["au/tu_a.pb"]], [{ s: "ok" }, { s: "ok" }]);
+  assert.deepEqual(h.be, { s: "refused", why: "trip-update?format=protobuf: HTTP 403", since: NOW - 600 * 60_000 });
+  assert.equal(h["be/alerts.pb"].s, "fail", "not fetched for over 30 minutes");
+  assert.equal(h.se.s, "partial");
+  assert.equal(h["se/tu_a.pb"].s, "fail");
+  assert.equal(h.ch.s, "partial");
+  assert.equal(h["ch/alerts_planned.pb"].s, "refused");
 });
 
 test("uptime: only changes are kept; a gap in the checks is unknown; old changes go", () => {
@@ -351,7 +377,7 @@ test("uptime: segments, downtime and the dashboard's timeline", () => {
   const list = [[NOW, "ok", ""], [NOW + 10 * M, "fail", "HTTP 503"], [NOW + 20 * M, "stale", "x"], [NOW + 50 * M, "ok", ""], [NOW + 60 * M, "unknown", ""], [NOW + 70 * M, "fail", "y"]];
   const segs = segments(list, NOW + 5 * M, NOW + 80 * M);
   assert.deepEqual(segs.map((g) => [g.s, (g.to - g.from) / M]), [["ok", 5], ["fail", 10], ["stale", 30], ["ok", 10], ["unknown", 10], ["fail", 10]]);
-  assert.deepEqual(downtime(segs), { down: 50 * M, unknown: 10 * M, outages: 2, longest: 40 * M });
+  assert.deepEqual(downtime(segs), { down: 50 * M, unknown: 10 * M, partial: 0, outages: 2, longest: 40 * M });
   const t = timeline({ started: NOW, keys: { es: list, "es/vp.pb": [[NOW, "ok", ""]], "de/tu.pb": [[NOW, "fail", "z"]], de: [[NOW, "fail", "z"]], pl: [[NOW, "off", ""]] } }, NOW + 80 * M, 7);
   assert.deepEqual(t.rows.map((r) => r.key), ["de", "de/tu.pb", "es", "es/vp.pb"], "countries first, then their feeds; off ones left out");
   assert.equal(t.rows[0].down, 80 * M);
@@ -364,11 +390,16 @@ test("the check keeps the uptime history in the Durable Object, a key per feed",
   const store = new Map();
   const ops = new OpsState({ storage: fakeStorage(store) }, env);
   await ops.check(NOW, async () => new Response("", { status: 404 }));
+  // Failing for 100 s: a blip, nothing recorded.
   st = { ...st, updatedAt: new Date(NOW + 300_000).toISOString(), ok: false, error: "HTTP 503", failingSince: new Date(NOW + 200_000).toISOString() };
   await ops.check(NOW + 300_000, async () => new Response("", { status: 404 }));
+  assert.deepEqual(store.get("up:ie"), [[NOW, "ok", ""]]);
+  // Still failing 10 minutes later: an outage, from when it started.
+  st = { ...st, updatedAt: new Date(NOW + 900_000).toISOString() };
+  await ops.check(NOW + 900_000, async () => new Response("", { status: 404 }));
   assert.deepEqual(store.get("up:ie"), [[NOW, "ok", ""], [NOW + 200_000, "fail", "HTTP 503"]]);
   assert.deepEqual(store.get("up:ie/tu.pb"), [[NOW, "ok", ""]]);
-  assert.deepEqual(store.get("uptime"), { at: NOW + 300_000, started: NOW });
-  const t = timeline(await ops.loadUptime(), NOW + 600_000);
-  assert.equal(t.rows.find((r) => r.key === "ie").down, 400_000);
+  assert.deepEqual(store.get("uptime"), { at: NOW + 900_000, started: NOW });
+  const t = timeline(await ops.loadUptime(), NOW + 1_200_000);
+  assert.equal(t.rows.find((r) => r.key === "ie").down, 1_000_000);
 });

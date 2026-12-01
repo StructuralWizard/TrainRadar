@@ -12,6 +12,7 @@
 // second; this asks for one a second at most.
 
 import { persistDue } from "./persist.js";
+import { providerSaid } from "./said.js";
 import { tripUpdatesFeed } from "./encode.js";
 
 const API = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1/departures";
@@ -201,7 +202,8 @@ export async function fetchBoard(dhids, { env, fetchFn, now }) {
   }
   // A batch whose stations the API doesn't know: nothing to merge.
   if (r.status === 404) return { departures: [] };
-  if (!r.ok) throw new Error(`OpenBoards: HTTP ${r.status}`);
+  // DB's own words say what it didn't like in the request.
+  if (!r.ok) throw new Error(`OpenBoards: HTTP ${r.status}${await providerSaid(r)}`);
   return r.json();
 }
 
