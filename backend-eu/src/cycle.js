@@ -117,9 +117,14 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
         if (!r.ok) {
           // With the provider's own words (a quota, a moved API…); keys are
           // masked when the error is recorded, below.
-          const err = new Error(`${feed.path}: HTTP ${r.status}${await providerSaid(r)}`);
+          const said = await providerSaid(r);
+          const err = new Error(`${feed.path}: HTTP ${r.status}${said}`);
           err.status = r.status;
           if (r.status === 429 || r.status === 503) err.retryAfter = retryAfterMs(r.headers?.get?.("retry-after"), now);
+          // A spent quota (Belgium's gateway: 403 "Out of call volume quota.
+          // Quota will be replenished in 04:31:37."): no calls until then.
+          const q = said.match(/quota[^(]*replenished in (\d+):(\d\d):(\d\d)/i);
+          if (q) Object.assign(err, { quota: true, retryAfter: ((+q[1] * 60 + +q[2]) * 60 + +q[3]) * 1000 });
           throw err;
         }
         bytes = new Uint8Array(await r.arrayBuffer());
@@ -176,7 +181,7 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       if (!country.rotate) state.nextAt = now + backoffMs(state.failures);
       // ...unless the provider says we call too often (429, 503): then the
       // whole country pauses, as long as it asks and at least the backoff.
-      if (e?.status === 429 || e?.status === 503) state.nextAt = now + Math.max(backoffMs(state.failures), e.retryAfter || 0);
+      if (e?.status === 429 || e?.status === 503 || e?.quota) state.nextAt = now + Math.max(backoffMs(state.failures), e.retryAfter || 0);
       // A rotating country whose feeds all fail in a row backs off too.
       else if (country.rotate && state.failures >= country.feeds.length + 1) state.nextAt = now + backoffMs(state.failures - country.feeds.length);
       // A feed that refuses us rests; the country's other feeds go on.
