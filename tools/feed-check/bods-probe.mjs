@@ -24,6 +24,9 @@ const LONDON_GTFS = "/timetable/download/gtfs-file/london/";
 const UA = "Metranos-TrainRadar bods-probe (+https://mytrainradar.com)";
 // Greater London, roughly: minLon, minLat, maxLon, maxLat.
 const LONDON = [-0.52, 51.28, 0.34, 51.7];
+// All of England (and a margin), for when BODS refuses the feed without a box:
+// on 2026-12-01 GitHub's runners got 403 for it, and 200 with a box.
+const ENGLAND = "boundingBox=-6.5,49.8,2.0,55.9";
 
 const out = process.argv[2] || "probe-bods";
 mkdirSync(out, { recursive: true });
@@ -105,10 +108,17 @@ const t0 = Date.now();
 let rt;
 try {
   rt = new Uint8Array(await (await get(RT)).arrayBuffer());
+  console.log("bods live: the whole feed, without a box: OK");
 } catch (e) {
   console.log(`bods live: ${e.message}`); // the path and status only
   await diagnose();
-  process.exit(1);
+  try {
+    rt = new Uint8Array(await (await get(RT, { query: ENGLAND })).arrayBuffer());
+    console.log("bods live: England's box instead: OK (the numbers below)");
+  } catch (e2) {
+    console.log(`bods live, England's box: ${e2.message}`);
+    process.exit(1);
+  }
 }
 const tookMs = Date.now() - t0;
 let headerTs = null;
