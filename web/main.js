@@ -333,7 +333,16 @@ const SHEETS = ["delayed", "near", "incidents", "about", "langs", "favs", "setti
 const histApi = new HistoryApi(CONFIG.apiBase);
 let historyView = null; // {kind: "train"|"station", ...} shown in the history sheet
 let commutes = emptyCommutes(); // commute mode (Pro): saved commutes, one active
-let commuteNote = ""; // e.g. "the list is full", shown once in the commute sheet
+let commuteNote = ""; // e.g. "the list is full", for the commute sheet's next draw
+// The note on show: kept for NOTE_MS or until the sheet closes, so a redraw
+// right after (a Cercanías timetable loaded, live data) doesn't wipe it unread.
+let shownNote = null;
+const NOTE_MS = 20_000;
+/** A commute action's note (or none): it replaces the one on show. */
+function setCommuteNote(text) {
+  commuteNote = text;
+  shownNote = null;
+}
 const COMMUTE_KEY = ES ? "commute" : `commute-${country}`;
 let trips = []; // my trips (Pro), trips.js
 let claimFor = null; // the trip whose claim summary is shown
@@ -1802,7 +1811,7 @@ function showStation(f, { refresh = false } = {}) {
               setFrom: () => saveCommutes(setOrigin(commutes, { id, name, lon, lat }), () => showStation(f)),
               setTo: () => {
                 const r = setDestination(commutes, { id, name, lon, lat });
-                commuteNote = r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "";
+                setCommuteNote(r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "");
                 saveCommutes(r.state, () => showStation(f), r.added || r.full);
               },
             }
@@ -1920,7 +1929,7 @@ function showStationSheet(f, regions, refresh) {
             setFrom: () => saveCommutes(setOrigin(commutes, { id, name, lon, lat }), redraw),
             setTo: () => {
               const r = setDestination(commutes, { id, name, lon, lat });
-              commuteNote = r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "";
+              setCommuteNote(r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "");
               saveCommutes(r.state, redraw, r.added || r.full);
             },
           }
@@ -2337,8 +2346,9 @@ function saveCommutes(next, redraw = () => {}, open = false) {
 function renderCommute() {
   if ($("commute").hidden || !engine) return;
   if ($("commute-add").dataset.lang !== lang) renderCommuteAdd();
-  const note = commuteNote;
+  if (commuteNote) shownNote = { text: commuteNote, until: Date.now() + NOTE_MS };
   commuteNote = "";
+  const note = shownNote && Date.now() < shownNote.until ? shownNote.text : "";
   const c = activeCommute(commutes);
   const from = c?.from || null;
   const to = c?.to || null;
@@ -3519,7 +3529,7 @@ function saveRouteJourney(j) {
   const saved = journeyToSave(j, formatClock, isoToday(j.dep * 1000));
   if (!from || !to || !saved) return;
   const r = saveJourney(commutes, { from: { id: from.id, name: from.name, lon: from.lon, lat: from.lat }, to: { id: to.id, name: to.name, lon: to.lon, lat: to.lat } }, saved);
-  commuteNote = r.full ? t(lang, "jFull", { n: MAX_COMMUTES }) : t(lang, "jSavedOk", { from: from.name, to: to.name });
+  setCommuteNote(r.full ? t(lang, "jFull", { n: MAX_COMMUTES }) : t(lang, "jSavedOk", { from: from.name, to: to.name }));
   if (r.added) saveCommutes(r.state, () => {}, true);
   else (openSheet("commute"), renderCommute());
   // Its alerts come from the background check: on with the first journey.
@@ -3666,7 +3676,7 @@ function renderCommuteAdd() {
     });
   save.addEventListener("click", () => {
     const r = setDestination(setOrigin(commutes, commuteDraftAdd.from), commuteDraftAdd.to);
-    commuteNote = r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "";
+    setCommuteNote(r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "");
     commuteAdding = false;
     renderCommuteAdd();
     saveCommutes(r.state, renderCommute);
@@ -4362,7 +4372,10 @@ prefs
   .catch(() => {});
 onResume(() => fillArrivals());
 $("history-close").addEventListener("click", () => ($("history").hidden = true));
-$("commute-close").addEventListener("click", () => ($("commute").hidden = true));
+$("commute-close").addEventListener("click", () => {
+  $("commute").hidden = true;
+  shownNote = null;
+});
 $("trips-close").addEventListener("click", () => {
   $("trips").hidden = true;
   claimFor = null;
