@@ -5,6 +5,8 @@ import { applyMessage, emptyState, expire, tripUpdates, KEEP_TERMINATED_MS } fro
 import { FrameReader, encodeFrame } from "../src/stomp.js";
 import { HEARTBEAT_MS, OLD_SUBSCRIPTIONS, SUBSCRIPTION, TOPIC, drain } from "../src/drain.js";
 import { backoffMs, runCycle } from "../src/cycle.js";
+import { resetIndex } from "../src/tfl.js";
+import { changedFeeds } from "../../web/js/source.js";
 
 const T0 = Date.parse("2026-11-12T17:47:00Z");
 // Messages in TRUST's real shape (docs/data-sources-uk.md).
@@ -223,4 +225,28 @@ test("cycle: removes the old durable subscription once, then never again", async
   assert.equal(b.seen.filter((f) => f.command === "UNSUBSCRIBE").length, 1, "only once");
   // Our own subscription is never unsubscribed.
   assert.ok(!b.seen.some((f) => f.command === "UNSUBSCRIBE" && f.headers["durable-subscription-name"] === SUBSCRIPTION));
+});
+
+test("cycle: TfL's file is stamped in status, so the app downloads it (and keeps the stamp while TfL is down)", async () => {
+  resetIndex();
+  const bucket = fakeBucket();
+  const env = { LIVE: bucket, NETWORK_RAIL_USERNAME: "me", NETWORK_RAIL_PASSWORD: "pw", UK_TFL_APP_KEY: "k", SITE_URL: "https://example.test/" };
+  const state = emptyState();
+  let tflUp = true;
+  const fetchFn = async (url) => {
+    if (url.endsWith("data/uk/tfl-index.json")) return new Response(JSON.stringify({ v: 1, generated: "2026-11-30", groups: [] }));
+    if (url.includes("api.tfl.gov.uk")) return tflUp ? new Response("[]") : new Response("", { status: 503 });
+    return new Response("", { status: 404 });
+  };
+  const st = await runCycle({ state, env, open: fakeBroker([]).open, fetchFn, now: T0 });
+  const f = st.feeds["tfl_updates.pb"];
+  assert.equal(f.ok, true, st.tfl?.error);
+  assert.equal(f.renfeLastModified, new Date(T0).toUTCString());
+  assert.ok(bucket.objects.has("uk/rt/tfl_updates.pb"));
+  // The app's own rule: a feed with a new stamp is downloaded.
+  assert.deepEqual(changedFeeds(st, {}).map((c) => c.path).sort(), ["tfl_updates.pb", "trip_updates.pb"]);
+  tflUp = false;
+  const st2 = await runCycle({ state, env, open: fakeBroker([]).open, fetchFn, now: T0 + 60_000 });
+  assert.equal(st2.feeds["tfl_updates.pb"].ok, false);
+  assert.equal(st2.feeds["tfl_updates.pb"].renfeLastModified, new Date(T0).toUTCString(), "the last written file's stamp");
 });

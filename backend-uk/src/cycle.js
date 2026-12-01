@@ -85,6 +85,10 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
   // London Underground, DLR and Trams: TfL's arrivals matched to the
   // timetable (tfl.js), with the key; independent of TRUST.
   const tfl = env.UK_TFL_APP_KEY ? await refreshTfl({ env, fetchFn, now, encode: encodeTripUpdates }) : null;
+  // When TfL's file was last written: the app downloads a feed only when
+  // this stamp changes (web/js/source.js changedFeeds), so without it the
+  // Underground, DLR and Trams never got their delays.
+  if (tfl?.ok) state.tflLm = new Date(now).toUTCString();
   const trains = Object.values(state.trains);
   const status = {
     updatedAt: cycle.at,
@@ -109,7 +113,7 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
     // the app's live mode reads the UK feed with the same code.
     feeds: {
       "trip_updates.pb": { ok: cycle.ok, fetchedAt: cycle.skipped ? state.lastLoginAt || null : cycle.at, renfeLastModified: state.feedLm || null },
-      ...(tfl ? { "tfl_updates.pb": { ok: tfl.ok, fetchedAt: tfl.ok ? tfl.at : null, kept: tfl.trips ?? 0 } } : {}),
+      ...(tfl ? { "tfl_updates.pb": { ok: tfl.ok, fetchedAt: tfl.ok ? tfl.at : null, renfeLastModified: state.tflLm || null, kept: tfl.trips ?? 0 } } : {}),
     },
   };
   await env.LIVE.put("uk/rt/status.json", JSON.stringify(status), {
