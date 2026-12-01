@@ -416,6 +416,8 @@ export const ZH_HK = {
   showTrackLd: "普速鐵路",
   showTrackMd: "米軌鐵路",
   showStations: "車站",
+  showTfl: "倫敦地鐵、DLR 及電車",
+  showTflHint: "倫敦地鐵(Underground)、DLR 及電車的路綫和列車(TfL)",
   baseStandard: "地圖",
   baseSatellite: "衞星",
   searchPlaceholder: "列車、車站或城市",

@@ -414,6 +414,8 @@ export const NB = {
   showTrackLd: "Konvensjonelt spor",
   showTrackMd: "Meterspor",
   showStations: "Stasjoner",
+  showTfl: "Londons T-bane, DLR og trikk",
+  showTflHint: "Linjer og tog for Londons T-bane (Underground), DLR og trikk (TfL)",
   baseStandard: "Kart",
   baseSatellite: "Satellitt",
   searchPlaceholder: "Tog, stasjon eller by",

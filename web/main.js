@@ -4,7 +4,7 @@
 import init, { Engine } from "./pkg/engine.js";
 import { CONFIG } from "./js/config.js";
 import { COUNTRY_INFO, COUNTRY_KEY, applyCountry, areaKey, areaName, areasOf, pickCountry, viewKey, withPlaces } from "./js/country.js";
-import { RefData } from "./js/data.js";
+import { RefData, TFL_REGION, isTflTrain, offersTflLayer, tflLayerOn } from "./js/data.js";
 import { Feeds } from "./js/feeds.js";
 import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel } from "./js/format.js";
 import { Sheets, isPhone } from "./js/sheet.js";
@@ -360,7 +360,16 @@ const show = {
   lines: true, tav: true, tld: true, tmd: true, stations: true, stopped: true,
   // Cab-ride videos: off unless chosen (kept on this device).
   cab: store.get("cab-layer") === "1",
+  // The UK: London's Underground, DLR and Trams (TfL); on unless turned off
+  // (kept on this device). The engine leaves their trains and lines out.
+  tfl: tflLayerOn(store.get("tfl-layer")),
 };
+/** Is the "London Underground" switch offered (the UK, TfL's data loaded)? */
+const tflOffered = () => offersTflLayer(country, ref?.loaded);
+/** Show or hide its row in the layers list. */
+function showTflRow() {
+  $("f-tfl").parentElement.hidden = !tflOffered();
+}
 // Map layers each "Capas" checkbox shows or hides (trains are filtered in render()).
 const LAYER_IDS = {
   lines: ["lines-casing", "lines", "lines-notice"],
@@ -433,6 +442,7 @@ function applyLang() {
     ["f-tmd-l", "showTrackMd"],
     ["f-stations-l", "showStations"],
     ["f-cab-l", "cabTitle"],
+    ["f-tfl-l", "showTfl"],
     ["b-standard-l", "baseStandard"],
     ["b-satellite-l", "baseSatellite"],
   ]) {
@@ -3398,6 +3408,8 @@ function renderLayers() {
             sw("f-tld", "showTrackLd"),
             sw("f-tmd", "showTrackMd"),
             sw("f-stations", "showStations"),
+            // The UK: London's Underground, DLR and Trams (their lines and trains).
+            tflOffered() ? sw("f-tfl", "showTfl", "showTflHint") : null,
             // Countries with cab-ride videos (all but a few): the filmed stretches.
             ridesNone ? null : sw("f-cab", "cabTitle", "cabLayerHint"),
           ].filter(Boolean),
@@ -3913,7 +3925,9 @@ async function drawReplay() {
   }
   replay.busy = true;
   const r = replay;
-  const trains = await r.data.at(r.t).catch(() => []);
+  const all = await r.data.at(r.t).catch(() => []);
+  // The Underground, DLR and Trams turned off: not replayed either.
+  const trains = UK && !show.tfl ? all.filter((x) => !isTflTrain(x.key)) : all;
   r.busy = false;
   if (replay !== r) return;
   if (r.again) {
@@ -4126,6 +4140,8 @@ async function main() {
   await init();
   engine = new Engine();
   engine.setCountry(country);
+  // The UK with the Underground, DLR and Trams turned off: before any load.
+  if (UK && !show.tfl) engine.setRegionHidden?.(TFL_REGION, true, Date.now());
   ref = new RefData(engine, CONFIG.dataBase, CONFIG.remoteDataBase);
   ref.onGeometry = () => {
     refreshLines();
@@ -4133,6 +4149,7 @@ async function main() {
   };
   try {
     await ref.start();
+    showTflRow();
   } catch (e) {
     console.error(e);
     // Offline, a country not opened before has no copy on the device yet.
@@ -4487,9 +4504,16 @@ for (const key of Object.keys(KINDS)) {
     renderIncidents();
   });
 }
-for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "tld", "tmd", "stations", "stopped", "cab"]) {
+for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "tld", "tmd", "stations", "stopped", "cab", "tfl"]) {
   $(`f-${key}`).addEventListener("change", (e) => {
     show[key] = e.target.checked;
+    if (key === "tfl") {
+      store.set("tfl-layer", e.target.checked ? "1" : "0");
+      engine?.setRegionHidden?.(TFL_REGION, !show.tfl, Date.now());
+      if (selected && isTflTrain(selected.trip_id) && !show.tfl) clearSelection();
+      refreshLines();
+      if (replay) drawReplay();
+    }
     if (key === "cab") {
       store.set("cab-layer", e.target.checked ? "1" : "0");
       if (!$("layers-panel").hidden) renderLayers(); // the key's row
@@ -4500,6 +4524,7 @@ for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "t
   });
 }
 $("f-cab").checked = show.cab;
+$("f-tfl").checked = show.tfl;
 for (const r of document.querySelectorAll('input[name="basemap"]')) {
   r.addEventListener("change", (e) => {
     if (!e.target.checked || !map?.getLayer("track-av")) return;

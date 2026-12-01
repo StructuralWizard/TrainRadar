@@ -414,6 +414,8 @@ export const SV = {
   showTrackLd: "Konventionell bana",
   showTrackMd: "Meterspårig bana",
   showStations: "Stationer",
+  showTfl: "Londons tunnelbana, DLR och spårvagnar",
+  showTflHint: "Linjer och tåg för Londons tunnelbana (Underground), DLR och spårvagnar (TfL)",
   baseStandard: "Karta",
   baseSatellite: "Satellit",
   searchPlaceholder: "Tåg, station eller ort",

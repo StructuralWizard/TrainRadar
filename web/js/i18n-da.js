@@ -414,6 +414,8 @@ export const DA = {
   showTrackLd: "Konventionel bane",
   showTrackMd: "Meterspor",
   showStations: "Stationer",
+  showTfl: "Londons Underground, DLR og sporvogne",
+  showTflHint: "Linjer og tog for Londons metro (Underground), DLR og sporvogne (TfL)",
   baseStandard: "Kort",
   baseSatellite: "Satellit",
   searchPlaceholder: "Tog, station eller by",

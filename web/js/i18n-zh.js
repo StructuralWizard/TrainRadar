@@ -415,6 +415,8 @@ export const ZH = {
   showTrackLd: "普速铁路",
   showTrackMd: "米轨铁路",
   showStations: "车站",
+  showTfl: "伦敦地铁、DLR 和有轨电车",
+  showTflHint: "伦敦地铁(Underground)、DLR 和有轨电车的线路与列车(TfL)",
   baseStandard: "地图",
   baseSatellite: "卫星",
   searchPlaceholder: "列车、车站或城市",

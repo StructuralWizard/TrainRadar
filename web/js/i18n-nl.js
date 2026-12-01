@@ -414,6 +414,8 @@ export const NL = {
   showTrackLd: "Conventioneel spoor",
   showTrackMd: "Meterspoor",
   showStations: "Stations",
+  showTfl: "Londense metro, DLR en trams",
+  showTflHint: "De lijnen en treinen van de Londense metro (Underground), de DLR en de trams (TfL)",
   baseStandard: "Kaart",
   baseSatellite: "Satelliet",
   searchPlaceholder: "Trein, station of plaats",

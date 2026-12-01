@@ -428,6 +428,8 @@ export const TL = {
   showTrackLd: "Karaniwang riles",
   showTrackMd: "Metre-gauge na riles",
   showStations: "Mga istasyon",
+  showTfl: "London Underground, DLR at Tram",
+  showTflHint: "Ang mga linya at tren ng Underground, DLR at mga tram ng London (TfL)",
   baseStandard: "Mapa",
   baseSatellite: "Satellite",
   searchPlaceholder: "Tren, istasyon o lungsod",
