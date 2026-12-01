@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ENGLAND, fetchFeed, parseFeed } from "../src/bods.js";
 import { inEngland, index, tileBody, tileOf } from "../src/tiles.js";
 import { DAILY_CAP, EVERY_MS, MAX_BACKOFF_MS, SLOW_MS, emptyState, nextDelayMs, poll, status } from "../src/live.js";
-import worker, { BusLive } from "../src/index.js";
+import worker, { BusLive, LINES_INDEX, resetLines } from "../src/index.js";
 
 // A tiny protobuf writer for test feeds.
 const enc = new TextEncoder();
@@ -203,4 +203,44 @@ test("route numbers: tried again every 15 minutes until they load, then daily", 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("bus lines: one tile by byte range from the weekly file, cached for a day", async () => {
+  resetLines();
+  const env = { BUS_ENABLED: "true", UK_BODS_API_KEY: "k" };
+  const { cache } = fakeCloudflare(env);
+  const a = JSON.stringify({ z: 11, x: 1023, y: 681, r: [["38", "Arriva London"]], l: [[0, -12780, 5150810, 10, 5]] });
+  const b = JSON.stringify({ z: 11, x: 1024, y: 681, r: [], l: [] });
+  const file = a + b;
+  const objects = new Map();
+  const ranges = [];
+  env.LIVE = {
+    get: async (k, opts) => {
+      if (!objects.has(k)) return null;
+      const v = objects.get(k);
+      const r = opts?.range;
+      if (r) ranges.push(r);
+      return { text: async () => (r ? v.slice(r.offset, r.offset + r.length) : v) };
+    },
+  };
+  const waits = [];
+  const ctx = { waitUntil: (p) => waits.push(p) };
+  const get = (path) => worker.fetch(new Request(`https://bus.mytrainradar.com${path}`), env, ctx);
+  assert.equal((await get("/v1/lines/11/1023/681")).status, 404, "no index yet");
+  resetLines();
+  objects.set(LINES_INDEX, JSON.stringify({ file: "lines-abc.json", tiles: { "1023/681": [0, a.length], "1024/681": [a.length, b.length] } }));
+  objects.set("bus/lines/lines-abc.json", file);
+  const res = await get("/v1/lines/11/1023/681");
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Cache-Control"), "public, max-age=86400");
+  assert.deepEqual(await res.json(), JSON.parse(a));
+  assert.deepEqual(ranges, [{ offset: 0, length: a.length }]);
+  await Promise.all(waits);
+  assert.equal(cache.size, 1);
+  await get("/v1/lines/11/1023/681");
+  assert.equal(ranges.length, 1, "the second phone from the edge cache");
+  assert.deepEqual((await (await get("/v1/lines/11/1030/690")).json()).l, [], "a tile without lines: empty");
+  assert.deepEqual((await (await get("/v1/lines/11/0/0")).json()).l, [], "outside England: empty");
+  env.BUS_ENABLED = "false";
+  assert.equal((await get("/v1/lines/11/1023/681")).status, 503, "off");
 });

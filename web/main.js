@@ -14,13 +14,13 @@ import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MODE_KEY, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, tileUrl, tilesFor } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MODE_KEY, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { ARROW_ZOOM, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { ARROW_ZOOM, BUS_LAYERS, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
@@ -380,6 +380,10 @@ const show = {
 const BUS_OFFERED = busesOffered(country, CONFIG.busBase);
 let buses = busMode(store.get(MODE_KEY), BUS_OFFERED);
 let busTiles = new Map(); // "x/y" → tile document
+// The bus routes' lines by tile (weekly data: each tile asked once per
+// visit; null while asked or when it failed) and the tiles on screen.
+const busLineTiles = new Map();
+let busLineKeys = [];
 let busRoute = ""; // "only this route", or ""
 let busSelected = null; // the bus whose card is open
 let busError = false;
@@ -1187,7 +1191,7 @@ function applyBusLayers() {
     const trainsOn = id !== "stopped-ring" || show.stopped;
     map.setLayoutProperty(id, "visibility", !buses && trainsOn ? "visible" : "none");
   }
-  for (const id of ["buses", "bus-labels"]) map.setLayoutProperty(id, "visibility", buses ? "visible" : "none");
+  for (const id of BUS_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", buses ? "visible" : "none");
 }
 
 function applyBusMode() {
@@ -1201,6 +1205,7 @@ function applyBusMode() {
     clearTimeout(busTimer);
     busTiles = new Map();
     map?.getSource("buses")?.setData(busesGeoJson(busTiles));
+    drawBusLines();
   }
   renderBusChips();
 }
@@ -1217,12 +1222,37 @@ function setBusMode(on) {
   applyBusMode();
 }
 
+/** The bus lines of the tiles on screen (none outside Buses mode). */
+function drawBusLines() {
+  const shown = new Map(buses ? busLineKeys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
+  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoute));
+}
+
+/** Ask for the lines of tiles not asked yet; draw as they come. */
+function loadBusLines(keys) {
+  busLineKeys = keys;
+  for (const k of keys) {
+    if (busLineTiles.has(k)) continue;
+    busLineTiles.set(k, null);
+    fetch(linesUrl(CONFIG.busBase, k))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j) return busLineTiles.delete(k); // asked again on a later move
+        busLineTiles.set(k, j);
+        if (busLineKeys.includes(k)) drawBusLines();
+      })
+      .catch(() => busLineTiles.delete(k));
+  }
+  drawBusLines();
+}
+
 /** The buses on screen: the tiles covering the view, again every 15 s while shown. */
 async function refreshBuses() {
   clearTimeout(busTimer);
   if (!buses || !map) return;
   const run = ++busRun;
   const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom()) : [];
+  loadBusLines(keys);
   if (keys.length) {
     const got = await Promise.all(
       keys.map((k) =>
@@ -1287,6 +1317,7 @@ function showBus(id, open) {
       onToggle: () => {
         busRoute = busRoute === bus.route ? "" : bus.route;
         map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+        drawBusLines();
         renderBusChips();
         showBus(id, false);
       },
@@ -4623,6 +4654,7 @@ $("bus-hint").addEventListener("click", () => !buses && setBusMode(true));
 $("bus-route-chip").addEventListener("click", () => {
   busRoute = "";
   map?.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+  drawBusLines();
   renderBusChips();
   if (busSelected) showBus(busSelected, false);
 });

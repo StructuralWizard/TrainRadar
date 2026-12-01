@@ -47,6 +47,36 @@ export function tilesFor(bounds, zoom) {
 }
 
 export const tileUrl = (base, key) => `${base}v1/tile/${TILE_Z}/${key}`;
+/** The bus routes' lines in a tile (weekly; tools/uk/bus-lines.py):
+ *   { z, x, y, r: [[route number, operator]], l: [[route index, lon0, lat0, dlon, dlat, …]] }
+ * in 1e-5 degrees, each point after the first as a difference. */
+export const linesUrl = (base, key) => `${base}v1/lines/${TILE_Z}/${key}`;
+
+/**
+ * The lines: a GeoJSON FeatureCollection of the routes in `tiles` (Map
+ * "x/y" → lines tile), each with its route number (`r`) and `dim` as for
+ * the markers.
+ */
+export function linesGeoJson(tiles, route = "") {
+  const features = [];
+  for (const tile of tiles.values()) {
+    const routes = tile?.r || [];
+    for (const l of tile?.l || []) {
+      if (l.length < 5) continue;
+      const r = routes[l[0]]?.[0] || "";
+      let lon = l[1];
+      let lat = l[2];
+      const coordinates = [[lon / 1e5, lat / 1e5]];
+      for (let i = 3; i + 1 < l.length; i += 2) {
+        lon += l[i];
+        lat += l[i + 1];
+        coordinates.push([lon / 1e5, lat / 1e5]);
+      }
+      features.push({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { r, dim: route && r !== route ? 1 : 0 } });
+    }
+  }
+  return { type: "FeatureCollection", features };
+}
 
 /** One bus from a tile row. */
 export const busFromRow = (r) => ({ id: r[0], route: r[1] || "", lon: r[2], lat: r[3], bearing: r[4], seen: r[5], trip: r[6] || "", routeId: r[7] || "", operator: r[8] || "" });
