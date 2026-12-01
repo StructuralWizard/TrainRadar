@@ -3,11 +3,19 @@
 // timeline. Pure: the Worker reads the statuses every 5 minutes, calls
 // record() and keeps the history in its Durable Object.
 //
-// States: "ok"; "fail" (the source answers with errors, or a feed isn't
-// fetched); "stale" (the country's ingest Worker stopped writing its status:
-// no contact at all); "unknown" (ops itself didn't check); "off" (the
-// country is switched off). Only changes are kept: [[time, state, why]] per
-// key ("es", "es/trip_updates.pb"), for KEEP_MS.
+// States, each its own colour on the dashboard:
+// - "ok";
+// - "partial": the country's trains are fine but some of its data isn't
+//   (a notices feed, one region of several, TfL's London): not downtime;
+// - "fail": the source answers with errors, or the data isn't fetched;
+// - "refused": the provider refuses us (HTTP 401/403, a key or a quota);
+// - "stale": the country's ingest Worker stopped writing its status: no
+//   contact at all;
+// - "unknown": ops itself didn't check; "off": the country is switched off.
+// A failure counts only after GRACE_MS: one failed fetch that the next one
+// mends is a blip, not an outage (the alerts wait FAILING_MS).
+// Only changes are kept: [[time, state, why]] per key ("es",
+// "es/trip_updates.pb"), for KEEP_MS.
 
 import { DISABLED_MS, FAILING_MS, STALE_STATUS_MS } from "./rules.js";
 
@@ -15,6 +23,14 @@ const MIN = 60_000;
 export const KEEP_MS = 14 * 24 * 60 * MIN;
 /** Checks further apart than this: ops wasn't running in between. */
 export const GAP_MS = 15 * MIN;
+/** Failing for less than this: a blip, not an outage. */
+export const GRACE_MS = 10 * MIN;
+/** States that are downtime. */
+export const DOWN = new Set(["fail", "refused", "stale"]);
+/** Feeds that carry notices, not trains: failing, they make a country "partial". */
+export const isSecondary = (name) => /alert|^al_/i.test(name);
+/** An error that says the provider refuses us (a key, a subscription, a quota). */
+export const isRefusal = (why) => /HTTP (401|403)\b|refus|quota|subscription|unauthori[sz]ed|forbidden/i.test(String(why || ""));
 const MAX_CHANGES = 600;
 
 const ts = (s) => Date.parse(s || "") || null;
@@ -37,20 +53,36 @@ export function health(statuses, now) {
       out[cc] = { s: "stale", why: `ingest stopped: status not updated for ${mins(now - at)}`, since: at };
       continue;
     }
-    const bad = [];
+    const failingSince = ts(st.failingSince);
+    const main = [];
+    const badMain = [];
+    const badOther = [];
     for (const [name, f] of Object.entries(st.feeds || {})) {
       const got = ts(f?.fetchedAt);
-      const old = got && now - got > FAILING_MS;
-      if (f?.ok === false || old) {
-        const why = f?.ok === false ? String(f.error || st.error || "failing") : `not fetched for ${mins(now - got)}`;
-        out[`${cc}/${name}`] = { s: "fail", why: why.slice(0, 160), since: got || ts(st.failingSince) || null };
-        bad.push(name);
-      } else out[`${cc}/${name}`] = { s: "ok" };
+      const key = `${cc}/${name}`;
+      if (!isSecondary(name)) main.push(name);
+      let state = { s: "ok" };
+      if (got && now - got > FAILING_MS) {
+        state = { s: "fail", why: `not fetched for ${mins(now - got)}`, since: got };
+      } else if (f?.ok === false) {
+        // Never fetched: refused from the start (a key, a subscription).
+        if (!got) state = { s: "refused", why: String(f.error || "never fetched: refused (key or subscription?)").slice(0, 160), since: failingSince };
+        else if (now - got > GRACE_MS) state = { s: isRefusal(f.error || st.error) ? "refused" : "fail", why: String(f.error || st.error || "failing").slice(0, 160), since: got };
+      }
+      out[key] = state;
+      if (state.s !== "ok") (isSecondary(name) ? badOther : badMain).push(name);
     }
     const tflDown = cc === "uk" && st.tfl && st.tfl.ok === false;
-    if (st.ok === false || tflDown || bad.length) {
-      const why = st.ok === false ? String(st.error || "failing") : tflDown ? `TfL: ${st.tfl.error || "failing"}` : `${bad.join(", ")} failing`;
-      out[cc] = { s: "fail", why: why.slice(0, 160), since: ts(st.failingSince) };
+    const why = String(st.error || "failing").slice(0, 160);
+    if (st.ok === false && failingSince && now - failingSince > GRACE_MS) {
+      out[cc] = { s: isRefusal(st.error) ? "refused" : "fail", why, since: failingSince };
+    } else if (badMain.length && badMain.length === main.length) {
+      const states = badMain.map((n) => out[`${cc}/${n}`]);
+      out[cc] = { s: states.every((x) => x.s === "refused") ? "refused" : "fail", why: `${badMain.join(", ")} failing`, since: Math.min(...states.map((x) => x.since || now)) };
+    } else if (badMain.length || badOther.length || tflDown) {
+      const parts = [...badMain, ...badOther].map((n) => `${n} failing`);
+      if (tflDown) parts.push(`TfL: ${st.tfl.error || "failing"}`);
+      out[cc] = { s: "partial", why: parts.join(", ").slice(0, 160) };
     } else out[cc] = { s: "ok" };
   }
   return out;
@@ -80,7 +112,7 @@ export function record(hist, current, now) {
       continue;
     }
     // When it really changed, never before the previous change nor after now.
-    const t = Math.min(now, Math.max(last ? last[0] + 1 : 0, cur.s !== "ok" && cur.since ? cur.since : now));
+    const t = Math.min(now, Math.max(last ? last[0] + 1 : 0, DOWN.has(cur.s) && cur.since ? cur.since : now));
     list.push([t, cur.s, cur.why || ""]);
   }
   // Keep KEEP_MS (and the change in force at the cut); a key only changes
@@ -109,26 +141,29 @@ export function segments(list, from, to) {
   return out;
 }
 
-/** Downtime in `segs`: total ms failing or stale, how many outages, the longest. */
+/** Downtime in `segs`: total ms down (failing, refused or stale), how many
+ * outages, the longest; and the time only partly working, and unknown. */
 export function downtime(segs) {
   let down = 0;
   let unknown = 0;
+  let partial = 0;
   let outages = 0;
   let longest = 0;
   let run = 0;
   for (const g of segs) {
     const len = g.to - g.from;
-    if (g.s === "fail" || g.s === "stale") {
+    if (DOWN.has(g.s)) {
       down += len;
       if (!run) outages++;
       run += len;
       longest = Math.max(longest, run);
     } else {
       if (g.s === "unknown") unknown += len;
+      if (g.s === "partial") partial += len;
       run = 0;
     }
   }
-  return { down, unknown, outages, longest };
+  return { down, unknown, partial, outages, longest };
 }
 
 /** The dashboard's timeline: the last `days` days, every key with its segments and downtime. */

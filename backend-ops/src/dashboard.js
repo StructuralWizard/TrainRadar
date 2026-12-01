@@ -10,8 +10,8 @@ export const PAGE = `<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <title>TrainRadar ops</title>
 <style>
-:root { --bg:#f6f7f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --stale:#7c3aed; --brand:#1d4ed8; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#131a2e; --ink:#e5e7eb; --muted:#9ca3af; --line:#243049; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --stale:#c4b5fd; --brand:#93c5fd; } }
+:root { --bg:#f6f7f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --stale:#7c3aed; --refused:#db2777; --partial:#d97706; --brand:#1d4ed8; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#131a2e; --ink:#e5e7eb; --muted:#9ca3af; --line:#243049; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --stale:#c4b5fd; --refused:#f472b6; --partial:#fbbf24; --brand:#93c5fd; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 16px; }
@@ -33,6 +33,7 @@ td.wrap { white-space: normal; } th { color: var(--muted); font-weight: 600; fon
 .tl .track.feed { height: 9px; }
 .tl .seg { position: absolute; top: 0; bottom: 0; min-width: 2px; }
 .tl .s-ok { background: var(--ok); opacity: .28; } .tl .s-fail { background: var(--bad); } .tl .s-stale { background: var(--stale); }
+.tl .s-refused { background: var(--refused); } .tl .s-partial { background: var(--partial); opacity: .75; }
 .tl .s-unknown { background: repeating-linear-gradient(45deg, var(--line) 0 3px, transparent 3px 6px); }
 .tl .sum { font-size: 12px; white-space: nowrap; }
 .tl .axis { position: relative; height: 16px; font-size: 11px; color: var(--muted); }
@@ -62,13 +63,14 @@ const table = (head, rows) => "<table><tr>" + head.map((h) => "<th>" + h + "</th
 let RANGE = 24; // hours shown in the uptime timeline: 24 or 168
 const dur = (ms) => ms < 3600e3 ? Math.round(ms / 60e3) + " min" : ms < 48 * 3600e3 ? (ms / 3600e3).toFixed(1) + " h" : (ms / 86400e3).toFixed(1) + " d";
 const when = (t) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const LABEL = { ok: "ok", fail: "failing", stale: "no contact (ingest stopped)", unknown: "unknown (ops not checking)", off: "off" };
+const LABEL = { ok: "ok", partial: "partly working (notices, a region or TfL failing; trains fine)", fail: "failing (the source errors or data not fetched)", refused: "refused by the provider (key, subscription or quota)", stale: "no contact (ingest stopped)", unknown: "unknown (ops not checking)", off: "off" };
+const DOWN = ["fail", "refused", "stale"];
 function uptime(u) {
   if (!u || !Array.isArray(u.rows)) return "";
   const to = Date.parse(u.to) || u.to, from = to - RANGE * 3600e3, span = to - from;
   const pos = (t) => (100 * (Math.max(from, Math.min(to, t)) - from)) / span;
   const clip = (segs) => segs.map((g) => ({ ...g, from: Math.max(from, g.from), to: Math.min(to, g.to) })).filter((g) => g.to > g.from);
-  const down = (segs) => { let d = 0, n = 0, run = 0; for (const g of segs) { if (g.s === "fail" || g.s === "stale") { d += g.to - g.from; if (!run) n++; run = 1; } else run = 0; } return { d, n }; };
+  const down = (segs) => { let d = 0, n = 0, p = 0, run = 0; for (const g of segs) { if (DOWN.includes(g.s)) { d += g.to - g.from; if (!run) n++; run = 1; } else { if (g.s === "partial") p += g.to - g.from; run = 0; } } return { d, n, p }; };
   // Day (or 4-hour) ticks in the viewer's time zone.
   const step = RANGE > 48 ? 24 : 4, ticks = [];
   const t0 = new Date(from); t0.setMinutes(0, 0, 0); t0.setHours(Math.ceil(t0.getHours() / step) * step);
@@ -76,18 +78,20 @@ function uptime(u) {
   const tickLines = ticks.map((t) => '<div class="tick" style="left:' + pos(t).toFixed(2) + '%"></div>').join("");
   const axis = '<div></div><div class="axis">' + ticks.map((t) => '<span style="left:' + pos(t).toFixed(2) + '%">' + esc(step === 24 ? new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }) : new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })) + "</span>").join("") + '</div><div class="axis-end"></div>';
   const rows = u.rows.map((r) => ({ ...r, segs: clip(r.segments || []) })).map((r) => ({ ...r, ...down(r.segs) })).filter((r) => !r.feed || r.d > 0);
+  const part = (r) => (r.p ? ' · <span class="warn">' + dur(r.p) + " partly</span>" : "");
   const known = (segs) => segs.filter((g) => g.s !== "unknown" && g.s !== "off").reduce((a, g) => a + g.to - g.from, 0);
   const body = rows.map((r) => {
     const segs = r.segs.map((g) => '<div class="seg s-' + esc(g.s) + '" style="left:' + pos(g.from).toFixed(2) + "%;width:" + (pos(g.to) - pos(g.from)).toFixed(2) + '%" title="' + esc(LABEL[g.s] || g.s) + " · " + esc(when(g.from)) + " → " + esc(when(g.to)) + " (" + dur(g.to - g.from) + ")" + (g.why ? ": " + esc(g.why) : "") + '"></div>').join("");
     const k = known(r.segs);
     const sum = r.d ? '<span class="bad">' + dur(r.d) + " down</span> · " + r.n + (r.n === 1 ? " outage" : " outages") + (k ? ' · <span class="muted">' + ((100 * (k - r.d)) / k).toFixed(1) + " % up</span>" : "") : k ? '<span class="ok">100 % up</span>' : '<span class="muted">no data</span>';
-    return '<div class="name' + (r.feed ? " feed" : "") + '">' + (r.feed ? esc(r.feed) : "<b>" + esc(r.country.toUpperCase()) + "</b>") + '</div><div class="track' + (r.feed ? " feed" : "") + '">' + tickLines + segs + '</div><div class="sum">' + sum + "</div>";
+    const sumAll = sum + part(r);
+    return '<div class="name' + (r.feed ? " feed" : "") + '">' + (r.feed ? esc(r.feed) : "<b>" + esc(r.country.toUpperCase()) + "</b>") + '</div><div class="track' + (r.feed ? " feed" : "") + '">' + tickLines + segs + '</div><div class="sum">' + sumAll + "</div>";
   }).join("");
   const since = u.since && u.since > from ? '<p class="muted">Recorded since ' + esc(when(u.since)) + ": earlier is blank.</p>" : "";
   const btn = (h, label) => '<button type="button" data-range="' + h + '" aria-pressed="' + (RANGE === h) + '">' + label + "</button>";
   return '<p class="range">' + btn(24, "24 hours") + " " + btn(168, "7 days") + '</p><div class="tl">' + body + axis + "</div>" +
-    '<p class="legend"><span><i class="s-ok" style="background:var(--ok);opacity:.28"></i>ok</span><span><i style="background:var(--bad)"></i>feed failing (the source errors or a feed is not fetched)</span><span><i style="background:var(--stale)"></i>no contact: the ingest Worker stopped</span><span><i style="background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)"></i>unknown: ops was not checking</span></p>' + since +
-    '<p class="muted">Every 5 minutes, from the status files; a failure is dated from its last good fetch. Hover a stretch for when and why. Feeds are listed only when they failed in this range.</p>';
+    '<p class="legend">' + [["ok", "background:var(--ok);opacity:.28"], ["partial", "background:var(--partial)"], ["fail", "background:var(--bad)"], ["refused", "background:var(--refused)"], ["stale", "background:var(--stale)"], ["unknown", "background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)"]].map(([k, css]) => '<span><i style="' + css + '"></i>' + esc(LABEL[k]) + '</span>').join('') + '</p>' + since +
+    '<p class="muted">Every 5 minutes, from the status files; a failure is dated from its last good fetch, and counts only after 10 minutes (one failed fetch the next one mends is a blip). Down = failing, refused or no contact; "partly" is not counted as down. Hover a stretch for when and why. Feeds are listed only when they failed in this range.</p>';
 }
 function section(title, body, wide) { return '<section class="' + (wide ? "wide" : "") + '"><h2>' + title + "</h2>" + body + "</section>"; }
 function render(d) {
