@@ -10,8 +10,8 @@ export const PAGE = `<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <title>TrainRadar ops</title>
 <style>
-:root { --bg:#f6f7f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --brand:#1d4ed8; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#131a2e; --ink:#e5e7eb; --muted:#9ca3af; --line:#243049; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --brand:#93c5fd; } }
+:root { --bg:#f6f7f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --stale:#7c3aed; --brand:#1d4ed8; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#131a2e; --ink:#e5e7eb; --muted:#9ca3af; --line:#243049; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --stale:#c4b5fd; --brand:#93c5fd; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 16px; }
@@ -26,6 +26,23 @@ td.wrap { white-space: normal; } th { color: var(--muted); font-weight: 600; fon
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
 .err { color: var(--bad); font-size: 12px; white-space: normal; }
 .bar { height: 6px; background: var(--brand); border-radius: 3px; }
+/* The uptime timeline: a track per country (and per feed that failed). */
+.tl { display: grid; grid-template-columns: minmax(64px, max-content) minmax(240px, 1fr) max-content; gap: 3px 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.tl .name { white-space: nowrap; } .tl .name.feed { padding-left: 12px; color: var(--muted); font-size: 12px; }
+.tl .track { position: relative; height: 16px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.tl .track.feed { height: 9px; }
+.tl .seg { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.tl .s-ok { background: var(--ok); opacity: .28; } .tl .s-fail { background: var(--bad); } .tl .s-stale { background: var(--stale); }
+.tl .s-unknown { background: repeating-linear-gradient(45deg, var(--line) 0 3px, transparent 3px 6px); }
+.tl .sum { font-size: 12px; white-space: nowrap; }
+.tl .axis { position: relative; height: 16px; font-size: 11px; color: var(--muted); }
+.tl .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.tl .tick { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--line); }
+.tl .name.feed { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .tl { grid-template-columns: minmax(48px, max-content) 1fr; } .tl .sum { grid-column: 2; margin: -2px 0 4px; } .tl .axis-end { display: none; } }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.range button[aria-pressed="true"] { background: var(--brand); color: var(--card); border-color: var(--brand); }
 button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
 </style>
 </head>
@@ -42,6 +59,36 @@ const bytes = (n) => n == null ? "—" : n > 1e9 ? (n / 1e9).toFixed(2) + " GB" 
 const pct = (x) => x == null || Number.isNaN(x) ? "—" : (100 * x).toFixed(2) + " %";
 const err = (o) => o && o.error ? '<p class="err">' + esc(o.error) + "</p>" : "";
 const table = (head, rows) => "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</table>";
+let RANGE = 24; // hours shown in the uptime timeline: 24 or 168
+const dur = (ms) => ms < 3600e3 ? Math.round(ms / 60e3) + " min" : ms < 48 * 3600e3 ? (ms / 3600e3).toFixed(1) + " h" : (ms / 86400e3).toFixed(1) + " d";
+const when = (t) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const LABEL = { ok: "ok", fail: "failing", stale: "no contact (ingest stopped)", unknown: "unknown (ops not checking)", off: "off" };
+function uptime(u) {
+  if (!u || !Array.isArray(u.rows)) return "";
+  const to = Date.parse(u.to) || u.to, from = to - RANGE * 3600e3, span = to - from;
+  const pos = (t) => (100 * (Math.max(from, Math.min(to, t)) - from)) / span;
+  const clip = (segs) => segs.map((g) => ({ ...g, from: Math.max(from, g.from), to: Math.min(to, g.to) })).filter((g) => g.to > g.from);
+  const down = (segs) => { let d = 0, n = 0, run = 0; for (const g of segs) { if (g.s === "fail" || g.s === "stale") { d += g.to - g.from; if (!run) n++; run = 1; } else run = 0; } return { d, n }; };
+  // Day (or 4-hour) ticks in the viewer's time zone.
+  const step = RANGE > 48 ? 24 : 4, ticks = [];
+  const t0 = new Date(from); t0.setMinutes(0, 0, 0); t0.setHours(Math.ceil(t0.getHours() / step) * step);
+  for (let t = t0.getTime(); t < to; t += step * 3600e3) ticks.push(t);
+  const tickLines = ticks.map((t) => '<div class="tick" style="left:' + pos(t).toFixed(2) + '%"></div>').join("");
+  const axis = '<div></div><div class="axis">' + ticks.map((t) => '<span style="left:' + pos(t).toFixed(2) + '%">' + esc(step === 24 ? new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }) : new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })) + "</span>").join("") + '</div><div class="axis-end"></div>';
+  const rows = u.rows.map((r) => ({ ...r, segs: clip(r.segments || []) })).map((r) => ({ ...r, ...down(r.segs) })).filter((r) => !r.feed || r.d > 0);
+  const known = (segs) => segs.filter((g) => g.s !== "unknown" && g.s !== "off").reduce((a, g) => a + g.to - g.from, 0);
+  const body = rows.map((r) => {
+    const segs = r.segs.map((g) => '<div class="seg s-' + esc(g.s) + '" style="left:' + pos(g.from).toFixed(2) + "%;width:" + (pos(g.to) - pos(g.from)).toFixed(2) + '%" title="' + esc(LABEL[g.s] || g.s) + " · " + esc(when(g.from)) + " → " + esc(when(g.to)) + " (" + dur(g.to - g.from) + ")" + (g.why ? ": " + esc(g.why) : "") + '"></div>').join("");
+    const k = known(r.segs);
+    const sum = r.d ? '<span class="bad">' + dur(r.d) + " down</span> · " + r.n + (r.n === 1 ? " outage" : " outages") + (k ? ' · <span class="muted">' + ((100 * (k - r.d)) / k).toFixed(1) + " % up</span>" : "") : k ? '<span class="ok">100 % up</span>' : '<span class="muted">no data</span>';
+    return '<div class="name' + (r.feed ? " feed" : "") + '">' + (r.feed ? esc(r.feed) : "<b>" + esc(r.country.toUpperCase()) + "</b>") + '</div><div class="track' + (r.feed ? " feed" : "") + '">' + tickLines + segs + '</div><div class="sum">' + sum + "</div>";
+  }).join("");
+  const since = u.since && u.since > from ? '<p class="muted">Recorded since ' + esc(when(u.since)) + ": earlier is blank.</p>" : "";
+  const btn = (h, label) => '<button type="button" data-range="' + h + '" aria-pressed="' + (RANGE === h) + '">' + label + "</button>";
+  return '<p class="range">' + btn(24, "24 hours") + " " + btn(168, "7 days") + '</p><div class="tl">' + body + axis + "</div>" +
+    '<p class="legend"><span><i class="s-ok" style="background:var(--ok);opacity:.28"></i>ok</span><span><i style="background:var(--bad)"></i>feed failing (the source errors or a feed is not fetched)</span><span><i style="background:var(--stale)"></i>no contact: the ingest Worker stopped</span><span><i style="background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)"></i>unknown: ops was not checking</span></p>' + since +
+    '<p class="muted">Every 5 minutes, from the status files; a failure is dated from its last good fetch. Hover a stretch for when and why. Feeds are listed only when they failed in this range.</p>';
+}
 function section(title, body, wide) { return '<section class="' + (wide ? "wide" : "") + '"><h2>' + title + "</h2>" + body + "</section>"; }
 function render(d) {
   $("#who").textContent = d.user ? "signed in as " + d.user : "";
@@ -57,6 +104,7 @@ function render(d) {
     (f.feeds || []).map((x) => esc(x.name) + ' <span class="' + (x.ok === false ? "bad" : "muted") + '">' + ago(x.fetchedAt) + (x.kept != null ? " · " + num(x.kept) : "") + "</span>").join("<br>"),
     f.error ? '<span class="err">' + esc(f.error) + "</span>" : "",
   ])), true));
+  out.push(section("Live feeds: when contact was lost", uptime(d.uptime), true));
   out.push(section("Reference data", table(["Country", "Built", "Age"], (d.data || []).map((x) => ["<b>" + esc(x.country.toUpperCase()) + "</b>", x.generatedAt ? esc(x.generatedAt.slice(0, 16).replace("T", " ")) : '<span class="muted">not deployed</span>', x.generatedAt ? '<span class="' + (Date.now() - Date.parse(x.generatedAt) > 36 * 3600e3 ? "bad" : "ok") + '">' + ago(x.generatedAt) + "</span>" : ""]))));
   const cf = d.cloudflare || {};
   out.push(section("Workers, last 24 h", err(cf) + err(cf.workers) + (Array.isArray(cf.workers) ? table(["Worker", "Requests", "Errors", "Subrequests"], cf.workers.map((w) => [esc(w.script), num(w.requests), '<span class="' + (w.errors ? "warn" : "") + '">' + num(w.errors) + "</span>", num(w.subrequests)])) : "")));
@@ -85,10 +133,18 @@ async function load() {
   try {
     const r = await fetch("api/summary", { credentials: "same-origin" });
     if (!r.ok) throw new Error("HTTP " + r.status);
-    render(await r.json());
+    last = await r.json();
+    render(last);
   } catch (e) { $("#main").innerHTML = '<section class="wide err">Could not load: ' + esc(e.message) + "</section>"; }
 }
 $("#reload").onclick = load;
+let last = null;
+$("#main").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-range]");
+  if (!b || !last) return;
+  RANGE = Number(b.dataset.range);
+  render(last);
+});
 $("#testmail").onclick = async () => {
   const r = await fetch("api/test-mail", { method: "POST", credentials: "same-origin" });
   alert(r.ok ? "Test alert sent." : "Test alert failed: " + (await r.text()));
