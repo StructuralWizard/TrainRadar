@@ -16,11 +16,11 @@ export const CONFIG = {
   // Countries offered, in the app too (tools/build-web.sh: UK_APP=false
   // builds one with Spain only): Spain and the UK first, the others A–Z by
   // name where they're listed.
-  countries: ["es", "uk", "ie", "fr", "lu", "fi", "no", "nl", "sk", "ee", "ch", "se", "pl", "at", "cz", "it", "dk", "hu", "de", "be", "au", "nz", "sg", "pt", "jp"],
+  countries: ["es", "uk", "ie", "fr", "lu", "fi", "no", "nl", "sk", "ee", "ch", "se", "pl", "at", "cz", "it", "dk", "hu", "de", "be", "au", "nz", "sg", "pt", "jp", "tw"],
   // Countries still being built (docs/europe/): not offered, but a link with
   // ?country=xx opens them, for testing. The Android app has none
   // (tools/build-web.sh).
-  hiddenCountries: ["tw"],
+  hiddenCountries: [],
   // Android app: the site's data/ (absolute URL), newer than the copy in the
   // app once the app is a few days old; "" = only dataBase.
   remoteDataBase: "",
@@ -28,6 +28,10 @@ export const CONFIG = {
   // trailing slash; "" hides the report button. Reading the counts needs
   // nothing: they're in the live bucket (<cc>/rt/reports.json).
   reportsBase: "",
+  // UK buses (backend-bus, docs/plan-buses.md B1), with a trailing slash;
+  // "" hides the Trains / Buses switch. tools/build-web.sh sets it from
+  // BUS_BASE when the buses are on.
+  busBase: "",
   // Free vector tiles, no API key (https://openfreemap.org).
   style: "https://tiles.openfreemap.org/styles/positron",
   // Initial view: mainland Spain.
@@ -62,9 +66,9 @@ export const CONFIG = {
     { id: "tip_medium", kind: "tip" },
     { id: "tip_large", kind: "tip" },
   ],
-  // Google Play listing of the Android app; "" hides every app link until
-  // the listing is live.
-  playUrl: "",
+  // Google Play listing of the Android app; "" hides every app link. Never
+  // shown on iPhones and iPads (js/visits.js).
+  playUrl: "https://play.google.com/store/apps/details?id=com.metranos.trainradar",
   // Where people report bugs and suggest changes (the repository's issue
   // templates: bug, data problem, idea).
   issuesUrl: "https://github.com/StructuralWizard/TrainRadar/issues/new/choose",

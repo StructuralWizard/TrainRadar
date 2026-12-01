@@ -4,7 +4,7 @@
 import init, { Engine } from "./pkg/engine.js";
 import { CONFIG } from "./js/config.js";
 import { COUNTRY_INFO, COUNTRY_KEY, applyCountry, areaKey, areaName, areasOf, pickCountry, viewKey, withPlaces } from "./js/country.js";
-import { RefData } from "./js/data.js";
+import { RefData, TFL_REGION, isTflTrain, offersTflLayer, tflLayerOn } from "./js/data.js";
 import { Feeds } from "./js/feeds.js";
 import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel } from "./js/format.js";
 import { Sheets, isPhone } from "./js/sheet.js";
@@ -13,15 +13,16 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MODE_KEY, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { ARROW_ZOOM, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { ARROW_ZOOM, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
-import { countVisit, dismissAppBanner, showAppBanner } from "./js/visits.js";
+import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
 import { FREE_DAYS, HistoryApi, HistoryCache, RANGES, dailySeries, rangeBefore, renfeOfficialUrl } from "./js/history.js";
 import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
@@ -141,6 +142,10 @@ const UK = country === "uk";
 // Spain is where the delay history, the replay, Renfe's links, the núcleos
 // and the Android widgets and alerts are (docs/plan-europe.md A7).
 const ES = country === "es";
+// The kind of device the web runs on, and the Play link for it ("" inside
+// the app, before the listing, and on iPhones/iPads: no iOS app).
+const DEVICE = deviceKind(navigator.userAgent, navigator.maxTouchPoints || 0);
+const APP_URL = appLink(CONFIG, DEVICE);
 /** No live feeds for this country yet (applyCountry): trains go by timetable. */
 const TIMETABLE_ONLY = !CONFIG.liveBase && !CONFIG.rtBase;
 /** Each country's name, its "all of it" label, its credits and how its
@@ -293,10 +298,21 @@ function offerCountry(code, lngLat) {
   countryPop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 6, focusAfterOpen: false }).setLngLat(lngLat).setDOMContent(go).addTo(map);
 }
 
+/** The app is about to load a new page itself: say why, for this tab only
+ * (the Android smoke test tells the app's own reloads from the system's). */
+function leaving(why) {
+  try {
+    sessionStorage.setItem("leaving", `${why} at ${Date.now()}`);
+  } catch {
+    /* storage unavailable: only the test's message is less precise */
+  }
+}
+
 /** Show the other country: remembered, then the page reloads with its data. */
 function switchCountry(code) {
   if (code === country) return;
   store.set(COUNTRY_KEY, code);
+  leaving(`switchCountry ${code}`);
   const u = new URL(location.href);
   u.searchParams.delete("country");
   u.searchParams.delete("train");
@@ -329,7 +345,16 @@ const SHEETS = ["delayed", "near", "incidents", "about", "langs", "favs", "setti
 const histApi = new HistoryApi(CONFIG.apiBase);
 let historyView = null; // {kind: "train"|"station", ...} shown in the history sheet
 let commutes = emptyCommutes(); // commute mode (Pro): saved commutes, one active
-let commuteNote = ""; // e.g. "the list is full", shown once in the commute sheet
+let commuteNote = ""; // e.g. "the list is full", for the commute sheet's next draw
+// The note on show: kept for NOTE_MS or until the sheet closes, so a redraw
+// right after (a Cercanías timetable loaded, live data) doesn't wipe it unread.
+let shownNote = null;
+const NOTE_MS = 20_000;
+/** A commute action's note (or none): it replaces the one on show. */
+function setCommuteNote(text) {
+  commuteNote = text;
+  shownNote = null;
+}
 const COMMUTE_KEY = ES ? "commute" : `commute-${country}`;
 let trips = []; // my trips (Pro), trips.js
 let claimFor = null; // the trip whose claim summary is shown
@@ -347,7 +372,25 @@ const show = {
   lines: true, tav: true, tld: true, tmd: true, stations: true, stopped: true,
   // Cab-ride videos: off unless chosen (kept on this device).
   cab: store.get("cab-layer") === "1",
+  // The UK: London's Underground, DLR and Trams (TfL); on unless turned off
+  // (kept on this device). The engine leaves their trains and lines out.
+  tfl: tflLayerOn(store.get("tfl-layer")),
 };
+// UK buses' state (the Buses mode below, docs/plan-buses.md B1).
+const BUS_OFFERED = busesOffered(country, CONFIG.busBase);
+let buses = busMode(store.get(MODE_KEY), BUS_OFFERED);
+let busTiles = new Map(); // "x/y" → tile document
+let busRoute = ""; // "only this route", or ""
+let busSelected = null; // the bus whose card is open
+let busError = false;
+let busTimer = null;
+let busRun = 0;
+/** Is the "London Underground" switch offered (the UK, TfL's data loaded)? */
+const tflOffered = () => offersTflLayer(country, ref?.loaded);
+/** Show or hide its row in the layers list. */
+function showTflRow() {
+  $("f-tfl").parentElement.hidden = !tflOffered();
+}
 // Map layers each "Capas" checkbox shows or hides (trains are filtered in render()).
 const LAYER_IDS = {
   lines: ["lines-casing", "lines", "lines-notice"],
@@ -420,12 +463,16 @@ function applyLang() {
     ["f-tmd-l", "showTrackMd"],
     ["f-stations-l", "showStations"],
     ["f-cab-l", "cabTitle"],
+    ["f-tfl-l", "showTfl"],
+    ["mode-trains", "modeTrains"],
+    ["mode-buses", "modeBuses"],
     ["b-standard-l", "baseStandard"],
     ["b-satellite-l", "baseSatellite"],
   ]) {
     $(id).textContent = t(lang, k);
   }
   $("search-q").placeholder = t(lang, "searchPlaceholderPhone");
+  $("mode-switch").setAttribute("aria-label", t(lang, "modeLabel"));
   phoneChrome();
   // "Cargando trenes…" from the first frame, until the engine has positions.
   if (!engine) renderLiveChip({ trains: 0, scheduled: 0, median_delay: null }, Date.now());
@@ -462,7 +509,11 @@ function applyLang() {
   $("more-close").setAttribute("aria-label", t(lang, "close"));
   buildTabs();
   if (!$("more").hidden) renderMore();
-  $("app-banner-link").textContent = `📱 ${t(lang, "appBanner")}`;
+  // Spain's banner names its alerts; elsewhere the free app; on a computer, the phone.
+  $("app-banner-text").textContent = t(lang, DEVICE === "desktop" ? "appBannerDesktop" : ES ? "appBanner" : "appBannerFree");
+  // Google's official "Get it on Google Play" badge, in the page's language
+  // (only where the banner can show: the app has no copy of the badges).
+  if (APP_URL) $("app-banner-badge").src = `icons/play/${lang}.png`;
   $("app-banner-close").setAttribute("aria-label", t(lang, "close"));
   if (!$("about").hidden) renderAbout();
   fillJump();
@@ -753,6 +804,65 @@ function openSheet(id) {
   for (const s of SHEETS) $(s).hidden = s !== id;
 }
 
+/** Notices marked as read (per country, on this phone only): the Notices tab's
+ * badge counts the others. "Mark all as read" keeps just the ids shown then,
+ * so the list never grows past the current notices. */
+// Loaded on first use: the language setup draws the notices early, before
+// this part of the module has run.
+function noticesSeen() {
+  if (!noticesSeen.set) {
+    try {
+      noticesSeen.set = new Set(JSON.parse(store.get(`trainradar.noticesSeen.${country}`) || "[]").map(String));
+    } catch {
+      noticesSeen.set = new Set();
+    }
+  }
+  return noticesSeen.set;
+}
+function unreadNotices(ids) {
+  return ids.filter((id) => !noticesSeen().has(String(id))).length;
+}
+/** For the lists: which notices are new, once some have been marked as read
+ * (until then nothing is marked "New", which would be every notice). */
+function noticeIsNew() {
+  return noticesSeen().size ? (id) => !noticesSeen().has(String(id)) : null;
+}
+
+/** The Notices tab's badge: how many notices haven't been marked as read. */
+function noticesBadge(ids) {
+  const badge = $("tab-incidents-n");
+  if (!badge) return;
+  const n = unreadNotices(ids);
+  badge.hidden = !n;
+  badge.textContent = n > 99 ? "99+" : String(n);
+  $("tab-incidents").setAttribute("aria-label", n ? `${t(lang, "tabNotices")}: ${t(lang, "noticesCount", { n })}` : t(lang, "tabNotices"));
+}
+
+/** "Mark all as read", at the top of the notices panel while any is unread. */
+function markReadButton(ids) {
+  if (!unreadNotices(ids)) return null;
+  return el(
+    "p",
+    { class: "small notices-read" },
+    el(
+      "button",
+      {
+        class: "link",
+        id: "notices-read",
+        type: "button",
+        onclick: () => {
+          const n = unreadNotices(ids);
+          noticesSeen.set = new Set(ids.map(String));
+          store.set(`trainradar.noticesSeen.${country}`, JSON.stringify([...noticesSeen.set]));
+          renderIncidents();
+          toast(t(lang, "noticesMarkedRead", { n }));
+        },
+      },
+      t(lang, "noticesMarkRead"),
+    ),
+  );
+}
+
 /** Refresh the notices button, map markers and (if open) the panel. */
 /** The UK's notices (uk/rt/incidents.json, plan 3): refreshed every 5 minutes. */
 let ukIncidents = null;
@@ -769,17 +879,15 @@ async function loadUkIncidents() {
 
 function renderUkIncidents() {
   const n = ukIncidents?.incidents?.length || 0;
+  const ids = (ukIncidents?.incidents || []).map((i) => i.id).filter((id) => id != null);
   $("inc-btn").textContent = `⚠ ${t(lang, "incidents")}${n ? ` (${n})` : ""}`;
-  const badge = $("tab-incidents-n");
-  if (badge) {
-    badge.hidden = !n;
-    badge.textContent = n > 99 ? "99+" : String(n);
-    $("tab-incidents").setAttribute("aria-label", n ? `${t(lang, "tabNotices")}: ${t(lang, "noticesCount", { n })}` : t(lang, "tabNotices"));
-  }
+  noticesBadge(ids);
   if (!$("incidents").hidden) {
     $("inc-body").replaceChildren(
+      ...[markReadButton(ids)].filter(Boolean),
       ...ukIncidentsPanel(lang, ukIncidents, {
         ...upcomingView,
+        isNew: noticeIsNew(),
         onOperator: (code) => {
           upcomingView = { operator: code, all: false };
           renderIncidents();
@@ -804,12 +912,8 @@ function renderIncidents() {
   if (engine) incidents = JSON.parse(engine.incidentsJson(Date.now()));
   refreshLines();
   $("inc-btn").textContent = `⚠ ${t(lang, "incidents")}${incidents.length ? ` (${incidents.length})` : ""}`;
-  const badge = $("tab-incidents-n");
-  if (badge) {
-    badge.hidden = !incidents.length;
-    badge.textContent = incidents.length > 99 ? "99+" : String(incidents.length);
-    $("tab-incidents").setAttribute("aria-label", incidents.length ? `${t(lang, "tabNotices")}: ${t(lang, "noticesCount", { n: incidents.length })}` : t(lang, "tabNotices"));
-  }
+  const ids = incidents.map((i) => i.id).filter((id) => id != null);
+  noticesBadge(ids);
   // One marker per station, coloured by its most serious shown notice.
   const rank = ["disruption", "strike", "works", "accessibility", "other"];
   const byStop = new Map();
@@ -844,11 +948,14 @@ function renderIncidents() {
       stopped: JSON.parse(engine.stoppedJson(Date.now())),
       onTrain: (i) => selectTrain(i, { fly: true }),
       operator: NOTICES_BY[country] || "Renfe",
+      isNew: noticeIsNew(),
     }),
   );
   if (!incidents.length && !feeds?.modified("alerts")) {
     $("inc-body").prepend(el("p", { class: "muted" }, t(lang, "incidentsLoading")));
   }
+  const markRead = markReadButton(ids);
+  if (markRead) $("inc-body").prepend(markRead);
   // "Próximas obras" (free): Renfe's notices that haven't started yet.
   const upcoming = engine ? JSON.parse(engine.upcomingIncidentsJson(Date.now())) : [];
   $("inc-body").append(...upcomingSection(lang, upcoming, regionName, (st) => flyToVisible(st.lon, st.lat, 13)));
@@ -1067,6 +1174,134 @@ function selectTrain(info, { fly = false } = {}) {
   showPopup(true);
 }
 
+// UK buses (docs/plan-buses.md, B1): a Trains / Buses switch in the chips
+// row, only where there are buses and the buses Worker is configured. In
+// Buses mode the trains' markers are hidden (the lines and stations stay),
+// and the buses on screen come from the Worker's tiles every 15 s.
+
+/** Trains' markers or the buses', as the mode says. */
+function applyBusLayers() {
+  if (!BUS_OFFERED || !map?.getLayer("buses")) return;
+  for (const id of TRAIN_LAYERS) {
+    if (!map.getLayer(id)) continue;
+    const trainsOn = id !== "stopped-ring" || show.stopped;
+    map.setLayoutProperty(id, "visibility", !buses && trainsOn ? "visible" : "none");
+  }
+  for (const id of ["buses", "bus-labels"]) map.setLayoutProperty(id, "visibility", buses ? "visible" : "none");
+}
+
+function applyBusMode() {
+  $("mode-switch").hidden = !BUS_OFFERED;
+  if (!BUS_OFFERED) return;
+  $("mode-trains").setAttribute("aria-pressed", String(!buses));
+  $("mode-buses").setAttribute("aria-pressed", String(buses));
+  applyBusLayers();
+  if (buses) refreshBuses();
+  else {
+    clearTimeout(busTimer);
+    busTiles = new Map();
+    map?.getSource("buses")?.setData(busesGeoJson(busTiles));
+  }
+  renderBusChips();
+}
+
+function setBusMode(on) {
+  if (on === buses) return;
+  buses = on;
+  store.set(MODE_KEY, on ? "buses" : "trains");
+  store.set(TIP_KEY, "1");
+  busRoute = "";
+  if (on) clearSelection();
+  if (detailKind === "bus" || (on && detailKind === "train")) $("detail").hidden = true;
+  busSelected = null;
+  applyBusMode();
+}
+
+/** The buses on screen: the tiles covering the view, again every 15 s while shown. */
+async function refreshBuses() {
+  clearTimeout(busTimer);
+  if (!buses || !map) return;
+  const run = ++busRun;
+  const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom()) : [];
+  if (keys.length) {
+    const got = await Promise.all(
+      keys.map((k) =>
+        fetch(tileUrl(CONFIG.busBase, k))
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => (j ? [k, j] : null))
+          .catch(() => null),
+      ),
+    );
+    if (run !== busRun) return; // a newer refresh (the map moved) took over
+    const ok = got.filter(Boolean);
+    busError = ok.length === 0;
+    busTiles = new Map(ok);
+  } else {
+    busError = false;
+    busTiles = new Map();
+  }
+  map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+  if (busSelected) showBus(busSelected, false);
+  renderBusChips();
+  if (document.visibilityState === "visible") busTimer = setTimeout(refreshBuses, BUS_EVERY_MS);
+}
+
+/** The line under the chips (zoom in; none here; not arriving; the one-time
+ * tip) and the "Route 38 ✕" chip. */
+function renderBusChips() {
+  if (!BUS_OFFERED) return;
+  const hint = $("bus-hint");
+  let text = "";
+  if (buses) {
+    const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
+    if (map && map.getZoom() < BUS_ZOOM) text = t(lang, "busZoomHint");
+    else if (busError) text = t(lang, "busesError");
+    else if (busTiles.size && !n) text = t(lang, "busesNone");
+  } else if (!store.get(TIP_KEY)) {
+    text = t(lang, "busTip");
+    store.set(TIP_KEY, "1"); // once
+    setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
+  }
+  hint.textContent = text;
+  hint.hidden = !text;
+  const chip = $("bus-route-chip");
+  chip.hidden = !(buses && busRoute);
+  chip.textContent = busRoute ? `${t(lang, "busRouteChip", { r: busRoute })} ✕` : "";
+}
+
+/** A bus's card in the detail sheet; `open` false only refreshes an open one. */
+function showBus(id, open) {
+  const sheet = $("detail");
+  if (!open && (sheet.hidden || detailKind !== "bus")) return;
+  const bus = findBus(busTiles, id);
+  if (!bus) return; // gone from the tiles: the card keeps its last state
+  if (open) clearSelection();
+  busSelected = id;
+  const body = busSheet(lang, bus, {
+    onClose: () => {
+      sheet.hidden = true;
+      busSelected = null;
+    },
+    onlyRoute: {
+      on: !!busRoute && busRoute === bus.route,
+      onToggle: () => {
+        busRoute = busRoute === bus.route ? "" : bus.route;
+        map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+        renderBusChips();
+        showBus(id, false);
+      },
+    },
+  });
+  $("detail-body").replaceChildren(body);
+  if (open) {
+    detailKind = "bus";
+    stationView = null;
+    if (sheet.hidden) openSheet("detail");
+    sheets.setSnap("detail", "half");
+    sheet.scrollTop = 0;
+  }
+}
+
 function clearSelection() {
   selected = null;
   highlight = null;
@@ -1160,7 +1395,7 @@ function showPopup(open = false) {
       napDate: ref?.napDate(),
       profile: info.altitude_m === undefined ? null : selectedProfile(now),
       onTrain: (i) => selectTrain(JSON.parse(engine.trainJson(i, Date.now())), { fly: true }),
-      appUrl: CONFIG.platform === "web" ? CONFIG.playUrl : "",
+      appUrl: APP_URL,
       proLink: CONFIG.platform === "android" && !CONFIG.pro ? () => (openSheet("settings"), renderSettings()) : null,
       trip: CONFIG.platform === "android" && !info.timetable_only ? tripButton(info) : null,
       onHistory: CONFIG.apiBase && info.history_line
@@ -1481,7 +1716,7 @@ function showTrainSheet(info, open, now) {
       napDate: ref?.napDate(),
       profile: info.altitude_m === undefined ? null : selectedProfile(now),
       onTrain: (j) => selectTrain(JSON.parse(engine.trainJson(j, Date.now())), { fly: true }),
-      appUrl: CONFIG.platform === "web" ? CONFIG.playUrl : "",
+      appUrl: APP_URL,
       proLink: CONFIG.platform === "android" && !CONFIG.pro ? () => (openSheet("settings"), renderSettings()) : null,
     },
   });
@@ -1524,7 +1759,7 @@ function notifyAction(info, favItem) {
       },
     };
   }
-  return CONFIG.playUrl ? { href: CONFIG.playUrl } : null;
+  return APP_URL ? { href: APP_URL } : null;
 }
 
 /** Let the user drag a popup out of the way by its title. It then keeps
@@ -1739,7 +1974,7 @@ function showStation(f, { refresh = false } = {}) {
               setFrom: () => saveCommutes(setOrigin(commutes, { id, name, lon, lat }), () => showStation(f)),
               setTo: () => {
                 const r = setDestination(commutes, { id, name, lon, lat });
-                commuteNote = r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "";
+                setCommuteNote(r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "");
                 saveCommutes(r.state, () => showStation(f), r.added || r.full);
               },
             }
@@ -1857,7 +2092,7 @@ function showStationSheet(f, regions, refresh) {
             setFrom: () => saveCommutes(setOrigin(commutes, { id, name, lon, lat }), redraw),
             setTo: () => {
               const r = setDestination(commutes, { id, name, lon, lat });
-              commuteNote = r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "";
+              setCommuteNote(r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "");
               saveCommutes(r.state, redraw, r.added || r.full);
             },
           }
@@ -2055,6 +2290,7 @@ function renderSettings() {
       onDelete: async () => {
         if (!window.confirm(t(lang, "deleteConfirm"))) return;
         await prefs.clear();
+        leaving("data deleted");
         location.reload();
       },
     }),
@@ -2232,8 +2468,8 @@ async function renderHistory() {
           if (CONFIG.platform === "android") {
             openSheet("settings");
             renderSettings();
-          } else if (CONFIG.playUrl) {
-            window.open(CONFIG.playUrl, "_blank", "noopener");
+          } else if (APP_URL) {
+            window.open(APP_URL, "_blank", "noopener");
           }
         },
       }),
@@ -2274,8 +2510,9 @@ function saveCommutes(next, redraw = () => {}, open = false) {
 function renderCommute() {
   if ($("commute").hidden || !engine) return;
   if ($("commute-add").dataset.lang !== lang) renderCommuteAdd();
-  const note = commuteNote;
+  if (commuteNote) shownNote = { text: commuteNote, until: Date.now() + NOTE_MS };
   commuteNote = "";
+  const note = shownNote && Date.now() < shownNote.until ? shownNote.text : "";
   const c = activeCommute(commutes);
   const from = c?.from || null;
   const to = c?.to || null;
@@ -2545,6 +2782,7 @@ function openLink(link) {
   if (!link) return;
   if (link.country && link.country !== country && COUNTRY_LIST.includes(link.country)) {
     store.set(COUNTRY_KEY, link.country);
+    leaving(`link to ${link.country}`);
     const u = new URL(location.href);
     for (const k of ["train", "station", "commute"]) u.searchParams.delete(k);
     u.searchParams.set("country", link.country);
@@ -3106,6 +3344,30 @@ function renderLegend() {
   );
 }
 
+/** The line under the chips while a country's live data isn't arriving
+ * (older than 5 minutes); hidden again by itself when it does. Not right
+ * after the app comes back to the front: its first status read (within
+ * 10 s) may bring everything up to date. Everything it needs is inside: the
+ * language setup draws the chips before this part of the module has run. */
+function renderLiveDown(last, age, now) {
+  const line = $("live-down");
+  if (!line) return;
+  if (!renderLiveDown.watching) {
+    renderLiveDown.watching = true;
+    renderLiveDown.visibleSince = now;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") renderLiveDown.visibleSince = Date.now();
+    });
+  }
+  const down = age > 300 && now - renderLiveDown.visibleSince > 30_000;
+  line.hidden = !down;
+  if (!down) return;
+  // Who sends the country's live data: the notices' operator, or its source.
+  const op = { ...NOTICES_BY, uk: "Network Rail", de: "DB", se: "Samtrafiken", dk: "Rejseplanen", cz: "PID", ch: "SBB" }[country];
+  const since = last ? t(lang, "liveSince", { time: formatClock(last / 1000) }) : "";
+  line.textContent = op ? t(lang, "liveDownOp", { op, since }) : t(lang, "liveDown", { since });
+}
+
 /** Two chips: "498 trenes" with a dot (green live, orange stale, red
  * failing; pulsing while the first trains load) and "Mediana +2 min". */
 function renderLiveChip(st, now) {
@@ -3115,9 +3377,11 @@ function renderLiveChip(st, now) {
     $("live-text").textContent = t(lang, "loadingTrains");
     $("live-chip").dataset.state = "loading";
     median.hidden = true;
+    renderLiveDown(0, 0, now);
     return;
   }
   if (TIMETABLE_ONLY) {
+    renderLiveDown(0, 0, now);
     // A grey dot: by timetable, no live data to be stale or failing.
     $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains + st.scheduled) });
     $("live-chip").dataset.state = "timetable";
@@ -3128,6 +3392,7 @@ function renderLiveChip(st, now) {
   const last = feeds?.lastUpdate() || 0;
   const age = last ? (now - last) / 1000 : Infinity;
   const state = feeds?.failing() ? "bad" : age > 120 ? "stale" : "ok";
+  renderLiveDown(last, age, now);
   // Trains by timetable (Northern Ireland's, OUIGO's) are counted in the
   // delays sheet, not here: the chip stays one short line.
   $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains) });
@@ -3298,6 +3563,8 @@ function renderLayers() {
             sw("f-tld", "showTrackLd"),
             sw("f-tmd", "showTrackMd"),
             sw("f-stations", "showStations"),
+            // The UK: London's Underground, DLR and Trams (their lines and trains).
+            tflOffered() ? sw("f-tfl", "showTfl", "showTflHint") : null,
             // Countries with cab-ride videos (all but a few): the filmed stretches.
             ridesNone ? null : sw("f-cab", "cabTitle", "cabLayerHint"),
           ].filter(Boolean),
@@ -3429,7 +3696,7 @@ function saveRouteJourney(j) {
   const saved = journeyToSave(j, formatClock, isoToday(j.dep * 1000));
   if (!from || !to || !saved) return;
   const r = saveJourney(commutes, { from: { id: from.id, name: from.name, lon: from.lon, lat: from.lat }, to: { id: to.id, name: to.name, lon: to.lon, lat: to.lat } }, saved);
-  commuteNote = r.full ? t(lang, "jFull", { n: MAX_COMMUTES }) : t(lang, "jSavedOk", { from: from.name, to: to.name });
+  setCommuteNote(r.full ? t(lang, "jFull", { n: MAX_COMMUTES }) : t(lang, "jSavedOk", { from: from.name, to: to.name }));
   if (r.added) saveCommutes(r.state, () => {}, true);
   else (openSheet("commute"), renderCommute());
   // Its alerts come from the background check: on with the first journey.
@@ -3576,7 +3843,7 @@ function renderCommuteAdd() {
     });
   save.addEventListener("click", () => {
     const r = setDestination(setOrigin(commutes, commuteDraftAdd.from), commuteDraftAdd.to);
-    commuteNote = r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "";
+    setCommuteNote(r.full ? t(lang, "commuteFull", { max: MAX_COMMUTES }) : "");
     commuteAdding = false;
     renderCommuteAdd();
     saveCommutes(r.state, renderCommute);
@@ -3610,7 +3877,7 @@ function renderAbout() {
       spain: ES,
       countryName: countryName(country),
       credit: attribution(),
-      playUrl: CONFIG.playUrl,
+      playUrl: APP_URL,
       coffeeUrl: CONFIG.coffeeUrl,
       platform: CONFIG.platform,
       feedMode: feeds?.mode() || "fallback",
@@ -3643,7 +3910,7 @@ function setupCountryNote() {
   return true;
 }
 
-/** One-time "get the app" banner from the 3rd visit (only with a listing). */
+/** "Get the Android app" banner (js/visits.js: who sees it and when). */
 function setupAppBanner() {
   let storage;
   try {
@@ -3652,8 +3919,8 @@ function setupAppBanner() {
     storage = undefined;
   }
   const visit = countVisit(storage);
-  if (!showAppBanner(storage, visit, CONFIG)) return;
-  $("app-banner-link").href = CONFIG.playUrl;
+  if (!showAppBanner(storage, visit, CONFIG, DEVICE)) return;
+  $("app-banner-link").href = APP_URL;
   $("app-banner").hidden = false;
   $("app-banner-close").addEventListener("click", () => {
     dismissAppBanner(storage);
@@ -3813,7 +4080,9 @@ async function drawReplay() {
   }
   replay.busy = true;
   const r = replay;
-  const trains = await r.data.at(r.t).catch(() => []);
+  const all = await r.data.at(r.t).catch(() => []);
+  // The Underground, DLR and Trams turned off: not replayed either.
+  const trains = UK && !show.tfl ? all.filter((x) => !isTflTrain(x.key)) : all;
   r.busy = false;
   if (replay !== r) return;
   if (r.again) {
@@ -4026,6 +4295,8 @@ async function main() {
   await init();
   engine = new Engine();
   engine.setCountry(country);
+  // The UK with the Underground, DLR and Trams turned off: before any load.
+  if (UK && !show.tfl) engine.setRegionHidden?.(TFL_REGION, true, Date.now());
   ref = new RefData(engine, CONFIG.dataBase, CONFIG.remoteDataBase);
   ref.onGeometry = () => {
     refreshLines();
@@ -4033,11 +4304,12 @@ async function main() {
   };
   try {
     await ref.start();
+    showTflRow();
   } catch (e) {
     console.error(e);
     // Offline, a country not opened before has no copy on the device yet.
     $("status").textContent = navigator.onLine === false ? t(lang, "loadOffline", { country: countryName(country) }) : t(lang, "loadError");
-    setTimeout(() => location.reload(), 30_000);
+    setTimeout(() => (leaving("load error"), location.reload()), 30_000);
     return;
   }
   // A country without live feeds yet has nothing to poll.
@@ -4077,6 +4349,12 @@ async function main() {
   await mapReady;
   setMapLanguage(map, lang);
   addLayers(map);
+  if (BUS_OFFERED) {
+    addBusLayers(map, BUS_ZOOM, LABEL_ZOOM);
+    map.on("moveend", () => buses && refreshBuses());
+    document.addEventListener("visibilitychange", () => buses && document.visibilityState === "visible" && refreshBuses());
+    applyBusMode();
+  }
   if (MULTI_COUNTRY) addCountries(map, country);
   // The overview of every country, zoomed out (the website and the app).
   if (MULTI_COUNTRY) {
@@ -4127,6 +4405,16 @@ async function main() {
       const c = map.queryRenderedFeatures(e.point, { layers: ["countries-all"] })[0]?.properties.code;
       if (c && c !== country && COUNTRY_LIST.includes(c)) return switchCountry(c);
       if (c === country) return map.flyTo({ center: CONFIG.center, zoom: CONFIG.zoom });
+    }
+    if (buses) {
+      const bus = map.queryRenderedFeatures(
+        [
+          [e.point.x - pad, e.point.y - pad],
+          [e.point.x + pad, e.point.y + pad],
+        ],
+        { layers: ["buses"] },
+      )[0];
+      if (bus) return showBus(bus.properties.id, true);
     }
     const hits = map.queryRenderedFeatures(
       [
@@ -4272,7 +4560,10 @@ prefs
   .catch(() => {});
 onResume(() => fillArrivals());
 $("history-close").addEventListener("click", () => ($("history").hidden = true));
-$("commute-close").addEventListener("click", () => ($("commute").hidden = true));
+$("commute-close").addEventListener("click", () => {
+  $("commute").hidden = true;
+  shownNote = null;
+});
 $("trips-close").addEventListener("click", () => {
   $("trips").hidden = true;
   claimFor = null;
@@ -4326,6 +4617,15 @@ $("more-close").addEventListener("click", () => ($("more").hidden = true));
 $("net-chip").addEventListener("click", () => openNetworks());
 // The delay key chip opens the full key (in Capas).
 $("legend-chip").addEventListener("click", () => openLayers());
+$("mode-trains").addEventListener("click", () => setBusMode(false));
+$("mode-buses").addEventListener("click", () => setBusMode(true));
+$("bus-hint").addEventListener("click", () => !buses && setBusMode(true));
+$("bus-route-chip").addEventListener("click", () => {
+  busRoute = "";
+  map?.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+  renderBusChips();
+  if (busSelected) showBus(busSelected, false);
+});
 $("pro-chip").addEventListener("click", () => (openSheet("settings"), renderSettings()));
 $("fab-layers").addEventListener("click", () => ($("layers-panel").hidden ? openLayers() : ($("layers-panel").hidden = true)));
 $("networks-close").addEventListener("click", () => ($("networks").hidden = true));
@@ -4377,6 +4677,7 @@ function applyLayerVisibility() {
     if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", show.cab ? 0.3 : id.endsWith("casing") ? 0.9 : id === "lines" ? 0.95 : TRACK_OPACITY);
   }
   if (show.cab) refreshCab();
+  applyBusLayers();
 }
 for (const key of Object.keys(KINDS)) {
   $(`f-k-${key}`).addEventListener("change", (e) => {
@@ -4384,9 +4685,16 @@ for (const key of Object.keys(KINDS)) {
     renderIncidents();
   });
 }
-for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "tld", "tmd", "stations", "stopped", "cab"]) {
+for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "tld", "tmd", "stations", "stopped", "cab", "tfl"]) {
   $(`f-${key}`).addEventListener("change", (e) => {
     show[key] = e.target.checked;
+    if (key === "tfl") {
+      store.set("tfl-layer", e.target.checked ? "1" : "0");
+      engine?.setRegionHidden?.(TFL_REGION, !show.tfl, Date.now());
+      if (selected && isTflTrain(selected.trip_id) && !show.tfl) clearSelection();
+      refreshLines();
+      if (replay) drawReplay();
+    }
     if (key === "cab") {
       store.set("cab-layer", e.target.checked ? "1" : "0");
       if (!$("layers-panel").hidden) renderLayers(); // the key's row
@@ -4397,6 +4705,7 @@ for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "t
   });
 }
 $("f-cab").checked = show.cab;
+$("f-tfl").checked = show.tfl;
 for (const r of document.querySelectorAll('input[name="basemap"]')) {
   r.addEventListener("change", (e) => {
     if (!e.target.checked || !map?.getLayer("track-av")) return;

@@ -5,9 +5,20 @@ import { body, compose, send } from "../src/notify.js";
 import { accessToken, latestByCountry, parseCsv } from "../src/play.js";
 import { accessUser } from "../src/access.js";
 import { cloudflare } from "../src/cf.js";
+import { allocate, breakdown, costs, estimate, parseFixed, r2Class, storageDaily } from "../src/costs.js";
 import { OpsState, readStatuses } from "../src/index.js";
 
 const NOW = Date.UTC(2026, 10, 28, 12, 0, 0);
+
+/** A Durable Object's storage, in memory: get, put (one or many), list, delete. */
+function fakeStorage(store = new Map()) {
+  return {
+    get: async (k) => store.get(k),
+    put: async (k, v) => (typeof k === "object" ? Object.entries(k).forEach(([a, b]) => store.set(a, b)) : store.set(k, v)),
+    list: async ({ prefix = "" } = {}) => new Map([...store].filter(([k]) => k.startsWith(prefix))),
+    delete: async (k) => [].concat(k).forEach((x) => store.delete(x)),
+  };
+}
 const iso = (minsAgo) => new Date(NOW - minsAgo * 60_000).toISOString();
 
 test("rules: a stopped ingest, a failing feed, an old feed, a quota, the UK's login and TfL, old data", () => {
@@ -147,7 +158,7 @@ test("the check: statuses from the bucket, a confirmed problem mailed once", asy
     ALERTS_TELEGRAM_CHAT_ID: "42",
   };
   const store = new Map();
-  const ctx = { storage: { get: async (k) => store.get(k), put: async (k, v) => store.set(k, v) } };
+  const ctx = { storage: fakeStorage(store) };
   const ops = new OpsState(ctx, env);
   const fetchFn = async (url, init) => (url.startsWith("https://api.telegram.org/") ? (sent.push(JSON.parse(init.body)), new Response("{}")) : new Response("", { status: 404 }));
   const statuses = await readStatuses(env);
@@ -209,7 +220,7 @@ test("the check sends the digest once at 21:00, beside the immediate alerts", as
     ALERTS_TELEGRAM_CHAT_ID: "42",
   };
   const store = new Map();
-  const ctx = { storage: { get: async (k) => store.get(k), put: async (k, v) => store.set(k, v) } };
+  const ctx = { storage: fakeStorage(store) };
   const ops = new OpsState(ctx, env);
   const fetchFn = async (url, init) => (url.startsWith("https://api.telegram.org/") ? (sent.push(JSON.parse(init.body)), new Response("{}")) : new Response("", { status: 404 }));
   await ops.check(Date.UTC(2026, 10, 28, 20, 55), fetchFn);
@@ -219,4 +230,145 @@ test("the check sends the digest once at 21:00, beside the immediate alerts", as
   assert.match(sent[0].text, /^✅ TrainRadar daily: all fine/);
   await ops.check(Date.UTC(2026, 10, 28, 21, 5), fetchFn);
   assert.equal(sent.length, 1, "once a day");
+});
+
+test("costs: included amounts first, then each day pays for its own use", () => {
+  const p = { included: 10, per: 1, usd: 2 };
+  assert.deepEqual(allocate([["d1", 6], ["d2", 6], ["d3", 6]], p), [["d1", 0], ["d2", 4], ["d3", 12]]);
+  assert.deepEqual(storageDaily([["d1", 12]], { included: 10, usd: 3 }, 30), [["d1", 0.2]]);
+  assert.equal(r2Class("PutObject"), "A");
+  assert.equal(r2Class("ListObjects"), "A");
+  assert.equal(r2Class("GetObject"), "B");
+  assert.equal(r2Class("HeadObject"), "B");
+  assert.equal(r2Class("DeleteObject"), "free");
+  assert.deepEqual(parseFixed("Domain mytrainradar.com: 12/year; Other: 3 / month; junk"), [
+    { name: "Domain mytrainradar.com", monthly: 1 },
+    { name: "Other", monthly: 3 },
+  ]);
+});
+
+test("costs: a month priced by day, service, Worker and store, and projected", () => {
+  const now = Date.UTC(2026, 10, 10, 12);
+  const d = (i) => `2026-11-${String(i).padStart(2, "0")}`;
+  const u = { workers: [], doRequests: [], r2Ops: [], r2Storage: [], d1: [] };
+  for (let i = 1; i <= 10; i++) {
+    u.workers.push({ date: d(i), script: "trainradar-live", requests: 2e6, cpuTimeUs: 5e9 }, { date: d(i), script: "trainradar-ops", requests: 1e4, cpuTimeUs: 1e8 });
+    u.doRequests.push({ date: d(i), script: "trainradar-live", requests: 2e5 });
+    u.r2Ops.push({ date: d(i), bucket: "trainradar-live", action: "PutObject", requests: 3e4 }, { date: d(i), bucket: "trainradar-live", action: "GetObject", requests: 5e5 });
+    u.r2Storage.push({ date: d(i), bucket: "trainradar-live", bytes: 2e9 });
+    u.d1.push({ date: d(i), database: "db", rowsRead: 1e6, rowsWritten: 2e6 });
+  }
+  const e = estimate(u, { now, fixed: parseFixed("Domain: 12/year") });
+  // Workers: 20.1M requests (10.1M over: $3.03) and 51M CPU-ms (21M over: $0.42).
+  const w = e.services.find((s) => s.name === "Workers");
+  assert.ok(Math.abs(w.usd - 3.45) < 1e-9, w.usd);
+  // Durable Objects: 2M requests, 1M over: $0.15. R2 and D1 inside what's included.
+  assert.ok(Math.abs(e.services.find((s) => s.name === "Durable Objects").usd - 0.15) < 1e-9);
+  assert.equal(e.services.find((s) => s.name === "R2").usd, 0);
+  // Fixed: $5 plan + $1 domain a month, a third of it in 10 of 30 days.
+  assert.ok(Math.abs(e.monthToDate - (2 + 3.45 + 0.15)) < 1e-9, e.monthToDate);
+  assert.equal(e.days.length, 10);
+  assert.equal(e.days[0].date, "2026-11-10", "newest first");
+  // Projected: 60.3M requests ($15.09) + 153M CPU-ms ($2.46) + DO 6M ($0.75) + R2 Class B 15M ($1.80) + D1 60M rows written ($10) + $6.
+  assert.ok(Math.abs(e.projected - (15.09 + 2.46 + 0.75 + 1.8 + 10 + 6)) < 1e-9, e.projected);
+  const b = breakdown(u, e);
+  assert.equal(b.perWorker[0].script, "trainradar-live");
+  assert.ok(Math.abs(b.perWorker.reduce((a, x) => a + x.usd, 0) - (w.usd + 0.15)) < 1e-9, "Workers and DO charges shared out in full");
+  assert.deepEqual(b.storage.map((x) => x.name).sort(), ["db", "trainradar-live"]);
+  // The free plan charges nothing.
+  assert.equal(estimate(u, { now, plan: "free" }).monthToDate, 0);
+});
+
+test("costs: Cloudflare's rows by query; a failing query shows its error, the rest still count", async () => {
+  const fetchFn = async (url, init) => {
+    const q = JSON.parse(init.body).query;
+    if (q.includes("durableObjectsPeriodicGroups")) return new Response(JSON.stringify({ errors: [{ message: "unknown field activeTime" }] }));
+    const rows = q.includes("workersInvocationsAdaptive")
+      ? [{ sum: { requests: 12e6, cpuTimeUs: 0 }, dimensions: { date: "2026-11-01", scriptName: "trainradar-live" } }]
+      : [];
+    return new Response(JSON.stringify({ data: { viewer: { accounts: [{ rows }] } } }));
+  };
+  const out = await costs({ CLOUDFLARE_ANALYTICS_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a", FIXED_COSTS: "" }, fetchFn, Date.UTC(2026, 10, 1, 12));
+  assert.match(out.errors.doDuration, /activeTime/);
+  assert.ok(Math.abs(out.services.find((s) => s.name === "Workers").usd - 0.6) < 1e-9);
+  assert.equal(out.perWorker[0].script, "trainradar-live");
+  assert.match((await costs({}, fetchFn)).error, /not set/);
+});
+
+import { GAP_MS, KEEP_MS, downtime, health, record, segments, timeline } from "../src/uptime.js";
+
+test("uptime: each country's and feed's state now, back-dated to when it really started", () => {
+  const h = health(
+    {
+      es: { generatedAt: iso(1), feeds: { "vp.pb": { ok: true, fetchedAt: iso(1) }, "alerts.pb": { ok: true, fetchedAt: iso(40) } } },
+      de: { updatedAt: iso(1), ok: false, error: "OpenBoards: HTTP 400", failingSince: iso(300), feeds: { "trip_updates.pb": { ok: false, fetchedAt: iso(301) } } },
+      fr: { updatedAt: iso(20), ok: true, feeds: { "tu.pb": { ok: true, fetchedAt: iso(20) } } },
+      uk: { updatedAt: iso(1), ok: true, tfl: { ok: false, error: "HTTP 404" }, feeds: { "tfl_updates.pb": { ok: false, fetchedAt: null } } },
+      pl: { updatedAt: iso(60 * 24 * 10), ok: false },
+      se: null,
+    },
+    NOW,
+  );
+  assert.deepEqual(h.es, { s: "fail", why: "alerts.pb failing", since: null });
+  assert.equal(h["es/vp.pb"].s, "ok");
+  assert.deepEqual(h["es/alerts.pb"], { s: "fail", why: "not fetched for 40 min", since: NOW - 40 * 60_000 });
+  assert.deepEqual(h.de, { s: "fail", why: "OpenBoards: HTTP 400", since: NOW - 300 * 60_000 });
+  assert.equal(h["de/trip_updates.pb"].since, NOW - 301 * 60_000, "from its last good fetch");
+  assert.equal(h.fr.s, "stale");
+  assert.equal(h.fr.since, NOW - 20 * 60_000);
+  assert.equal(h["fr/tu.pb"], undefined, "no feed states while the whole country is stale");
+  assert.equal(h.uk.why, "TfL: HTTP 404");
+  assert.equal(h["uk/tfl_updates.pb"].s, "fail");
+  assert.deepEqual([h.pl, h.se], [{ s: "off" }, { s: "off" }]);
+});
+
+test("uptime: only changes are kept; a gap in the checks is unknown; old changes go", () => {
+  const M = 60_000;
+  const hist = record(null, { es: { s: "ok" }, pl: { s: "off" } }, NOW);
+  assert.deepEqual(hist.keys, { es: [[NOW, "ok", ""]] }, "a country never on isn't kept");
+  record(hist, { es: { s: "ok" } }, NOW + 5 * M);
+  assert.equal(hist.keys.es.length, 1, "no change, nothing new");
+  // Failing since 3 minutes before the check: the change is back-dated.
+  record(hist, { es: { s: "fail", why: "HTTP 503", since: NOW + 7 * M } }, NOW + 10 * M);
+  record(hist, { es: { s: "ok" } }, NOW + 15 * M);
+  assert.deepEqual(hist.keys.es, [[NOW, "ok", ""], [NOW + 7 * M, "fail", "HTTP 503"], [NOW + 15 * M, "ok", ""]]);
+  // Ops stopped for an hour: unknown from 5 min after its last check.
+  record(hist, { es: { s: "ok" } }, NOW + 75 * M);
+  assert.ok(75 * M - 15 * M > GAP_MS);
+  assert.deepEqual(hist.keys.es.slice(-2), [[NOW + 20 * M, "unknown", "ops wasn't checking"], [NOW + 75 * M, "ok", ""]]);
+  // A since before the previous change can't reorder the history.
+  record(hist, { es: { s: "stale", why: "x", since: NOW } }, NOW + 80 * M);
+  assert.equal(hist.keys.es.at(-1)[0], NOW + 75 * M + 1);
+  // Two weeks with no checks: unknown since then (the change in force at
+  // the cut stays), the older changes go.
+  const later = NOW + KEEP_MS + 100 * M;
+  record(hist, { es: { s: "ok" } }, later);
+  assert.deepEqual(hist.keys.es.map((c) => c[1]), ["unknown", "ok"]);
+});
+
+test("uptime: segments, downtime and the dashboard's timeline", () => {
+  const M = 60_000;
+  const list = [[NOW, "ok", ""], [NOW + 10 * M, "fail", "HTTP 503"], [NOW + 20 * M, "stale", "x"], [NOW + 50 * M, "ok", ""], [NOW + 60 * M, "unknown", ""], [NOW + 70 * M, "fail", "y"]];
+  const segs = segments(list, NOW + 5 * M, NOW + 80 * M);
+  assert.deepEqual(segs.map((g) => [g.s, (g.to - g.from) / M]), [["ok", 5], ["fail", 10], ["stale", 30], ["ok", 10], ["unknown", 10], ["fail", 10]]);
+  assert.deepEqual(downtime(segs), { down: 50 * M, unknown: 10 * M, outages: 2, longest: 40 * M });
+  const t = timeline({ started: NOW, keys: { es: list, "es/vp.pb": [[NOW, "ok", ""]], "de/tu.pb": [[NOW, "fail", "z"]], de: [[NOW, "fail", "z"]], pl: [[NOW, "off", ""]] } }, NOW + 80 * M, 7);
+  assert.deepEqual(t.rows.map((r) => r.key), ["de", "de/tu.pb", "es", "es/vp.pb"], "countries first, then their feeds; off ones left out");
+  assert.equal(t.rows[0].down, 80 * M);
+  assert.equal(t.since, NOW);
+});
+
+test("the check keeps the uptime history in the Durable Object, a key per feed", async () => {
+  let st = { updatedAt: new Date(NOW).toISOString(), ok: true, feeds: { "tu.pb": { ok: true, fetchedAt: new Date(NOW).toISOString() } } };
+  const env = { LIVE: { get: async (k) => (k === "ie/rt/status.json" ? { text: async () => JSON.stringify(st) } : null) } };
+  const store = new Map();
+  const ops = new OpsState({ storage: fakeStorage(store) }, env);
+  await ops.check(NOW, async () => new Response("", { status: 404 }));
+  st = { ...st, updatedAt: new Date(NOW + 300_000).toISOString(), ok: false, error: "HTTP 503", failingSince: new Date(NOW + 200_000).toISOString() };
+  await ops.check(NOW + 300_000, async () => new Response("", { status: 404 }));
+  assert.deepEqual(store.get("up:ie"), [[NOW, "ok", ""], [NOW + 200_000, "fail", "HTTP 503"]]);
+  assert.deepEqual(store.get("up:ie/tu.pb"), [[NOW, "ok", ""]]);
+  assert.deepEqual(store.get("uptime"), { at: NOW + 300_000, started: NOW });
+  const t = timeline(await ops.loadUptime(), NOW + 600_000);
+  assert.equal(t.rows.find((r) => r.key === "ie").down, 400_000);
 });

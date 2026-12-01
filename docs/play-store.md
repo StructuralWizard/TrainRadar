@@ -110,6 +110,47 @@ DATA
 Open data from each country; every source and licence is in the app under "Data licences and attribution". United Kingdom: contains information of Network Rail Infrastructure Limited licensed under the Open Government Licence v3.0; stations: NaPTAN (DfT, OGL v3.0); Northern Ireland: timetable from Translink (OGL v3.0); notices: National Rail, via the Rail Data Marketplace; London Underground, DLR and Trams: Powered by TfL Open Data (contains OS data © Crown copyright and database rights). Spain: Renfe Operadora (CC BY 4.0) and Spain's National Access Point (MITRAMS). Map © OpenStreetMap contributors, OpenFreeMap. TrainRadar isn't affiliated with Network Rail, National Rail, TfL, Translink, Renfe or any other operator; the data may contain errors and delays.
 ```
 
+### en-AU
+
+- **App name** (≤ 30): `TrainRadar: live train map`
+- **Short description** (≤ 80): `Live map of trains in Sydney, NSW and Melbourne, and in 24 more countries.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=XnDIKazfBFM`
+- **Full description** (≤ 4000):
+
+```
+TrainRadar shows on a map where the trains of New South Wales and Victoria are, live: Sydney Trains, Sydney Metro and NSW TrainLink, and Metro Trains Melbourne and V/Line, with live delays from Transport for NSW and Transport Victoria. Trains that send their GPS position are shown where they are; the rest are placed by their timetable and live delay. Trains are coloured by delay: green, on time; amber, 5 minutes or more late; red, 15 or more.
+
+And in 24 other countries, including the United Kingdom, Ireland, New Zealand, Japan, Singapore, Spain, France, Germany, Italy and more. One tap switches country.
+
+ON THE MAP
+• Every train with its direction, speed, next stop and delay.
+• Follow a train: the map keeps it in view as it moves.
+• Stations with the next departures and approaching trains.
+• Service alerts in New South Wales, on the map and per line.
+• Search by train number, station or line.
+• Journeys direct or with changes, and timetables up to 9 weeks ahead.
+• Am I on this train?: with your location, the app works out which train you're on (your location never leaves the phone).
+• Share a heads-up: tell your groups that your train is running late, has stopped or hasn't turned up.
+
+FREE
+• All of the above, no accounts, no ads.
+• 2 favourites (trains or stations) in each country.
+• One home-screen icon that opens a station or a train.
+• More about each train: the trains ahead and behind, oncoming trains, track, gradient and height profile.
+
+TRAINRADAR PRO (yearly subscription)
+TrainRadar is open source, but the servers cost money: Pro helps keep it going.
+• Unlimited favourites and saved commutes: save several and the app opens on your next trains.
+• Unlimited home-screen icons that open a station, a train or a commute.
+• In Spain, also: delay alerts, home-screen widgets, My trips, the punctuality history and Replay.
+
+PRIVACY
+No accounts, no ads, no tracking. Your favourites and trips are stored only on your phone (and in Android's backup). TrainRadar is open source: https://github.com/StructuralWizard/TrainRadar
+
+DATA
+Open data from each country; every source and licence is in the app under "Data licences and attribution". Australia: data from Transport for NSW (opendata.transport.nsw.gov.au) and Transport Victoria (opendata.transport.vic.gov.au), CC BY 4.0. Track and map © OpenStreetMap contributors, OpenFreeMap. TrainRadar isn't affiliated with Transport for NSW, Transport Victoria or any other operator; the data may contain errors and delays.
+```
+
 ### pt-PT
 
 - **App name** (≤ 30): `TrainRadar: comboios ao vivo`
@@ -198,6 +239,7 @@ TrainRadar はオープンソースですが、サーバーには費用がかか
 
 - **App name** (≤ 30): `TrainRadar : trains en direct`
 - **Short description** (≤ 80): `Carte en direct des trains en France et 24 autres pays, retards et infos trafic.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=hvfX2autcXk`
 - **Full description** (≤ 4000):
 
 ```
@@ -240,6 +282,7 @@ Données ouvertes de chaque pays ; chaque source et licence est indiquée dans l
 
 - **App name** (≤ 30): `TrainRadar: Live-Zugkarte`
 - **Short description** (≤ 80): `Live-Karte der Züge in Deutschland und 24 weiteren Ländern, mit Verspätungen.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=pc4FEfiNKfU`
 - **Full description** (≤ 4000):
 
 ```
@@ -282,6 +325,7 @@ Offene Daten aus jedem Land; alle Quellen und Lizenzen stehen in der App unter �
 
 - **App name** (≤ 30): `TrainRadar: treni in diretta`
 - **Short description** (≤ 80): `Mappa dei treni in Italia e altri 24 paesi, con ritardi e avvisi dove ci sono.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=dfgieWTAn0o`
 - **Full description** (≤ 4000):
 
 ```
@@ -366,6 +410,7 @@ Open data uit elk land; elke bron en licentie staat in de app onder ‘Datalicen
 
 - **App name** (≤ 30): `TrainRadar: live togkort`
 - **Short description** (≤ 80): `Live kort over tog i Danmark og 24 andre lande, med deres forsinkelser.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=cH_jIr-BXM0`
 - **Full description** (≤ 4000):
 
 ```
@@ -492,6 +537,7 @@ DATA
 
 - **App name** (≤ 30): `TrainRadar: junat kartalla`
 - **Short description** (≤ 80): `Suomen ja 24 muun maan junat reaaliajassa kartalla, myöhästymiset mukana.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=mgnfhlMsAm0`
 - **Full description** (≤ 4000):
 
 ```
@@ -660,6 +706,7 @@ Otvorené údaje z každej krajiny; všetky zdroje a licencie sú v aplikácii v
 
 - **App name** (≤ 30): `TrainRadar: élő vonattérkép`
 - **Short description** (≤ 80): `Vonatok térképe Magyarországon és 24 további országban, késésekkel, hírekkel.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=dlLir8YUEfY`
 - **Full description** (≤ 4000):
 
 ```
@@ -702,6 +749,7 @@ Nyílt adatok minden országból; minden forrás és licenc megtalálható az al
 
 - **App name** (≤ 30): `TrainRadar: rongid kaardil`
 - **Short description** (≤ 80): `Eesti ja veel 24 riigi rongid kaardil, koos hilinemiste ja teadetega.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=ZRCxhDmVqao`
 - **Full description** (≤ 4000):
 
 ```

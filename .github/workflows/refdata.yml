@@ -23,7 +23,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Each outside source has its own limit (below), so a slow one is a
+    # report, not a cancelled job; the whole job usually takes 25-45 min.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,10 +72,12 @@ jobs:
       - name: Track count and electrification (IGN IGR-RT)
         if: steps.igr.outputs.cache-hit != 'true'
         continue-on-error: true # without it the build just lacks those facts
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: python3 -I tools/fetch-igr-rail.py gtfs/igr-rail.geojsonseq
       - name: Terrain heights of the rail nodes (Copernicus DEM)
         if: steps.dem.outputs.cache-hit != 'true'
         continue-on-error: true # without heights the build just has no gradients
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           tools/fetch-dem-heights.sh
       - name: Build .bin files
@@ -97,6 +101,7 @@ jobs:
         run: cargo run --release -q -p trainradar-engine --example journeys_bench -- web/data | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Journeys in the United Kingdom (the site's public data/uk/)
         continue-on-error: true # the site may be mid-deploy: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           uk=build/uk-site && mkdir -p "$uk"
           curl -fsS --retry 3 https://www.mytrainradar.com/data/uk/manifest.json -o "$uk/manifest.json"
@@ -108,6 +113,7 @@ jobs:
           cargo run --release -q -p trainradar-engine --example journeys_bench -- "$uk" --uk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Ireland (Irish Rail's timetable from the NTA; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-ie.sh --no-osm
@@ -118,6 +124,7 @@ jobs:
           cargo run --release -q -p trainradar-engine --example journeys_bench -- build/ie --ie | tee -a "$GITHUB_STEP_SUMMARY"
       - name: France (SNCF's timetable; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-fr.sh --no-osm
@@ -128,6 +135,7 @@ jobs:
           cargo run --release -q -p trainradar-engine --example journeys_bench -- build/fr --fr | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Luxembourg (CFL's trains from the national GTFS; no key)
         continue-on-error: true
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-lu.sh --no-osm
@@ -137,6 +145,7 @@ jobs:
           { echo "## Luxembourg reference data"; echo; cat refdata-lu.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Finland (open timetable; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh fi --no-osm
@@ -147,6 +156,7 @@ jobs:
           cargo run --release -q -p trainradar-engine --example journeys_bench -- build/fi --fi | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Norway (open timetable; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh no --no-osm
@@ -157,6 +167,7 @@ jobs:
           cargo run --release -q -p trainradar-engine --example journeys_bench -- build/no --no | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Netherlands (open timetable; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh nl --no-osm
@@ -167,6 +178,7 @@ jobs:
           cargo run --release -q -p trainradar-engine --example journeys_bench -- build/nl --nl | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Slovakia (timetable only; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh sk --no-osm
@@ -176,6 +188,7 @@ jobs:
           { echo "## Slovakia reference data"; echo; cat refdata-sk.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Estonia (timetable only; no key)
         continue-on-error: true # an outside download: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh ee --no-osm
@@ -185,6 +198,7 @@ jobs:
           { echo "## Estonia reference data"; echo; cat refdata-ee.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Switzerland (opentransportdata.swiss; timetable without key, live with CH_OTD_* keys)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           CH_OTD_GTFSRT_KEY: ${{ secrets.CH_OTD_GTFSRT_KEY }}
           CH_OTD_GTFSSA_KEY: ${{ secrets.CH_OTD_GTFSSA_KEY }}
@@ -214,6 +228,7 @@ jobs:
           restore-keys: se-gtfs-v1-
       - name: Sweden (Trafiklab; SE_TRAFIKLAB_* keys, the key in its URL as Trafiklab requires)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           SE_GTFS_REUSE: ${{ steps.se_gtfs.outputs.cache-matched-key != '' && '1' || '' }}
           SE_TRAFIKLAB_STATIC_KEY: ${{ secrets.SE_TRAFIKLAB_STATIC_KEY }}
@@ -242,6 +257,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs se build/se-trips.txt build/probe-se | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Poland (PKP PLK's API; PL_PLK_API_KEY in a header)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           PL_PLK_API_KEY: ${{ secrets.PL_PLK_API_KEY }}
         run: |
@@ -257,6 +273,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs pl build/pl-trips.txt build/probe-pl | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Austria (Mobilitätsverbünde Österreich; portal login AT_MVO_*)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           AT_MVO_USERNAME: ${{ secrets.AT_MVO_USERNAME }}
           AT_MVO_PASSWORD: ${{ secrets.AT_MVO_PASSWORD }}
@@ -268,6 +285,12 @@ jobs:
             --sources gtfs/at/sources.tsv --report refdata-at.md
           target/release/refdata-build verify build/at
           { echo "## Austria reference data"; echo; cat refdata-at.md; } >> "$GITHUB_STEP_SUMMARY"
+      # Czechia's stations from OpenStreetMap: extracting them takes ~19 min
+      # (the country's whole extract), so once a week, like the rail lines.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: gtfs/cz/stations.geojsonseq
+          key: cz-osm-stations-v1-${{ steps.week.outputs.week }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: gtfs/cz/cisjr
@@ -275,6 +298,7 @@ jobs:
           restore-keys: cisjr-v1-
       - name: Czechia (CIS JŘ, no key; stations from OSM)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 30 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           command -v osmium >/dev/null || { sudo apt-get update && sudo apt-get install -y osmium-tool; }
@@ -290,6 +314,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs cz build/cz-numbers.txt build/probe-cz | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Italy (Trenitalia on the national access point; Trenord for Lombardy; no key)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh it --no-osm | tee -a "$GITHUB_STEP_SUMMARY"
@@ -300,6 +325,7 @@ jobs:
           { echo "## Italy reference data"; echo; cat refdata-it.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Denmark spike (Dataudveksleren, SIRI-ET over Azure Service Bus)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           DK_NAP_CLIENT_SECRET: ${{ secrets.DK_NAP_CLIENT_SECRET }}
         run: |
@@ -322,6 +348,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs dk build/dk-numbers.txt build/probe-dk2 | grep 'trip_updates' | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Hungary (MÁV GTFS; login HU_MAV_*)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           HU_MAV_USERNAME: ${{ secrets.HU_MAV_USERNAME }}
           HU_MAV_PASSWORD: ${{ secrets.HU_MAV_PASSWORD }}
@@ -335,6 +362,7 @@ jobs:
           { echo "## Hungary reference data"; echo; cat refdata-hu.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Germany (DELFI GTFS; DB live probe with DE_DB_*)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           DE_DELFI_USERNAME: ${{ secrets.DE_DELFI_USERNAME }}
           DE_DELFI_PASSWORD: ${{ secrets.DE_DELFI_PASSWORD }}
@@ -364,6 +392,7 @@ jobs:
           tools/de/mobilithek-probe.sh build/de-trips.txt samples/de | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Belgium (SNCB GTFS and GTFS-RT; key BE_SNCB_KEY)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           BE_SNCB_KEY: ${{ secrets.BE_SNCB_KEY }}
         run: |
@@ -379,6 +408,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs be build/be-trips.txt build/probe-be | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: New South Wales (Transport for NSW; key AU_NSW_API_KEY)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           AU_NSW_API_KEY: ${{ secrets.AU_NSW_API_KEY }}
         run: |
@@ -397,6 +427,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs au build/au-nsw-trips.txt build/probe-au | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Victoria (Transport Victoria; key AU_VIC_API_KEY for live)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           AU_VIC_API_KEY: ${{ secrets.AU_VIC_API_KEY }}
           AU_NSW_API_KEY: ${{ secrets.AU_NSW_API_KEY }}
@@ -415,6 +446,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs au-vic build/au-vic-trips.txt build/probe-au-vic | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Wellington (Metlink; key NZ_METLINK_API_KEY for live)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           NZ_METLINK_API_KEY: ${{ secrets.NZ_METLINK_API_KEY }}
         run: |
@@ -431,6 +463,7 @@ jobs:
           node tools/nz/rt-probe.mjs wlg build/nz-wlg-trips.txt samples/nz | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Auckland (Auckland Transport; key NZ_AT_API_KEY for live)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           NZ_AT_API_KEY: ${{ secrets.NZ_AT_API_KEY }}
           NZ_METLINK_API_KEY: ${{ secrets.NZ_METLINK_API_KEY }}
@@ -451,6 +484,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs nz build/nz-trips.txt build/probe-nz | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Singapore (estimated from OpenStreetMap; key SG_LTA_ACCOUNT_KEY for alerts)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           SG_LTA_ACCOUNT_KEY: ${{ secrets.SG_LTA_ACCOUNT_KEY }}
         run: |
@@ -468,6 +502,7 @@ jobs:
           node tools/feed-check/eu-probe.mjs sg build/sg-trips.txt build/probe-sg | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Portugal (Lisbon; CP's timetable not used without its permission)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh pt-lis --no-osm | tee -a "$GITHUB_STEP_SUMMARY"
@@ -478,6 +513,7 @@ jobs:
           unzip -p gtfs/pt-lis/gtfs.zip routes.txt | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Japan (ODPT public API and gtfs-data.jp, open licences, no key)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           set -o pipefail
           tools/fetch-eu.sh jp-tyo --no-osm | tee -a "$GITHUB_STEP_SUMMARY"
@@ -500,8 +536,19 @@ jobs:
           unzip -p gtfs/jp-tyo/gtfs.zip trips.txt | python3 -I -c "import csv,sys; [print(r['trip_id']) for r in csv.DictReader(sys.stdin)]" > build/jp-trips.txt
           echo "### jp: Toei's live feeds through the Worker" >> "$GITHUB_STEP_SUMMARY"
           node tools/feed-check/eu-probe.mjs jp build/jp-trips.txt build/probe-jp | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: UK buses probe (Bus Open Data Service; key UK_BODS_API_KEY, plan-buses.md B0)
+        continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
+        env:
+          UK_BODS_API_KEY: ${{ secrets.UK_BODS_API_KEY }}
+        run: |
+          set -o pipefail
+          echo "### uk buses: BODS probe" >> "$GITHUB_STEP_SUMMARY"
+          node tools/feed-check/bods-probe.mjs build/probe-bods | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f build/probe-bods/london-gtfs.zip
       - name: London (TfL Unified API → Underground, DLR, Trams)
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           UK_TFL_APP_KEY: ${{ secrets.UK_TFL_APP_KEY }}
         run: |
@@ -524,6 +571,7 @@ jobs:
       - name: Taiwan (TDX national GTFS, Open Government Data License)
         if: vars.TW_ENABLED == 'true'
         continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         env:
           TW_TDX_CLIENT_ID: ${{ secrets.TW_TDX_CLIENT_ID }}
           TW_TDX_CLIENT_SECRET: ${{ secrets.TW_TDX_CLIENT_SECRET }}
@@ -541,6 +589,7 @@ jobs:
           unzip -p gtfs/tw/gtfs.zip routes.txt | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Track network validation (consecutive stops joined by track)
         continue-on-error: true # a report, not a gate: OSM gaps shouldn't stop the data
+        timeout-minutes: 15 # one slow source can't use up the job's hour
         run: |
           python3 -I tools/collect-renfe-ld.py gtfs/renfe-ld-pairs.tsv || true
           target/release/refdata-build validate-net --rail gtfs/rail.geojsonseq \

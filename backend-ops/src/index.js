@@ -10,15 +10,21 @@
 //
 // The dashboard (/, /api/summary, /api/test-mail) answers only requests with
 // a valid Cloudflare Access token (access.js): live feeds, data freshness,
-// Cloudflare's numbers (cf.js) and Google Play's (play.js). Aggregates only.
+// Cloudflare's numbers (cf.js), this month's costs (costs.js) and Google
+// Play's (play.js). Aggregates only.
+//
+// Each check also records when every country's live data, and each feed,
+// lost contact and came back (uptime.js): the dashboard's timeline.
 
 import { accessUser } from "./access.js";
 import { cloudflare } from "./cf.js";
+import { costs } from "./costs.js";
 import { PAGE } from "./dashboard.js";
 import { composeDigest, due, remember } from "./digest.js";
 import { compose, send } from "./notify.js";
 import { play } from "./play.js";
 import { DATA_COUNTRIES, STATUS_KEYS, problems, step } from "./rules.js";
+import { health, record, timeline } from "./uptime.js";
 
 const MANIFEST_EVERY_MS = 3600_000;
 const SUMMARY_TTL_MS = 5 * 60_000;
@@ -82,9 +88,38 @@ export class OpsState {
     this.summary = null; // { at, data }
   }
 
+  /** The uptime history: "uptime" holds when, "up:<key>" each key's changes. */
+  async loadUptime() {
+    const keys = {};
+    for (const [k, v] of await this.ctx.storage.list({ prefix: "up:" })) keys[k.slice(3)] = v;
+    return { ...((await this.ctx.storage.get("uptime")) || {}), keys };
+  }
+
+  /** Record this check; store only the keys that changed. */
+  async saveUptime(statuses, now) {
+    const hist = await this.loadUptime();
+    const before = new Map(Object.entries(hist.keys).map(([k, l]) => [k, [l, l.length]]));
+    record(hist, health(statuses, now), now);
+    const puts = {};
+    for (const [k, l] of Object.entries(hist.keys)) {
+      const b = before.get(k);
+      if (!b || b[0] !== l || b[1] !== l.length) puts[`up:${k}`] = l;
+    }
+    const gone = [...before.keys()].filter((k) => !hist.keys[k]).map((k) => `up:${k}`);
+    const entries = Object.entries(puts);
+    for (let i = 0; i < entries.length; i += 100) await this.ctx.storage.put(Object.fromEntries(entries.slice(i, i + 100)));
+    if (gone.length) await this.ctx.storage.delete(gone);
+    await this.ctx.storage.put("uptime", { at: hist.at, started: hist.started });
+  }
+
   async check(now = Date.now(), fetchFn = fetch) {
     const state = (await this.ctx.storage.get("alerts")) || {};
     const statuses = await readStatuses(this.env);
+    try {
+      await this.saveUptime(statuses, now);
+    } catch (e) {
+      console.warn("uptime", e?.message || e); // the alerts go on regardless
+    }
     let manifests = (await this.ctx.storage.get("manifests")) || { at: 0, data: {} };
     if (now - manifests.at > MANIFEST_EVERY_MS) {
       manifests = { at: now, data: await readManifests(this.env, fetchFn) };
@@ -123,7 +158,11 @@ export class OpsState {
     const state = (await this.ctx.storage.get("alerts")) || {};
     const manifests = (await this.ctx.storage.get("manifests")) || { data: {} };
     const statuses = await readStatuses(this.env);
-    const [cf, gp] = await Promise.all([cloudflare(this.env).catch((e) => ({ error: String(e) })), play(this.env).catch((e) => ({ error: String(e) }))]);
+    const [cf, gp, money] = await Promise.all([
+      cloudflare(this.env).catch((e) => ({ error: String(e) })),
+      play(this.env).catch((e) => ({ error: String(e) })),
+      costs(this.env).catch((e) => ({ error: String(e) })),
+    ]);
     const data = {
       at: new Date(now).toISOString(),
       alerts: state.open || {},
@@ -131,8 +170,10 @@ export class OpsState {
       lastMail: state.lastMail || null,
       lastMailError: state.lastMailError || null,
       feeds: feedRows(statuses, now),
+      uptime: timeline(await this.loadUptime(), now, 7),
       data: Object.entries(manifests.data || {}).map(([country, g]) => ({ country, generatedAt: g ? new Date(g * 1000).toISOString() : null })),
       cloudflare: cf,
+      costs: money,
       play: gp,
     };
     this.summary = { at: now, data };

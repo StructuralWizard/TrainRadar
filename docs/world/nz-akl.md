@@ -13,3 +13,9 @@ Pacific/Auckland · the app's country `nz`, with Wellington ([nz-wlg.md](nz-wlg.
   `nz/rt/` with Wellington's; its switch is `NZ_LIVE_ENABLED`. Trip ids are the timetable's
   (`tools/nz/rt-probe.mjs akl`, Nov 2026).
 - **Deploy:** `NZ_AKL_ENABLED` = `true` adds Auckland to the New Zealand build (`data/nz/`).
+
+**Quota (Dec 2026):** Auckland Transport's developer product ("Public Transport Dev") allows
+35,000 calls a week, renewed weekly. At one call every 16 s (5,400 a day) it warned at 26,250;
+since Dec 2026 the Worker calls Auckland every 30 s (2,880 a day, ~20,000 a week), and the
+country's daily cap (9,000 calls, half of them Auckland's) keeps it under 31,500 a week in any
+case.

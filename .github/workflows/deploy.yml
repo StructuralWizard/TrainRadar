@@ -232,6 +232,28 @@ jobs:
             exit 1
           fi
 
+      # UK buses (docs/plan-buses.md B1), with BUS_ENABLED: each BODS route
+      # id's number and operator → data/uk/bus-routes.json, read once a day by
+      # the buses Worker. Weekly (the timetable is large); optional: without
+      # it the buses show without route numbers.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: vars.BUS_ENABLED == 'true' && vars.UK_ENABLED == 'true'
+        id: bus_routes
+        with:
+          path: gtfs/uk/bus-routes.json
+          key: bus-routes-v1-${{ steps.week.outputs.week }}
+      - name: UK bus route numbers
+        if: vars.BUS_ENABLED == 'true' && vars.UK_ENABLED == 'true'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          UK_BODS_API_KEY: ${{ secrets.UK_BODS_API_KEY }}
+          CACHED: ${{ steps.bus_routes.outputs.cache-hit }}
+        run: |
+          mkdir -p gtfs/uk
+          [ "$CACHED" = "true" ] || python3 -I tools/uk/bus-routes.py gtfs/uk/bus-routes.json | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -d build/data/uk ] && [ -s gtfs/uk/bus-routes.json ]; then cp gtfs/uk/bus-routes.json build/data/uk/; fi
+
       # Ireland (docs/europe/ie.md), with IE_ENABLED: Irish Rail's timetable
       # from the NTA (no key) and Ireland's OSM track → data/ie/. Like the
       # UK, an Irish failure never stops the rest of the deploy.
@@ -1154,6 +1176,8 @@ jobs:
           # the site stays on the pass-through. See docs/deploy.md.
           LIVE_BASE: ${{ vars.LIVE_PUBLIC_URL }}
           API_BASE: ${{ vars.API_PUBLIC_URL }}
+          # UK buses (backend-bus): the Trains / Buses switch, once the buses are on.
+          BUS_BASE: ${{ vars.BUS_ENABLED == 'true' && 'https://bus.mytrainradar.com/' || '' }}
           DIST: dist
           DATA_DIR: build/data
           VERSION: ${{ github.sha }}
@@ -1257,9 +1281,58 @@ jobs:
           # London's live arrivals (TfL), when the key is set: sent only in
           # a request header (backend-uk/src/tfl.js).
           if [ -n "$UK_TFL_APP_KEY" ]; then
-            printf '%s' "$UK_TFL_APP_KEY" | npx --yes "$WRANGLER" secret put UK_TFL_APP_KEY --config backend-uk/wrangler.toml
+            # Without spaces or newlines (a pasted key often ends in one).
+            printf '%s' "$UK_TFL_APP_KEY" | tr -d '[:space:]' | npx --yes "$WRANGLER" secret put UK_TFL_APP_KEY --config backend-uk/wrangler.toml
           fi
           echo "UK ingest deployed: its status is uk/rt/status.json on the live domain." >> "$GITHUB_STEP_SUMMARY"
+
+  bus:
+    # UK buses (backend-bus/, docs/plan-buses.md B1): BODS's live positions
+    # for England, polled every 20 s by one Durable Object and served by map
+    # tile at bus.mytrainradar.com. Off until the maintainer sets the
+    # variable BUS_ENABLED=true; uses the secret UK_BODS_API_KEY.
+    name: deploy the buses Worker
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Are the buses enabled?
+        id: gate
+        env:
+          BUS_ENABLED: ${{ vars.BUS_ENABLED }}
+          HAS_KEY: ${{ secrets.UK_BODS_API_KEY != '' }}
+        run: |
+          norm() { printf %s "$1" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'; }
+          if [ "$(norm "$BUS_ENABLED")" != "true" ]; then
+            echo "BUS_ENABLED is not true: skipping the buses Worker." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::BUS_ENABLED is true but the secret UK_BODS_API_KEY is empty: skipping the buses Worker."
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.gate.outputs.on == 'true'
+        with:
+          node-version: 22
+      - run: node --test backend-bus/test/*.test.mjs
+        if: steps.gate.outputs.on == 'true'
+      - name: Deploy the buses Worker
+        if: steps.gate.outputs.on == 'true'
+        env:
+          UK_BODS_API_KEY: ${{ secrets.UK_BODS_API_KEY }}
+        run: |
+          npx --yes "$WRANGLER" deploy --config backend-bus/wrangler.toml --var "BUS_ENABLED:true"
+          # The key on stdin, never on the command line; without spaces or
+          # newlines (a pasted key often ends in one).
+          printf '%s' "$UK_BODS_API_KEY" | tr -d '[:space:]' | npx --yes "$WRANGLER" secret put UK_BODS_API_KEY --config backend-bus/wrangler.toml >/dev/null
+          echo "Buses deployed: https://bus.mytrainradar.com/v1/status, and bus/rt/status.json on the live domain." >> "$GITHUB_STEP_SUMMARY"
 
   ops:
     # Ops (backend-ops/): alerts to a Telegram chat every 5 minutes and the
@@ -1305,12 +1378,15 @@ jobs:
           ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN || secrets.ACCESS_TEAM_DOMAIN }}
           ACCESS_AUD: ${{ vars.ACCESS_AUD || secrets.ACCESS_AUD }}
           PLAY_REPORTS_BUCKET: ${{ vars.PLAY_REPORTS_BUCKET }}
+          WORKERS_PLAN: ${{ vars.WORKERS_PLAN || 'paid' }}
+          FIXED_COSTS: ${{ vars.FIXED_COSTS }}
         run: |
           # Settings that aren't secret (the Access team domain and audience tag,
           # from repository variables or secrets, whichever is set) as --var;
           # secrets on stdin.
           npx --yes "$WRANGLER" deploy --config backend-ops/wrangler.toml --var "OPS_ENABLED:true" \
-            --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" --var "PLAY_REPORTS_BUCKET:$PLAY_REPORTS_BUCKET"
+            --var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD" --var "PLAY_REPORTS_BUCKET:$PLAY_REPORTS_BUCKET" \
+            --var "WORKERS_PLAN:$WORKERS_PLAN" --var "FIXED_COSTS:$FIXED_COSTS"
           # (A secret left empty in GitHub is skipped, not an error.)
           put() { if [ -n "$2" ]; then printf '%s' "$2" | npx --yes "$WRANGLER" secret put "$1" --config backend-ops/wrangler.toml >/dev/null; fi; }
           put ALERTS_TELEGRAM_BOT_TOKEN "$ALERTS_TELEGRAM_BOT_TOKEN"

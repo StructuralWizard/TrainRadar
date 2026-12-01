@@ -58,8 +58,43 @@ xml = f"""<?xml version="1.0" encoding="windows-1252"?>
 </Service></Services><VehicleJourneys>{vjs}</VehicleJourneys></TransXChange>"""
 open(f"{tmp}/ni-txc.xml", "w", encoding="cp1252").write(xml)
 PY
+# London (TfL): a Victoria line, Brixton – King's Cross St. Pancras every
+# 5 minutes all day, in tools/uk/tfl-gtfs.py's shape (trip ids tfl:…), for
+# the "London Underground" layer switch.
+python3 -I - "$tmp" <<'PY'
+import csv, io, sys, zipfile
+tmp = sys.argv[1]
+def table(head, rows):
+    b = io.StringIO()
+    w = csv.writer(b, lineterminator="\n")
+    w.writerow(head)
+    w.writerows(rows)
+    return b.getvalue()
+stops = [("940GZZLUBXN", "Brixton Underground Station", 51.4627, -0.1145, 0),
+         ("940GZZLUVIC", "Victoria Underground Station", 51.4965, -0.1447, 8),
+         ("940GZZLUOXC", "Oxford Circus Underground Station", 51.5152, -0.1415, 12),
+         ("940GZZLUKSX", "King's Cross St. Pancras Underground Station", 51.5304, -0.1238, 16)]
+hms = lambda m: f"{m // 60:02d}:{m % 60:02d}:00"
+trips, times = [], []
+for i in range(288):
+    trip = f"tfl:victoria:940GZZLUBXN:0:0:{i}"
+    trips.append(["tfl:victoria", "all", trip, "King's Cross St. Pancras"])
+    for k, (sid, _, _, _, m) in enumerate(stops, start=1):
+        times.append([trip, hms(i * 5 + m), hms(i * 5 + m), sid, k])
+with zipfile.ZipFile(f"{tmp}/tfl.zip", "w") as z:
+    z.writestr("agency.txt", table(["agency_id", "agency_name", "agency_url", "agency_timezone"],
+                                   [["tfl", "Transport for London", "https://tfl.gov.uk/", "Europe/London"]]))
+    z.writestr("routes.txt", table(["route_id", "agency_id", "route_short_name", "route_long_name", "route_type", "route_color", "route_text_color"],
+                                   [["tfl:victoria", "tfl", "Victoria", "Victoria line", 1, "0098D4", "FFFFFF"]]))
+    z.writestr("stops.txt", table(["stop_id", "stop_name", "stop_lat", "stop_lon"], [s[:4] for s in stops]))
+    z.writestr("trips.txt", table(["route_id", "service_id", "trip_id", "trip_headsign"], trips))
+    z.writestr("stop_times.txt", table(["trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence"], times))
+    z.writestr("calendar.txt", table(["service_id", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+                                      "start_date", "end_date"], [["all", 1, 1, 1, 1, 1, 1, 1, "20260101", "20301231"]]))
+PY
 cargo run -q --release -p trainradar-refdata-build -- build --out demo/data/uk \
-  --uk-schedule "$tmp/schedule.json.gz" --naptan "$tmp/naptan.csv" --ni-txc "$tmp/ni-txc.xml" > /dev/null
+  --uk-schedule "$tmp/schedule.json.gz" --naptan "$tmp/naptan.csv" --ni-txc "$tmp/ni-txc.xml" \
+  --uk-tfl-gtfs "$tmp/tfl.zip" > /dev/null
 mkdir -p demo/rt/uk
 node --input-type=module - <<'JS'
 import { encodeTripUpdates } from "./backend-uk/src/gtfsrt.js";
@@ -75,8 +110,11 @@ for (let i = 0; i < 144; i++) {
   else if (i % 2 === 0) ups.push({ id: `t${i}`, tripId: id(i), startDate: day, delay: i % 4 === 0 ? 420 : 60, timestamp: Math.round(now / 1000) });
 }
 writeFileSync("demo/rt/uk/trip_updates.pb", encodeTripUpdates(ups, Math.round(now / 1000)));
+// TfL's arrivals matched to the timetable: every Victoria line train 6 minutes late.
+const tfl = Array.from({ length: 288 }, (_, i) => ({ id: `v${i}`, tripId: `tfl:victoria:940GZZLUBXN:0:0:${i}`, startDate: day, delay: 360, timestamp: Math.round(now / 1000) }));
+writeFileSync("demo/rt/uk/tfl_updates.pb", encodeTripUpdates(tfl, Math.round(now / 1000)));
 const at = new Date(now).toISOString();
-writeFileSync("demo/rt/uk/status.json", JSON.stringify({ updatedAt: at, ok: true, feeds: { "trip_updates.pb": { ok: true, fetchedAt: at, renfeLastModified: new Date(now).toUTCString() } } }));
+writeFileSync("demo/rt/uk/status.json", JSON.stringify({ updatedAt: at, ok: true, feeds: { "trip_updates.pb": { ok: true, fetchedAt: at, renfeLastModified: new Date(now).toUTCString() }, "tfl_updates.pb": { ok: true, fetchedAt: at, kept: tfl.length } } }));
 const xml = readFileSync("backend-uk/test/kb.test.mjs", "utf8").match(/const XML = `([\s\S]*?)`;/)[1];
 writeFileSync("demo/rt/uk/incidents.json", JSON.stringify(incidentsDoc(parseIncidents(xml), now)));
 JS

@@ -8,6 +8,9 @@
 //   Rail's notices with the National Rail credit, and "Próximas obras"
 //   (planned works further ahead, free); the map credits
 //   Network Rail (OGL);
+// - London's Underground (demo-uk.sh's Victoria line, region uk-tfl): the
+//   layers sheet's switch hides its line and trains, which leave the count
+//   too; the choice is kept on the device;
 // - the choice is remembered, and España goes back to Spain.
 //
 //   tools/demo-uk.sh
@@ -52,6 +55,11 @@ const trains = await page.evaluate(() => {
   }
   return out;
 });
+// London (TfL): the Victoria line, apart from Network Rail's trains.
+const tfl = trains.filter((t) => t.trip?.startsWith("tfl:"));
+trains.splice(0, trains.length, ...trains.filter((t) => !t.trip?.startsWith("tfl:")));
+console.log("TfL trains:", tfl.length);
+if (!tfl.length) await fail("no London Underground trains (demo-uk.sh's uk-tfl region)");
 // Northern Ireland (plan 4): NI Railways by timetable only, apart from GB.
 const ni = trains.filter((t) => t.operator === "NI Railways");
 trains.splice(0, trains.length, ...trains.filter((t) => t.operator !== "NI Railways"));
@@ -95,6 +103,52 @@ if (!/\+ \d+ según horario/.test(await page.textContent("#stats"))) await fail(
 if ((await page.textContent("#net-chip")).trim() !== "Reino Unido") await fail(`chip over NI: ${await page.textContent("#net-chip")}`);
 await page.screenshot({ path: `${out}/uk-ni-train.png` });
 await page.click("#detail-close").catch(() => page.keyboard.press("Escape"));
+
+// The London Underground switch (the UK only): off hides the TfL line and
+// trains, and they leave the count; kept after a reload; on brings them back.
+const london = () =>
+  page.evaluate(async () => {
+    const { engine: e, map } = window.__trainradar;
+    const n = e.positions(Date.now()).length / 6;
+    let tfl = 0;
+    for (let i = 0; i < n; i++) if (JSON.parse(e.trainJson(i, Date.now())).trip_id?.startsWith("tfl:")) tfl++;
+    const feats = (await map.getSource("lines").getData()).features.filter((f) => f.properties.region === "uk-tfl").length;
+    const st = JSON.parse(e.statsJson(Date.now()));
+    return { n, tfl, lines: feats, count: st.trains + st.scheduled };
+  });
+await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.135, 51.5], zoom: 12 }));
+const on = await london();
+console.log("London, switch on:", JSON.stringify(on));
+if (!on.tfl || !on.lines) await fail(`TfL not shown by default: ${JSON.stringify(on)}`);
+await page.click("#fab-layers");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-tfl", { timeout: 5000 }).catch(() => fail("no London Underground switch in the UK"));
+if (!(await page.isChecked("#sw-f-tfl"))) await fail("London Underground switch off by default");
+await page.click("#sw-f-tfl");
+await page.click("#layers-panel-close");
+await page.waitForTimeout(800);
+const off = await london();
+console.log("London, switch off:", JSON.stringify(off));
+if (off.tfl || off.lines) await fail(`TfL still shown with the switch off: ${JSON.stringify(off)}`);
+if (off.count !== on.count - on.tfl) await fail(`count with TfL hidden: ${off.count}, expected ${on.count - on.tfl}`);
+const shown = await page.evaluate(() => window.__trainradar.map.queryRenderedFeatures({ layers: ["lines"] }).filter((f) => f.properties.region === "uk-tfl").length);
+if (shown) await fail("a TfL line still drawn");
+if ((await page.evaluate(() => localStorage.getItem("tfl-layer"))) !== "0") await fail("London Underground choice not kept");
+await page.screenshot({ path: `${out}/uk-london-tfl-off.png` });
+await page.reload();
+await page.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 }).catch(() => fail("UK reload"));
+await page.waitForTimeout(1500);
+if ((await london()).tfl) await fail("TfL trains back after a reload with the switch off");
+await page.click("#fab-layers");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-tfl", { timeout: 5000 });
+if (await page.isChecked("#sw-f-tfl")) await fail("switch on after a reload");
+await page.click("#sw-f-tfl");
+await page.click("#layers-panel-close");
+await page.waitForTimeout(800);
+const again = await london();
+if (!again.tfl || !again.lines) await fail(`TfL not back with the switch on: ${JSON.stringify(again)}`);
+await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.135, 51.5], zoom: 12 }));
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${out}/uk-london-tfl-on.png` });
 
 // Avisos: National Rail's notices, credited.
 await page.click("#tab-incidents");

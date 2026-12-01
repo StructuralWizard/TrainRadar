@@ -126,8 +126,15 @@
       <span id="live-chip" class="map-chip live-chip" role="status"><i id="live-dot" class="live-dot"></i><span id="live-text"></span></span>
       <span id="median-chip" class="map-chip median-chip" hidden></span>
       <span id="legend-chip" class="map-chip legend-chip" hidden></span>
+      <!-- The UK, with the buses Worker: Trains / Buses (docs/plan-buses.md B1). -->
+      <span id="mode-switch" class="map-chip mode-switch" role="group" hidden><button id="mode-trains" type="button" aria-pressed="true"></button><button id="mode-buses" type="button" aria-pressed="false"></button></span>
+      <button id="bus-route-chip" class="map-chip bus-route-chip" type="button" hidden></button>
       <!-- Android, with TrainRadar Pro: a small sticker; opens Settings. -->
       <button id="pro-chip" class="map-chip pro-chip" type="button" hidden>PRO</button>
+      <!-- While a country's live data isn't arriving: says so, in words. -->
+      <p id="live-down" class="live-down" role="status" hidden></p>
+      <!-- Buses mode: "Zoom in to see buses", or the one-time tip. -->
+      <p id="bus-hint" class="live-down bus-hint" role="status" hidden></p>
     </div>
     <select id="jump" aria-label="Ir a"></select>
     <details id="layers">
@@ -144,6 +151,7 @@
       <label><input type="checkbox" id="f-tld" checked> <i class="track-key"></i><span id="f-tld-l"></span></label>
       <label><input type="checkbox" id="f-tmd" checked> <i class="track-key"></i><span id="f-tmd-l"></span></label>
       <label><input type="checkbox" id="f-stations" checked> <span id="f-stations-l"></span></label>
+      <label hidden><input type="checkbox" id="f-tfl" checked> <span id="f-tfl-l"></span></label>
       <label><input type="checkbox" id="f-cab"> <i class="cab-key"></i><span id="f-cab-l"></span></label>
       <h4 id="g-incidents"></h4>
       <label><input type="checkbox" id="f-k-disruption" checked> <i class="kind-dot"></i><span id="f-k-disruption-l"></span></label>
@@ -183,7 +191,7 @@
   </div>
 
   <div id="app-banner" class="app-banner" hidden>
-    <a id="app-banner-link" target="_blank" rel="noopener"></a>
+    <a id="app-banner-link" target="_blank" rel="noopener"><span id="app-banner-text"></span><img id="app-banner-badge" alt="Google Play" width="129" height="50"></a>
     <button id="app-banner-close" class="pill" type="button">✕</button>
   </div>
 

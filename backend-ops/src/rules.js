@@ -6,6 +6,8 @@
 export const STATUS_KEYS = {
   es: "rt/status.json",
   uk: "uk/rt/status.json",
+  // UK buses (backend-bus/, docs/plan-buses.md): England's live positions.
+  bus: "bus/rt/status.json",
   ...Object.fromEntries(
     ["ie", "fr", "fi", "no", "nl", "ch", "pl", "se", "cz", "dk", "de", "be", "au", "nz", "sg", "jp"].map((c) => [c, `${c}/rt/status.json`]),
   ),

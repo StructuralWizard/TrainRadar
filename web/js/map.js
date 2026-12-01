@@ -723,3 +723,53 @@ export function pointGeoJson(lon, lat) {
 }
 
 export { empty as emptyGeoJson, maplibregl };
+
+/** Layers that draw trains (hidden in Buses mode, docs/plan-buses.md 5). */
+export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
+
+/**
+ * UK buses (docs/plan-buses.md, B1): a source "buses" (js/buses.js
+ * busesGeoJson) drawn from zoom 12 as small grey dots (no delay colour
+ * until buses are matched to their trips, B3), with the route number in a
+ * dark chip from zoom 15. Hidden until Buses mode.
+ */
+export function addBusLayers(map, busZoom, labelZoom) {
+  if (map.getSource("buses")) return;
+  map.addSource("buses", { type: "geojson", data: empty() });
+  const dim = ["==", ["get", "dim"], 1];
+  map.addLayer({
+    id: "buses",
+    type: "circle",
+    source: "buses",
+    minzoom: busZoom,
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], busZoom, 3.5, labelZoom, 6, 17, 8],
+      "circle-color": COLORS[3],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.4,
+      "circle-opacity": ["case", dim, 0.2, 1],
+      "circle-stroke-opacity": ["case", dim, 0.2, 1],
+    },
+  });
+  map.addLayer({
+    id: "bus-labels",
+    type: "symbol",
+    source: "buses",
+    minzoom: labelZoom,
+    filter: ["all", ["!=", ["get", "r"], ""], ["!", dim]],
+    layout: {
+      visibility: "none",
+      "text-field": ["get", "r"],
+      "text-size": 11.5,
+      "text-anchor": "left",
+      "text-offset": [1.2, 0],
+      "text-optional": true,
+      "icon-image": "tr-label",
+      "icon-text-fit": "both",
+      "icon-text-fit-padding": [2, 5, 2, 5],
+      "icon-optional": false,
+    },
+    paint: { "text-color": "#ffffff" },
+  });
+}

@@ -44,6 +44,7 @@ jobs:
       # Without the engine built, the recorder tests skip here; the web job runs them.
       - run: node --import ./backend/test/hooks.mjs --test backend/test/*.test.mjs
       - run: node --test backend-uk/test/*.test.mjs
+      - run: node --test backend-bus/test/*.test.mjs
       - run: node --test backend-eu/test/*.test.mjs
       - run: node --test backend-ops/test/*.test.mjs
       - run: node --test backend-reports/test/*.test.mjs
@@ -94,6 +95,8 @@ jobs:
           # The UK view (plan 3) on synthetic Network Rail data.
           tools/demo-uk.sh
           node tools/feed-check/uk-smoke.mjs http://localhost:8080/ shots
+          # UK buses (docs/plan-buses.md B1), with a stand-in for the buses Worker.
+          node tools/feed-check/bus-smoke.mjs http://localhost:8080/ shots
           # Live mode, About panel and app banner (test-only Play URL).
           TEST_PLAY_URL=https://play.example/app PORT=8081 DATA=demo/data FIXTURES=demo/rt node tools/dev-server.mjs &
           sleep 1

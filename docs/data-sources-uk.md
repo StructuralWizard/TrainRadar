@@ -168,6 +168,30 @@ TfL's Unified API (`api.tfl.gov.uk`), region `uk-tfl` in the UK's data, by timet
 - **Licence:** TfL open data (transport data service terms): "Powered by TfL Open Data";
   contains OS data © Crown copyright and database rights.
 
+## Buses: Bus Open Data Service (BODS, added 2026-12-01, phase B0)
+
+The Department for Transport's Bus Open Data Service (`data.bus-data.dft.gov.uk`), for England's
+local buses and coaches ([plan-buses.md](plan-buses.md)). Account Metranos Ltd, created
+2026-12-01. Nothing in the app yet: phase B0 is a probe in the Refdata workflow
+(`tools/feed-check/bods-probe.mjs`) that measures the live feed and the trip matching.
+
+- **Live positions:** `/api/v1/gtfsrtdatafeed/`, GTFS-Realtime vehicle positions for all of
+  England in one file (SIRI-VM at `/api/v1/datafeed/` holds the same).
+- **Timetables:** GTFS per region (`/timetable/download/gtfs-file/<region>/`, e.g. `london`) or
+  TransXChange; the dataset API (`/api/v1/dataset/`) lists them with filters (`adminArea`, `noc`,
+  `modifiedDate`…). Fares (NeTEx) aren't used.
+- **Key:** `UK_BODS_API_KEY` (free, per account). BODS takes it **only in the query string**
+  (`api_key=`), so it goes in the URL: an exception in AGENTS.md (approved by the maintainer on
+  2026-12-01), like Trafiklab's. HTTPS only; never printed, logged or in an error message (the
+  probe's errors name the path and status only).
+- **Calls:** the probe makes 2–3 a run. The buses Worker (`backend-bus/`, phase B1) reads the
+  live file for England's box every 20 s by day, 60 s at night (at most 6,000 a day, about
+  110,000 a month); the deploy reads the route numbers from the all-England GTFS once a week
+  (`tools/uk/bus-routes.py`, by byte ranges when the server allows).
+- **Licence:** Open Government Licence v3.0 (the service's footer: "all content available under
+  the Open Government Licence v3.0, except where otherwise stated"). Attribution: "Contains Bus
+  Open Data Service data, Department for Transport, OGL v3.0".
+
 ## Licence
 
 Network Rail open data: Open Government Licence v3.0. Attribution: "Contains information of

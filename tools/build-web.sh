@@ -27,6 +27,8 @@ if [ -n "${RT_BASE:-}" ]; then
   #              hides the history teaser.
   #   REPORTS_BASE travellers' reports (backend-reports, Android app): where
   #              reports are sent; empty hides the report button.
+  #   BUS_BASE   UK buses (backend-bus): the tiles' Worker; empty hides the
+  #              Trains / Buses switch.
   #   REMOTE_DATA the site's data/ (Android app): newer timetables than the
   #              copy in the app, downloaded when the app starts.
   origins=$(printf '%s' "$RT_BASE" | sed -E 's#^(https://[^/]+).*#\1#')
@@ -45,6 +47,12 @@ if [ -n "${RT_BASE:-}" ]; then
     origins="$origins $(printf '%s' "$REPORTS_BASE" | sed -E 's#^(https://[^/]+).*#\1#')"
     sed -i "s#reportsBase: \"\"#reportsBase: \"$REPORTS_BASE\"#" web/js/config.js
     grep -q "reportsBase: \"$REPORTS_BASE\"" web/js/config.js || { echo "reportsBase not set" >&2; exit 1; }
+  fi
+  if [ -n "${BUS_BASE:-}" ]; then
+    case "$BUS_BASE" in https://*/) ;; *) echo "BUS_BASE must be https://…/" >&2; exit 1 ;; esac
+    origins="$origins $(printf '%s' "$BUS_BASE" | sed -E 's#^(https://[^/]+).*#\1#')"
+    sed -i "s#busBase: \"\"#busBase: \"$BUS_BASE\"#" web/js/config.js
+    grep -q "busBase: \"$BUS_BASE\"" web/js/config.js || { echo "busBase not set" >&2; exit 1; }
   fi
   if [ -n "${REMOTE_DATA:-}" ]; then
     case "$REMOTE_DATA" in https://*/) ;; *) echo "REMOTE_DATA must be https://…/" >&2; exit 1 ;; esac
@@ -86,6 +94,8 @@ if [ -n "${DIST:-}" ]; then
     # In the app the files are on the phone: no service worker, no Pages
     # headers; the coffee link never shows (Play rules on external payments).
     rm -f "$DIST/sw.js" "$DIST/_headers"
+    # The website's "Get it on Google Play" badges (never shown in the app).
+    rm -rf "$DIST/icons/play"
     # Nor the website's crawl files and guide pages.
     rm -rf "$DIST"/robots.txt "$DIST"/sitemap.xml "$DIST"/llms.txt "$DIST"/404.html "$DIST"/og-image.jpg \
       "$DIST"/guides.css "$DIST"/retrasos-trenes-renfe "$DIST"/indemnizacion-retrasos-renfe "$DIST"/en \

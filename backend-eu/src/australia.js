@@ -13,10 +13,11 @@
 // On with the Worker's AU_VIC_LIVE (GitHub variable AU_VIC_LIVE_ENABLED);
 // when it's off, Victoria's turns go to Sydney Trains' GPS.
 //
-// One call every 5 s, the two states in turn: each state's call every 10 s
-// (New South Wales: 8,640 calls a day). Sydney Trains' GPS and Melbourne's
-// Metro GPS every other call of their state (every 20 s), each other feed
-// every minute or two. Each operator's feed is a part of the country's
+// One call every 10 s, the two states in turn: each state's call every 20 s
+// (New South Wales: 4,320 calls a day). Sydney Trains' GPS and Melbourne's
+// Metro GPS every other call of their state (every 40 s), each other feed
+// every two to four minutes. (Every 5 s until Dec 2026: halved to cut R2
+// writes.) Each operator's feed is a part of the country's
 // vehicle_positions.pb, trip_updates.pb and alerts.pb.
 
 const CLIENT = "Metranos-TrainRadar";
@@ -67,7 +68,12 @@ export const AU = {
   code: "au",
   prefix: "au/rt/",
   base: NSW,
-  cycleMs: 5_000,
+  cycleMs: 10_000,
+  // The safety cap, explicit: New South Wales gets half the calls (8,640 a
+  // day at this pace; its quota is 60,000), so twice the planned rate. (The
+  // default, 1.25× the planned rate, fell below the day's calls already made
+  // when the pace was halved mid-day on 2026-11-30 and paused Australia.)
+  dailyMax: 17_280,
   rotate: true,
   feeds: FEEDS,
   parts: {

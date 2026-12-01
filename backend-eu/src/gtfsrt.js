@@ -29,6 +29,7 @@ export function alertTargets(entity) {
  */
 export function filterFeed(bytes, keep) {
   const parts = [];
+  const entities = [];
   let total = 0;
   let kept = 0;
   for (const f of fields(bytes)) {
@@ -36,8 +37,11 @@ export function filterFeed(bytes, keep) {
       total++;
       if (!keep(f.value)) continue;
       kept++;
+      entities.push(f.raw);
     }
     parts.push(f.raw); // the header, and kept entities, byte for byte
   }
-  return { bytes: concat(parts), total, kept };
+  // `body`: the kept entities without the header, whose timestamp changes on
+  // every fetch; what the feed says, for telling an unchanged feed.
+  return { bytes: concat(parts), body: concat(entities), total, kept };
 }

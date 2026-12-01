@@ -556,6 +556,9 @@ impl Live {
             .map(|m| (m.trip.region, m.trip.trip, m.day))
             .collect();
         trains.extend(scheduled_trains(net, now, &updates, &gps));
+        // Regions hidden in the layers sheet: off the map, the counts and
+        // the delays list alike.
+        trains.retain(|t| !t.matched.is_some_and(|m| net.region_hidden(m.trip.region)));
         self.trains = trains;
     }
 

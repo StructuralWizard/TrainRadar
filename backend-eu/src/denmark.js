@@ -14,6 +14,7 @@
 // There are no GPS positions; updates start about an hour before each
 // departure, so silence at night is normal, not a failure.
 
+import { persistDue } from "./persist.js";
 import topics from "../../tools/dk/topics.json" with { type: "json" };
 import { JourneyState, parseSiriEt } from "./siri.js";
 import { tripUpdatesFeed } from "./encode.js";
@@ -107,9 +108,11 @@ export async function receiveTopic(topic, { env, fetchFn, now }) {
     }
   }
   const expired = st.expire(now);
-  await env.LIVE.put(`dk/rt/state-${topic.dataset}.json`, JSON.stringify(st), {
-    httpMetadata: { contentType: "application/json", cacheControl: "no-store" },
-  });
+  if (persistDue(`dk/rt/state-${topic.dataset}.json`, now)) {
+    await env.LIVE.put(`dk/rt/state-${topic.dataset}.json`, JSON.stringify(st), {
+      httpMetadata: { contentType: "application/json", cacheControl: "no-store" },
+    });
+  }
   return { messages, journeys, expired, kept: st.journeys.size, st };
 }
 
