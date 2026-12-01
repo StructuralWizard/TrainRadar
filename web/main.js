@@ -297,10 +297,21 @@ function offerCountry(code, lngLat) {
   countryPop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 6, focusAfterOpen: false }).setLngLat(lngLat).setDOMContent(go).addTo(map);
 }
 
+/** The app is about to load a new page itself: say why, for this tab only
+ * (the Android smoke test tells the app's own reloads from the system's). */
+function leaving(why) {
+  try {
+    sessionStorage.setItem("leaving", `${why} at ${Date.now()}`);
+  } catch {
+    /* storage unavailable: only the test's message is less precise */
+  }
+}
+
 /** Show the other country: remembered, then the page reloads with its data. */
 function switchCountry(code) {
   if (code === country) return;
   store.set(COUNTRY_KEY, code);
+  leaving(`switchCountry ${code}`);
   const u = new URL(location.href);
   u.searchParams.delete("country");
   u.searchParams.delete("train");
@@ -477,8 +488,9 @@ function applyLang() {
   if (!$("more").hidden) renderMore();
   // Spain's banner names its alerts; elsewhere the free app; on a computer, the phone.
   $("app-banner-text").textContent = t(lang, DEVICE === "desktop" ? "appBannerDesktop" : ES ? "appBanner" : "appBannerFree");
-  // Google's official "Get it on Google Play" badge, in the page's language.
-  $("app-banner-badge").src = `icons/play/${lang}.png`;
+  // Google's official "Get it on Google Play" badge, in the page's language
+  // (only where the banner can show: the app has no copy of the badges).
+  if (APP_URL) $("app-banner-badge").src = `icons/play/${lang}.png`;
   $("app-banner-close").setAttribute("aria-label", t(lang, "close"));
   if (!$("about").hidden) renderAbout();
   fillJump();
@@ -2127,6 +2139,7 @@ function renderSettings() {
       onDelete: async () => {
         if (!window.confirm(t(lang, "deleteConfirm"))) return;
         await prefs.clear();
+        leaving("data deleted");
         location.reload();
       },
     }),
@@ -2618,6 +2631,7 @@ function openLink(link) {
   if (!link) return;
   if (link.country && link.country !== country && COUNTRY_LIST.includes(link.country)) {
     store.set(COUNTRY_KEY, link.country);
+    leaving(`link to ${link.country}`);
     const u = new URL(location.href);
     for (const k of ["train", "station", "commute"]) u.searchParams.delete(k);
     u.searchParams.set("country", link.country);
@@ -4137,7 +4151,7 @@ async function main() {
     console.error(e);
     // Offline, a country not opened before has no copy on the device yet.
     $("status").textContent = navigator.onLine === false ? t(lang, "loadOffline", { country: countryName(country) }) : t(lang, "loadError");
-    setTimeout(() => location.reload(), 30_000);
+    setTimeout(() => (leaving("load error"), location.reload()), 30_000);
     return;
   }
   // A country without live feeds yet has nothing to poll.
