@@ -29,3 +29,12 @@ test("Belgium refused: the status says why, the key masked, per feed too", async
   const f = Object.values(st.feeds).find((x) => x.ok === false);
   assert.ok(f?.error && !f.error.includes("s3cr3tk3y"), JSON.stringify(st.feeds));
 });
+
+test("Belgium's spent quota: no calls until it's replenished", async () => {
+  const env = { BE_ENABLED: "true", BE_SNCB_KEY: "k", LIVE: { put: async () => {}, get: async () => null } };
+  const now = Date.UTC(2026, 11, 1, 19, 30, 53);
+  const fetchFn = async () => new Response('{ "statusCode": 403, "message": "Out of call volume quota. Quota will be replenished in 04:31:37." }', { status: 403 });
+  const state = emptyState();
+  await runCycle({ state, env, now, country: BE, fetchFn });
+  assert.equal(state.nextAt, now + ((4 * 60 + 31) * 60 + 37) * 1000);
+});

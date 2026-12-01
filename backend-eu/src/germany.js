@@ -191,6 +191,10 @@ export async function fetchBoard(dhids, { env, fetchFn, now }) {
       stopPlaceOrStation: { dhids },
       timeWindow: { timeStart: berlinIso(now - BEHIND_MS), timeEnd: berlinIso(now + AHEAD_MS) },
       maxEntriesPerTransportType: 50,
+      // Since 2026-11-30 OpenBoards takes several stations in one call only
+      // with this (HTTP 400: "'dhids' must contain only one value unless
+      // 'boardConfigurations' is 'NONE'").
+      boardConfigurations: "NONE",
       maxViaStops: 0,
       languages: ["deu"],
     }),
