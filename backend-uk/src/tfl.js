@@ -135,7 +135,9 @@ export function matchPredictions(lookup, preds, now) {
 /** GET a Unified API path as JSON with the key in the header. */
 async function tflGet(path, env, fetchFn) {
   const headers = { "User-Agent": UA, Accept: "application/json" };
-  if (env.UK_TFL_APP_KEY) headers.app_key = env.UK_TFL_APP_KEY;
+  // Trimmed: a key saved with a trailing newline is an invalid header value.
+  const key = String(env.UK_TFL_APP_KEY || "").trim();
+  if (key) headers.app_key = key;
   const r = await fetchFn(API + path, { headers });
   if (!r.ok) throw new Error(`TfL ${path.split("?")[0]}: HTTP ${r.status}`);
   return r.json();
