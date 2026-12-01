@@ -86,6 +86,8 @@ if [ -n "${DIST:-}" ]; then
     # In the app the files are on the phone: no service worker, no Pages
     # headers; the coffee link never shows (Play rules on external payments).
     rm -f "$DIST/sw.js" "$DIST/_headers"
+    # The website's "Get it on Google Play" badges (never shown in the app).
+    rm -rf "$DIST/icons/play"
     # Nor the website's crawl files and guide pages.
     rm -rf "$DIST"/robots.txt "$DIST"/sitemap.xml "$DIST"/llms.txt "$DIST"/404.html "$DIST"/og-image.jpg \
       "$DIST"/guides.css "$DIST"/retrasos-trenes-renfe "$DIST"/indemnizacion-retrasos-renfe "$DIST"/en \

@@ -133,6 +133,8 @@ export const DA = {
   aboutText: "Livekort over Renfes tog, farvet efter forsinkelse. Open source; kører i din browser, uden konti, uden cookies og uden reklamer.",
   getApp: "Hent Android-appen",
   appBanner: "TrainRadar til Android: forsinkelsesalarmer for dine tog",
+  appBannerFree: "Hent den gratis TrainRadar-app til Android",
+  appBannerDesktop: "Har du en Android-telefon? Hent den gratis TrainRadar-app",
   appAlerts: "Forsinkelsesalarmer for dette tog → Android-appen",
   proTrips: "Mine rejser: en log over de tog, du tager, med forsinkelsen ved hvert stop, et resumé til en klage til Renfe, CSV-eksport og et billede, du kan dele.",
   proHistory: "Fuld historik: punktlighed for linjer, tog og stationer i op til 12 måneder (7 dage gratis).",

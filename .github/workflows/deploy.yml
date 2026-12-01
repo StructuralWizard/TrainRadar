@@ -1257,7 +1257,8 @@ jobs:
           # London's live arrivals (TfL), when the key is set: sent only in
           # a request header (backend-uk/src/tfl.js).
           if [ -n "$UK_TFL_APP_KEY" ]; then
-            printf '%s' "$UK_TFL_APP_KEY" | npx --yes "$WRANGLER" secret put UK_TFL_APP_KEY --config backend-uk/wrangler.toml
+            # Without spaces or newlines (a pasted key often ends in one).
+            printf '%s' "$UK_TFL_APP_KEY" | tr -d '[:space:]' | npx --yes "$WRANGLER" secret put UK_TFL_APP_KEY --config backend-uk/wrangler.toml
           fi
           echo "UK ingest deployed: its status is uk/rt/status.json on the live domain." >> "$GITHUB_STEP_SUMMARY"
 

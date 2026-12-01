@@ -131,6 +131,8 @@ export const PT = {
   aboutText: "Mapa em direto dos comboios da Renfe, coloridos pelo atraso. Código aberto; funciona no seu navegador, sem contas, sem cookies e sem anúncios.",
   getApp: "Obter a app Android",
   appBanner: "TrainRadar para Android: alertas de atraso dos seus comboios",
+  appBannerFree: "Obtenha a app TrainRadar gratuita para Android",
+  appBannerDesktop: "Tem um telemóvel Android? Obtenha a app TrainRadar gratuita",
   appAlerts: "Alertas de atraso deste comboio → app Android",
   proTrips: "As minhas viagens: registo dos comboios que apanha, com o atraso em cada paragem, resumo para reclamar à Renfe, exportação CSV e imagem para partilhar.",
   proHistory: "Histórico completo: pontualidade de linhas, comboios e estações até 12 meses (7 dias grátis).",

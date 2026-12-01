@@ -63,7 +63,8 @@ calls = 0
 def get(path):
     """GET a Unified API path as JSON; a few tries on 429/5xx, then give up."""
     global calls
-    key = os.environ.get("UK_TFL_APP_KEY", "")
+    # Stripped: a key pasted with a trailing newline is an invalid header.
+    key = os.environ.get("UK_TFL_APP_KEY", "").strip()
     headers = {"User-Agent": CLIENT, "Accept": "application/json"}
     if key:
         headers["app_key"] = key

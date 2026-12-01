@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FAILS_TO_FALLBACK, FALLBACK_MS, SourceSwitch, changedFeeds, feedUrl } from "./source.js";
-import { BANNER_FROM_VISIT, countVisit, dismissAppBanner, showAppBanner } from "./visits.js";
+import { BANNER_FROM_VISIT, MAX_DISMISSALS, SNOOZE_MS, appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./visits.js";
 
 test("falls back to the pass-through after 3 failures, back to live after 10 min", () => {
   const s = new SourceSwitch({ live: "https://live/rt/", fallback: "https://proxy/" });
@@ -42,22 +42,52 @@ function memory() {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
 }
 
-test("app banner: from the 3rd visit, only with a Play listing, on the web, until dismissed", () => {
-  const st = memory();
+test("app banner: Android phones from the 2nd visit, computers from the 3rd, never iPhones", () => {
   const cfg = { playUrl: "https://play.google.com/store/apps/details?id=x", platform: "web" };
-  const seen = [1, 2, 3, 4].map(() => showAppBanner(st, countVisit(st), cfg));
-  assert.deepEqual(seen, [false, false, true, true]);
-  assert.equal(BANNER_FROM_VISIT, 3);
-  dismissAppBanner(st);
-  assert.equal(showAppBanner(st, countVisit(st), cfg), false, "dismissed for good");
-  assert.equal(showAppBanner(memory(), 5, { ...cfg, playUrl: "" }), false, "no listing yet");
-  assert.equal(showAppBanner(memory(), 5, { ...cfg, platform: "android" }), false, "not inside the app");
+  const visits = (device) => {
+    const st = memory();
+    return [1, 2, 3, 4].map(() => showAppBanner(st, countVisit(st), cfg, device, 0));
+  };
+  assert.deepEqual(visits("android"), [false, true, true, true]);
+  assert.deepEqual(visits("desktop"), [false, false, true, true]);
+  assert.deepEqual(visits("ios"), [false, false, false, false]);
+  assert.deepEqual(BANNER_FROM_VISIT, { android: 2, desktop: 3 });
+  assert.equal(showAppBanner(memory(), 5, { ...cfg, playUrl: "" }, "android"), false, "no listing");
+  assert.equal(showAppBanner(memory(), 5, { ...cfg, platform: "android" }, "android"), false, "not inside the app");
+});
+
+test("app banner: closing it hides it for 30 days, for good after the 3rd close", () => {
+  const cfg = { playUrl: "x", platform: "web" };
+  const st = memory();
+  const day = 86_400_000;
+  let now = 0;
+  assert.equal(showAppBanner(st, 5, cfg, "android", now), true);
+  for (let close = 1; close <= MAX_DISMISSALS; close++) {
+    dismissAppBanner(st, now);
+    assert.equal(showAppBanner(st, 5, cfg, "android", now + 29 * day), false, `close ${close}: hidden 29 days later`);
+    now += SNOOZE_MS;
+    assert.equal(showAppBanner(st, 5, cfg, "android", now), close < MAX_DISMISSALS, `close ${close}: after 30 days`);
+  }
+  assert.equal(showAppBanner(st, 5, cfg, "android", now + 400 * day), false, "gone for good");
+});
+
+test("device kind and the app link: none for iPhones and iPads", () => {
+  assert.equal(deviceKind("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)"), "ios");
+  assert.equal(deviceKind("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", 5), "ios", "iPadOS");
+  assert.equal(deviceKind("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", 0), "desktop");
+  assert.equal(deviceKind("Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile"), "android");
+  assert.equal(deviceKind("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "desktop");
+  const cfg = { playUrl: "https://play", platform: "web" };
+  assert.equal(appLink(cfg, "android"), "https://play");
+  assert.equal(appLink(cfg, "desktop"), "https://play");
+  assert.equal(appLink(cfg, "ios"), "");
+  assert.equal(appLink({ ...cfg, platform: "android" }, "android"), "");
 });
 
 test("visit counter survives broken storage", () => {
   const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
   assert.equal(countVisit(broken), 1);
-  assert.equal(showAppBanner(broken, 3, { playUrl: "x", platform: "web" }), true);
+  assert.equal(showAppBanner(broken, 3, { playUrl: "x", platform: "web" }, "desktop"), true);
   dismissAppBanner(broken); // no throw
   assert.equal(countVisit(undefined), 1);
 });

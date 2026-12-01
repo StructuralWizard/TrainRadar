@@ -133,6 +133,8 @@ export const ET = {
   aboutText: "Renfe rongide reaalajas kaart, värvitud hilinemise järgi. Avatud lähtekoodiga; töötab sinu brauseris, ilma kontode, küpsiste ja reklaamideta.",
   getApp: "Laadi Androidi rakendus",
   appBanner: "TrainRadar Androidile: sinu rongide hilinemishäired",
+  appBannerFree: "Laadi alla tasuta TrainRadari rakendus Androidile",
+  appBannerDesktop: "Kas sul on Android-telefon? Laadi alla tasuta TrainRadari rakendus",
   appAlerts: "Selle rongi hilinemishäired → Androidi rakendus",
   proTrips: "Minu sõidud: sinu sõitude logi koos hilinemisega igas peatuses, kokkuvõte Renfele kaebuse esitamiseks, CSV-eksport ja jagatav pilt.",
   proHistory: "Täielik ajalugu: liinide, rongide ja jaamade täpsus kuni 12 kuu jooksul (7 päeva tasuta).",

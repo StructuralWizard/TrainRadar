@@ -292,7 +292,8 @@ export function aboutPanel(lang, { spain = true, countryName = "", credit = "", 
   if (onSettings) {
     out.push(el("p", {}, el("button", { class: "pill", type: "button", id: "settings-btn", onclick: onSettings }, `⚙ ${t(lang, platform === "android" ? "settingsPro" : "settings")}`)));
   }
-  if (playUrl && platform === "web") out.push(el("p", {}, el("a", { class: "pill pill-strong", href: playUrl, target: "_blank", rel: "noopener" }, t(lang, "getApp"))));
+  // Google's official badge (icons/play/<lang>.png), its text as the alt.
+  if (playUrl && platform === "web") out.push(el("p", {}, el("a", { class: "play-badge", href: playUrl, target: "_blank", rel: "noopener" }, el("img", { src: `icons/play/${lang}.png`, alt: t(lang, "getApp"), width: "155", height: "60" }))));
   if (coffeeUrl && platform === "web") out.push(el("p", {}, link(coffeeUrl, `☕ ${t(lang, "coffee")}`)));
   // Where Spain's live data comes from (a copy of Renfe's open data).
   if (spain) out.push(el("p", { class: "small muted" }, t(lang, "feedSource", { source: t(lang, feedMode === "live" ? "feedLive" : "feedProxy") })));

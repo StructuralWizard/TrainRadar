@@ -133,6 +133,8 @@ export const CS = {
   aboutText: "Živá mapa vlaků Renfe obarvených podle zpoždění. Otevřený zdrojový kód; běží ve vašem prohlížeči, bez účtů, bez cookies a bez reklam.",
   getApp: "Stáhnout aplikaci pro Android",
   appBanner: "TrainRadar pro Android: upozornění na zpoždění vašich vlaků",
+  appBannerFree: "Stáhněte si zdarma aplikaci TrainRadar pro Android",
+  appBannerDesktop: "Máte telefon s Androidem? Stáhněte si zdarma aplikaci TrainRadar",
   appAlerts: "Upozornění na zpoždění tohoto vlaku → aplikace pro Android",
   proTrips: "Moje cesty: záznam vlaků, kterými jedete, se zpožděním v každé zastávce, souhrnem pro reklamaci u Renfe, exportem do CSV a obrázkem ke sdílení.",
   proHistory: "Úplná historie: přesnost linek, vlaků a stanic až za 12 měsíců (7 dní zdarma).",

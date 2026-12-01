@@ -121,9 +121,10 @@ createServer(async (req, res) => {
   // A stand-in for the history API (backend/src/api.js): made-up days for any
   // line, train or station, so the history shows locally and in the tests.
   if (/^\/v1\/history\/(line|train|station)\//.test(url.pathname)) return sendFakeHistory(res, url);
-  // Tests only: TEST_PLAY_URL fills CONFIG.playUrl, to test the app links.
-  if (process.env.TEST_PLAY_URL && url.pathname === "/js/config.js") {
-    const js = (await readFile(join(ROOT, "js/config.js"), "utf8")).replace('playUrl: ""', `playUrl: ${JSON.stringify(process.env.TEST_PLAY_URL)}`);
+  // CONFIG.playUrl is the test URL in TEST_PLAY_URL, else "": locally and in
+  // the other browser tests the "get the app" banner never covers the map.
+  if (url.pathname === "/js/config.js") {
+    const js = (await readFile(join(ROOT, "js/config.js"), "utf8")).replace(/playUrl: "[^"]*"/, `playUrl: ${JSON.stringify(process.env.TEST_PLAY_URL || "")}`);
     res.writeHead(200, { "Content-Type": TYPES[".js"], "Cache-Control": "no-store" });
     return res.end(js);
   }

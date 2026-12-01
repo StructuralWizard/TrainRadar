@@ -135,6 +135,8 @@ export const ZH_HK = {
   aboutText: "Renfe 列車實時地圖，按誤點着色。開源；在您的瀏覽器中運行，無需帳戶，無 cookie，無廣告。",
   getApp: "下載 Android 應用",
   appBanner: "TrainRadar Android 版：您的列車誤點提醒",
+  appBannerFree: "免費下載 TrainRadar Android 應用程式",
+  appBannerDesktop: "用 Android 手機？免費下載 TrainRadar 應用程式",
   appAlerts: "此列車的誤點提醒 → Android 應用",
   proTrips: "我的行程：記錄您乘坐的列車及每站的誤點，生成向 Renfe 索賠的摘要、導出 CSV 和可分享的圖片。",
   proHistory: "完整歷史：線路、列車和車站最長 12 個月的準點率（免費版 7 天）。",

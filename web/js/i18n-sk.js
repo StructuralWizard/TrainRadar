@@ -133,6 +133,8 @@ export const SK = {
   aboutText: "Živá mapa vlakov Renfe, zafarbených podľa meškania. Otvorený zdrojový kód; beží vo vašom prehliadači, bez účtov, bez cookies a bez reklám.",
   getApp: "Stiahnuť aplikáciu pre Android",
   appBanner: "TrainRadar pre Android: upozornenia na meškanie vašich vlakov",
+  appBannerFree: "Stiahnite si zadarmo aplikáciu TrainRadar pre Android",
+  appBannerDesktop: "Máte telefón s Androidom? Stiahnite si zadarmo aplikáciu TrainRadar",
   appAlerts: "Upozornenia na meškanie tohto vlaku → aplikácia pre Android",
   proTrips: "Moje cesty: záznam vlakov, ktorými cestujete, s meškaním v každej zastávke, súhrnom na reklamáciu u Renfe, exportom do CSV a obrázkom na zdieľanie.",
   proHistory: "Úplná história: presnosť liniek, vlakov a staníc až za 12 mesiacov (7 dní zadarmo).",

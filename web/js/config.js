@@ -62,9 +62,9 @@ export const CONFIG = {
     { id: "tip_medium", kind: "tip" },
     { id: "tip_large", kind: "tip" },
   ],
-  // Google Play listing of the Android app; "" hides every app link until
-  // the listing is live.
-  playUrl: "",
+  // Google Play listing of the Android app; "" hides every app link. Never
+  // shown on iPhones and iPads (js/visits.js).
+  playUrl: "https://play.google.com/store/apps/details?id=com.metranos.trainradar",
   // Where people report bugs and suggest changes (the repository's issue
   // templates: bug, data problem, idea).
   issuesUrl: "https://github.com/StructuralWizard/TrainRadar/issues/new/choose",
