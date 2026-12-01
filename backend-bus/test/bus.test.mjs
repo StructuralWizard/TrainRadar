@@ -181,3 +181,26 @@ test("the Worker: off by default; tiles from the object through the edge cache; 
   assert.equal(st.buses, 1);
   assert.equal(st.routes, 1);
 });
+
+test("route numbers: tried again every 15 minutes until they load, then daily", async () => {
+  const env = { BUS_ENABLED: "true", UK_BODS_API_KEY: "k", SITE_URL: "https://site.test/" };
+  const { object } = fakeCloudflare(env);
+  const realFetch = globalThis.fetch;
+  let routesThere = false;
+  let asked = 0;
+  globalThis.fetch = async () => (asked++, routesThere ? new Response(JSON.stringify({ routes: { R38: ["38", "Arriva London"] } })) : new Response("", { status: 404 }));
+  try {
+    const t0 = Date.now();
+    await object.loadRoutes(t0);
+    assert.equal(object.routesCount, 0);
+    await object.loadRoutes(t0 + 10 * 60_000);
+    assert.equal(asked, 1, "not again within 15 minutes");
+    routesThere = true;
+    await object.loadRoutes(t0 + 16 * 60_000);
+    assert.equal(object.routesCount, 1, "loaded on the retry");
+    await object.loadRoutes(t0 + 60 * 60_000);
+    assert.equal(asked, 2, "then once a day");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
