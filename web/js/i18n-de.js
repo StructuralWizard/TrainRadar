@@ -414,6 +414,8 @@ export const DE = {
   showTrackLd: "Konventionelle Strecke",
   showTrackMd: "Meterspurstrecke",
   showStations: "Bahnhöfe",
+  showTfl: "Londoner U-Bahn, DLR und Straßenbahn",
+  showTflHint: "Linien und Züge der Londoner U-Bahn (Underground), der DLR und der Straßenbahn (TfL)",
   baseStandard: "Karte",
   baseSatellite: "Satellit",
   searchPlaceholder: "Zug, Bahnhof oder Stadt",

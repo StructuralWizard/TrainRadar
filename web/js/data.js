@@ -108,6 +108,18 @@ export function newerData(a, b) {
  * Poland's long-distance trains, Sweden. */
 export const NATIONAL = ["ld", "uk", "uk-tfl", "ie", "fr", "fi", "no", "nl", "ch", "se", "pl", "at", "cz", "it", "dk", "hu", "de", "be", "au-nsw", "au-vic", "nz-wlg", "nz-akl", "sg", "pt", "pt-lis", "jp-tyo", "jp-kch", "jp-aom", "jp-ygt", "jp-tym", "jp-gif", "jp-mie", "jp-tks", "jp-kmm", "tw"];
 
+/** London's Underground, DLR and Trams (TfL's timetables, trip ids `tfl:…`),
+ * a region of the UK's data the layers sheet can hide: central London has
+ * a lot of lines. National Rail, the Elizabeth line, Overground and
+ * Merseyrail are Network Rail's (region `uk`) and stay. */
+export const TFL_REGION = "uk-tfl";
+/** Offer the switch: the UK, with TfL's region loaded. */
+export const offersTflLayer = (country, loaded) => country === "uk" && !!loaded?.has?.(TFL_REGION);
+/** The choice kept on the device: on unless turned off ("0"). */
+export const tflLayerOn = (stored) => stored !== "0";
+/** A replayed train of TfL's (its key is the trip id). */
+export const isTflTrain = (key) => typeof key === "string" && key.startsWith("tfl:");
+
 /** Tell the engine which time zone a region's timetable is in (the
  * manifest's `tz`; docs/plan-europe.md A2). Older data has none: the engine
  * then goes by the region's code. */

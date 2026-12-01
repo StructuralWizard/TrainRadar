@@ -414,6 +414,8 @@ export const FI = {
   showTrackLd: "Tavanomainen rata",
   showTrackMd: "Metrin raideleveyden rata",
   showStations: "Asemat",
+  showTfl: "Lontoon metro, DLR ja raitiovaunut",
+  showTflHint: "Lontoon metron (Underground), DLR:n ja raitiovaunujen linjat ja junat (TfL)",
   baseStandard: "Kartta",
   baseSatellite: "Satelliitti",
   searchPlaceholder: "Juna, asema tai kaupunki",

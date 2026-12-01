@@ -414,6 +414,8 @@ export const ET = {
   showTrackLd: "Tavaraudtee",
   showTrackMd: "Meetrise rööpmelaiusega raudtee",
   showStations: "Jaamad",
+  showTfl: "Londoni metroo, DLR ja trammid",
+  showTflHint: "Londoni metroo (Underground), DLR-i ja trammide liinid ning rongid (TfL)",
   baseStandard: "Kaart",
   baseSatellite: "Satelliit",
   searchPlaceholder: "Rong, jaam või linn",

@@ -200,6 +200,17 @@ impl Engine {
         Ok(())
     }
 
+    /// Hide (or show again) region `code`'s trains and lines, e.g. London's
+    /// Underground, DLR and Trams (`uk-tfl`) from the layers sheet. Hidden
+    /// trains leave the positions, the counts and the delays list too. Holds
+    /// for a region loaded later.
+    #[wasm_bindgen(js_name = setRegionHidden)]
+    pub fn set_region_hidden(&mut self, code: &str, hidden: bool, now_ms: f64) {
+        if self.net.set_region_hidden(code, hidden) {
+            self.live.rebuild(&self.net, secs(now_ms));
+        }
+    }
+
     /// Load a `geo-<region>.<hash>.bin` (track geometry). Returns the region
     /// code. Call after that region's timetable; trains redraw on track.
     #[wasm_bindgen(js_name = loadGeometry)]
@@ -727,6 +738,9 @@ impl Engine {
         let mut s = String::from(r#"{"type":"FeatureCollection","features":["#);
         let mut first = true;
         for (ri, r) in self.net.regions.iter().enumerate() {
+            if self.net.region_hidden(ri as u16) {
+                continue; // hidden in the layers sheet
+            }
             // A region by timetable is drawn as track when it has
             // OpenStreetMap legs (OUIGO, Austria…); one without (Singapore's
             // estimated lines, Lisbon, Kōchi: their own shapes) gets its
@@ -2049,5 +2063,50 @@ mod tests {
             now,
         );
         assert_eq!(flag(&live) & FLAG_SCHEDULED_ONLY, 0);
+    }
+
+    #[test]
+    fn a_hidden_region_leaves_the_trains_counts_and_lines() {
+        use crate::network::tests::{local, sample_timetable};
+        let mut tfl = sample_timetable();
+        tfl.region = "uk-tfl".into();
+        for (t, id) in tfl.trips.iter_mut().zip(["tfl:a", "tfl:b", "tfl:c"]) {
+            t.service = None;
+            t.id_rest = id.into();
+        }
+        let mut uk = sample_timetable();
+        uk.region = "uk".into();
+        let mut e = Engine::new();
+        e.set_country("uk").unwrap();
+        let now = local(9, 5);
+        let ms = now as f64 * 1000.0;
+        e.load_timetable(&encode(&uk).unwrap(), ms).unwrap();
+        e.load_timetable(&encode(&tfl).unwrap(), ms).unwrap();
+        let regions = |e: &Engine| -> Vec<String> {
+            e.live
+                .trains
+                .iter()
+                .filter_map(|t| t.matched)
+                .map(|m| e.net.regions[m.trip.region as usize].tt.region.clone())
+                .collect()
+        };
+        let all = regions(&e);
+        assert!(all.iter().any(|r| r == "uk-tfl"));
+        assert!(all.iter().any(|r| r == "uk"));
+        let n = e.positions(ms).len();
+        assert!(e.lines_geojson(ms).contains("\"region\":\"uk-tfl\""));
+
+        e.set_region_hidden("uk-tfl", true, ms);
+        let left = regions(&e);
+        assert!(left.iter().all(|r| r == "uk"));
+        assert_eq!(left.len(), all.iter().filter(|r| *r == "uk").count());
+        assert!(e.positions(ms).len() < n);
+        assert!(!e.lines_geojson(ms).contains("\"region\":\"uk-tfl\""));
+        // Still hidden after another rebuild (new data, a feed).
+        e.load_timetable(&encode(&tfl).unwrap(), ms).unwrap();
+        assert!(regions(&e).iter().all(|r| r == "uk"));
+
+        e.set_region_hidden("uk-tfl", false, ms);
+        assert_eq!(e.positions(ms).len(), n);
     }
 }

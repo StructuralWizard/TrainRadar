@@ -414,6 +414,8 @@ export const IT = {
   showTrackLd: "Linea convenzionale",
   showTrackMd: "Linea a scartamento metrico",
   showStations: "Stazioni",
+  showTfl: "Metro, DLR e tram di Londra",
+  showTflHint: "Le linee e i treni della metropolitana (Underground), della DLR e dei tram di Londra (TfL)",
   baseStandard: "Mappa",
   baseSatellite: "Satellite",
   searchPlaceholder: "Treno, stazione o città",

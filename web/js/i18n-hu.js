@@ -414,6 +414,8 @@ export const HU = {
   showTrackLd: "Hagyományos pálya",
   showTrackMd: "Méteres nyomtávú pálya",
   showStations: "Állomások",
+  showTfl: "Londoni metró, DLR és villamos",
+  showTflHint: "A londoni metró (Underground), a DLR és a villamosok vonalai és szerelvényei (TfL)",
   baseStandard: "Térkép",
   baseSatellite: "Műhold",
   searchPlaceholder: "Vonat, állomás vagy város",

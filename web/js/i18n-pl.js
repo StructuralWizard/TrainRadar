@@ -414,6 +414,8 @@ export const PL = {
   showTrackLd: "Tory konwencjonalne",
   showTrackMd: "Tory wąskie (metrowe)",
   showStations: "Stacje",
+  showTfl: "Metro, DLR i tramwaje Londynu",
+  showTflHint: "Linie i pociągi londyńskiego metra (Underground), DLR i tramwajów (TfL)",
   baseStandard: "Mapa",
   baseSatellite: "Satelita",
   searchPlaceholder: "Pociąg, stacja lub miasto",

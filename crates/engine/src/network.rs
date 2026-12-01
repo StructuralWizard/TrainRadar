@@ -110,6 +110,10 @@ pub struct Network {
     by_number: HashMap<String, Vec<TripRef>>,
     /// Region code → time zone, from the manifests' `tz`.
     zones: HashMap<String, Zone>,
+    /// Regions the user chose not to see on the map (the layers sheet, e.g.
+    /// London's Underground, DLR and Trams): their trains and lines are
+    /// left out. By code, so it holds before the region loads.
+    hidden: std::collections::HashSet<String>,
 }
 
 /// Seconds a time zone's clock is behind Madrid's, for the zones that keep
@@ -219,6 +223,25 @@ pub fn train_number(t: &TripRec) -> String {
 }
 
 impl Network {
+    /// Hide (or show again) region `code`'s trains and lines. Returns whether
+    /// that changed anything.
+    pub fn set_region_hidden(&mut self, code: &str, hidden: bool) -> bool {
+        if hidden {
+            self.hidden.insert(code.to_owned())
+        } else {
+            self.hidden.remove(code)
+        }
+    }
+
+    /// Is region number `region` (a [`TripRef::region`]) hidden?
+    pub fn region_hidden(&self, region: u16) -> bool {
+        !self.hidden.is_empty()
+            && self
+                .regions
+                .get(region as usize)
+                .is_some_and(|r| self.hidden.contains(&r.tt.region))
+    }
+
     /// Region `code`'s timetable is in time zone `tz` (IANA, from the
     /// manifest). Applies to it now if it's loaded, and whenever it loads.
     pub fn set_region_zone(&mut self, code: &str, tz: &str) -> Result<(), String> {

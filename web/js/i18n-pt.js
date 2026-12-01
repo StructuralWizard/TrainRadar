@@ -412,6 +412,8 @@ export const PT = {
   showTrackLd: "Via convencional",
   showTrackMd: "Via de bitola métrica",
   showStations: "Estações",
+  showTfl: "Metro, DLR e elétricos de Londres",
+  showTflHint: "As linhas e os comboios do metro (Underground), do DLR e dos elétricos de Londres (TfL)",
   baseStandard: "Mapa",
   baseSatellite: "Satélite",
   searchPlaceholder: "Comboio, estação ou cidade",

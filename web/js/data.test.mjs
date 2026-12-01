@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RefData, newerData } from "./data.js";
+import { RefData, TFL_REGION, isTflTrain, newerData, offersTflLayer, tflLayerOn } from "./data.js";
 
 // A fake site: manifests and files by URL; every fetch is recorded.
 function site(files) {
@@ -134,4 +134,17 @@ test("data: another origin's files are kept for offline use; the manifest is ask
     delete globalThis.caches;
     delete globalThis.location;
   }
+});
+
+test("the London Underground switch: the UK with TfL's region, on by default", () => {
+  assert.equal(offersTflLayer("uk", new Set(["uk", TFL_REGION])), true);
+  assert.equal(offersTflLayer("uk", new Set(["uk"])), false); // no TfL data
+  assert.equal(offersTflLayer("es", new Set([TFL_REGION])), false);
+  assert.equal(offersTflLayer("uk", null), false);
+  assert.equal(tflLayerOn(null), true);
+  assert.equal(tflLayerOn("1"), true);
+  assert.equal(tflLayerOn("0"), false);
+  assert.equal(isTflTrain("tfl:victoria:940GZZLUBXN:0:1:2"), true);
+  assert.equal(isTflTrain("C15016:2026-05-17:P"), false);
+  assert.equal(isTflTrain(undefined), false);
 });

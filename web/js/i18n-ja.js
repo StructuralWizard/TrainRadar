@@ -412,6 +412,8 @@ export const JA = {
   showTrackLd: "在来線",
   showTrackMd: "メーターゲージ線",
   showStations: "駅",
+  showTfl: "ロンドン地下鉄・DLR・トラム",
+  showTflHint: "ロンドン地下鉄(アンダーグラウンド)、DLR、トラムの路線と列車(TfL)",
   baseStandard: "地図",
   baseSatellite: "衛星写真",
   searchPlaceholder: "列車・駅・都市",

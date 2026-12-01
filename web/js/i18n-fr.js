@@ -414,6 +414,8 @@ export const FR = {
   showTrackLd: "Lignes classiques",
   showTrackMd: "Lignes à voie métrique",
   showStations: "Gares",
+  showTfl: "Métro, DLR et tramways de Londres",
+  showTflHint: "Les lignes et les trains du métro (Underground), du DLR et des tramways de Londres (TfL)",
   baseStandard: "Plan",
   baseSatellite: "Satellite",
   searchPlaceholder: "Train, gare ou ville",
