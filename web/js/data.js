@@ -119,6 +119,10 @@ export const offersTflLayer = (country, loaded) => country === "uk" && !!loaded?
 export const tflLayerOn = (stored) => stored !== "0";
 /** A replayed train of TfL's (its key is the trip id). */
 export const isTflTrain = (key) => typeof key === "string" && key.startsWith("tfl:");
+/** A station of TfL's Underground, DLR or Trams: NaPTAN's TfL station ids
+ * (940G…). National Rail stations, interchanges too, have their own ids and
+ * stay when the TfL layer is off. */
+export const isTflStation = (id) => typeof id === "string" && id.startsWith("940G");
 
 /** Tell the engine which time zone a region's timetable is in (the
  * manifest's `tz`; docs/plan-europe.md A2). Older data has none: the engine
