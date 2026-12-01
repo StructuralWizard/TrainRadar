@@ -500,6 +500,16 @@ jobs:
           unzip -p gtfs/jp-tyo/gtfs.zip trips.txt | python3 -I -c "import csv,sys; [print(r['trip_id']) for r in csv.DictReader(sys.stdin)]" > build/jp-trips.txt
           echo "### jp: Toei's live feeds through the Worker" >> "$GITHUB_STEP_SUMMARY"
           node tools/feed-check/eu-probe.mjs jp build/jp-trips.txt build/probe-jp | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: UK buses probe (Bus Open Data Service; key UK_BODS_API_KEY, plan-buses.md B0)
+        continue-on-error: true # outside services: a report, not a gate
+        timeout-minutes: 15 # one slow source can't use up the job's hour
+        env:
+          UK_BODS_API_KEY: ${{ secrets.UK_BODS_API_KEY }}
+        run: |
+          set -o pipefail
+          echo "### uk buses: BODS probe" >> "$GITHUB_STEP_SUMMARY"
+          node tools/feed-check/bods-probe.mjs build/probe-bods | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f build/probe-bods/london-gtfs.zip
       - name: London (TfL Unified API → Underground, DLR, Trams)
         continue-on-error: true # outside services: a report, not a gate
         env:

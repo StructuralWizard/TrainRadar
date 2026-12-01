@@ -1,6 +1,9 @@
 # Plan: UK buses (England first)
 
-Status: **plan, for the maintainer's approval.** Nothing built. Travellers' reports for buses
+Status: **approved by the maintainer on 2026-12-01**, with section 9's proposals as the answers
+(the switch in the chips row, coaches from B2, London decided after the probe, nothing
+bus-specific in Pro in B1–B3). B0 in progress: the key `UK_BODS_API_KEY` is set; the probe is in
+the Refdata workflow. Nothing else built yet. Travellers' reports for buses
 have their own rules in [plan-crowd-reports.md](plan-crowd-reports.md) (section "Buses"); this
 plan is the map, the data and the costs they need first.
 
@@ -28,11 +31,10 @@ plan is the map, the data and the costs they need first.
 | Timetables | every registered local service | GTFS per region (London, South East, North West…) or TransXChange | weekly, in the Refdata build |
 | Stops | NaPTAN (already used for rail stations) | the timetables' stops.txt | weekly |
 
-- **Key:** a free BODS API key. BODS takes it **in the URL** (`api_key=`), which AGENTS.md only
-  allows for Trafiklab and the Telegram bot today: buses need the maintainer's **exception in
-  AGENTS.md** (like Trafiklab's), the key in a Worker secret (`UK_BODS_API_KEY`), never in logs
-  or errors (the error text names the path, never the URL).
-- **Entry in `docs/data-sources-uk.md`** with the licence text and attribution
+- **Key:** a free BODS API key. BODS takes it **in the URL** (`api_key=`): an exception in
+  AGENTS.md (approved 2026-12-01, like Trafiklab's), the key in a Worker secret
+  (`UK_BODS_API_KEY`), never in logs or errors (the error text names the path, never the URL).
+- **Entry in `docs/data-sources-uk.md`** (done) with the licence text and attribution
   ("Contains Bus Open Data Service data, Department for Transport, OGL v3.0").
 - **To check before building** (BODS's current documentation): the bulk GTFS-RT download's exact
   address and size, its rate expectations, whether London's buses (TfL's iBus) are in BODS or need
