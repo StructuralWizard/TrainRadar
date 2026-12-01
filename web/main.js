@@ -1195,6 +1195,7 @@ function applyBusMode() {
   if (!BUS_OFFERED) return;
   $("mode-trains").setAttribute("aria-pressed", String(!buses));
   $("mode-buses").setAttribute("aria-pressed", String(buses));
+  applyLayerVisibility();
   applyBusLayers();
   if (buses) refreshBuses();
   else {
@@ -4666,9 +4667,11 @@ function applyLayerVisibility() {
   if (!map?.getLayer("trains")) return;
   const on = new Set();
   for (const [key, ids] of Object.entries(LAYER_IDS)) if (show[key]) for (const id of ids) on.add(id);
+  // Buses mode shows buses only: no railway lines, stations or notices.
+  const busOnly = BUS_OFFERED && buses;
   for (const ids of Object.values(LAYER_IDS)) {
     for (const id of ids) {
-      const visible = on.has(id);
+      const visible = !busOnly && on.has(id);
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
     }
   }
@@ -4676,6 +4679,7 @@ function applyLayerVisibility() {
   for (const id of FADE_UNDER_CAB) {
     if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", show.cab ? 0.3 : id.endsWith("casing") ? 0.9 : id === "lines" ? 0.95 : TRACK_OPACITY);
   }
+  if (map.getLayer("incidents")) map.setLayoutProperty("incidents", "visibility", busOnly ? "none" : "visible");
   if (show.cab) refreshCab();
   applyBusLayers();
 }
