@@ -99,12 +99,13 @@ trains), so the rule is **one mode at a time, and only what the place and zoom c
   delays sheet, Nearby and search are about; the tab bar stays the same five tabs. Trains
   remains the default; the choice is remembered. (Mixing both on one map was considered: at
   city zoom bus markers would bury the trains.)
-- **Zoom decides what appears.** In Buses mode: below zoom 12, no individual buses, only the
-  rail lines faintly and a hint "Zoom in to see buses"; zoom 12–14, buses as small dots with no
+- **Zoom decides what appears.** In Buses mode: below zoom 12, no individual buses, only
+  a hint "Zoom in to see buses"; zoom 12–14, buses as small dots with no
   labels; zoom 15 and closer, the route number on each bus and the stops (small, grey) appear.
   Only the tiles on screen are fetched.
-- **Trains stay as context, quietly.** In Buses mode the railway lines and stations stay, faded,
-  without train markers; one tap on the switch brings the trains back.
+- **Buses only.** In Buses mode the railway lines, stations and rail notices are hidden
+  (the maintainer's choice, 2026-12-01, instead of keeping them faded); one tap on the switch
+  brings the trains back.
 - **Fewer, shorter labels.** A bus marker is a rounded square with its route number ("38"); the
   destination and operator are on its card, not on the map. Delay colour only when the bus is
   matched to its trip (B3); otherwise a neutral grey, so the map doesn't look alarming.

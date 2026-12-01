@@ -4,7 +4,8 @@
 // script answers (two buses at Trafalgar Square, route 38 and 73).
 // - Spain: no Trains / Buses switch;
 // - the UK: the switch, Trains first, and a one-time tip;
-// - Buses: the trains' markers hidden; zoomed out, "zoom in" and no tiles
+// - Buses: the trains' markers, railway lines, stations and notices
+//   hidden; zoomed out, "zoom in" and no tiles
 //   asked; zoomed in, the tiles around the view asked and the buses drawn,
 //   with route numbers from zoom 15;
 // - tapping a bus opens its card (route, operator, "only this route"),
@@ -70,6 +71,9 @@ await page.waitForTimeout(800);
 check((await page.getAttribute("#mode-buses", "aria-pressed")) === "true", "Buses chosen");
 const vis = (id) => page.evaluate((i) => window.__trainradar.map.getLayoutProperty(i, "visibility"), id);
 check((await vis("trains")) === "none" && (await vis("buses")) === "visible", "the trains' markers hidden, the buses' shown");
+const RAIL = ["stations", "station-labels", "lines", "track-md", "incidents"];
+const railHidden = async () => (await Promise.all(RAIL.map(vis))).every((v) => v === "none");
+check(await railHidden(), "Buses only: railway lines, stations and notices hidden");
 check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${await page.textContent("#bus-hint")}`);
 check(asked.length === 0, "zoomed out: no tiles asked");
 
@@ -107,6 +111,7 @@ await page.waitForFunction(() => window.__trainradar?.map?.getLayer("buses"), nu
 await page.click("#mode-trains");
 await page.waitForTimeout(300);
 check((await vis("trains")) === "visible" && (await vis("buses")) === "none", "Trains again: trains shown, buses hidden");
+check((await vis("stations")) === "visible" && (await vis("incidents")) === "visible", "Trains again: stations and notices back");
 check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);
