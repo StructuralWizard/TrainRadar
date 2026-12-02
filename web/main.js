@@ -13,8 +13,8 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, busSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./js/buses.js";
+import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, findBus, findStop, linesGeoJson, linesUrl, stopsGeoJson, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -387,6 +387,7 @@ const busLineTiles = new Map();
 let busLineKeys = [];
 let busRoutes = []; // the routes chosen ("Only route 38", then "Also route 73"…), in their colours' order
 let busSelected = null; // the bus whose card is open
+let busStopSelected = null; // the bus stop whose card is open
 let busError = false;
 let busTimer = null;
 let busRun = 0;
@@ -1222,8 +1223,9 @@ function setBusMode(on) {
   store.set(TIP_KEY, "1");
   busRoutes = [];
   if (on) clearSelection();
-  if (detailKind === "bus" || (on && detailKind === "train")) $("detail").hidden = true;
+  if (detailKind === "bus" || detailKind === "busstop" || (on && detailKind === "train")) $("detail").hidden = true;
   busSelected = null;
+  busStopSelected = null;
   applyBusMode();
 }
 
@@ -1231,6 +1233,7 @@ function setBusMode(on) {
 function drawBusLines() {
   const shown = new Map(buses ? busLineKeys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
   map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes));
+  map?.getSource("bus-stops")?.setData(stopsGeoJson(shown, busRoutes));
 }
 
 /** Ask for the lines of tiles not asked yet; draw as they come. */
@@ -1277,6 +1280,7 @@ async function refreshBuses() {
   }
   map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoutes));
   if (busSelected) showBus(busSelected, false);
+  if (busStopSelected) showBusStop(busStopSelected, false);
   renderBusChips();
   if (document.visibilityState === "visible") busTimer = setTimeout(refreshBuses, BUS_EVERY_MS);
 }
@@ -1334,6 +1338,41 @@ function setBusRoutes(routes) {
   drawBusLines();
   renderBusChips();
   if (busSelected) showBus(busSelected, false);
+  if (busStopSelected) showBusStop(busStopSelected, false);
+}
+
+/** A route on or off the map (a stop's route chips; the bus card's button). */
+const toggleBusRoute = (r) => setBusRoutes(busRoutes.includes(r) ? busRoutes.filter((x) => x !== r) : [...busRoutes, r].slice(-MAX_ROUTES));
+
+/** A bus stop's card in the detail sheet; `open` false only refreshes an open one. */
+function showBusStop(id, open) {
+  const sheet = $("detail");
+  if (!open && (sheet.hidden || detailKind !== "busstop")) return;
+  const stop = findStop(busLineTiles, id);
+  if (!stop) return;
+  if (open) clearSelection();
+  busStopSelected = id;
+  busSelected = null;
+  $("detail-body").replaceChildren(
+    busStopSheet(lang, stop, {
+      onClose: () => {
+        sheet.hidden = true;
+        busStopSelected = null;
+      },
+      chosen: busRoutes,
+      colors: ROUTE_COLORS,
+      onRoute: toggleBusRoute,
+      coming: busesComing(busTiles, stop),
+      onBus: (busId) => showBus(busId, true),
+    }),
+  );
+  if (open) {
+    detailKind = "busstop";
+    stationView = null;
+    if (sheet.hidden) openSheet("detail");
+    sheets.setSnap("detail", "half");
+    sheet.scrollTop = 0;
+  }
 }
 
 /** A bus's card in the detail sheet; `open` false only refreshes an open one. */
@@ -1344,6 +1383,7 @@ function showBus(id, open) {
   if (!bus) return; // gone from the tiles: the card keeps its last state
   if (open) clearSelection();
   busSelected = id;
+  busStopSelected = null;
   const body = busSheet(lang, bus, {
     onClose: () => {
       sheet.hidden = true;
@@ -1354,8 +1394,7 @@ function showBus(id, open) {
     onlyRoute: {
       on: busRoutes.includes(bus.route),
       also: busRoutes.some((x) => x !== bus.route),
-      onToggle: () =>
-        setBusRoutes(busRoutes.includes(bus.route) ? busRoutes.filter((x) => x !== bus.route) : [...busRoutes, bus.route].slice(-MAX_ROUTES)),
+      onToggle: () => toggleBusRoute(bus.route),
     },
   });
   $("detail-body").replaceChildren(body);
@@ -4495,6 +4534,14 @@ async function main() {
         { layers: ["buses"] },
       )[0];
       if (bus) return showBus(bus.properties.id, true);
+      const stop = map.queryRenderedFeatures(
+        [
+          [e.point.x - pad, e.point.y - pad],
+          [e.point.x + pad, e.point.y + pad],
+        ],
+        { layers: ["bus-stops"] },
+      )[0];
+      if (stop) return showBusStop(stop.properties.id, true);
     }
     const hits = map.queryRenderedFeatures(
       [

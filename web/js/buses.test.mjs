@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, MAX_TILES, ROUTE_COLORS, busMode, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, MAX_TILES, ROUTE_COLORS, busMode, busesComing, findStop, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -52,4 +52,33 @@ test("bus lines: the tile's delta-coded runs as lines, with route numbers; only 
   assert.deepEqual(linesGeoJson(tiles, ["38"]).features.map((f) => f.properties), [{ r: "38", c: ROUTE_COLORS[0] }]);
   assert.deepEqual(linesGeoJson(tiles, ["73", "38"]).features.map((f) => f.properties.c), [ROUTE_COLORS[1], ROUTE_COLORS[0]]);
   assert.equal(linesUrl("https://bus.test/", "1023/681"), "https://bus.test/v1/lines/11/1023/681");
+});
+
+test("bus stops: from the line tiles, with their routes; only the chosen routes' stops; the buses on their way", () => {
+  const lines = new Map([
+    ["1023/680", { r: [["38", "Arriva London"], ["73", "Stagecoach"]], l: [], s: [["A1", "Angel", -10000, 5153000, 0, 1], ["B1", "Barnsbury", -10000, 5154000, 1]] }],
+    ["1023/681", { r: [["38", "Arriva London"]], l: [], s: [["A1", "Angel", -10000, 5153000, 0]] }],
+  ]);
+  const fc = stopsGeoJson(lines);
+  assert.deepEqual(fc.features.map((f) => [f.properties.id, f.properties.n, f.geometry.coordinates]), [["A1", "Angel", [-0.1, 51.53]], ["B1", "Barnsbury", [-0.1, 51.54]]], "a stop once");
+  assert.deepEqual(stopsGeoJson(lines, ["38"]).features.map((f) => f.properties.id), ["A1"], "the 38 doesn't call at Barnsbury");
+  const angel = findStop(lines, "A1");
+  assert.deepEqual(angel, { id: "A1", name: "Angel", lon: -0.1, lat: 51.53, routes: [["38", "Arriva London"], ["73", "Stagecoach"]] });
+  assert.equal(findStop(lines, "nope"), null);
+  const row = (id, r, lat, b) => [id, r, -0.1, lat, b, 1795309671, "VJ", "R" + r, "Op"];
+  const live = new Map([
+    ["1023/680", {
+      b: [
+        row("S", "38", 51.52, 0), // 1.1 km south, heading north: coming
+        row("N", "73", 51.535, 180), // 553 m north, heading south: coming, nearest
+        row("AWAY", "38", 51.52, 180), // south, heading south: going away
+        row("FAR", "73", 51.6, 180), // 7.7 km
+        row("OTHER", "12", 51.531, 180), // not a route of the stop
+        row("NOHEAD", "38", 51.525, null), // 553 m south, no heading: counted
+      ],
+    }],
+  ]);
+  const coming = busesComing(live, angel);
+  assert.deepEqual(coming.map((x) => x.bus.id), ["N", "NOHEAD", "S"], "nearest first; not the one going away, too far or of another route");
+  assert.ok(Math.abs(coming[2].m - 1110) < 10, coming[2].m);
 });

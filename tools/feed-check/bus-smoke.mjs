@@ -54,7 +54,9 @@ await page.route("**/bus-stub/v1/tile/**", (route) => {
 await page.route("**/bus-stub/v1/lines/**", (route) => {
   const [x, y] = new URL(route.request().url()).pathname.split("/").slice(-2).map(Number);
   const l = x === 1023 && y === 681 ? [[0, -12900, 5150800, 200, 0, 200, 10], [1, -12750, 5150700, 0, 200, 0, 200]] : [];
-  route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, x, y, r: [["38", "Arriva London"], ["73", "Stagecoach"]], l }) });
+  // A stop both routes call at, west of the buses; one only the 38's.
+  const st = x === 1023 && y === 681 ? [["490S1", "Trafalgar Square (Stop S)", -12900, 5150760, 0, 1], ["490S2", "Pall Mall", -12950, 5150650, 0]] : [];
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, x, y, r: [["38", "Arriva London"], ["73", "Stagecoach"]], l, s: st }) });
 });
 
 // Spain: no switch.
@@ -155,6 +157,34 @@ await page.click(chip);
 await page.waitForTimeout(300);
 check(await page.locator("#bus-route-chips").isHidden(), "the route chip clears the filter");
 check((await shown("buses")).join() === "38:,73:" && (await shown("bus-lines")).join() === "38:,73:", "every route back, in blue");
+
+// A bus stop: its card, its routes, the buses on their way; a route from it.
+if (!(await page.locator("#detail").isHidden())) await page.click("#detail .ts-head button >> nth=-1");
+await page.waitForTimeout(300);
+const stopsDrawn = await page.evaluate(() => [...new Set(window.__trainradar.map.querySourceFeatures("bus-stops").map((f) => f.properties.id))].sort());
+check(stopsDrawn.join() === "490S1,490S2" && (await vis("bus-stops")) === "visible", `the stops drawn: ${stopsDrawn}`);
+const atStop = await page.evaluate(() => {
+  const p = window.__trainradar.map.project([-0.129, 51.5076]);
+  const r = window.__trainradar.map.getCanvas().getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+});
+await page.mouse.click(atStop.x, atStop.y);
+await page.waitForSelector("#detail:not([hidden]) .sheet-bus-stop", { timeout: 10000 }).catch(() => fail("no stop card"));
+const stopCard = await page.textContent("#detail .sheet-bus-stop");
+check(stopCard.includes("Trafalgar Square (Stop S)"), `the stop card: ${stopCard.slice(0, 80)}`);
+const stopRoutes = await page.$$eval("#detail .bus-stop-route", (b) => b.map((x) => x.textContent));
+check(stopRoutes.join() === "38,73", `its routes: ${stopRoutes}`);
+const comingIds = await page.$$eval("#detail .bus-coming", (b) => b.map((x) => x.textContent));
+check(comingIds.length === 2, `the buses on their way: ${comingIds.join(" | ")}`);
+await page.screenshot({ path: `${out}/bus-5-stop.png` });
+await page.click("#detail .bus-stop-route >> nth=1"); // the 73
+await page.waitForTimeout(300);
+check((await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "73", "the 73 from the stop: only its line");
+const stopsNow = await page.evaluate(() => [...new Set(window.__trainradar.map.querySourceFeatures("bus-stops").map((f) => f.properties.id))]);
+check(stopsNow.join() === "490S1", `only the 73's stops: ${stopsNow}`);
+check((await page.getAttribute("#detail .bus-stop-route >> nth=1", "aria-pressed")) === "true", "the 73 shown as chosen on the card");
+await page.click("#bus-route-chips .bus-route-chip");
+await page.waitForTimeout(300);
 
 // Kept on reload; Trains brings the trains back.
 await page.reload();

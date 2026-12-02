@@ -974,3 +974,57 @@ export function busSheet(lang, bus, o = {}) {
     el("p", { class: "small muted" }, t(lang, "busSource")),
   );
 }
+
+/**
+ * A bus stop's card (docs/plan-buses.md B2, before its timetable): the
+ * routes that call there, each a switch that shows it on the map (in its
+ * colour when chosen), and the live buses of those routes on their way.
+ * `o`: { onClose, chosen: [route…], colors: [colour…], onRoute(number),
+ * coming: [{ bus, m }] (js/buses.js busesComing), onBus(id) }.
+ */
+export function busStopSheet(lang, stop, o = {}) {
+  const chosen = o.chosen || [];
+  const numbers = [...new Set(stop.routes.map((r) => r[0]))];
+  const routeChips = numbers.map((r) => {
+    const i = chosen.indexOf(r);
+    return el(
+      "button",
+      { class: "chip-btn bus-stop-route", type: "button", "aria-pressed": String(i >= 0), onclick: () => o.onRoute?.(r) },
+      i >= 0 ? el("i", { class: "bus-route-dot", style: `background:${o.colors?.[i]}`, "aria-hidden": "true" }) : null,
+      r,
+    );
+  });
+  const coming = (o.coming || []).map(({ bus, m }) =>
+    el(
+      "li",
+      {},
+      el(
+        "button",
+        { class: "bus-coming", type: "button", onclick: () => o.onBus?.(bus.id) },
+        lineBadge(bus.route),
+        el("span", { class: "bus-coming-op" }, bus.operator || t(lang, "busTitle")),
+        el("span", { class: "bus-coming-m" }, formatDistance(lang, m)),
+      ),
+    ),
+  );
+  return el(
+    "div",
+    { class: "popup sheet-train sheet-bus-stop" },
+    el(
+      "div",
+      { class: "ts-head sheet-grip" },
+      el(
+        "div",
+        { class: "ts-main" },
+        el("h2", { class: "ts-title popup-title" }, el("span", { class: "ts-number" }, stop.name || t(lang, "busStopTitle"))),
+        el("p", { class: "ts-meta" }, t(lang, "busStopTitle")),
+      ),
+      closeButton(lang, o.onClose),
+    ),
+    el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
+    el("div", { class: "chip-row" }, routeChips),
+    el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
+    coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),
+    el("p", { class: "small muted" }, t(lang, "busStopSource")),
+  );
+}

@@ -20,9 +20,12 @@ tiles, the buses' tiles (backend-bus/src/tiles.js).
 Writes to OUT_DIR:
 - lines-<hash>.json: every tile's document, one after another, each
   {"z": 11, "x": …, "y": …, "r": [[route number, operator], …],
-   "l": [[route index, lon0, lat0, dlon, dlat, …], …]}
-  (coordinates in 1e-5 degrees, each after the first as a difference);
-- index.json: {"generated", "z", "file", "previous", "routes", "lines",
+   "l": [[route index, lon0, lat0, dlon, dlat, …], …],
+   "s": [[stop id, name, lon, lat, route index, …], …]}
+  (coordinates in 1e-5 degrees; a line's, each after the first as a
+  difference). "s": the bus stops in the tile with the routes that call
+  there (any of a route's stop patterns, two trips of each read);
+- index.json: {"generated", "z", "file", "previous", "routes", "lines", "stops",
   "tiles": {"x/y": [offset, length]}} (bytes into the file), read by the
   buses Worker to serve one tile at a time. "previous" is the file before
   this one (--previous), which stays readable until the Worker reloads.
@@ -192,7 +195,8 @@ def in_england(lon, lat):
 
 
 def build(z, route=None):
-    """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])]).
+    """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])],
+    stops [(stop id, name, (lon, lat), [route index…])]).
     route: osrm_router's function, to join the stops of lines without a shape along the roads."""
     names = set(z.namelist())
     agencies = {a["agency_id"]: (a.get("agency_name") or "").strip() for a in rows(z, "agency.txt")}
@@ -206,12 +210,20 @@ def build(z, route=None):
     runs = Counter()
     by_shape = {}
     sample_trip = {}
+    # The stops' routes: two trips of each route, direction and shape (or
+    # none) are read, enough to find every stop of every pattern.
+    pattern_trips = defaultdict(int)
+    serving = {}  # trip id → route id
     for t in rows(z, "trips.txt"):
         rid = (t.get("route_id") or "").strip()
         if rid not in route_info:
             continue
         d = (t.get("direction_id") or "").strip()
         sid = (t.get("shape_id") or "").strip() if "shapes.txt" in names else ""
+        pk = (rid, d, sid)
+        if pattern_trips[pk] < 2:
+            pattern_trips[pk] += 1
+            serving[t["trip_id"]] = rid
         key = (rid, d, ("s", sid) if sid else None)
         if sid:
             runs[key] += 1
@@ -255,20 +267,25 @@ def build(z, route=None):
         for sid, (seq, lat, lon) in pts.items():
             order = sorted(range(len(seq)), key=seq.__getitem__)
             lines.append((by_shape[sid][0], [(lon[i], lat[i]) for i in order]))
+    stops, stop_names = {}, {}
+    for st in rows(z, "stops.txt"):
+        try:
+            stops[st["stop_id"]] = (float(st["stop_lon"]), float(st["stop_lat"]))
+            stop_names[st["stop_id"]] = (st.get("stop_name") or "").strip()
+        except (KeyError, ValueError):
+            pass
+    seqs = defaultdict(list)
+    stop_routes = defaultdict(set)
+    for st in rows(z, "stop_times.txt"):
+        tid = st.get("trip_id")
+        sid = st.get("stop_id")
+        if tid in serving and sid in stops:
+            stop_routes[sid].add(serving[tid])
+        if tid in wanted_trips:
+            p = stops.get(sid)
+            if p:
+                seqs[tid].append((int(st.get("stop_sequence") or 0), p))
     if wanted_trips:
-        stops = {}
-        for s in rows(z, "stops.txt"):
-            try:
-                stops[s["stop_id"]] = (float(s["stop_lon"]), float(s["stop_lat"]))
-            except (KeyError, ValueError):
-                pass
-        seqs = defaultdict(list)
-        for st in rows(z, "stop_times.txt"):
-            tid = st.get("trip_id")
-            if tid in wanted_trips:
-                p = stops.get(st.get("stop_id"))
-                if p:
-                    seqs[tid].append((int(st.get("stop_sequence") or 0), p))
         # Per route and direction, the longest of its sample trips.
         chosen = {}
         for tid, s in seqs.items():
@@ -289,6 +306,13 @@ def build(z, route=None):
             lines.append((rid, along_roads(pts, legs) if len(pts) > 1 else pts))
     # Routes used, in order of first use; lines simplified and deduplicated.
     rindex, routes, out, seen = {}, [], [], set()
+
+    def ri(rid):
+        if rid not in rindex:
+            rindex[rid] = len(routes)
+            routes.append(list(route_info[rid]))
+        return rindex[rid]
+
     for rid, pts in lines:
         pts = [p for p in pts if in_england(*p)]
         if len(pts) < 2:
@@ -298,35 +322,48 @@ def build(z, route=None):
         if sig in seen:
             continue
         seen.add(sig)
-        if rid not in rindex:
-            rindex[rid] = len(routes)
-            routes.append(list(route_info[rid]))
-        out.append((rindex[rid], pts))
-    return routes, out
+        out.append((ri(rid), pts))
+    # The stops a bus calls at, in England, with their routes (by number).
+    out_stops = []
+    for sid, rids in sorted(stop_routes.items()):
+        p = stops[sid]
+        if in_england(*p):
+            idx = sorted({ri(r) for r in rids}, key=lambda i: (routes[i][0].zfill(6), routes[i][1]))
+            out_stops.append((sid, stop_names.get(sid, ""), p, idx))
+    return routes, out, out_stops
 
 
-def tiles_of(routes, lines):
+def tiles_of(routes, lines, stops=()):
     """→ {"x/y": document (bytes)}."""
     per = defaultdict(list)
     for ri, pts in lines:
         for k, runs in cut(pts).items():
             for run in runs:
                 per[k].append((ri, run))
+    per_stops = defaultdict(list)
+    for st in stops:
+        per_stops[tile_of(*st[2])].append(st)
     docs = {}
-    for (x, y), items in sorted(per.items()):
-        local, rl, ls = {}, [], []
-        for ri, run in items:
+    for x, y in sorted(set(per) | set(per_stops)):
+        local, rl, ls, ss = {}, [], [], []
+
+        def li(ri):
             if ri not in local:
                 local[ri] = len(rl)
                 rl.append(routes[ri])
-            ls.append([local[ri]] + encode(run))
-        doc = {"z": Z, "x": x, "y": y, "r": rl, "l": ls}
+            return local[ri]
+
+        for ri, run in per.get((x, y), []):
+            ls.append([li(ri)] + encode(run))
+        for sid, name, (lon, lat), idx in per_stops.get((x, y), []):
+            ss.append([sid, name, round(lon * 1e5), round(lat * 1e5)] + [li(i) for i in idx])
+        doc = {"z": Z, "x": x, "y": y, "r": rl, "l": ls, "s": ss}
         docs[f"{x}/{y}"] = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
     return docs
 
 
-def write(out_dir, routes, lines, previous=None):
-    docs = tiles_of(routes, lines)
+def write(out_dir, routes, lines, previous=None, stops=()):
+    docs = tiles_of(routes, lines, stops)
     blob = io.BytesIO()
     index = {}
     for k, body in docs.items():
@@ -344,12 +381,13 @@ def write(out_dir, routes, lines, previous=None):
         "previous": previous if previous and previous != name else None,
         "routes": len(routes),
         "lines": len(lines),
+        "stops": len(stops),
         "tiles": index,
     }
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, separators=(",", ":"))
     biggest = max((v[1] for v in index.values()), default=0)
-    return f"bus lines: {len(routes)} routes, {len(lines)} lines, {len(index)} tiles, {len(data) / 1e6:.1f} MB ({name}; biggest tile {biggest / 1e3:.0f} kB)"
+    return f"bus lines: {len(routes)} routes, {len(lines)} lines, {len(stops)} stops, {len(index)} tiles, {len(data) / 1e6:.1f} MB ({name}; biggest tile {biggest / 1e3:.0f} kB)"
 
 
 def what_came(dest, e, ctype, length):
@@ -426,11 +464,14 @@ def self_test():
                                         ["s1", 51.5, 0.01, 4], ["s2", 51.51, -0.02, 1], ["s2", 51.51, -0.03, 2],
                                         ["s3", 51.52, -0.02, 2], ["s3", 51.52, -0.03, 1],
                                         ["s4", 51.56, -0.2, 1], ["s4", 51.57, -0.2, 2]]))
-        z.writestr("stops.txt", table(["stop_id", "stop_lat", "stop_lon"],
-                                      [["a", 51.53, -0.1], ["b", 51.54, -0.1], ["c", 51.55, -0.1]]))
+        z.writestr("stops.txt", table(["stop_id", "stop_name", "stop_lat", "stop_lon"],
+                                      [["a", "Angel", 51.53, -0.1], ["b", "Barnsbury", 51.54, -0.1], ["c", "Canonbury", 51.55, -0.1],
+                                       ["z", "No bus", 51.56, -0.1]]))
+        # The 38 (t1) calls at a too; z has no bus.
         z.writestr("stop_times.txt", table(["trip_id", "stop_id", "stop_sequence"],
-                                           [["t5", "b", 2], ["t5", "a", 1], ["t6", "a", 1], ["t6", "b", 2], ["t6", "c", 3]]))
-    routes, lines = build(zipfile.ZipFile(mem))
+                                           [["t5", "b", 2], ["t5", "a", 1], ["t6", "a", 1], ["t6", "b", 2], ["t6", "c", 3],
+                                            ["t1", "a", 1]]))
+    routes, lines, stops = build(zipfile.ZipFile(mem))
     assert sorted(r[0] for r in routes) == ["38", "73", "X5"], routes
     assert len(lines) == 5, lines  # s1, s2, s3, 73's stops and X5's shape
     s1 = next(p for _, p in lines if p[0] == (-0.02, 51.5))
@@ -439,18 +480,23 @@ def self_test():
     assert s3[0] == (-0.03, 51.52), s3  # shape points in sequence order
     l73 = next(p for ri, p in lines if routes[ri][0] == "73")
     assert l73 == [(-0.1, 51.53), (-0.1, 51.55)], l73  # the longer trip (t6), in stop order, simplified
-    docs = tiles_of(routes, lines)
+    named = {sid: (name, sorted(routes[i][0] for i in idx)) for sid, name, _, idx in stops}
+    assert named == {"a": ("Angel", ["38", "73"]), "b": ("Barnsbury", ["73"]), "c": ("Canonbury", ["73"])}, named
+    docs = tiles_of(routes, lines, stops)
+    ss = json.loads(docs["1023/680"])  # the stops north of 51.51
+    a = next(x for x in ss["s"] if x[0] == "a")
+    assert a[1:4] == ["Angel", -10000, 5153000] and sorted(ss["r"][i][0] for i in a[4:]) == ["38", "73"], (a, ss["r"])
     assert "1023/681" in docs and "1024/681" in docs, docs.keys()
     d = json.loads(docs["1024/681"])
     assert d["r"] == [["38", "Go-Ahead London"]] and d["l"][0][1:3] == [-2000, 5150000], d
     assert d["l"][0][3:5] == [3000, 0], d  # the second point as a difference
     with tempfile.TemporaryDirectory() as tmp:
-        print(write(tmp, routes, lines, previous="lines-old.json"))
+        print(write(tmp, routes, lines, previous="lines-old.json", stops=stops))
         meta = json.load(open(os.path.join(tmp, "index.json")))
         body = open(os.path.join(tmp, meta["file"]), "rb").read()
         off, n = meta["tiles"]["1024/681"]
         assert json.loads(body[off:off + n]) == d
-        assert meta["previous"] == "lines-old.json" and meta["routes"] == 3
+        assert meta["previous"] == "lines-old.json" and meta["routes"] == 3 and meta["stops"] == 3
     road_test(zipfile.ZipFile(mem))
     print("bus lines: self-test ok")
 
@@ -489,7 +535,7 @@ def road_test(z):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        routes, lines = build(z, osrm_router(f"http://127.0.0.1:{srv.server_address[1]}/"))
+        routes, lines, _ = build(z, osrm_router(f"http://127.0.0.1:{srv.server_address[1]}/"))
     finally:
         srv.shutdown()
     assert sorted(asked) == [((-0.1, 51.53), (-0.1, 51.54)), ((-0.1, 51.54), (-0.1, 51.55))], asked
@@ -511,10 +557,10 @@ def main():
     out_dir = args[0]
     opts = dict(zip(args[1::2], args[2::2]))
     z = zipfile.ZipFile(opts["--gtfs"]) if "--gtfs" in opts else open_bods()
-    routes, lines = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None)
+    routes, lines, stops = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None)
     if not lines:
         sys.exit("bus lines: no lines in the timetable")
-    print(write(out_dir, routes, lines, opts.get("--previous")))
+    print(write(out_dir, routes, lines, opts.get("--previous"), stops))
 
 
 if __name__ == "__main__":
