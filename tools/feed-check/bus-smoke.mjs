@@ -94,6 +94,18 @@ check(asked.includes("1023/681"), `the tile around the view asked (${[...new Set
 await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("bus-lines") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail("no bus lines drawn"));
 check((await vis("bus-lines")) === "visible", "the routes' lines drawn under the buses");
 check(await page.locator("#bus-hint").isHidden(), "zoomed in: no hint");
+// Desktop: the buses' panel in place of the delays, and the buses' key.
+await page.setViewportSize({ width: 1100, height: 800 });
+await page.waitForTimeout(500);
+check(await page.locator("#delayed-bus").isVisible(), "desktop: the buses' panel shown");
+check(await page.locator("#delayed-list").isHidden(), "desktop: the delays' list hidden");
+const panel = await page.textContent("#delayed-bus");
+check(/\d+ (autobuses|buses)/i.test(panel), `desktop: buses counted (${panel.slice(0, 60)})`);
+const key = await page.textContent("#legend");
+check(/autobús|bus/i.test(key) && !/min/.test(key), `desktop: the buses' key, no delays (${key.slice(0, 80)})`);
+await page.screenshot({ path: `${out}/bus-3-desktop.png` });
+await page.setViewportSize({ width: 390, height: 780 });
+await page.waitForTimeout(300);
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/bus-2-map.png` });
 
@@ -110,13 +122,39 @@ check(card.includes("38") && card.includes("Arriva London") && /Bus Open Data Se
 await page.screenshot({ path: `${out}/bus-3-card.png` });
 await page.click("#bus-route-btn");
 await page.waitForTimeout(300);
-const dims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("buses").map((f) => [f.properties.r, f.properties.dim])));
-check(dims["38"] === 0 && dims["73"] === 1, `only route 38: ${JSON.stringify(dims)}`);
-const lineDims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("bus-lines").map((f) => [f.properties.r, f.properties.dim])));
-check(lineDims["38"] === 0 && lineDims["73"] === 1, `only route 38's line: ${JSON.stringify(lineDims)}`);
-check(await page.locator("#bus-route-chip").isVisible(), `the route chip: ${await page.textContent("#bus-route-chip")}`);
-await page.click("#bus-route-chip");
-check(await page.locator("#bus-route-chip").isHidden(), "the route chip clears the filter");
+const shown = (src) => page.evaluate((s) => [...new Set(window.__trainradar.map.querySourceFeatures(s).map((f) => `${f.properties.r}:${f.properties.c || ""}`))].sort(), src);
+const busesShown = await shown("buses");
+check(busesShown.length === 2 && busesShown[0].startsWith("38:#") && busesShown[1] === "73:", `route 38's buses in its colour, the 73 faint: ${busesShown}`);
+const faint = await page.evaluate(() => window.__trainradar.map.querySourceFeatures("buses").filter((f) => f.properties.dim).map((f) => f.properties.r));
+check([...new Set(faint)].join() === "73", `the other route's bus faint: ${faint}`);
+const linesShown = await shown("bus-lines");
+check(linesShown.length === 1 && linesShown[0].startsWith("38:#"), `only route 38's line, in its colour: ${linesShown}`);
+// Tap the faint 73: "Also route 73", then both routes in their own colours.
+const at73 = await page.evaluate(() => {
+  const p = window.__trainradar.map.project([-0.1275, 51.5083]);
+  const r = window.__trainradar.map.getCanvas().getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+});
+await page.click("#detail .ts-head button >> nth=-1"); // the card's ✕: it covers the 73
+await page.waitForTimeout(300);
+await page.mouse.click(at73.x, at73.y);
+await page.waitForFunction(() => document.querySelector("#detail .sheet-bus")?.textContent.includes("Stagecoach"), null, { timeout: 10000 }).catch(() => fail("no card for the 73"));
+check(/73/.test(await page.textContent("#bus-route-btn")) && (await page.getAttribute("#bus-route-btn", "aria-pressed")) === "false", `the 73's card offers to add it: ${await page.textContent("#bus-route-btn")}`);
+await page.click("#bus-route-btn");
+await page.waitForTimeout(300);
+const both = (await shown("bus-lines")).map((x) => x.split(":")[1]);
+check(both.length === 2 && both[0] !== both[1] && both.every(Boolean), `two routes, two colours: ${await shown("bus-lines")}`);
+check((await page.locator("#bus-route-chips .bus-route-chip").count()) === 2, "a chip per route");
+check((await page.getAttribute("#bus-route-btn", "aria-pressed")) === "true" && /73/.test(await page.textContent("#bus-route-btn")) && !/^(Solo|Only)/.test(await page.textContent("#bus-route-btn")), `the 73's card: added, not "only": ${await page.textContent("#bus-route-btn")}`);
+await page.screenshot({ path: `${out}/bus-4-two-routes.png` });
+await page.click("#bus-route-chips .bus-route-chip >> nth=1");
+await page.waitForTimeout(300);
+const chip = "#bus-route-chips .bus-route-chip";
+check(await page.locator(chip).isVisible(), `the route chip: ${await page.textContent(chip)}`);
+await page.click(chip);
+await page.waitForTimeout(300);
+check(await page.locator("#bus-route-chips").isHidden(), "the route chip clears the filter");
+check((await shown("buses")).join() === "38:,73:" && (await shown("bus-lines")).join() === "38:,73:", "every route back, in blue");
 
 // Kept on reload; Trains brings the trains back.
 await page.reload();
@@ -127,6 +165,10 @@ await page.waitForTimeout(300);
 check((await vis("trains")) === "visible" && (await vis("buses")) === "none", "Trains again: trains shown, buses hidden");
 check((await vis("stations")) === "visible" && (await vis("incidents")) === "visible", "Trains again: stations and notices back");
 check(await page.locator("#live-chip").isVisible(), "Trains again: the trains' count back");
+await page.setViewportSize({ width: 1100, height: 800 });
+await page.waitForTimeout(300);
+check(/min/.test(await page.textContent("#legend")) && (await page.locator("#delayed-bus").isHidden()), "Trains again (desktop): the delays' key, no buses' panel");
+await page.setViewportSize({ width: 390, height: 780 });
 check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);

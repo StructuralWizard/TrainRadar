@@ -57,13 +57,20 @@ export const linesUrl = (base, key) => `${base}v1/lines/${TILE_Z}/${key}`;
  * "x/y" → lines tile), each with its route number (`r`) and `dim` as for
  * the markers.
  */
-export function linesGeoJson(tiles, route = "") {
+/** Chosen routes (up to MAX_ROUTES), each in its own colour on the map and
+ * in its chip (none chosen: every line blue): pink, teal, violet, orange. */
+export const ROUTE_COLORS = ["#db2777", "#0f766e", "#7c3aed", "#c2410c"];
+export const MAX_ROUTES = ROUTE_COLORS.length;
+const routeColor = (routes, r) => ROUTE_COLORS[routes.indexOf(r)];
+
+/** The routes' lines; with routes chosen, only theirs, each in its colour (`c`). */
+export function linesGeoJson(tiles, routes = []) {
   const features = [];
   for (const tile of tiles.values()) {
-    const routes = tile?.r || [];
     for (const l of tile?.l || []) {
       if (l.length < 5) continue;
-      const r = routes[l[0]]?.[0] || "";
+      const r = tile.r?.[l[0]]?.[0] || "";
+      if (routes.length && !routes.includes(r)) continue;
       let lon = l[1];
       let lat = l[2];
       const coordinates = [[lon / 1e5, lat / 1e5]];
@@ -72,7 +79,9 @@ export function linesGeoJson(tiles, route = "") {
         lat += l[i + 1];
         coordinates.push([lon / 1e5, lat / 1e5]);
       }
-      features.push({ type: "Feature", geometry: { type: "LineString", coordinates }, properties: { r, dim: route && r !== route ? 1 : 0 } });
+      const properties = { r };
+      if (routes.length) properties.c = routeColor(routes, r);
+      features.push({ type: "Feature", geometry: { type: "LineString", coordinates }, properties });
     }
   }
   return { type: "FeatureCollection", features };
@@ -87,7 +96,9 @@ export const busFromRow = (r) => ({ id: r[0], route: r[1] || "", lon: r[2], lat:
  * (`b`, when known) and whether it's on the chosen route (`dim`: 1 when a
  * route is chosen and it's another).
  */
-export function busesGeoJson(tiles, route = "") {
+/** The buses' markers; with routes chosen, theirs in their colours (`c`) and
+ * the others faint (`dim`), still there to tap and add their route. */
+export function busesGeoJson(tiles, routes = []) {
   const features = [];
   const seen = new Set();
   for (const tile of tiles.values()) {
@@ -95,7 +106,9 @@ export function busesGeoJson(tiles, route = "") {
       const bus = busFromRow(row);
       if (seen.has(bus.id) || !Number.isFinite(bus.lon) || !Number.isFinite(bus.lat)) continue;
       seen.add(bus.id);
-      const properties = { id: bus.id, r: bus.route, dim: route && bus.route !== route ? 1 : 0 };
+      const properties = { id: bus.id, r: bus.route };
+      if (routes.includes(bus.route)) properties.c = routeColor(routes, bus.route);
+      else if (routes.length) properties.dim = 1;
       if (bus.bearing != null) properties.b = bus.bearing;
       features.push({ type: "Feature", geometry: { type: "Point", coordinates: [bus.lon, bus.lat] }, properties });
     }

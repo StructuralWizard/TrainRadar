@@ -726,7 +726,7 @@ export { empty as emptyGeoJson, maplibregl };
 
 /** Layers that draw trains (hidden in Buses mode, docs/plan-buses.md 5). */
 /** The bus routes' lines and their numbers. */
-const BUS_LINE_COLOR = "#1d4ed8";
+export const BUS_LINE_COLOR = "#1d4ed8";
 export const BUS_LAYERS = ["bus-lines", "bus-line-labels", "buses", "bus-labels"];
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 
@@ -739,10 +739,12 @@ export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-r
 export function addBusLayers(map, busZoom, labelZoom) {
   if (map.getSource("buses")) return;
   map.addSource("buses", { type: "geojson", data: empty() });
-  const dim = ["==", ["get", "dim"], 1];
+  // A chosen route's colour (js/buses.js ROUTE_COLORS); none chosen: blue.
+  const chosen = ["has", "c"];
+  const lineColor = ["coalesce", ["get", "c"], BUS_LINE_COLOR];
   // The routes' lines (js/buses.js linesGeoJson), under the buses: thin,
-  // their route numbers along them from labelZoom; another route's faint
-  // when one is chosen.
+  // their route numbers along them from labelZoom; with routes chosen,
+  // only theirs, bolder, each in its colour.
   map.addSource("bus-lines", { type: "geojson", data: empty() });
   map.addLayer({
     id: "bus-lines",
@@ -751,9 +753,9 @@ export function addBusLayers(map, busZoom, labelZoom) {
     minzoom: busZoom,
     layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
     paint: {
-      "line-color": BUS_LINE_COLOR,
-      "line-width": ["interpolate", ["linear"], ["zoom"], busZoom, 1, labelZoom, 2.2, 18, 4],
-      "line-opacity": ["case", dim, 0.08, 0.45],
+      "line-color": lineColor,
+      "line-width": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 2.5, 1], labelZoom, ["case", chosen, 4, 2.2], 18, ["case", chosen, 6, 4]],
+      "line-opacity": ["case", chosen, 0.85, 0.45],
     },
   });
   map.addLayer({
@@ -761,7 +763,7 @@ export function addBusLayers(map, busZoom, labelZoom) {
     type: "symbol",
     source: "bus-lines",
     minzoom: labelZoom,
-    filter: ["all", ["!=", ["get", "r"], ""], ["!", dim]],
+    filter: ["!=", ["get", "r"], ""],
     layout: {
       visibility: "none",
       "symbol-placement": "line",
@@ -770,7 +772,7 @@ export function addBusLayers(map, busZoom, labelZoom) {
       "text-size": 10.5,
       "text-keep-upright": true,
     },
-    paint: { "text-color": BUS_LINE_COLOR, "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+    paint: { "text-color": lineColor, "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
   });
   map.addLayer({
     id: "buses",
@@ -780,11 +782,12 @@ export function addBusLayers(map, busZoom, labelZoom) {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], busZoom, 3.5, labelZoom, 6, 17, 8],
-      "circle-color": COLORS[3],
+      "circle-color": ["coalesce", ["get", "c"], COLORS[3]],
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 1.4,
-      "circle-opacity": ["case", dim, 0.2, 1],
-      "circle-stroke-opacity": ["case", dim, 0.2, 1],
+      // Another route's bus while routes are chosen: faint, to tap and add.
+      "circle-opacity": ["case", ["has", "dim"], 0.3, 1],
+      "circle-stroke-opacity": ["case", ["has", "dim"], 0.3, 1],
     },
   });
   map.addLayer({
@@ -792,7 +795,7 @@ export function addBusLayers(map, busZoom, labelZoom) {
     type: "symbol",
     source: "buses",
     minzoom: labelZoom,
-    filter: ["all", ["!=", ["get", "r"], ""], ["!", dim]],
+    filter: ["all", ["!=", ["get", "r"], ""], ["!", ["has", "dim"]]],
     layout: {
       visibility: "none",
       "text-field": ["get", "r"],

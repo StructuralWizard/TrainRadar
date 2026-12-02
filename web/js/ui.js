@@ -50,6 +50,14 @@ export function legend(lang) {
   );
 }
 
+/** Buses mode's key (UK): a bus's dot (no delays yet) and a route's line. */
+export function busLegend(lang, lineColor) {
+  return [
+    el("span", { class: "legend-item" }, el("i", { style: `background:${COLORS[3]}` }), t(lang, "legendBus")),
+    el("span", { class: "legend-item" }, el("i", { class: "legend-line", style: `background:${lineColor}` }), t(lang, "legendBusRoute")),
+  ];
+}
+
 /** The kind-of-service key: the colour of track and of each train's ring. */
 export function serviceLegend(lang, short = false, spain = true) {
   const item = (cls, style, k) => el("span", { class: "legend-item" }, el("i", { class: `legend-line ${cls}`, style }), t(lang, k));
