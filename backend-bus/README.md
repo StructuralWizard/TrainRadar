@@ -23,6 +23,9 @@ phone ──> bus.mytrainradar.com/v1/tile/11/<x>/<y> ──> Worker ──> edg
 - Routes' lines: `/v1/lines/11/<x>/<y>`, one tile by byte range from `bus/lines/` in the live
   bucket (a file and its index, built on Sunday nights by the Bus lines workflow,
   `tools/uk/bus-lines.py`), cached at the edge for a day. Before the first build: 404.
+- A stop's next departures: `/v1/stop/11/<x>/<y>/<stop id>`, and a trip's stops: `/v1/trip/<id>`,
+  from `bus/times/` in the live bucket (built after the lines, `tools/uk/bus-times.py`); cached
+  at the edge for a minute (stops) and an hour (trips). Before the first build: 404.
 
 ## Switching it on
 

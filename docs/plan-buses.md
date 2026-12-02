@@ -120,6 +120,19 @@ The maintainer asked for the routes' lines before the rest of B2:
   thin and blue under the buses from zoom 12, route numbers along them from zoom 15; "Only
   route 38" fades the other lines like the other buses.
 
+### Times (2026-12-02)
+
+- **Weekly, after the lines**, from the same timetable zip: `tools/uk/bus-times.py` writes every
+  stop's departures and every trip's stops for the next 16 days into one file of gzip members
+  (`bus/times/times-<hash>.bin`) and its index (stops by zoom-11 tile; trips in 512 shards by
+  FNV-1a of the trip id). A failed times build leaves last week's file and still publishes the lines.
+- **The Worker**: `/v1/stop/11/<x>/<y>/<stop id>` reads the tile's stop index and then the stop
+  (two byte-range reads), and answers the next 3 hours (at most 30) in London's service days,
+  times past 24:00 from yesterday's; cached at the edge for a minute. `/v1/trip/<id>` gives a
+  trip's stops and times (for the bus card's next stops and live delays, next).
+- **The app**: the stop card lists the next departures (time, route, headsign, "in 5 min"),
+  asked again each minute while open. Timetabled times only: live delays come with trip matching.
+
 ## 5. The app: without crowding it
 
 Buses multiply what could be on screen (30,000 vehicles and 250,000 stops against a few thousand
