@@ -726,7 +726,7 @@ export { empty as emptyGeoJson, maplibregl };
 
 /** Layers that draw trains (hidden in Buses mode, docs/plan-buses.md 5). */
 /** The bus routes' lines and their numbers. */
-const BUS_LINE_COLOR = "#1d4ed8";
+export const BUS_LINE_COLOR = "#1d4ed8";
 export const BUS_LAYERS = ["bus-lines", "bus-line-labels", "buses", "bus-labels"];
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 

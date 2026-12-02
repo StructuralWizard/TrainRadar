@@ -94,6 +94,18 @@ check(asked.includes("1023/681"), `the tile around the view asked (${[...new Set
 await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("bus-lines") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail("no bus lines drawn"));
 check((await vis("bus-lines")) === "visible", "the routes' lines drawn under the buses");
 check(await page.locator("#bus-hint").isHidden(), "zoomed in: no hint");
+// Desktop: the buses' panel in place of the delays, and the buses' key.
+await page.setViewportSize({ width: 1100, height: 800 });
+await page.waitForTimeout(500);
+check(await page.locator("#delayed-bus").isVisible(), "desktop: the buses' panel shown");
+check(await page.locator("#delayed-list").isHidden(), "desktop: the delays' list hidden");
+const panel = await page.textContent("#delayed-bus");
+check(/\d+ (autobuses|buses)/i.test(panel), `desktop: buses counted (${panel.slice(0, 60)})`);
+const key = await page.textContent("#legend");
+check(/autobús|bus/i.test(key) && !/min/.test(key), `desktop: the buses' key, no delays (${key.slice(0, 80)})`);
+await page.screenshot({ path: `${out}/bus-3-desktop.png` });
+await page.setViewportSize({ width: 390, height: 780 });
+await page.waitForTimeout(300);
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/bus-2-map.png` });
 
@@ -127,6 +139,10 @@ await page.waitForTimeout(300);
 check((await vis("trains")) === "visible" && (await vis("buses")) === "none", "Trains again: trains shown, buses hidden");
 check((await vis("stations")) === "visible" && (await vis("incidents")) === "visible", "Trains again: stations and notices back");
 check(await page.locator("#live-chip").isVisible(), "Trains again: the trains' count back");
+await page.setViewportSize({ width: 1100, height: 800 });
+await page.waitForTimeout(300);
+check(/min/.test(await page.textContent("#legend")) && (await page.locator("#delayed-bus").isHidden()), "Trains again (desktop): the delays' key, no buses' panel");
+await page.setViewportSize({ width: 390, height: 780 });
 check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);

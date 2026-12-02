@@ -20,7 +20,7 @@ import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { ARROW_ZOOM, BUS_LAYERS, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
@@ -67,6 +67,7 @@ import {
   upcomingSection,
   noticesHistoryPanel,
   legend,
+  busLegend,
   serviceLegend,
   nearPanel,
   onboardBlock,
@@ -1198,6 +1199,7 @@ function applyBusMode() {
   $("mode-switch").hidden = !BUS_OFFERED;
   // The trains' counts and delays are hidden while the map shows buses (app.css).
   document.body.classList.toggle("bus-mode", BUS_OFFERED && buses);
+  if ($("legend")) renderLegend();
   if (!BUS_OFFERED) return;
   $("mode-trains").setAttribute("aria-pressed", String(!buses));
   $("mode-buses").setAttribute("aria-pressed", String(buses));
@@ -1279,6 +1281,18 @@ async function refreshBuses() {
   if (document.visibilityState === "visible") busTimer = setTimeout(refreshBuses, BUS_EVERY_MS);
 }
 
+/** Desktop, Buses mode: the side panel, in place of "Delays now" (app.css):
+ * how many buses are on screen, or why none, and how to use them. */
+function renderBusPanel(why) {
+  const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
+  $("delayed-bus").replaceChildren(
+    el("h2", {}, t(lang, "busPanelTitle")),
+    el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
+    el("p", {}, t(lang, "busPanelHelp")),
+    el("p", { class: "small muted" }, t(lang, "busSource")),
+  );
+}
+
 /** The line under the chips (zoom in; none here; not arriving; the one-time
  * tip) and the "Route 38 ✕" chip. */
 function renderBusChips() {
@@ -1297,6 +1311,7 @@ function renderBusChips() {
   }
   hint.textContent = text;
   hint.hidden = !text;
+  if (buses) renderBusPanel(text);
   const chip = $("bus-route-chip");
   chip.hidden = !(buses && busRoute);
   chip.textContent = busRoute ? `${t(lang, "busRouteChip", { r: busRoute })} ✕` : "";
@@ -3378,8 +3393,9 @@ function renderLegend() {
       ? el(
           "div",
           { class: "legend-body" },
-          el("div", { class: "legend-row" }, ...legend(lang)),
-          el("div", { class: "legend-row" }, ...serviceLegend(lang, true, ES)),
+          ...(BUS_OFFERED && buses
+            ? [el("div", { class: "legend-row" }, ...busLegend(lang, BUS_LINE_COLOR))]
+            : [el("div", { class: "legend-row" }, ...legend(lang)), el("div", { class: "legend-row" }, ...serviceLegend(lang, true, ES))]),
           // The cab-ride layer, while it shows.
           show.cab && !ridesNone ? el("div", { class: "legend-row" }, el("i", { class: "cab-key", "aria-hidden": "true" }), t(lang, "cabTitle")) : null,
         )
@@ -3573,8 +3589,12 @@ function renderLayers() {
     "div",
     { class: "map-key", id: "map-key" },
     el("h3", { class: "group-h" }, t(lang, "legendTitle")),
-    el("p", { class: "legend-row" }, el("span", { class: "legend-head" }, `${t(lang, "legendDelay")}:`), ...legend(lang)),
-    el("p", { class: "legend-row" }, ...serviceLegend(lang, false, ES)),
+    ...(BUS_OFFERED && buses
+      ? [el("p", { class: "legend-row" }, ...busLegend(lang, BUS_LINE_COLOR))]
+      : [
+          el("p", { class: "legend-row" }, el("span", { class: "legend-head" }, `${t(lang, "legendDelay")}:`), ...legend(lang)),
+          el("p", { class: "legend-row" }, ...serviceLegend(lang, false, ES)),
+        ]),
     // Spain's station key (long-distance and Cercanías interchanges).
     ES ? el("p", { class: "small muted" }, t(lang, "legendStations")) : null,
     // The cab-ride layer, while it shows.

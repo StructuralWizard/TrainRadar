@@ -303,8 +303,17 @@ details.small summary { cursor: pointer; }
 .replay-bar .grow { flex: 1; }
 body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note { display: none; }
 /* Buses mode (UK): the trains' counts and delays aren't about the buses on the map. */
-body.bus-mode #stats, body.bus-mode #live-chip, body.bus-mode #median-chip,
-body.bus-mode #delayed, body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !important; }
+body.bus-mode #stats, body.bus-mode #live-chip, body.bus-mode #median-chip, body.bus-mode #legend-chip,
+body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !important; }
+/* The delays' panel: on a phone hidden; from 900 px, the buses' panel in its place. */
+.bus-panel { display: none; }
+@media (max-width: 899.98px) { body.bus-mode #delayed { display: none !important; } }
+@media (min-width: 900px) {
+  body.bus-mode #delayed > :not(#delayed-bus) { display: none !important; }
+  body.bus-mode #delayed-bus { display: block; padding-top: 16px; }
+  .bus-panel h2 { margin: 0 0 8px; font-size: 17px; }
+  .bus-panel-count { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
+}
 @media (min-width: 900px) { .replay-bar { left: auto; width: 420px; } }
 
 /* ------------------------------------------------------------------ */
