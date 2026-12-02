@@ -20,6 +20,9 @@ phone ──> bus.mytrainradar.com/v1/tile/11/<x>/<y> ──> Worker ──> edg
   minutes for ops.
 - Route numbers and operators: `data/uk/bus-routes.json` on the site, built weekly by the deploy
   (`tools/uk/bus-routes.py`) and read by the object once a day. Without it, buses have no numbers.
+- Routes' lines: `/v1/lines/11/<x>/<y>`, one tile by byte range from `bus/lines/` in the live
+  bucket (a file and its index, built on Sunday nights by the Bus lines workflow,
+  `tools/uk/bus-lines.py`), cached at the edge for a day. Before the first build: 404.
 
 ## Switching it on
 

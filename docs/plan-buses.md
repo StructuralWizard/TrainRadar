@@ -89,6 +89,21 @@ phone ──> bus.mytrainradar.com/v1/tile/<z>/<x>/<y> ──> Worker ──> ed
 - The app loads an area's stops when the map first shows it, and its trips when a stop board or a
   bus card needs them.
 
+### Bus lines (built ahead of B2, 2026-12-01)
+
+The maintainer asked for the routes' lines before the rest of B2:
+
+- **Weekly, on Sunday night** (`.github/workflows/bus-lines.yml`, 02:23 UTC, and on demand):
+  `tools/uk/bus-lines.py` reads BODS's all-England GTFS; per route and direction, the three
+  most-run shapes (or, without a shape, the longest of a few trips' stops in order), simplified
+  to about 8 m and cut into the buses' zoom-11 tiles.
+- **One file and its index** in the live bucket (`bus/lines/lines-<hash>.json`,
+  `bus/lines/index.json`): two R2 writes a week. The buses Worker serves
+  `/v1/lines/11/<x>/<y>` by byte range from it, cached at the edge for a day.
+- **The app** asks for a tile's lines once per visit, with the buses' tiles, and draws them
+  thin and blue under the buses from zoom 12, route numbers along them from zoom 15; "Only
+  route 38" fades the other lines like the other buses.
+
 ## 5. The app: without crowding it
 
 Buses multiply what could be on screen (30,000 vehicles and 250,000 stops against a few thousand

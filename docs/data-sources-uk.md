@@ -188,6 +188,8 @@ local buses and coaches ([plan-buses.md](plan-buses.md)). Account Metranos Ltd, 
   live file for England's box every 20 s by day, 60 s at night (at most 6,000 a day, about
   110,000 a month); the deploy reads the route numbers from the all-England GTFS once a week
   (`tools/uk/bus-routes.py`, by byte ranges when the server allows).
+  The routes' lines come from the same GTFS, once a week on Sunday night
+  (`tools/uk/bus-lines.py`, the Bus lines workflow).
 - **Licence:** Open Government Licence v3.0 (the service's footer: "all content available under
   the Open Government Licence v3.0, except where otherwise stated"). Attribution: "Contains Bus
   Open Data Service data, Department for Transport, OGL v3.0".

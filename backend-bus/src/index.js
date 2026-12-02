@@ -8,6 +8,10 @@
 // The Worker, at bus.mytrainradar.com:
 //   /v1/tile/11/<x>/<y>  the buses in that tile (tiles.js), cached at the
 //                        edge for 15 s, so only a miss asks the object
+//   /v1/lines/11/<x>/<y> the bus routes' lines in that tile, built weekly
+//                        (tools/uk/bus-lines.py, the bus-lines workflow) into
+//                        one file in the live bucket, read by byte range
+//                        through its index; cached at the edge for a day
 //   /v1/status           health (live.js status())
 // and every 5 minutes the status goes to bus/rt/status.json in the live
 // bucket for ops. A cron (every minute) re-arms the alarm. BUS_ENABLED is the
@@ -22,6 +26,11 @@ const ROUTES_EVERY_MS = 24 * 3600_000;
 /** Until the route numbers have loaded once (the site may not have them yet). */
 const ROUTES_RETRY_MS = 15 * 60_000;
 const CORS = { "Access-Control-Allow-Origin": "*" };
+/** The bus lines (weekly): their index in the live bucket, read again hourly. */
+export const LINES_INDEX = "bus/lines/index.json";
+const LINES_DIR = "bus/lines/";
+const LINES_INDEX_MS = 3600_000;
+const LINES_S = 86_400;
 
 const enabled = (env) => env.BUS_ENABLED === "true" && !!String(env.UK_BODS_API_KEY || "").trim();
 
@@ -108,6 +117,34 @@ export class BusLive {
 
 const stub = (env) => env.BUS_LIVE.get(env.BUS_LIVE.idFromName("england"));
 
+let linesIndex = { at: 0, doc: null };
+export const resetLines = () => (linesIndex = { at: 0, doc: null });
+async function loadLinesIndex(env, now) {
+  if (linesIndex.doc && now - linesIndex.at < LINES_INDEX_MS) return linesIndex.doc;
+  const o = await env.LIVE.get(LINES_INDEX);
+  // No index yet (the first weekly build hasn't run): try again in a minute.
+  linesIndex = o ? { at: now, doc: JSON.parse(await o.text()) } : { at: now - LINES_INDEX_MS + 60_000, doc: linesIndex.doc };
+  return linesIndex.doc;
+}
+
+/** One tile of bus lines: its bytes from the weekly file, or an empty tile. */
+async function linesTile(env, ctx, x, y) {
+  const idx = await loadLinesIndex(env, Date.now());
+  if (!idx?.file) return json({ error: "no bus lines yet" }, 300, 404);
+  const empty = () => json({ z: Z, x, y, r: [], l: [] }, LINES_S);
+  const at = idx.tiles?.[`${x}/${y}`];
+  if (!at) return empty();
+  const key = new Request(`https://bus.mytrainradar.com/v1/lines/${Z}/${x}/${y}?f=${idx.file}`);
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const o = await env.LIVE.get(LINES_DIR + idx.file, { range: { offset: at[0], length: at[1] } });
+  if (!o) return json({ error: "bus lines file missing" }, 60, 503);
+  const res = json(await o.text(), LINES_S);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async scheduled(event, env) {
     if (enabled(env)) await stub(env).fetch("https://bus/ensure");
@@ -121,11 +158,12 @@ export default {
       if (!enabled(env)) return json({ ok: false, off: true }, 60);
       return stub(env).fetch("https://bus/status");
     }
-    const m = url.pathname.match(/^\/v1\/tile\/(\d+)\/(\d+)\/(\d+)$/);
-    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/status\n", { status: 404, headers: CORS });
-    const [z, x, y] = m.slice(1).map(Number);
+    const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
+    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/status\n", { status: 404, headers: CORS });
+    const [z, x, y] = m.slice(2).map(Number);
     if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
     if (!enabled(env)) return json({ error: "off" }, 60, 503);
+    if (m[1] === "lines") return inEngland(x, y) ? linesTile(env, ctx, x, y) : json({ z: Z, x, y, r: [], l: [] }, LINES_S);
     // Outside England: always empty, without asking the object.
     if (!inEngland(x, y)) return json(tileBody(null, x, y, []), 3600);
     // One answer per tile per 15-second slot, shared by everyone at this data centre.

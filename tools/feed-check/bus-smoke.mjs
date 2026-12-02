@@ -7,7 +7,7 @@
 // - Buses: the trains' markers, railway lines, stations and notices
 //   hidden; zoomed out, "zoom in" and no tiles
 //   asked; zoomed in, the tiles around the view asked and the buses drawn,
-//   with route numbers from zoom 15;
+//   with route numbers from zoom 15, and the routes' lines under them;
 // - tapping a bus opens its card (route, operator, "only this route"),
 //   which dims the other route and shows "Route 38 ✕";
 // - the choice is kept; Trains brings the trains back.
@@ -50,6 +50,13 @@ await page.route("**/bus-stub/v1/tile/**", (route) => {
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ at: NOW_S(), z: 11, x, y, b }) });
 });
 
+// The routes' lines (weekly): the 38 and the 73 across Trafalgar Square.
+await page.route("**/bus-stub/v1/lines/**", (route) => {
+  const [x, y] = new URL(route.request().url()).pathname.split("/").slice(-2).map(Number);
+  const l = x === 1023 && y === 681 ? [[0, -12900, 5150800, 200, 0, 200, 10], [1, -12750, 5150700, 0, 200, 0, 200]] : [];
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, x, y, r: [["38", "Arriva London"], ["73", "Stagecoach"]], l }) });
+});
+
 // Spain: no switch.
 await page.goto(url);
 await page.waitForFunction(() => window.__trainradar?.map, null, { timeout: 30000 }).catch(() => fail("no map"));
@@ -81,6 +88,8 @@ check(asked.length === 0, "zoomed out: no tiles asked");
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.1278, 51.5081], zoom: 16 }));
 await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("buses") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail(`no buses drawn; asked ${asked.join(" ")}`));
 check(asked.includes("1023/681"), `the tile around the view asked (${[...new Set(asked)].join(" ")})`);
+await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("bus-lines") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail("no bus lines drawn"));
+check((await vis("bus-lines")) === "visible", "the routes' lines drawn under the buses");
 check(await page.locator("#bus-hint").isHidden(), "zoomed in: no hint");
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/bus-2-map.png` });
@@ -100,6 +109,8 @@ await page.click("#bus-route-btn");
 await page.waitForTimeout(300);
 const dims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("buses").map((f) => [f.properties.r, f.properties.dim])));
 check(dims["38"] === 0 && dims["73"] === 1, `only route 38: ${JSON.stringify(dims)}`);
+const lineDims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("bus-lines").map((f) => [f.properties.r, f.properties.dim])));
+check(lineDims["38"] === 0 && lineDims["73"] === 1, `only route 38's line: ${JSON.stringify(lineDims)}`);
 check(await page.locator("#bus-route-chip").isVisible(), `the route chip: ${await page.textContent("#bus-route-chip")}`);
 await page.click("#bus-route-chip");
 check(await page.locator("#bus-route-chip").isHidden(), "the route chip clears the filter");

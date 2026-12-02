@@ -45,6 +45,7 @@ jobs:
       - run: node --import ./backend/test/hooks.mjs --test backend/test/*.test.mjs
       - run: node --test backend-uk/test/*.test.mjs
       - run: node --test backend-bus/test/*.test.mjs
+      - run: python3 -I tools/uk/bus-lines.py --self-test
       - run: node --test backend-eu/test/*.test.mjs
       - run: node --test backend-ops/test/*.test.mjs
       - run: node --test backend-reports/test/*.test.mjs

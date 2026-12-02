@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, MAX_TILES, busMode, busesGeoJson, busesOffered, compass, findBus, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, MAX_TILES, busMode, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -36,4 +36,16 @@ test("markers and the card's bus, a route chosen dims the others; the same bus o
   assert.deepEqual(findBus(tiles, "V2"), { id: "V2", route: "73", lon: -0.13, lat: 51.5, bearing: null, seen: 1795309671, trip: "VJ1", routeId: "R73", operator: "Arriva London" });
   assert.equal(findBus(tiles, "nope"), null);
   assert.deepEqual([compass(0), compass(90), compass(359), compass(-90), compass(null)], [0, 2, 0, 6, null]);
+});
+
+test("bus lines: the tile's delta-coded runs as lines, with route numbers, the chosen route's kept", () => {
+  const tiles = new Map([
+    ["1023/681", { r: [["38", "Arriva London"], ["73", "Arriva London"]], l: [[0, -12780, 5150810, 10, 5, -20, 0], [1, -12000, 5150000, 100, 0], [1, 1, 2]] }],
+  ]);
+  const fc = linesGeoJson(tiles);
+  assert.equal(fc.features.length, 2, "a run of one point is skipped");
+  assert.deepEqual(fc.features[0].geometry.coordinates, [[-0.1278, 51.5081], [-0.1277, 51.50815], [-0.1279, 51.50815]]);
+  assert.deepEqual(fc.features.map((f) => f.properties.r), ["38", "73"]);
+  assert.deepEqual(linesGeoJson(tiles, "38").features.map((f) => f.properties.dim), [0, 1]);
+  assert.equal(linesUrl("https://bus.test/", "1023/681"), "https://bus.test/v1/lines/11/1023/681");
 });
