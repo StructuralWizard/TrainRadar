@@ -2,12 +2,17 @@
 """UK buses: every bus route's line in England, by map tile, for the app's
 Buses mode (docs/plan-buses.md, "Bus lines").
 
-    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE]
+    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL]
     python3 -I tools/uk/bus-lines.py --self-test
 
 Reads BODS's GTFS timetable for England (as tools/uk/bus-routes.py does,
 downloaded once; or a local ZIP). Each route's line comes from shapes.txt,
 or, where a trip has no shape, from its stops in order (stop_times.txt).
+With --osrm (an OSRM server on OpenStreetMap's roads, .github/workflows/
+bus-lines.yml), the stops are joined along the roads, one pair of
+consecutive stops at a time; a pair the router can't join sensibly (no
+road near a stop, or a detour far longer than the straight line) stays
+straight, as every pair is without --osrm.
 Per route and direction, the three most-run lines are kept; each is
 simplified (Douglas-Peucker, about 8 m) and cut into web-mercator zoom-11
 tiles, the buses' tiles (backend-bus/src/tiles.js).
@@ -40,6 +45,11 @@ from collections import Counter, defaultdict
 Z = 11
 KEEP_PER_DIRECTION = 3
 TOLERANCE_M = 8.0
+# Road routing (--osrm): a stop further than this from any road, or a road
+# path longer than DETOUR × the straight line + DETOUR_M, keeps the straight line.
+SNAP_M = 150.0
+DETOUR, DETOUR_M = 3.0, 1000.0
+ROUTE_WORKERS = 16
 # England's box (backend-bus/src/bods.js ENGLAND): lines outside are dropped.
 ENGLAND = (-6.5, 49.8, 2.0, 55.9)
 
@@ -113,6 +123,65 @@ def encode(run):
     return flat
 
 
+def metres(a, b):
+    kx = 111_320 * math.cos(math.radians((a[1] + b[1]) / 2))
+    return math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * 110_540)
+
+
+def osrm_router(base):
+    """An OSRM server's base URL → route(pairs): {(stop, stop): [(lon, lat)] or None}.
+    None: no road near a stop, a detour, or no answer; the pair stays straight."""
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    base = base.rstrip("/")
+
+    def one(pair):
+        (x0, y0), (x1, y1) = pair
+        url = f"{base}/route/v1/driving/{x0:.6f},{y0:.6f};{x1:.6f},{y1:.6f}?overview=full&geometries=geojson"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                doc = json.load(r)
+        except Exception:
+            return pair, None, "error"
+        if doc.get("code") != "Ok" or not doc.get("routes"):
+            return pair, None, "no route"
+        if any((w.get("distance") or 0) > SNAP_M for w in doc.get("waypoints", [])):
+            return pair, None, "no road near a stop"
+        rt = doc["routes"][0]
+        if rt.get("distance", 0) > DETOUR * metres(*pair) + DETOUR_M:
+            return pair, None, "detour"
+        pts = [tuple(c) for c in rt.get("geometry", {}).get("coordinates", [])]
+        if len(pts) < 2:
+            return pair, None, "no route"
+        # Each stop's own position at the ends: the road path between them.
+        return pair, simplify([pair[0]] + pts + [pair[1]]), "road"
+
+    def route(pairs):
+        out, why = {}, Counter()
+        with ThreadPoolExecutor(ROUTE_WORKERS) as ex:
+            for i, (pair, pts, w) in enumerate(ex.map(one, pairs, chunksize=64), 1):
+                out[pair] = pts
+                why[w] += 1
+                if i % 50_000 == 0:
+                    print(f"bus lines: {i} of {len(pairs)} stop pairs routed", file=sys.stderr)
+        print("bus lines: stop pairs " + ", ".join(f"{k} {v}" for k, v in why.most_common()), file=sys.stderr)
+        if pairs and why["error"] == len(pairs):
+            print("bus lines: the router never answered: stops joined straight", file=sys.stderr)
+        return out
+
+    return route
+
+
+def along_roads(stops, legs):
+    """A line of stops → the same line along the roads, leg by leg (straight where a leg has none)."""
+    out = [stops[0]]
+    for a, b in zip(stops, stops[1:]):
+        leg = legs.get((a, b))
+        out.extend(leg[1:] if leg else [b])
+    return out
+
+
 def rows(z, name):
     with z.open(name) as f:
         yield from csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig", newline=""))
@@ -122,8 +191,9 @@ def in_england(lon, lat):
     return ENGLAND[0] <= lon <= ENGLAND[2] and ENGLAND[1] <= lat <= ENGLAND[3]
 
 
-def build(z):
-    """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])])."""
+def build(z, route=None):
+    """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])]).
+    route: osrm_router's function, to join the stops of lines without a shape along the roads."""
     names = set(z.namelist())
     agencies = {a["agency_id"]: (a.get("agency_name") or "").strip() for a in rows(z, "agency.txt")}
     route_info = {}
@@ -205,8 +275,18 @@ def build(z):
             k = wanted_trips[tid]
             if len(s) > len(chosen.get(k, [])):
                 chosen[k] = s
+        stop_lines = []
         for k, s in chosen.items():
-            lines.append((k[0], [p for _, p in sorted(s)]))
+            pts = [p for _, p in sorted(s)]
+            # The same stop twice in a row (a timing point): once.
+            stop_lines.append((k[0], [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]))
+        legs = {}
+        if route:
+            pairs = sorted({(a, b) for _, pts in stop_lines for a, b in zip(pts, pts[1:])
+                            if in_england(*a) and in_england(*b)})
+            legs = route(pairs)
+        for rid, pts in stop_lines:
+            lines.append((rid, along_roads(pts, legs) if len(pts) > 1 else pts))
     # Routes used, in order of first use; lines simplified and deduplicated.
     rindex, routes, out, seen = {}, [], [], set()
     for rid, pts in lines:
@@ -371,7 +451,55 @@ def self_test():
         off, n = meta["tiles"]["1024/681"]
         assert json.loads(body[off:off + n]) == d
         assert meta["previous"] == "lines-old.json" and meta["routes"] == 3
+    road_test(zipfile.ZipFile(mem))
     print("bus lines: self-test ok")
+
+
+def road_test(z):
+    """--osrm against a stand-in OSRM server: a's and b's road bends east;
+    b→c answers with a detour, so it stays straight."""
+    import threading
+    import urllib.parse
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    asked = []
+
+    class Fake(BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urllib.parse.urlsplit(self.path)
+            (x0, y0), (x1, y1) = [tuple(map(float, c.split(","))) for c in u.path.rsplit("/", 1)[1].split(";")]
+            asked.append(((x0, y0), (x1, y1)))
+            q = urllib.parse.parse_qs(u.query)
+            assert q["overview"] == ["full"] and q["geometries"] == ["geojson"], q
+            if y1 == 51.54:  # a → b: by the road 600 m east
+                coords, dist = [[x0, y0], [x0 + 0.009, (y0 + y1) / 2], [x1, y1]], 1600
+            else:  # b → c: 9 km round for 1.1 km
+                coords, dist = [[x0, y0], [x0 + 0.05, y0], [x1, y1]], 9000
+            body = json.dumps({"code": "Ok", "routes": [{"distance": dist, "geometry": {"coordinates": coords}}],
+                               "waypoints": [{"distance": 3}, {"distance": 4}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        routes, lines = build(z, osrm_router(f"http://127.0.0.1:{srv.server_address[1]}/"))
+    finally:
+        srv.shutdown()
+    assert sorted(asked) == [((-0.1, 51.53), (-0.1, 51.54)), ((-0.1, 51.54), (-0.1, 51.55))], asked
+    l73 = next(p for ri, p in lines if routes[ri][0] == "73")
+    l73 = [(round(x, 6), round(y, 6)) for x, y in l73]
+    assert l73 == [(-0.1, 51.53), (-0.091, 51.535), (-0.1, 51.54), (-0.1, 51.55)], l73  # b→c straight
+    assert len(lines) == 5, lines  # the shapes untouched
+    # No server: every pair straight, as without --osrm.
+    route = osrm_router("http://127.0.0.1:9/")
+    assert route([((-0.1, 51.53), (-0.1, 51.54))]) == {((-0.1, 51.53), (-0.1, 51.54)): None}
 
 
 def main():
@@ -383,7 +511,7 @@ def main():
     out_dir = args[0]
     opts = dict(zip(args[1::2], args[2::2]))
     z = zipfile.ZipFile(opts["--gtfs"]) if "--gtfs" in opts else open_bods()
-    routes, lines = build(z)
+    routes, lines = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None)
     if not lines:
         sys.exit("bus lines: no lines in the timetable")
     print(write(out_dir, routes, lines, opts.get("--previous")))
