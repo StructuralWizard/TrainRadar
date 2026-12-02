@@ -81,6 +81,9 @@ check((await vis("trains")) === "none" && (await vis("buses")) === "visible", "t
 const RAIL = ["stations", "station-labels", "lines", "track-md", "incidents"];
 const railHidden = async () => (await Promise.all(RAIL.map(vis))).every((v) => v === "none");
 check(await railHidden(), "Buses only: railway lines, stations and notices hidden");
+const COUNTS = ["#stats", "#live-chip", "#median-chip", "#delayed", "#delayed-show", "#delayed-btn"];
+const countsHidden = async () => (await Promise.all(COUNTS.map((c) => page.locator(c).isHidden()))).every(Boolean);
+check(await countsHidden(), "Buses only: the trains' counts and delays hidden");
 check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${await page.textContent("#bus-hint")}`);
 check(asked.length === 0, "zoomed out: no tiles asked");
 
@@ -123,6 +126,7 @@ await page.click("#mode-trains");
 await page.waitForTimeout(300);
 check((await vis("trains")) === "visible" && (await vis("buses")) === "none", "Trains again: trains shown, buses hidden");
 check((await vis("stations")) === "visible" && (await vis("incidents")) === "visible", "Trains again: stations and notices back");
+check(await page.locator("#live-chip").isVisible(), "Trains again: the trains' count back");
 check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);
