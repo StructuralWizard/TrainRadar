@@ -14,7 +14,7 @@ import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, findBus, findStop, linesGeoJson, linesUrl, stopsGeoJson, tileUrl, tilesFor } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findStop, linesGeoJson, linesUrl, stopUrl, stopsGeoJson, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -388,6 +388,7 @@ let busLineKeys = [];
 let busRoutes = []; // the routes chosen ("Only route 38", then "Also route 73"…), in their colours' order
 let busSelected = null; // the bus whose card is open
 let busStopSelected = null; // the bus stop whose card is open
+let busBoard = { id: null, at: 0, pending: false, state: "loading", doc: null }; // its timetabled departures
 let busError = false;
 let busTimer = null;
 let busRun = 0;
@@ -1364,8 +1365,10 @@ function showBusStop(id, open) {
       onRoute: toggleBusRoute,
       coming: busesComing(busTiles, stop),
       onBus: (busId) => showBus(busId, true),
+      departures: busBoard.id === id ? { state: busBoard.state, list: departures(busBoard.doc, Date.now() / 1000) } : null,
     }),
   );
+  loadBusBoard(stop);
   if (open) {
     detailKind = "busstop";
     stationView = null;
@@ -1373,6 +1376,24 @@ function showBusStop(id, open) {
     sheets.setSnap("detail", "half");
     sheet.scrollTop = 0;
   }
+}
+
+/** The stop's departures, asked again after a minute (the card refreshes with the buses). */
+function loadBusBoard(stop) {
+  const now = Date.now();
+  if (busBoard.id === stop.id && (busBoard.pending || now - busBoard.at < 60_000)) return;
+  // The same stop again: its last answer stays on the card meanwhile.
+  const doc = busBoard.id === stop.id ? busBoard.doc : null;
+  const mine = (busBoard = { id: stop.id, at: now, pending: true, state: doc ? "ok" : "loading", doc });
+  fetch(stopUrl(CONFIG.busBase, stop))
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((j) => Object.assign(mine, { state: "ok", doc: j }))
+    .catch(() => mine.doc || (mine.state = "error"))
+    .finally(() => {
+      mine.pending = false;
+      mine.at = Date.now();
+      if (busBoard === mine && busStopSelected === stop.id) showBusStop(stop.id, false);
+    });
 }
 
 /** A bus's card in the detail sheet; `open` false only refreshes an open one. */

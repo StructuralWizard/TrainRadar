@@ -1070,6 +1070,11 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-route-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .bus-stop-route { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .bus-coming-list { list-style: none; margin: 0; padding: 0; }
+.bus-dep-list { list-style: none; margin: 0; padding: 0; }
+.bus-dep { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--tr-line); }
+.bus-dep-time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3em; }
+.bus-dep-head { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bus-dep-in { color: var(--tr-muted, inherit); font-size: 0.9em; white-space: nowrap; }
 .bus-coming { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--tr-line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .bus-coming-op { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bus-coming-m { font-variant-numeric: tabular-nums; color: var(--tr-muted); }

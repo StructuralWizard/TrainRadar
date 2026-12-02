@@ -146,11 +146,24 @@ export function stopsGeoJson(tiles, routes = []) {
 
 /** A stop by id across the line tiles: { id, name, lon, lat, routes: [[number, operator]…] }, or null. */
 export function findStop(tiles, id) {
-  for (const tile of tiles.values()) {
+  for (const [key, tile] of tiles) {
     const s = (tile?.s || []).find((x) => x[0] === id);
-    if (s) return { id, name: s[1], lon: s[2] / 1e5, lat: s[3] / 1e5, routes: s.slice(4).map((i) => tile.r?.[i]).filter(Boolean) };
+    if (s) return { id, key, name: s[1], lon: s[2] / 1e5, lat: s[3] / 1e5, routes: s.slice(4).map((i) => tile.r?.[i]).filter(Boolean) };
   }
   return null;
+}
+
+/** A stop's next departures (weekly timetable; tools/uk/bus-times.py), by
+ * the tile it is in: {id, at, r: [[number, operator]], h: [headsign],
+ * d: [[unix seconds, route index, headsign index, trip id]]}. */
+export const stopUrl = (base, stop) => `${base}v1/stop/${TILE_Z}/${stop.key}/${encodeURIComponent(stop.id)}`;
+
+/** A stop board → [{t, route, operator, head, trip}], from a minute ago on, at most `max`. */
+export function departures(board, nowS, max = 12) {
+  return (board?.d || [])
+    .filter((d) => d[0] >= nowS - 60)
+    .slice(0, max)
+    .map(([t, ri, hi, trip]) => ({ t, route: board.r?.[ri]?.[0] || "", operator: board.r?.[ri]?.[1] || "", head: board.h?.[hi] || "", trip }));
 }
 
 const metresBetween = (lon0, lat0, lon1, lat1) => {
