@@ -727,7 +727,7 @@ export { empty as emptyGeoJson, maplibregl };
 /** Layers that draw trains (hidden in Buses mode, docs/plan-buses.md 5). */
 /** The bus routes' lines and their numbers. */
 export const BUS_LINE_COLOR = "#1d4ed8";
-export const BUS_LAYERS = ["bus-lines", "bus-line-labels", "buses", "bus-labels"];
+export const BUS_LAYERS = ["bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "buses", "bus-labels"];
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 
 /**
@@ -773,6 +773,37 @@ export function addBusLayers(map, busZoom, labelZoom) {
       "text-keep-upright": true,
     },
     paint: { "text-color": lineColor, "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+  });
+  // The bus stops (weekly, with the lines; js/buses.js stopsGeoJson): small
+  // white dots ringed grey from labelZoom, their names from zoom 17.
+  map.addSource("bus-stops", { type: "geojson", data: empty() });
+  map.addLayer({
+    id: "bus-stops",
+    type: "circle",
+    source: "bus-stops",
+    minzoom: labelZoom,
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], labelZoom, 3, 18, 6],
+      "circle-color": "#ffffff",
+      "circle-stroke-color": "#475569",
+      "circle-stroke-width": 1.5,
+    },
+  });
+  map.addLayer({
+    id: "bus-stop-labels",
+    type: "symbol",
+    source: "bus-stops",
+    minzoom: 17,
+    layout: {
+      visibility: "none",
+      "text-field": ["get", "n"],
+      "text-size": 10.5,
+      "text-anchor": "top",
+      "text-offset": [0, 0.7],
+      "text-optional": true,
+    },
+    paint: { "text-color": "#475569", "text-halo-color": "#ffffff", "text-halo-width": 1.4 },
   });
   map.addLayer({
     id: "buses",

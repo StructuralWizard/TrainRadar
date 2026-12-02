@@ -104,6 +104,15 @@ The maintainer asked for the routes' lines before the rest of B2:
   road or the road path is longer than 3 × the straight line + 1 km (a bus gate or busway the
   car profile won't take). If the roads or OSRM fail, the build goes on with straight lines.
   OSM is already credited in the UK's attribution (ODbL).
+- **Stops** (2026-12-02, the first part of B2): the same weekly file carries every stop a
+  bus calls at (`"s"` in each tile: id, name, position, the routes that call there, from two
+  trips of every route, direction and shape). The app shows them from zoom 15 (names from 17);
+  a stop's card lists its routes (each a switch: the route on the map, in its colour) and the
+  live buses of those routes heading to it within 5 km, nearest first. No times yet: those
+  need the timetables (rest of B2) and trip matching (B3).
+- **Chosen routes** (2026-12-02): "Only route 38" draws only that route's line and stops,
+  bolder and in its colour; up to four routes, each in its own colour with its own chip; other
+  routes' buses stay faint, to tap and add.
 - **One file and its index** in the live bucket (`bus/lines/lines-<hash>.json`,
   `bus/lines/index.json`): two R2 writes a week. The buses Worker serves
   `/v1/lines/11/<x>/<y>` by byte range from it, cached at the edge for a day.

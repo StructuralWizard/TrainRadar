@@ -816,6 +816,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 /* Map key: delay dots, then the type of service as line swatches. */
 .legend-sep { width: 1px; align-self: stretch; background: rgba(0, 0, 0, 0.15); margin: 0 2px; }
 .legend-head { font-weight: 600; white-space: nowrap; }
+.legend-item i.legend-stop { background: #fff; border: 1.5px solid #475569; box-shadow: none; box-sizing: border-box; }
 .legend-item i.legend-line { width: 18px; height: 5px; border-radius: 3px; border: 0; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(0, 0, 0, 0.15); }
 .legend-line-cer { background: linear-gradient(90deg, #e2001a 0 25%, #f59e0b 25% 50%, #2563eb 50% 75%, #16a34a 75%); }
 .map-key .legend-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 6px 0; font-size: 13px; }
@@ -1067,6 +1068,11 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-route-chips { display: contents; }
 .bus-route-chip { flex: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .bus-route-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.bus-stop-route { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.bus-coming-list { list-style: none; margin: 0; padding: 0; }
+.bus-coming { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--tr-line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bus-coming-op { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bus-coming-m { font-variant-numeric: tabular-nums; color: var(--tr-muted); }
 .bus-hint { border-left-color: var(--tr-brand, #166534); cursor: pointer; }
 .sheet-bus .line-badge { min-width: 2.2em; text-align: center; }
 .mode-switch[hidden], .bus-route-chips[hidden], .bus-hint[hidden] { display: none; }

@@ -124,3 +124,68 @@ export function findBus(tiles, id) {
 
 /** The compass point for a bearing (0 = north), as an index 0–7 into N, NE, E… */
 export const compass = (deg) => (deg == null ? null : Math.round((((deg % 360) + 360) % 360) / 45) % 8);
+
+/**
+ * The bus stops in the line tiles (weekly, tools/uk/bus-lines.py "s":
+ * [id, name, lon, lat, route index…] in 1e-5 degrees), shown from
+ * LABEL_ZOOM; with routes chosen, only the stops they call at.
+ */
+export function stopsGeoJson(tiles, routes = []) {
+  const features = [];
+  const seen = new Set();
+  for (const tile of tiles.values()) {
+    for (const s of tile?.s || []) {
+      if (seen.has(s[0]) || s.length < 4) continue;
+      if (routes.length && !s.slice(4).some((i) => routes.includes(tile.r?.[i]?.[0]))) continue;
+      seen.add(s[0]);
+      features.push({ type: "Feature", geometry: { type: "Point", coordinates: [s[2] / 1e5, s[3] / 1e5] }, properties: { id: s[0], n: s[1] } });
+    }
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/** A stop by id across the line tiles: { id, name, lon, lat, routes: [[number, operator]…] }, or null. */
+export function findStop(tiles, id) {
+  for (const tile of tiles.values()) {
+    const s = (tile?.s || []).find((x) => x[0] === id);
+    if (s) return { id, name: s[1], lon: s[2] / 1e5, lat: s[3] / 1e5, routes: s.slice(4).map((i) => tile.r?.[i]).filter(Boolean) };
+  }
+  return null;
+}
+
+const metresBetween = (lon0, lat0, lon1, lat1) => {
+  const kx = 111_320 * Math.cos((((lat0 + lat1) / 2) * Math.PI) / 180);
+  return Math.hypot((lon1 - lon0) * kx, (lat1 - lat0) * 110_540);
+};
+const bearingTo = (lon0, lat0, lon1, lat1) => {
+  const kx = Math.cos((((lat0 + lat1) / 2) * Math.PI) / 180);
+  return ((Math.atan2((lon1 - lon0) * kx, lat1 - lat0) * 180) / Math.PI + 360) % 360;
+};
+
+/**
+ * The live buses of a stop's routes on their way to it: within `maxM`, and
+ * heading towards it (within 75° of the stop's direction; any heading when
+ * the bus has none or is almost there). Nearest first, at most `max`. Until
+ * buses are matched to their trips (B3) a bus that has already passed the
+ * stop on a winding road can show; its distance says so.
+ */
+export function busesComing(busTiles, stop, { maxM = 5000, max = 8 } = {}) {
+  const numbers = new Set(stop.routes.map((r) => r[0]));
+  const out = [];
+  const seen = new Set();
+  for (const tile of busTiles.values()) {
+    for (const row of tile?.b || []) {
+      const bus = busFromRow(row);
+      if (seen.has(bus.id) || !numbers.has(bus.route) || !Number.isFinite(bus.lon)) continue;
+      seen.add(bus.id);
+      const m = metresBetween(bus.lon, bus.lat, stop.lon, stop.lat);
+      if (m > maxM) continue;
+      if (bus.bearing != null && m > 80) {
+        const d = Math.abs(((bearingTo(bus.lon, bus.lat, stop.lon, stop.lat) - bus.bearing + 540) % 360) - 180);
+        if (d > 75) continue;
+      }
+      out.push({ bus, m });
+    }
+  }
+  return out.sort((a, b) => a.m - b.m).slice(0, max);
+}
