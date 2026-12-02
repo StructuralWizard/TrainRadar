@@ -422,6 +422,7 @@ export const JA = {
   busTitle: "バス",
   busHeading: "進行方向 {dir}",
   busOnlyRoute: "{r} 系統のみ",
+  busAlsoRoute: "{r} 系統も表示",
   busRouteChip: "{r} 系統",
   busSource: "Bus Open Data Service（英国運輸省）のリアルタイム位置。時刻と遅延は今後対応します。",
   busesNone: "現在この付近にバスはありません",

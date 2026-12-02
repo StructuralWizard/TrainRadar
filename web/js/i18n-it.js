@@ -424,6 +424,7 @@ export const IT = {
   busTitle: "Autobus",
   busHeading: "Direzione {dir}",
   busOnlyRoute: "Solo la linea {r}",
+  busAlsoRoute: "Anche la linea {r}",
   busRouteChip: "Linea {r}",
   busSource: "Posizione in tempo reale dal Bus Open Data Service (Ministero dei Trasporti). Orari e ritardi arriveranno più avanti.",
   busesNone: "Nessun autobus qui in questo momento",

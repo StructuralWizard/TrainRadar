@@ -422,6 +422,7 @@ export const PT = {
   busTitle: "Autocarro",
   busHeading: "Rumo {dir}",
   busOnlyRoute: "Só a linha {r}",
+  busAlsoRoute: "Também a linha {r}",
   busRouteChip: "Linha {r}",
   busSource: "Posição em direto do Bus Open Data Service (Departamento de Transportes). Os horários e os atrasos chegam mais tarde.",
   busesNone: "Não há autocarros aqui agora",

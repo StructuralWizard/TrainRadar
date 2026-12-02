@@ -424,6 +424,7 @@ export const FI = {
   busTitle: "Bussi",
   busHeading: "Suunta {dir}",
   busOnlyRoute: "Vain linja {r}",
+  busAlsoRoute: "Myös linja {r}",
   busRouteChip: "Linja {r}",
   busSource: "Reaaliaikainen sijainti Bus Open Data Servicestä (liikenneministeriö). Aikataulut ja myöhästymiset tulevat myöhemmin.",
   busesNone: "Täällä ei ole nyt busseja",

@@ -424,6 +424,7 @@ export const NL = {
   busTitle: "Bus",
   busHeading: "Richting {dir}",
   busOnlyRoute: "Alleen lijn {r}",
+  busAlsoRoute: "Ook lijn {r}",
   busRouteChip: "Lijn {r}",
   busSource: "Live positie van de Bus Open Data Service (ministerie van Transport). Tijden en vertragingen volgen later.",
   busesNone: "Hier rijden nu geen bussen",

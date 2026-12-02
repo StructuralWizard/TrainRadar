@@ -122,13 +122,39 @@ check(card.includes("38") && card.includes("Arriva London") && /Bus Open Data Se
 await page.screenshot({ path: `${out}/bus-3-card.png` });
 await page.click("#bus-route-btn");
 await page.waitForTimeout(300);
-const dims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("buses").map((f) => [f.properties.r, f.properties.dim])));
-check(dims["38"] === 0 && dims["73"] === 1, `only route 38: ${JSON.stringify(dims)}`);
-const lineDims = await page.evaluate(() => Object.fromEntries(window.__trainradar.map.querySourceFeatures("bus-lines").map((f) => [f.properties.r, f.properties.dim])));
-check(lineDims["38"] === 0 && lineDims["73"] === 1, `only route 38's line: ${JSON.stringify(lineDims)}`);
-check(await page.locator("#bus-route-chip").isVisible(), `the route chip: ${await page.textContent("#bus-route-chip")}`);
-await page.click("#bus-route-chip");
-check(await page.locator("#bus-route-chip").isHidden(), "the route chip clears the filter");
+const shown = (src) => page.evaluate((s) => [...new Set(window.__trainradar.map.querySourceFeatures(s).map((f) => `${f.properties.r}:${f.properties.c || ""}`))].sort(), src);
+const busesShown = await shown("buses");
+check(busesShown.length === 2 && busesShown[0].startsWith("38:#") && busesShown[1] === "73:", `route 38's buses in its colour, the 73 faint: ${busesShown}`);
+const faint = await page.evaluate(() => window.__trainradar.map.querySourceFeatures("buses").filter((f) => f.properties.dim).map((f) => f.properties.r));
+check([...new Set(faint)].join() === "73", `the other route's bus faint: ${faint}`);
+const linesShown = await shown("bus-lines");
+check(linesShown.length === 1 && linesShown[0].startsWith("38:#"), `only route 38's line, in its colour: ${linesShown}`);
+// Tap the faint 73: "Also route 73", then both routes in their own colours.
+const at73 = await page.evaluate(() => {
+  const p = window.__trainradar.map.project([-0.1275, 51.5083]);
+  const r = window.__trainradar.map.getCanvas().getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+});
+await page.click("#detail .ts-head button >> nth=-1"); // the card's ✕: it covers the 73
+await page.waitForTimeout(300);
+await page.mouse.click(at73.x, at73.y);
+await page.waitForFunction(() => document.querySelector("#detail .sheet-bus")?.textContent.includes("Stagecoach"), null, { timeout: 10000 }).catch(() => fail("no card for the 73"));
+check(/73/.test(await page.textContent("#bus-route-btn")) && (await page.getAttribute("#bus-route-btn", "aria-pressed")) === "false", `the 73's card offers to add it: ${await page.textContent("#bus-route-btn")}`);
+await page.click("#bus-route-btn");
+await page.waitForTimeout(300);
+const both = (await shown("bus-lines")).map((x) => x.split(":")[1]);
+check(both.length === 2 && both[0] !== both[1] && both.every(Boolean), `two routes, two colours: ${await shown("bus-lines")}`);
+check((await page.locator("#bus-route-chips .bus-route-chip").count()) === 2, "a chip per route");
+check((await page.getAttribute("#bus-route-btn", "aria-pressed")) === "true" && /73/.test(await page.textContent("#bus-route-btn")) && !/^(Solo|Only)/.test(await page.textContent("#bus-route-btn")), `the 73's card: added, not "only": ${await page.textContent("#bus-route-btn")}`);
+await page.screenshot({ path: `${out}/bus-4-two-routes.png` });
+await page.click("#bus-route-chips .bus-route-chip >> nth=1");
+await page.waitForTimeout(300);
+const chip = "#bus-route-chips .bus-route-chip";
+check(await page.locator(chip).isVisible(), `the route chip: ${await page.textContent(chip)}`);
+await page.click(chip);
+await page.waitForTimeout(300);
+check(await page.locator("#bus-route-chips").isHidden(), "the route chip clears the filter");
+check((await shown("buses")).join() === "38:,73:" && (await shown("bus-lines")).join() === "38:,73:", "every route back, in blue");
 
 // Kept on reload; Trains brings the trains back.
 await page.reload();

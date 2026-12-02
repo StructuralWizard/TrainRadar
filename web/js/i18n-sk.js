@@ -424,6 +424,7 @@ export const SK = {
   busTitle: "Autobus",
   busHeading: "Smer {dir}",
   busOnlyRoute: "Iba linka {r}",
+  busAlsoRoute: "Aj linka {r}",
   busRouteChip: "Linka {r}",
   busSource: "Poloha v reálnom čase z Bus Open Data Service (ministerstvo dopravy). Cestovné poriadky a meškania prídu neskôr.",
   busesNone: "Teraz tu nie sú žiadne autobusy",

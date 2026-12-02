@@ -424,6 +424,7 @@ export const FR = {
   busTitle: "Bus",
   busHeading: "Cap {dir}",
   busOnlyRoute: "Seulement la ligne {r}",
+  busAlsoRoute: "Aussi la ligne {r}",
   busRouteChip: "Ligne {r}",
   busSource: "Position en direct du Bus Open Data Service (ministère des Transports). Les horaires et les retards viendront plus tard.",
   busesNone: "Aucun bus ici pour le moment",

@@ -424,6 +424,7 @@ export const SV = {
   busTitle: "Buss",
   busHeading: "Riktning {dir}",
   busOnlyRoute: "Bara linje {r}",
+  busAlsoRoute: "Även linje {r}",
   busRouteChip: "Linje {r}",
   busSource: "Liveposition från Bus Open Data Service (transportdepartementet). Tider och förseningar kommer senare.",
   busesNone: "Inga bussar här just nu",

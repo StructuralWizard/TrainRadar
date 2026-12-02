@@ -14,7 +14,7 @@ import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MODE_KEY, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesGeoJson, busesOffered, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -385,7 +385,7 @@ let busTiles = new Map(); // "x/y" → tile document
 // visit; null while asked or when it failed) and the tiles on screen.
 const busLineTiles = new Map();
 let busLineKeys = [];
-let busRoute = ""; // "only this route", or ""
+let busRoutes = []; // the routes chosen ("Only route 38", then "Also route 73"…), in their colours' order
 let busSelected = null; // the bus whose card is open
 let busError = false;
 let busTimer = null;
@@ -1220,7 +1220,7 @@ function setBusMode(on) {
   buses = on;
   store.set(MODE_KEY, on ? "buses" : "trains");
   store.set(TIP_KEY, "1");
-  busRoute = "";
+  busRoutes = [];
   if (on) clearSelection();
   if (detailKind === "bus" || (on && detailKind === "train")) $("detail").hidden = true;
   busSelected = null;
@@ -1230,7 +1230,7 @@ function setBusMode(on) {
 /** The bus lines of the tiles on screen (none outside Buses mode). */
 function drawBusLines() {
   const shown = new Map(buses ? busLineKeys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
-  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoute));
+  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes));
 }
 
 /** Ask for the lines of tiles not asked yet; draw as they come. */
@@ -1275,7 +1275,7 @@ async function refreshBuses() {
     busError = false;
     busTiles = new Map();
   }
-  map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
+  map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoutes));
   if (busSelected) showBus(busSelected, false);
   renderBusChips();
   if (document.visibilityState === "visible") busTimer = setTimeout(refreshBuses, BUS_EVERY_MS);
@@ -1312,9 +1312,28 @@ function renderBusChips() {
   hint.textContent = text;
   hint.hidden = !text;
   if (buses) renderBusPanel(text);
-  const chip = $("bus-route-chip");
-  chip.hidden = !(buses && busRoute);
-  chip.textContent = busRoute ? `${t(lang, "busRouteChip", { r: busRoute })} ✕` : "";
+  // One chip per chosen route, in its colour; tapping one drops it.
+  const chips = $("bus-route-chips");
+  chips.hidden = !(buses && busRoutes.length);
+  chips.replaceChildren(
+    ...(buses ? busRoutes : []).map((r, i) =>
+      el(
+        "button",
+        { class: "map-chip bus-route-chip", type: "button", onclick: () => setBusRoutes(busRoutes.filter((x) => x !== r)) },
+        el("i", { class: "bus-route-dot", style: `background:${ROUTE_COLORS[i]}`, "aria-hidden": "true" }),
+        `${t(lang, "busRouteChip", { r })} ✕`,
+      ),
+    ),
+  );
+}
+
+/** The routes shown (none: every route): buses, lines, chips, an open card. */
+function setBusRoutes(routes) {
+  busRoutes = routes.slice(0, MAX_ROUTES);
+  map?.getSource("buses")?.setData(busesGeoJson(busTiles, busRoutes));
+  drawBusLines();
+  renderBusChips();
+  if (busSelected) showBus(busSelected, false);
 }
 
 /** A bus's card in the detail sheet; `open` false only refreshes an open one. */
@@ -1330,15 +1349,13 @@ function showBus(id, open) {
       sheet.hidden = true;
       busSelected = null;
     },
+    // "Only route 38"; with routes already chosen, "Also route 38" (up to
+    // MAX_ROUTES, the oldest dropped); pressed again, the route is dropped.
     onlyRoute: {
-      on: !!busRoute && busRoute === bus.route,
-      onToggle: () => {
-        busRoute = busRoute === bus.route ? "" : bus.route;
-        map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
-        drawBusLines();
-        renderBusChips();
-        showBus(id, false);
-      },
+      on: busRoutes.includes(bus.route),
+      also: busRoutes.some((x) => x !== bus.route),
+      onToggle: () =>
+        setBusRoutes(busRoutes.includes(bus.route) ? busRoutes.filter((x) => x !== bus.route) : [...busRoutes, bus.route].slice(-MAX_ROUTES)),
     },
   });
   $("detail-body").replaceChildren(body);
@@ -4683,13 +4700,6 @@ $("legend-chip").addEventListener("click", () => openLayers());
 $("mode-trains").addEventListener("click", () => setBusMode(false));
 $("mode-buses").addEventListener("click", () => setBusMode(true));
 $("bus-hint").addEventListener("click", () => !buses && setBusMode(true));
-$("bus-route-chip").addEventListener("click", () => {
-  busRoute = "";
-  map?.getSource("buses")?.setData(busesGeoJson(busTiles, busRoute));
-  drawBusLines();
-  renderBusChips();
-  if (busSelected) showBus(busSelected, false);
-});
 $("pro-chip").addEventListener("click", () => (openSheet("settings"), renderSettings()));
 $("fab-layers").addEventListener("click", () => ($("layers-panel").hidden ? openLayers() : ($("layers-panel").hidden = true)));
 $("networks-close").addEventListener("click", () => ($("networks").hidden = true));

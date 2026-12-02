@@ -424,6 +424,7 @@ export const HU = {
   busTitle: "Busz",
   busHeading: "Irány: {dir}",
   busOnlyRoute: "Csak a(z) {r} járat",
+  busAlsoRoute: "A(z) {r} járat is",
   busRouteChip: "{r} járat",
   busSource: "Élő pozíció a Bus Open Data Service-től (Közlekedési Minisztérium). A menetrend és a késések később jönnek.",
   busesNone: "Most nincs itt busz",

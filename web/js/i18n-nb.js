@@ -424,6 +424,7 @@ export const NB = {
   busTitle: "Buss",
   busHeading: "Kurs {dir}",
   busOnlyRoute: "Bare linje {r}",
+  busAlsoRoute: "Også linje {r}",
   busRouteChip: "Linje {r}",
   busSource: "Sanntidsposisjon fra Bus Open Data Service (samferdselsdepartementet). Tider og forsinkelser kommer senere.",
   busesNone: "Ingen busser her akkurat nå",

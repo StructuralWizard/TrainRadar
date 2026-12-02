@@ -425,6 +425,7 @@ export const ZH = {
   busTitle: "公交车",
   busHeading: "方向 {dir}",
   busOnlyRoute: "只看 {r} 路",
+  busAlsoRoute: "同时看 {r} 路",
   busRouteChip: "{r} 路",
   busSource: "实时位置来自 Bus Open Data Service（英国交通部）。时刻和晚点信息稍后推出。",
   busesNone: "此处现在没有公交车",

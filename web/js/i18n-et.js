@@ -424,6 +424,7 @@ export const ET = {
   busTitle: "Buss",
   busHeading: "Suund {dir}",
   busOnlyRoute: "Ainult liin {r}",
+  busAlsoRoute: "Ka liin {r}",
   busRouteChip: "Liin {r}",
   busSource: "Reaalajas asukoht Bus Open Data Service'ilt (transpordiministeerium). Sõiduplaanid ja hilinemised tulevad hiljem.",
   busesNone: "Praegu pole siin busse",

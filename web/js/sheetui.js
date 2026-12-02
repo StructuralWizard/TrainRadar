@@ -936,7 +936,8 @@ const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 
 /**
  * A bus's card (docs/plan-buses.md B1: no timetable yet). `bus`: buses.js
- * busFromRow. `o`: { now, onClose, onlyRoute: { on, onToggle } }.
+ * busFromRow. `o`: { now, onClose, onlyRoute: { on, also, onToggle } }
+ * ("Only route 38", or "Also route 38" when other routes are chosen).
  */
 export function busSheet(lang, bus, o = {}) {
   const now = (o.now ?? Date.now()) / 1000;
@@ -950,7 +951,7 @@ export function busSheet(lang, bus, o = {}) {
       el(
         "button",
         { class: "chip-btn", type: "button", id: "bus-route-btn", "aria-pressed": String(!!o.onlyRoute.on), onclick: o.onlyRoute.onToggle },
-        t(lang, "busOnlyRoute", { r: bus.route }),
+        t(lang, o.onlyRoute.also ? "busAlsoRoute" : "busOnlyRoute", { r: bus.route }),
       ),
     );
   }

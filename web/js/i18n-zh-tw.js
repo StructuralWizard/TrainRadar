@@ -426,6 +426,7 @@ export const ZH_TW = {
   busTitle: "公車",
   busHeading: "方向 {dir}",
   busOnlyRoute: "只看 {r} 路",
+  busAlsoRoute: "同時看 {r} 路",
   busRouteChip: "{r} 路",
   busSource: "即時位置來自 Bus Open Data Service（英國運輸部）。時刻與誤點資訊稍後推出。",
   busesNone: "此處目前沒有公車",

@@ -438,6 +438,7 @@ export const TL = {
   busTitle: "Bus",
   busHeading: "Direksyon {dir}",
   busOnlyRoute: "Ruta {r} lang",
+  busAlsoRoute: "Pati ruta {r}",
   busRouteChip: "Ruta {r}",
   busSource: "Live na posisyon mula sa Bus Open Data Service (Department for Transport). Darating mamaya ang mga oras at antala.",
   busesNone: "Walang bus dito ngayon",

@@ -426,6 +426,7 @@ export const ZH_HK = {
   busTitle: "巴士",
   busHeading: "方向 {dir}",
   busOnlyRoute: "只看 {r} 號線",
+  busAlsoRoute: "同時看 {r} 號線",
   busRouteChip: "{r} 號線",
   busSource: "即時位置來自 Bus Open Data Service（英國運輸部）。班次及延誤資訊稍後推出。",
   busesNone: "此處現時沒有巴士",
