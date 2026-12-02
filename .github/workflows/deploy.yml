@@ -512,18 +512,39 @@ jobs:
           path: gtfs/se/sweden.zip
           key: se-gtfs-v1-${{ steps.week.outputs.day }}
           restore-keys: se-gtfs-v1-
+      # A download tried today, whether it worked or not: one try a day at
+      # most, so a refused day (HTTP 429) doesn't spend the month's quota on
+      # every deploy.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: vars.SE_ENABLED == 'true'
+        id: se_tried
+        with:
+          path: gtfs/se-tried
+          key: se-gtfs-tried-v1-${{ steps.week.outputs.day }}
+      # Sweden's last good build (data/se): published when today's can't be
+      # made, so Sweden stays on the map with its latest timetable.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: vars.SE_ENABLED == 'true'
+        id: se_last
+        with:
+          path: build/se-last
+          key: se-data-v1-${{ steps.week.outputs.day }}
+          restore-keys: se-data-v1-
       - name: Sweden reference data
         if: vars.SE_ENABLED == 'true'
         continue-on-error: true
         env:
           SE_GTFS_REUSE: ${{ steps.se_gtfs.outputs.cache-hit == 'true' && '1' || '' }}
+          SE_GTFS_TRIED: ${{ steps.se_tried.outputs.cache-hit == 'true' && '1' || '' }}
           OSM_CACHED: ${{ steps.osm_se.outputs.cache-hit }}
           SE_TRAFIKLAB_STATIC_KEY: ${{ secrets.SE_TRAFIKLAB_STATIC_KEY }}
         run: |
           set -o pipefail
+          mkdir -p gtfs/se-tried
+          [ "$SE_GTFS_REUSE" = 1 ] || [ "$SE_GTFS_TRIED" = 1 ] || date -u +%FT%TZ > gtfs/se-tried/at
           [ "$OSM_CACHED" = "true" ] || command -v osmium >/dev/null || { sudo apt-get update && sudo apt-get install -y osmium-tool; }
-          tools/fetch-eu.sh se | tee -a "$GITHUB_STEP_SUMMARY"
-          if cargo run --release -q -p trainradar-refdata-build -- build --out build/se-data --gzip \
+          if tools/fetch-eu.sh se | tee -a "$GITHUB_STEP_SUMMARY" \
+            && cargo run --release -q -p trainradar-refdata-build -- build --out build/se-data --gzip \
               --se-gtfs gtfs/se/gtfs.zip --sources gtfs/se/sources.tsv \
               $([ -s gtfs/se/rail.geojsonseq ] && echo --rail gtfs/se/rail.geojsonseq) --report refdata-se.md \
             && cargo run --release -q -p trainradar-refdata-build -- verify build/se-data; then
@@ -532,8 +553,12 @@ jobs:
             # regional live feeds (backend-eu/src/sweden.js).
             unzip -p gtfs/se/gtfs.zip trips.txt | python3 -I -c "import csv,sys; [print(r['trip_id']) for r in csv.DictReader(sys.stdin)]" > build/data/se/rail-trips.txt
             { echo "## Sweden reference data"; echo; cat refdata-se.md; } >> "$GITHUB_STEP_SUMMARY"
+            rm -rf build/se-last && cp -r build/data/se build/se-last && date -u +%F > build/se-last/.built
+          elif [ -s build/se-last/manifest.json ]; then
+            cp -r build/se-last build/data/se && rm -f build/data/se/.built
+            echo "::warning::Sweden's reference data failed: publishing the last good build, from $(cat build/se-last/.built 2>/dev/null || echo 'an earlier day')."
           else
-            echo "::warning::Sweden's reference data failed: deploying without Sweden."
+            echo "::warning::Sweden's reference data failed and there is no earlier build: deploying without Sweden."
             exit 1
           fi
 

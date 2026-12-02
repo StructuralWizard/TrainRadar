@@ -172,7 +172,19 @@ case "$cc" in
     # their cache, one download a day at most (SE_GTFS_REUSE=1: a copy from
     # the cache is used as it is). No retries: a refusal (HTTP 429, the
     # month's quota) won't pass in 15 s, and each try counts.
-    if [ "${SE_GTFS_REUSE:-}" = 1 ] && [ -s "$dir/sweden.zip" ]; then
+    # SE_GTFS_TRIED=1: a download was tried today already (the deploy's
+    # cache), and SE_GTFS_NO_DOWNLOAD=1: never download (the Refdata
+    # workflow's PR runs): only a cached copy is used, or none.
+    if [ "${SE_GTFS_REUSE:-}" != 1 ] && { [ "${SE_GTFS_TRIED:-}" = 1 ] || [ "${SE_GTFS_NO_DOWNLOAD:-}" = 1 ]; }; then
+      if [ -s "$dir/sweden.zip" ]; then
+        echo "sweden.zip: an earlier day's copy from the cache (no download: ${SE_GTFS_TRIED:+tried today already}${SE_GTFS_NO_DOWNLOAD:+not downloaded here})"
+        printf '%s\t%s\t\t%s\n' "Samtrafiken (Trafiklab, GTFS Sweden 3)" https://opendata.samtrafiken.se/gtfs-sweden/sweden.zip \
+          "$(date -u -r "$dir/sweden.zip" '+%a, %d %b %Y %H:%M:%S GMT')" >>"$dir/sources.tsv"
+      else
+        echo "GTFS Sweden 3: no cached copy, and no download (${SE_GTFS_TRIED:+tried today already}${SE_GTFS_NO_DOWNLOAD:+not downloaded here})" >&2
+        exit 1
+      fi
+    elif [ "${SE_GTFS_REUSE:-}" = 1 ] && [ -s "$dir/sweden.zip" ]; then
       echo "sweden.zip: from the cache, $(du -h "$dir/sweden.zip" | cut -f1)"
       printf '%s\t%s\t\t%s\n' "Samtrafiken (Trafiklab, GTFS Sweden 3)" https://opendata.samtrafiken.se/gtfs-sweden/sweden.zip \
         "$(date -u -r "$dir/sweden.zip" '+%a, %d %b %Y %H:%M:%S GMT')" >>"$dir/sources.tsv"
