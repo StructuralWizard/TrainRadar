@@ -160,7 +160,7 @@ def build(z):
     wanted_shapes = set()
     wanted_trips = {}
     for _, lst in best.items():
-        lst.sort(reverse=True)
+        lst.sort(key=lambda nk: -nk[0])  # most-run first (keys mix shapes and trips)
         shaped = [k for _, k in lst if k[2] and k[2] != "t"][:KEEP_PER_DIRECTION]
         for k in shaped:
             wanted_shapes.add(k[2][1])
@@ -302,7 +302,7 @@ def open_bods():
             break
         url = br.HOST + path + (f"?api_key={urllib.parse.quote(key, safe='')}" if with_key else "")
         who = "with" if with_key else "without"
-        for attempt in (1, 2):
+        for attempt in (1, 2, 3):
             ctype, length = "?", None
             try:
                 # Whole: shapes and stop times are most of the file.
@@ -337,19 +337,22 @@ def self_test():
         # 38: two shapes one way (one run more), one the other; 73: no shape.
         z.writestr("trips.txt", table(["route_id", "trip_id", "direction_id", "shape_id"],
                                       [["R38", "t1", "0", "s1"], ["R38", "t2", "0", "s1"], ["R38", "t3", "0", "s2"],
-                                       ["R38", "t4", "1", "s3"], ["R73", "t5", "0", ""], ["R73", "t6", "0", ""]]))
+                                       ["R38", "t4", "1", "s3"], ["R73", "t5", "0", ""], ["R73", "t6", "0", ""],
+                                       # X5 one way: one trip with a shape, one without, as often run.
+                                       ["RX", "t7", "0", "s4"], ["RX", "t8", "0", ""]]))
         # s1 crosses from one zoom-11 tile into the next (x 1023 → 1024 at lon 0).
         z.writestr("shapes.txt", table(["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"],
                                        [["s1", 51.5, -0.02, 1], ["s1", 51.5, -0.01, 2], ["s1", 51.50001, -0.005, 3],
                                         ["s1", 51.5, 0.01, 4], ["s2", 51.51, -0.02, 1], ["s2", 51.51, -0.03, 2],
-                                        ["s3", 51.52, -0.02, 2], ["s3", 51.52, -0.03, 1]]))
+                                        ["s3", 51.52, -0.02, 2], ["s3", 51.52, -0.03, 1],
+                                        ["s4", 51.56, -0.2, 1], ["s4", 51.57, -0.2, 2]]))
         z.writestr("stops.txt", table(["stop_id", "stop_lat", "stop_lon"],
                                       [["a", 51.53, -0.1], ["b", 51.54, -0.1], ["c", 51.55, -0.1]]))
         z.writestr("stop_times.txt", table(["trip_id", "stop_id", "stop_sequence"],
                                            [["t5", "b", 2], ["t5", "a", 1], ["t6", "a", 1], ["t6", "b", 2], ["t6", "c", 3]]))
     routes, lines = build(zipfile.ZipFile(mem))
-    assert sorted(r[0] for r in routes) == ["38", "73"], routes
-    assert len(lines) == 4, lines  # s1, s2, s3 and 73's stops
+    assert sorted(r[0] for r in routes) == ["38", "73", "X5"], routes
+    assert len(lines) == 5, lines  # s1, s2, s3, 73's stops and X5's shape
     s1 = next(p for _, p in lines if p[0] == (-0.02, 51.5))
     assert (-0.01, 51.5) not in s1 and len(s1) == 2, s1  # straight: simplified to its ends
     s3 = next(p for _, p in lines if p[0][1] == 51.52)
@@ -367,7 +370,7 @@ def self_test():
         body = open(os.path.join(tmp, meta["file"]), "rb").read()
         off, n = meta["tiles"]["1024/681"]
         assert json.loads(body[off:off + n]) == d
-        assert meta["previous"] == "lines-old.json" and meta["routes"] == 2
+        assert meta["previous"] == "lines-old.json" and meta["routes"] == 3
     print("bus lines: self-test ok")
 
 
