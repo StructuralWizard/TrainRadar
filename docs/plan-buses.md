@@ -97,6 +97,13 @@ The maintainer asked for the routes' lines before the rest of B2:
   `tools/uk/bus-lines.py` reads BODS's all-England GTFS; per route and direction, the three
   most-run shapes (or, without a shape, the longest of a few trips' stops in order), simplified
   to about 8 m and cut into the buses' zoom-11 tiles.
+- **Along the roads** (2026-12-02): a route without a shape used to be drawn straight from
+  stop to stop. The workflow now builds OSRM (car profile, MLD) on OpenStreetMap's roads in
+  England (Geofabrik's extract, roads only) and `bus-lines.py --osrm` joins each pair of
+  consecutive stops along them. A pair stays straight when a stop is more than 150 m from a
+  road or the road path is longer than 3 × the straight line + 1 km (a bus gate or busway the
+  car profile won't take). If the roads or OSRM fail, the build goes on with straight lines.
+  OSM is already credited in the UK's attribution (ODbL).
 - **One file and its index** in the live bucket (`bus/lines/lines-<hash>.json`,
   `bus/lines/index.json`): two R2 writes a week. The buses Worker serves
   `/v1/lines/11/<x>/<y>` by byte range from it, cached at the edge for a day.
