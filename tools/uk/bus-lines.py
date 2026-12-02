@@ -272,6 +272,18 @@ def write(out_dir, routes, lines, previous=None):
     return f"bus lines: {len(routes)} routes, {len(lines)} lines, {len(index)} tiles, {len(data) / 1e6:.1f} MB ({name}; biggest tile {biggest / 1e3:.0f} kB)"
 
 
+def what_came(dest, e, ctype, length):
+    """What came instead of the zip, never the URL: the error, size, type and first bytes."""
+    size = os.path.getsize(dest) if os.path.exists(dest) else 0
+    head = b""
+    if size:
+        with open(dest, "rb") as f:
+            head = f.read(24)
+    shown = "".join(chr(b) if 32 <= b < 127 else "." for b in head)
+    of = f" of {int(length) / 1e6:.1f} MB" if length and str(length).isdigit() else ""
+    return f"{type(e).__name__}; {size / 1e6:.1f} MB{of}; {ctype}; starts {shown!r}"
+
+
 def open_bods():
     """BODS's timetable for England, as tools/uk/bus-routes.py opens it."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -284,18 +296,28 @@ def open_bods():
     path = "/timetable/download/gtfs-file/all/"
     tmp = tempfile.mkdtemp()
     errors = []
+    dest = os.path.join(tmp, "gtfs.zip")
     for with_key in (False, True):
         if with_key and not key:
             break
         url = br.HOST + path + (f"?api_key={urllib.parse.quote(key, safe='')}" if with_key else "")
-        try:
-            # Whole: shapes and stop times are most of the file.
-            with br.request(url, path) as r, open(os.path.join(tmp, "gtfs.zip"), "wb") as out:
-                while chunk := r.read(1 << 20):
-                    out.write(chunk)
-            return zipfile.ZipFile(os.path.join(tmp, "gtfs.zip"))
-        except (br.Refused, zipfile.BadZipFile) as e:
-            errors.append(f"{'with' if with_key else 'without'} the key: {e if isinstance(e, br.Refused) else 'not a zip'}")
+        who = "with" if with_key else "without"
+        for attempt in (1, 2):
+            ctype, length = "?", None
+            try:
+                # Whole: shapes and stop times are most of the file.
+                with br.request(url, path) as r, open(dest, "wb") as out:
+                    ctype = r.headers.get("Content-Type", "?")
+                    length = r.headers.get("Content-Length")
+                    while chunk := r.read(1 << 20):
+                        out.write(chunk)
+                return zipfile.ZipFile(dest)
+            except br.Refused as e:
+                errors.append(f"{who} the key: {e}")
+                break
+            except Exception as e:  # a cut download or something else than a zip
+                errors.append(f"{who} the key, try {attempt}: not a zip ({what_came(dest, e, ctype, length)})")
+                print(errors[-1], file=sys.stderr)
     sys.exit("bus lines: " + "; ".join(errors))
 
 

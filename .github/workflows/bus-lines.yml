@@ -60,10 +60,14 @@ jobs:
         run: |
           # This week's file replaces the one the index names now ("previous"
           # stays until the Worker has read the new index).
-          prev=$(curl -fsS https://live.mytrainradar.com/bus/lines/index.json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("file") or "")' || true)
-          old=$(curl -fsS https://live.mytrainradar.com/bus/lines/index.json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("previous") or "")' || true)
+          # A failed build stops here (not hidden by tee).
+          set -o pipefail
+          # None before the first build (404).
+          curl -fsS https://live.mytrainradar.com/bus/lines/index.json -o current.json 2>/dev/null || echo '{}' > current.json
+          prev=$(python3 -c 'import json; print(json.load(open("current.json")).get("file") or "")')
+          old=$(python3 -c 'import json; print(json.load(open("current.json")).get("previous") or "")')
           echo "old=$old" >> "$GITHUB_ENV"
-          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.gate.outputs.on == 'true'
         with:
