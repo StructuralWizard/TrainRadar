@@ -302,6 +302,9 @@ details.small summary { cursor: pointer; }
 .replay-bar input[type="range"] { flex: 1; min-width: 120px; }
 .replay-bar .grow { flex: 1; }
 body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note { display: none; }
+/* Buses mode (UK): the trains' counts and delays aren't about the buses on the map. */
+body.bus-mode #stats, body.bus-mode #live-chip, body.bus-mode #median-chip,
+body.bus-mode #delayed, body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !important; }
 @media (min-width: 900px) { .replay-bar { left: auto; width: 420px; } }
 
 /* ------------------------------------------------------------------ */

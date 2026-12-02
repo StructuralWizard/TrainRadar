@@ -1196,6 +1196,8 @@ function applyBusLayers() {
 
 function applyBusMode() {
   $("mode-switch").hidden = !BUS_OFFERED;
+  // The trains' counts and delays are hidden while the map shows buses (app.css).
+  document.body.classList.toggle("bus-mode", BUS_OFFERED && buses);
   if (!BUS_OFFERED) return;
   $("mode-trains").setAttribute("aria-pressed", String(!buses));
   $("mode-buses").setAttribute("aria-pressed", String(buses));
