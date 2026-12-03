@@ -194,6 +194,18 @@ def in_england(lon, lat):
     return ENGLAND[0] <= lon <= ENGLAND[2] and ENGLAND[1] <= lat <= ENGLAND[3]
 
 
+def is_bus(route_type):
+    """GTFS route types of buses: bus (3), trolleybus (11), and the extended
+    coach (200–299), bus (700–799) and trolleybus (800) ones. BODS's
+    timetable also has the Underground, the DLR and trams: not drawn as bus
+    routes. No type: kept."""
+    try:
+        n = int(route_type)
+    except (TypeError, ValueError):
+        return True
+    return n in (3, 11, 800) or 200 <= n <= 299 or 700 <= n <= 799
+
+
 def build(z, route=None):
     """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])],
     stops [(stop id, name, (lon, lat), [route index…])]).
@@ -201,11 +213,17 @@ def build(z, route=None):
     names = set(z.namelist())
     agencies = {a["agency_id"]: (a.get("agency_name") or "").strip() for a in rows(z, "agency.txt")}
     route_info = {}
+    not_bus = Counter()
     for r in rows(z, "routes.txt"):
         rid = (r.get("route_id") or "").strip()
+        if not is_bus(r.get("route_type")):
+            not_bus[(r.get("route_type") or "").strip()] += 1
+            continue
         number = (r.get("route_short_name") or "").strip() or (r.get("route_long_name") or "").strip()[:12]
         if rid:
             route_info[rid] = (number, agencies.get(r.get("agency_id", ""), ""))
+    if not_bus:
+        print("bus lines: not buses, left out: " + ", ".join(f"type {k} ×{v}" for k, v in sorted(not_bus.items())), file=sys.stderr)
     # Trips per (route, direction, shape or trip).
     runs = Counter()
     by_shape = {}
@@ -450,14 +468,16 @@ def self_test():
     mem = io.BytesIO()
     with zipfile.ZipFile(mem, "w") as z:
         z.writestr("agency.txt", table(["agency_id", "agency_name"], [["A", "Go-Ahead London"]]))
-        z.writestr("routes.txt", table(["route_id", "agency_id", "route_short_name", "route_long_name"],
-                                       [["R38", "A", "38", ""], ["R73", "A", "73", ""], ["RX", "A", "X5", ""]]))
+        # The Bakerloo (type 1, the Underground) is in BODS's timetable too: left out.
+        z.writestr("routes.txt", table(["route_id", "agency_id", "route_short_name", "route_long_name", "route_type"],
+                                       [["R38", "A", "38", "", "3"], ["R73", "A", "73", "", "3"], ["RX", "A", "X5", "", "200"],
+                                        ["RB", "A", "Bakerloo", "", "1"]]))
         # 38: two shapes one way (one run more), one the other; 73: no shape.
         z.writestr("trips.txt", table(["route_id", "trip_id", "direction_id", "shape_id"],
                                       [["R38", "t1", "0", "s1"], ["R38", "t2", "0", "s1"], ["R38", "t3", "0", "s2"],
                                        ["R38", "t4", "1", "s3"], ["R73", "t5", "0", ""], ["R73", "t6", "0", ""],
                                        # X5 one way: one trip with a shape, one without, as often run.
-                                       ["RX", "t7", "0", "s4"], ["RX", "t8", "0", ""]]))
+                                       ["RX", "t7", "0", "s4"], ["RX", "t8", "0", ""], ["RB", "t9", "0", ""]]))
         # s1 crosses from one zoom-11 tile into the next (x 1023 → 1024 at lon 0).
         z.writestr("shapes.txt", table(["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"],
                                        [["s1", 51.5, -0.02, 1], ["s1", 51.5, -0.01, 2], ["s1", 51.50001, -0.005, 3],
@@ -470,7 +490,7 @@ def self_test():
         # The 38 (t1) calls at a too; z has no bus.
         z.writestr("stop_times.txt", table(["trip_id", "stop_id", "stop_sequence"],
                                            [["t5", "b", 2], ["t5", "a", 1], ["t6", "a", 1], ["t6", "b", 2], ["t6", "c", 3],
-                                            ["t1", "a", 1]]))
+                                            ["t1", "a", 1], ["t9", "a", 1], ["t9", "z", 2]]))
     routes, lines, stops = build(zipfile.ZipFile(mem))
     assert sorted(r[0] for r in routes) == ["38", "73", "X5"], routes
     assert len(lines) == 5, lines  # s1, s2, s3, 73's stops and X5's shape
