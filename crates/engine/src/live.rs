@@ -136,6 +136,13 @@ pub const STOPPED_CONFIRMED_SECS: i64 = 180;
 pub const STOPPED_LIKELY_SECS: i64 = 300;
 /// Further than this from any stop counts as "between stations".
 pub const AWAY_FROM_STOP_M: f64 = 400.0;
+/// An untimestamped fix (AV/LD/MD) that hasn't moved for this long at a
+/// station holds the train there: it hasn't left, whatever the timetable
+/// and its delay say. (Between stations the wait is STOPPED_LIKELY_SECS:
+/// the GPS may only be silent in a tunnel.)
+pub const HELD_AT_STATION_SECS: i64 = 90;
+/// A fix this near the last one is the same spot (GPS jitter while standing).
+pub const STILL_RADIUS_M: f64 = 60.0;
 
 #[derive(Debug, Default)]
 pub struct Live {
@@ -400,7 +407,11 @@ impl Live {
                         hist: Vec::new(),
                     };
                     let e = self.seen.entry(key(x)).or_insert(fresh.clone());
-                    if (e.lat, e.lon) == (lat, lon) {
+                    // The same spot, give or take the GPS's jitter (measured
+                    // from where it stopped, so a creeping train still moves).
+                    let at =
+                        |la: i32, lo: i32| LatLon::new(f64::from(la) / 1e5, f64::from(lo) / 1e5);
+                    if haversine_m(at(e.lat, e.lon), at(lat, lon)) <= STILL_RADIUS_M {
                         e.last = e.last.max(ft);
                     } else {
                         let mut hist = std::mem::take(&mut e.hist);
@@ -636,6 +647,17 @@ fn view(net: &Network, index: usize, t: &LiveTrain, now: i64) -> TrainView {
         && now - t.last_fix <= 90
         && t.last_fix - t.still_since >= STOPPED_CONFIRMED_SECS;
     let likely = !timestamped && now - t.still_since >= STOPPED_LIKELY_SECS;
+    // Without timestamps a standing train is never "confirmed": hold it
+    // anyway once its fix has stayed put, sooner at a station (where it is
+    // simply still there) than between two (where the GPS may be silent).
+    // Otherwise a train held at a platform past its departure time ran on
+    // down the line with the timetable and jumped back at every new fix.
+    let at_station = st
+        .iter()
+        .any(|s| (f64::from(s.dist_m) - fix_d).abs() <= AWAY_FROM_STOP_M);
+    let held = confirmed
+        || likely
+        || (!timestamped && at_station && now - t.still_since >= HELD_AT_STATION_SECS);
     let stopped = (between && (confirmed || likely)).then(|| Stopped {
         since: t.still_since,
         confirmed,
@@ -644,13 +666,15 @@ fn view(net: &Network, index: usize, t: &LiveTrain, now: i64) -> TrainView {
 
     // A confirmed stop holds the train where it is; otherwise it moves on
     // with the timetable from the last fix.
-    let along = if confirmed {
+    let along = if held {
         fix_d
     } else {
         advance_from_fix(st, fix_d, rel(t.fix_time), rel(now), delay)
     };
     let speed = if confirmed {
         Some((0.0, true))
+    } else if held {
+        Some((0.0, false))
     } else if let Some(ms) = t.measured_speed.filter(|_| now - t.still_since <= 120) {
         Some((ms * 3.6, true))
     } else {
@@ -835,6 +859,56 @@ mod tests {
             .stopped
             .expect("likely stopped");
         assert!(!s.confirmed);
+    }
+
+    #[test]
+    fn an_untimestamped_train_standing_at_a_station_stays_there() {
+        // AVE 04254 on 3 December 2026: 80 minutes at Ourense's platform,
+        // its fix unchanged but for GPS jitter, while the map ran it up to
+        // 11 km down the line (the timetable, shifted by its delay, said it
+        // had left) and back at each new fix.
+        let net = sample_network();
+        let mut live = Live::default();
+        let t0 = local(8, 10);
+        // At B (40.30; timetable 08:10–08:11) for 20 minutes, jittering ~20 m.
+        for k in 0..=20 {
+            let t = t0 + k * 60;
+            let lat = 40.30 + if k % 3 == 0 { 0.0002 } else { 0.0 };
+            live.ingest(
+                &net,
+                "vp_ld",
+                FeedData::Vehicles(vec![vehicle("1004D100C3", lat, None)]),
+                t,
+            );
+            if k >= 2 {
+                let v = &live.views(&net, t + 30, false)[0];
+                assert!(
+                    (v.coord.lat - 40.30).abs() < 5e-4,
+                    "minute {k}: still at B, not {:?}",
+                    v.coord
+                );
+                assert_eq!(v.speed, Some((0.0, false)), "minute {k}");
+                assert!(
+                    v.stopped.is_none(),
+                    "at a station: not \"between stations\""
+                );
+            }
+        }
+        assert_eq!(
+            live.trains[0].still_since, t0,
+            "jitter doesn't restart the wait"
+        );
+        // It leaves: the next fix is 1 km on, and the train moves again.
+        let t = t0 + 21 * 60;
+        live.ingest(
+            &net,
+            "vp_ld",
+            FeedData::Vehicles(vec![vehicle("1004D100C3", 40.29, None)]),
+            t,
+        );
+        let v = &live.views(&net, t + 30, false)[0];
+        assert!(v.coord.lat < 40.2905, "{:?}", v.coord);
+        assert_ne!(v.speed, Some((0.0, false)));
     }
 
     #[test]

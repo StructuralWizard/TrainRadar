@@ -34,9 +34,15 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: osm
         with:
-          path: gtfs/uk/rail.geojsonseq
-          key: osm-rail-uk-v3-${{ steps.week.outputs.week }}
-          restore-keys: osm-rail-uk-v3-
+          path: |
+            gtfs/uk/rail.geojsonseq
+            gtfs/uk/tfl-rail.geojsonseq
+          key: osm-rail-uk-v4-${{ steps.week.outputs.week }}
+          # An older week's, or the track without London's (v3), rather than
+          # none: Geofabrik is sometimes out of reach.
+          restore-keys: |
+            osm-rail-uk-v4-
+            osm-rail-uk-v3-
       - if: steps.osm.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - name: Download Network Rail SCHEDULE, NaPTAN and OSM track

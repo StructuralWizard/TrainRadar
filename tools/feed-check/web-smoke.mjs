@@ -10,7 +10,7 @@ import { readFile } from "node:fs/promises";
 
 const [url, out = ".", flag] = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
+const page = await browser.newPage({ locale: "es-ES", viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const fail = async (msg) => {
@@ -104,7 +104,7 @@ try {
 // data/ folders): each must open from its link with its own data. Reported,
 // not failed: countries still being built never stop Spain's deploy.
 for (const c of (process.env.COUNTRIES || "").split(/\s+/).filter(Boolean)) {
-  const p = await browser.newPage({ viewport: { width: 390, height: 780 } });
+  const p = await browser.newPage({ locale: "es-ES", viewport: { width: 390, height: 780 } });
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   try {

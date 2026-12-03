@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 
 const [url, out = "."] = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
+const page = await browser.newPage({ locale: "es-ES", viewport: { width: 390, height: 780 }, deviceScaleFactor: 2 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const fail = async (msg) => {
@@ -281,7 +281,7 @@ if ((await page.$eval("#fab-layers", (e) => e.getBoundingClientRect().x)) < 200)
 // step 3). The tabs are a segmented control at the top of the panel, and a
 // train or station opens in the panel, not in a popup on the map.
 {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ locale: "es-ES", viewport: { width: 1280, height: 800 } });
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url);
   await page.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 });

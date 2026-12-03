@@ -88,7 +88,9 @@ usage:
                        Japan: --jp-tyo-gtfs ZIP (Tokyo, Toei), --jp-kch-gtfs ZIP (Kōchi),
                        --jp-gtfs CODE=ZIP (repeated: gtfs-data.jp's regional lines, jp-aom…);
                        Taiwan: --tw-gtfs ZIP (TDX, cut by tools/fetch-eu.sh tw);
-                       London: --uk-tfl-gtfs ZIP (Underground, DLR, Trams: tools/uk/tfl-gtfs.py))
+                       London: --uk-tfl-gtfs ZIP (Underground, DLR, Trams: tools/uk/tfl-gtfs.py),
+                       --uk-tfl-rail FILE.geojsonseq (London's track with subway, light rail
+                       and tram, used for these trains instead of --rail))
   refdata-build validate-net --rail FILE.geojsonseq --stations FILE.geojson
                       [--pairs FILE.tsv]... [--ld ZIP] [--date YYYY-MM-DD]
                       [--report FILE.md] [--csv FILE.csv]
@@ -194,6 +196,8 @@ struct BuildArgs {
     tw_gtfs: Option<PathBuf>,
     /// London Underground, DLR and Trams (TfL's Unified API → GTFS).
     uk_tfl_gtfs: Option<PathBuf>,
+    /// London's track with the Underground, DLR and trams, for uk-tfl only.
+    uk_tfl_rail: Option<PathBuf>,
     rail: Option<PathBuf>,
     rail_heights: Option<PathBuf>,
     rail_attrs: Option<PathBuf>,
@@ -247,6 +251,7 @@ fn parse_build_args(args: &[String]) -> std::result::Result<BuildArgs, String> {
         jp_gtfs: Vec::new(),
         tw_gtfs: None,
         uk_tfl_gtfs: None,
+        uk_tfl_rail: None,
         rail: None,
         rail_heights: None,
         rail_attrs: None,
@@ -309,6 +314,7 @@ fn parse_build_args(args: &[String]) -> std::result::Result<BuildArgs, String> {
             "--jp-kch-gtfs" => a.jp_kch_gtfs = Some(val()?.into()),
             "--tw-gtfs" => a.tw_gtfs = Some(val()?.into()),
             "--uk-tfl-gtfs" => a.uk_tfl_gtfs = Some(val()?.into()),
+            "--uk-tfl-rail" => a.uk_tfl_rail = Some(val()?.into()),
             "--jp-gtfs" => {
                 let v = val()?;
                 let (code, path) = v
@@ -493,6 +499,16 @@ fn run_build(a: BuildArgs) -> Result<()> {
     }
     let graph = graph;
     let mut router = graph.as_ref().map(osm::Router::new);
+    // TfL's trains on their own track (railway=subway, light_rail and tram
+    // in London, which the national extract leaves out); without it they'd
+    // be routed along National Rail's.
+    let tfl_graph = match (&a.uk_tfl_gtfs, &a.uk_tfl_rail) {
+        (Some(_), Some(p)) => Some(read_graph(p)?),
+        _ => None,
+    };
+    let mut tfl_router = tfl_graph
+        .as_ref()
+        .map(|g| osm::Router::new(g).near(TFL_NEAR_M));
 
     type Built = (
         RegionRec,
@@ -690,8 +706,12 @@ fn run_build(a: BuildArgs) -> Result<()> {
                 std::iter::once((kind.to_owned(), feed.trips.iter().collect())).collect()
             };
             for (code, trips) in regions {
-                let (mut tt, legs, rs) =
-                    build_timetable(&feed, &trips, &code, header.clone(), router.as_mut());
+                let r = if code == "uk-tfl" && tfl_router.is_some() {
+                    tfl_router.as_mut()
+                } else {
+                    router.as_mut()
+                };
+                let (mut tt, legs, rs) = build_timetable(&feed, &trips, &code, header.clone(), r);
                 tt.operator = operator.into();
                 tt.live = live;
                 let rec = RegionRec {
@@ -1258,6 +1278,9 @@ fn size_report(m: &Manifest, n_stations: usize, load_report: &str) -> String {
     s.push_str(&format!("\nTotal raw: {}\n", kb(total)));
     s
 }
+
+/// A TfL station's platforms are within this of its position (metres).
+const TFL_NEAR_M: f64 = 200.0;
 
 fn read_graph(p: &Path) -> Result<osm::RailGraph> {
     let f = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;

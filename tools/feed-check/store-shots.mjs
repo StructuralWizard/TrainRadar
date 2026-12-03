@@ -59,7 +59,7 @@ async function open(lang, { owned = false, dark = false, path = "" } = {}) {
   const ctx = await browser.newContext({ ...PHONE, locale: lang === "es" ? "es-ES" : "en-GB", colorScheme: dark ? "dark" : "light" });
   await ctx.addInitScript(playStandIn, owned);
   await ctx.addInitScript((l) => localStorage.setItem("lang", l), lang);
-  const page = await ctx.newPage();
+  const page = await ctx.newPage({ locale: "es-ES" });
   await page.goto(url + path);
   await page.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
@@ -170,7 +170,7 @@ for (const lang of ["es", "en"]) {
 
 // Framing: the headline and a line under it on the frame's colour, the
 // whole capture below it in a phone outline.
-const page = await (await browser.newContext({ viewport: { width: 1080, height: 1920 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 1080, height: 1920 } })).newPage({ locale: "es-ES" });
 const fontCss = await readFile(new URL("../../web/vendor/inter/inter-latin-wght-normal.woff2", import.meta.url))
   .then((b) => `@font-face{font-family:Inter;src:url(data:font/woff2;base64,${b.toString("base64")}) format("woff2");font-weight:100 900}`)
   .catch(() => "");
@@ -192,7 +192,7 @@ for (const lang of ["es", "en"]) {
 
 // Feature graphic: the live map of Spain with its trains, the logo and the
 // name over it.
-const map = await (await browser.newContext({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1, timezoneId: "Europe/Madrid", locale: "es-ES" })).newPage();
+const map = await (await browser.newContext({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1, timezoneId: "Europe/Madrid", locale: "es-ES" })).newPage({ locale: "es-ES" });
 await map.goto(url);
 await map.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 60000 });
 await map.evaluate(() => {
@@ -205,7 +205,7 @@ await map.waitForTimeout(5000);
 const mapShot = (await map.screenshot()).toString("base64");
 await map.context().close();
 const icon = (await readFile(new URL("../../web/icons/icon-512.png", import.meta.url))).toString("base64");
-const g = await (await browser.newContext({ viewport: { width: 1024, height: 500 } })).newPage();
+const g = await (await browser.newContext({ viewport: { width: 1024, height: 500 } })).newPage({ locale: "es-ES" });
 // One per listing: es-ES (feature-graphic.png) and en-GB (feature-graphic-en.png).
 for (const [file, line] of [["feature-graphic.png", "Trenes en directo, coloreados<br>por su retraso"], ["feature-graphic-en.png", "Live trains, coloured<br>by their delay"]]) {
   await g.setContent(`<!doctype html><html><head><style>${fontCss}</style></head><body style="margin:0;width:1024px;height:500px;overflow:hidden;font-family:Inter,system-ui,sans-serif;position:relative">

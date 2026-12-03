@@ -111,7 +111,9 @@ public class AppSmokeTest {
         assertTrue(popup, popup.contains(number.replaceFirst("^0+", "")));
         // The train details ("Más datos": origin, track…) are free, as on the web. The
         // trains ahead and behind are cards only when there is one.
-        assertTrue("free edition shows the train details: " + popup, popup.contains("Más datos"));
+        // The app opens in the phone's language: English on CI's emulator.
+        assertTrue("free edition shows the train details: " + popup,
+                popup.contains("Más datos") || popup.contains("More details"));
         String fav = (String) eval("var p = document.querySelector('.popup');"
                 + "return !p ? (window.__smokeMark ? 'NO POPUP: same page, sheet closed' : 'RELOADED')"
                 + " : p.querySelector('.fav-btn') ? 'ok' : 'popup without it: ' + p.className;");
@@ -220,7 +222,7 @@ public class AppSmokeTest {
                     + "  if (t.operator === 'NI Railways') { if (t.timetable_only) ni++; } else { gb++; if (t.delay != null) gbLive++; } }"
                     + "return gb + ' GB (' + gbLive + ' with a delay), ' + ni + ' NI; chip ' + document.getElementById('net-chip').textContent.trim()"
                     + " + '; saved ' + localStorage.getItem('country');");
-            assertTrue("UK trains: " + trains, trains.matches("[1-9]\\d* GB \\([1-9]\\d* with a delay\\), [1-9]\\d* NI; chip Reino Unido; saved uk"));
+            assertTrue("UK trains: " + trains, trains.matches("[1-9]\\d* GB \\([1-9]\\d* with a delay\\), [1-9]\\d* NI; chip (Reino Unido|United Kingdom); saved uk"));
         } finally {
             try {
                 eval("localStorage.setItem('country', 'es'); return true;");

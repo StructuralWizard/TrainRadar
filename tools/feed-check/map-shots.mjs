@@ -6,7 +6,7 @@ import { chromium, devices } from "playwright";
 
 const [url, out = ".", prefix = "map"] = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ ...devices["Pixel 7"] });
+const page = await browser.newPage({ locale: "es-ES", ...devices["Pixel 7"] });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.addInitScript(() => localStorage.setItem("home-hidden", "1"));

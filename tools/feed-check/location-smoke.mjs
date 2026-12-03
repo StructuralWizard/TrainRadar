@@ -16,13 +16,13 @@ const ready = (page) =>
   page.waitForFunction(() => window.__trainradar?.map?.getSource("user") && /\d+ trenes/.test(document.getElementById("stats").textContent));
 
 // 1. Nearby stations and boards (Pinto, on the demo C3 line).
-let ctx = await browser.newContext({
+let ctx = await browser.newContext({ locale: "es-ES",
   viewport: { width: 390, height: 780 },
   deviceScaleFactor: 2,
   geolocation: { latitude: 40.2440, longitude: -3.7010, accuracy: 25 },
   permissions: ["geolocation"],
 });
-let page = await ctx.newPage();
+let page = await ctx.newPage({ locale: "es-ES" });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(url);
@@ -42,8 +42,8 @@ if (await page.evaluate(() => window.__trainradar.map.getSource("user")._data.fe
 await ctx.close();
 
 // 2. Permission denied: a clear message, the rest keeps working.
-ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
-page = await ctx.newPage();
+ctx = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 } });
+page = await ctx.newPage({ locale: "es-ES" });
 await page.goto(url);
 await ready(page);
 await page.click("#tab-near");
@@ -52,8 +52,8 @@ console.log("denied:", await page.textContent("#near-status"));
 await ctx.close();
 
 // 3. Ride along with a Cercanías train for ~70 s.
-ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, permissions: ["geolocation"], geolocation: { latitude: 40.3, longitude: -3.71, accuracy: 20 } });
-page = await ctx.newPage();
+ctx = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 }, permissions: ["geolocation"], geolocation: { latitude: 40.3, longitude: -3.71, accuracy: 20 } });
+page = await ctx.newPage({ locale: "es-ES" });
 await page.goto(url);
 await ready(page);
 // Turning location on near Madrid loads the Cercanías timetable there.

@@ -14,8 +14,8 @@ import { chromium } from "playwright";
 
 const [url, out = "."] = process.argv.slice(2);
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
-const page = await context.newPage();
+const context = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 } });
+const page = await context.newPage({ locale: "es-ES" });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const fail = async (msg) => {
@@ -132,7 +132,7 @@ await page.setInputFiles("#import-file", backupPath);
 await page.waitForFunction(() => /Importado: 0/.test(document.getElementById("settings-msg")?.textContent || ""));
 
 // Pro (a stand-in for Google Play): details and unlimited favourites.
-const pro = await browser.newContext({ viewport: { width: 390, height: 780 } });
+const pro = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 } });
 await pro.addInitScript(() => {
   const owned = { pro_monthly: true };
   const product = (id) => ({ id, title: id, owned: !!owned[id], getOffer: () => ({ pricingPhases: [{ price: "1,99 €" }], order: async () => {} }) });
@@ -164,7 +164,7 @@ await pro.addInitScript(() => {
     },
   };
 });
-const pp = await pro.newPage();
+const pp = await pro.newPage({ locale: "es-ES" });
 /** The Más tab (where the Pro tools are), opened if it isn't. */
 const toMore = async () => {
   if (await pp.isHidden("#more")) await pp.click("#tab-more");

@@ -41,9 +41,13 @@ test("every other language: every key, the same placeholders and tags as English
 test("the browser's language picks the app's language the first time; a choice made wins", () => {
   assert.equal(pickLang(null, ["pt-PT", "en"]), "pt");
   assert.equal(pickLang(null, ["ja"]), "ja");
-  assert.equal(pickLang(null, ["en-GB"]), "es");
+  assert.equal(pickLang(null, ["en-GB"]), "en", "an English phone: English");
+  assert.equal(pickLang(null, ["it-IT", "en"]), "it", "an Italian phone: Italian");
+  assert.equal(pickLang(null, ["es-MX", "en"]), "es");
+  assert.equal(pickLang(null, ["ko-KR"]), "en", "a language the app doesn't speak: English");
+  assert.equal(pickLang(null, ["ko-KR", "fr-FR"]), "fr");
   assert.equal(pickLang("en", ["ja-JP"]), "en");
-  assert.equal(pickLang(null, ["en-GB", "de-CH"]), "de");
+  assert.equal(pickLang(null, ["en-GB", "de-CH"]), "en", "the first language the app speaks");
   assert.equal(pickLang(null, ["no"]), "nb");
   assert.equal(pickLang(null, ["nn-NO"]), "nb");
   assert.equal(pickLang(null, ["zh-SG"]), "zh");
@@ -53,7 +57,7 @@ test("the browser's language picks the app's language the first time; a choice m
   for (const l of ["zh-CN", "zh-Hans", "zh-SG", "zh"]) assert.equal(pickLang(null, [l]), "zh", l);
   // Tagalog: Filipino (fil) or Tagalog (tl), Philippines or not.
   for (const l of ["fil", "fil-PH", "tl", "tl-PH"]) assert.equal(pickLang(null, [l]), "tl", l);
-  assert.equal(pickLang(null, ["ru"]), "es");
+  assert.equal(pickLang(null, ["ru"]), "en", "not spoken: English");
   assert.equal(nextLang("es"), "en");
   assert.equal(nextLang(LANGS.at(-1)), "es");
   assert.equal(locale("nb"), "nb-NO");
