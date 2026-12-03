@@ -14,8 +14,8 @@ import { chromium } from "playwright";
 
 const [url, out = "."] = process.argv.slice(2);
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
-const page = await context.newPage();
+const context = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 } });
+const page = await context.newPage({ locale: "es-ES" });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const requests = [];
@@ -62,8 +62,8 @@ const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
 };
 for (const [kind, userAgent] of Object.entries(UA)) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, userAgent, serviceWorkers: "block" });
-  const p = await ctx.newPage();
+  const ctx = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 }, userAgent, serviceWorkers: "block" });
+  const p = await ctx.newPage({ locale: "es-ES" });
   p.on("pageerror", (e) => errors.push(`${kind}: ${e.message}`));
   const seen = [];
   for (let v = 1; v <= 3; v++) {
@@ -97,7 +97,7 @@ if (!(await page.evaluate(() => document.querySelector("#about-body a.play-badge
 if (!(await page.$("#about-body a[href='indemnizacion-retrasos-renfe/']"))) await fail("about lacks the compensation guide");
 await page.screenshot({ path: `${out}/about.png` });
 for (const [path, want] of [["indemnizacion-retrasos-renfe/", "Compromiso de puntualidad"], ["en/spain-train-delays/", "Live Spanish train delays"]]) {
-  const guide = await browser.newPage({ javaScriptEnabled: false });
+  const guide = await browser.newPage({ locale: "es-ES", javaScriptEnabled: false });
   const g = await guide.goto(new URL(path, url).href);
   if (!g.ok() || !(await guide.textContent("main")).includes(want)) await fail(`guide ${path}`);
   await guide.close();
@@ -108,7 +108,7 @@ for (const path of ["robots.txt", "sitemap.xml", "llms.txt"]) {
 }
 
 // A legal page loads (static, no scripts).
-const legal = await context.newPage();
+const legal = await context.newPage({ locale: "es-ES" });
 const r = await legal.goto(new URL("legal/licences.html", url).href);
 if (!r.ok() || !(await legal.textContent("body")).includes("CC BY 4.0")) await fail("legal page");
 

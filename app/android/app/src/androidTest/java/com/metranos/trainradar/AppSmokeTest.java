@@ -111,7 +111,9 @@ public class AppSmokeTest {
         assertTrue(popup, popup.contains(number.replaceFirst("^0+", "")));
         // The train details ("Más datos": origin, track…) are free, as on the web. The
         // trains ahead and behind are cards only when there is one.
-        assertTrue("free edition shows the train details: " + popup, popup.contains("Más datos"));
+        // The app opens in the phone's language: English on CI's emulator.
+        assertTrue("free edition shows the train details: " + popup,
+                popup.contains("Más datos") || popup.contains("More details"));
         String fav = (String) eval("var p = document.querySelector('.popup');"
                 + "return !p ? (window.__smokeMark ? 'NO POPUP: same page, sheet closed' : 'RELOADED')"
                 + " : p.querySelector('.fav-btn') ? 'ok' : 'popup without it: ' + p.className;");
