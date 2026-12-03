@@ -189,7 +189,11 @@ jobs:
             gtfs/uk/tfl-rail.geojsonseq
           # v4: with London's Underground, DLR and tram track for TfL's trains.
           key: osm-rail-uk-v4-${{ steps.week.outputs.week }}
-          restore-keys: osm-rail-uk-v4-
+          # An older week's, or the track without London's (v3), rather than
+          # none: Geofabrik is sometimes out of reach.
+          restore-keys: |
+            osm-rail-uk-v4-
+            osm-rail-uk-v3-
       - name: UK reference data
         if: vars.UK_ENABLED == 'true'
         continue-on-error: true
@@ -200,7 +204,10 @@ jobs:
           OSM_CACHED: ${{ steps.osm_uk.outputs.cache-hit }}
         run: |
           set -o pipefail # a failed download stops here, with its own message
-          [ "$OSM_CACHED" = "true" ] || { sudo apt-get update && sudo apt-get install -y osmium-tool; }
+          # osmium only when the track has to be downloaded and cut again.
+          if [ ! -s gtfs/uk/rail.geojsonseq ] || [ ! -s gtfs/uk/tfl-rail.geojsonseq ]; then
+            command -v osmium >/dev/null || { sudo apt-get update && sudo apt-get install -y osmium-tool; }
+          fi
           tools/fetch-uk.sh | tee -a "$GITHUB_STEP_SUMMARY"
           # London Underground, DLR and Trams from TfL's Unified API (~60
           # calls; the key only in a header). Optional: without it the UK is
