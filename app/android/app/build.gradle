@@ -19,9 +19,22 @@ android {
         }
     }
     buildTypes {
+        // Code shrinking (R8) and unused resources removed: about half of
+        // the bundle was Java code, mostly libraries' unused classes. What
+        // is loaded by name (Capacitor and Cordova plugins, our classes,
+        // widgets and workers) is kept in proguard-rules.pro. CI's emulator
+        // test runs a shrunk debug build (-Pshrink=true) to check them.
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            def shrink = project.findProperty("shrink") == "true"
+            minifyEnabled shrink
+            shrinkResources shrink
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (shrink) testProguardFiles 'proguard-test-rules.pro'
         }
     }
 }
