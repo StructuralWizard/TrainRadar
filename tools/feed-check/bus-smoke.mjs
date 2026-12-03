@@ -59,6 +59,15 @@ await page.route("**/bus-stub/v1/lines/**", (route) => {
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, x, y, r: [["38", "Arriva London"], ["73", "Stagecoach"]], l, s: st }) });
 });
 
+// The stop's next departures (weekly timetable): a 38 in 5 minutes, a 73 in 12.
+const stopAsked = [];
+await page.route("**/bus-stub/v1/stop/**", (route) => {
+  stopAsked.push(new URL(route.request().url()).pathname);
+  const now = NOW_S();
+  const d = [[now + 300, 0, 0, "T38"], [now + 720, 1, 1, "T73"]];
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "490S1", at: now, r: [["38", "Arriva London"], ["73", "Stagecoach"]], h: ["Victoria", "Oxford Circus"], d }) });
+});
+
 // Spain: no switch.
 await page.goto(url);
 await page.waitForFunction(() => window.__trainradar?.map, null, { timeout: 30000 }).catch(() => fail("no map"));
@@ -176,6 +185,10 @@ const stopRoutes = await page.$$eval("#detail .bus-stop-route", (b) => b.map((x)
 check(stopRoutes.join() === "38,73", `its routes: ${stopRoutes}`);
 const comingIds = await page.$$eval("#detail .bus-coming", (b) => b.map((x) => x.textContent));
 check(comingIds.length === 2, `the buses on their way: ${comingIds.join(" | ")}`);
+await page.waitForSelector("#detail .bus-dep", { timeout: 10000 }).catch(() => fail("no departures on the stop card"));
+const deps = await page.$$eval("#detail .bus-dep", (b) => b.map((x) => x.textContent));
+check(deps.length === 2 && deps[0].includes("Victoria") && deps[1].includes("Oxford Circus"), `the next departures: ${deps.join(" | ")}`);
+check(stopAsked.some((p) => p.endsWith("/v1/stop/11/1023/681/490S1")), `the stop asked by its tile: ${stopAsked}`);
 await page.screenshot({ path: `${out}/bus-5-stop.png` });
 await page.click("#detail .bus-stop-route >> nth=1"); // the 73
 await page.waitForTimeout(300);

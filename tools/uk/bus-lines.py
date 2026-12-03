@@ -2,7 +2,7 @@
 """UK buses: every bus route's line in England, by map tile, for the app's
 Buses mode (docs/plan-buses.md, "Bus lines").
 
-    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL]
+    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL] [--keep-gtfs PATH]
     python3 -I tools/uk/bus-lines.py --self-test
 
 Reads BODS's GTFS timetable for England (as tools/uk/bus-routes.py does,
@@ -40,6 +40,7 @@ import json
 import math
 import os
 import sys
+import shutil
 import tempfile
 import zipfile
 from array import array
@@ -577,6 +578,9 @@ def main():
     out_dir = args[0]
     opts = dict(zip(args[1::2], args[2::2]))
     z = zipfile.ZipFile(opts["--gtfs"]) if "--gtfs" in opts else open_bods()
+    if opts.get("--keep-gtfs") and "--gtfs" not in opts:
+        # For tools/uk/bus-times.py: the timetable downloaded once a week.
+        shutil.copyfile(z.filename, opts["--keep-gtfs"])
     routes, lines, stops = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None)
     if not lines:
         sys.exit("bus lines: no lines in the timetable")

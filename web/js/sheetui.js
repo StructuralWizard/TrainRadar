@@ -982,6 +982,27 @@ export function busSheet(lang, bus, o = {}) {
  * `o`: { onClose, chosen: [route…], colors: [colour…], onRoute(number),
  * coming: [{ bus, m }] (js/buses.js busesComing), onBus(id) }.
  */
+/** A stop's timetabled departures: `d` {state: "loading"|"ok"|"error", list}. */
+function departureList(lang, d) {
+  if (!d || d.state === "loading") return el("p", { class: "muted" }, t(lang, "loading"));
+  if (d.state === "error") return el("p", { class: "muted" }, t(lang, "busStopNoTimes"));
+  if (!d.list.length) return el("p", { class: "muted" }, t(lang, "busStopNoDepartures"));
+  return el(
+    "ul",
+    { class: "bus-dep-list" },
+    d.list.map((x) =>
+      el(
+        "li",
+        { class: "bus-dep" },
+        el("span", { class: "bus-dep-time" }, formatClock(x.t)),
+        lineBadge(x.route),
+        el("span", { class: "bus-dep-head" }, x.head),
+        el("span", { class: "bus-dep-in" }, minutesUntil(lang, x.t)),
+      ),
+    ),
+  );
+}
+
 export function busStopSheet(lang, stop, o = {}) {
   const chosen = o.chosen || [];
   const numbers = [...new Set(stop.routes.map((r) => r[0]))];
@@ -1023,6 +1044,8 @@ export function busStopSheet(lang, stop, o = {}) {
     ),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
     el("div", { class: "chip-row" }, routeChips),
+    el("h3", { class: "sheet-h3" }, t(lang, "busStopDepartures")),
+    departureList(lang, o.departures),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),
     el("p", { class: "small muted" }, t(lang, "busStopSource")),

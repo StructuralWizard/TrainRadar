@@ -8,6 +8,10 @@
 # Routes without a shape in the timetable are joined stop to stop along the
 # roads: OpenStreetMap's roads in England (Geofabrik's extract, ODbL), served
 # by OSRM on the runner. If that fails, those routes stay straight lines.
+# The same timetable then gives every stop's departures and every trip's
+# stops for the next 16 days (tools/uk/bus-times.py), published the same way
+# under bus/times/ for the Worker's /v1/stop and /v1/trip; if that fails, the
+# lines are still published and last week's times stay.
 # Off unless the variable BUS_ENABLED is true; uses the secret UK_BODS_API_KEY.
 name: Bus lines
 
@@ -58,6 +62,7 @@ jobs:
             echo "on=true" >> "$GITHUB_OUTPUT"
           fi
       - run: python3 -I tools/uk/bus-lines.py --self-test
+      - run: python3 -I tools/uk/bus-times.py --self-test
       - name: England's roads for OSRM
         id: roads
         if: steps.gate.outputs.on == 'true'
@@ -102,7 +107,19 @@ jobs:
           old=$(python3 -c 'import json; print(json.load(open("current.json")).get("previous") or "")')
           echo "old=$old" >> "$GITHUB_ENV"
           [ -n "$OSRM_URL" ] || echo "::warning::No road router: routes without a shape are straight between stops."
-          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} ${OSRM_URL:+--osrm "$OSRM_URL"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} ${OSRM_URL:+--osrm "$OSRM_URL"} --keep-gtfs gtfs.zip 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build the times
+        id: times
+        if: steps.gate.outputs.on == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          curl -fsS https://live.mytrainradar.com/bus/times/index.json -o current-times.json 2>/dev/null || echo '{}' > current-times.json
+          prev=$(python3 -c 'import json; print(json.load(open("current-times.json")).get("file") or "")')
+          old=$(python3 -c 'import json; print(json.load(open("current-times.json")).get("previous") or "")')
+          echo "old_times=$old" >> "$GITHUB_ENV"
+          python3 -I tools/uk/bus-times.py times --gtfs gtfs.zip ${prev:+--previous "$prev"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.gate.outputs.on == 'true'
         with:
@@ -120,3 +137,19 @@ jobs:
             npx --yes "$WRANGLER" r2 object delete "$BUCKET/bus/lines/$old" --remote || true
           fi
           echo "Published bus/lines/$file and its index on the live bucket." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the times to the live bucket
+        if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok == 'true'
+        run: |
+          file=$(python3 -c 'import json; print(json.load(open("times/index.json"))["file"])')
+          npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/times/$file" --file "times/$file" --remote \
+            --content-type application/octet-stream --cache-control "public, max-age=604800, immutable"
+          npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/times/index.json" --file times/index.json --remote \
+            --content-type application/json --cache-control "no-store"
+          if [ -n "$old_times" ] && [ "$old_times" != "$file" ]; then
+            npx --yes "$WRANGLER" r2 object delete "$BUCKET/bus/times/$old_times" --remote || true
+          fi
+          echo "Published bus/times/$file and its index on the live bucket." >> "$GITHUB_STEP_SUMMARY"
+      - name: The times failed
+        if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok != 'true'
+        run: |
+          echo "::warning::The bus times weren't built: last week's stay (the lines were published)."
