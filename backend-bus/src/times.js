@@ -1,6 +1,7 @@
-// Bus timetables (docs/plan-buses.md, "Times"): the weekly file that
-// tools/uk/bus-times.py builds (gzip members, one JSON document each) and its
-// index, both in the live bucket under bus/times/. A stop's next departures
+// Bus timetables (docs/plan-buses.md, "Times"): the weekly files that
+// tools/uk/bus-times.py builds (gzip members, one JSON document each, in
+// files of at most 256 MiB) and their index, in the live bucket under
+// bus/times/; a pointer is [file, offset, length]. A stop's next departures
 // take two byte-range reads (its tile's stop index, then its own document);
 // a trip's stops take two more (its shard, then the trip).
 
@@ -69,12 +70,12 @@ async function loadIndex(env, now) {
 }
 
 async function part(env, idx, at) {
-  const o = await env.LIVE.get(TIMES_DIR + idx.file, { range: { offset: at[0], length: at[1] } });
+  const o = await env.LIVE.get(TIMES_DIR + idx.files[at[0]], { range: { offset: at[1], length: at[2] } });
   return o ? gunzipJson(o) : null;
 }
 
 async function tileStops(env, idx, x, y) {
-  const k = `${idx.file} ${x}/${y}`;
+  const k = `${idx.files[0]} ${x}/${y}`;
   if (tileIndexes.has(k)) return tileIndexes.get(k);
   const at = idx.tiles?.[`${x}/${y}`];
   const doc = at ? await part(env, idx, at) : {};
@@ -121,9 +122,9 @@ async function cached(ctx, key, make) {
 /** /v1/stop/11/<x>/<y>/<stop id>: the stop's next departures. */
 export async function stopBoard(env, ctx, x, y, stopId, now = Date.now()) {
   const idx = await loadIndex(env, now);
-  if (!idx?.file) return json({ error: "no bus times yet" }, 300, 404);
+  if (!idx?.files?.length) return json({ error: "no bus times yet" }, 300, 404);
   const slot = Math.floor(now / (STOP_S * 1000));
-  const key = new Request(`https://bus.mytrainradar.com/v1/stop/${Z}/${x}/${y}/${encodeURIComponent(stopId)}?f=${idx.file}&s=${slot}`);
+  const key = new Request(`https://bus.mytrainradar.com/v1/stop/${Z}/${x}/${y}/${encodeURIComponent(stopId)}?f=${idx.files[0]}&s=${slot}`);
   return cached(ctx, key, async () => {
     const stops = await tileStops(env, idx, x, y);
     if (stops === null) return json({ error: "bus times file missing" }, 60, 503);
@@ -139,8 +140,8 @@ export async function stopBoard(env, ctx, x, y, stopId, now = Date.now()) {
 /** /v1/trip/<trip id>: the trip's route, headsign, days and stops, as built. */
 export async function tripStops(env, ctx, tripId, now = Date.now()) {
   const idx = await loadIndex(env, now);
-  if (!idx?.file) return json({ error: "no bus times yet" }, 300, 404);
-  const key = new Request(`https://bus.mytrainradar.com/v1/trip/${encodeURIComponent(tripId)}?f=${idx.file}`);
+  if (!idx?.files?.length) return json({ error: "no bus times yet" }, 300, 404);
+  const key = new Request(`https://bus.mytrainradar.com/v1/trip/${encodeURIComponent(tripId)}?f=${idx.files[0]}`);
   return cached(ctx, key, async () => {
     const at = idx.shards?.[shardOf(tripId)];
     const shard = at ? await part(env, idx, at) : {};

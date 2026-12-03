@@ -124,7 +124,7 @@ The maintainer asked for the routes' lines before the rest of B2:
 
 - **Weekly, after the lines**, from the same timetable zip: `tools/uk/bus-times.py` writes every
   stop's departures and every trip's stops for the next 16 days into one file of gzip members
-  (`bus/times/times-<hash>.bin`) and its index (stops by zoom-11 tile; trips in 512 shards by
+  (`bus/times/times-<hash>-<n>.bin`, about 1.8 GB in files of at most 256 MiB, the most Cloudflare's upload tool takes) and its index (stops by zoom-11 tile; trips in 512 shards by
   FNV-1a of the trip id). A failed times build leaves last week's file and still publishes the lines.
 - **The Worker**: `/v1/stop/11/<x>/<y>/<stop id>` reads the tile's stop index and then the stop
   (two byte-range reads), and answers the next 3 hours (at most 30) in London's service days,
