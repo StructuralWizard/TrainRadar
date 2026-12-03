@@ -250,10 +250,27 @@ public class AppSmokeTest {
         String links = (String) eval("return Array.prototype.map.call(document.querySelectorAll('#cab-list .cab-row'), function (a) { return a.href; }).join(' ');");
         assertTrue("YouTube links at a moment: " + links, links.matches("(https://www\\.youtube\\.com/watch\\?v=[\\w-]{11}&t=\\d+s ?)+"));
 
-        // Tap the first: Android hands it to YouTube or the browser.
-        eval("document.querySelector('#cab-list .cab-row').scrollIntoView(); return true;");
-        onWebView().withTimeout(60, TimeUnit.SECONDS)
-                .withElement(findElement(Locator.CSS_SELECTOR, "#cab-list .cab-row")).perform(webClick());
+        // Tap the first: Android hands it to YouTube or the browser. The
+        // station's sheet is drawn again when its area's timetable, the
+        // videos' file or new live data arrive, and that replaces the list:
+        // a row found just before is then gone ("Element is no longer
+        // attached to the DOM") and nothing was tapped. Find the new row and
+        // tap that one; any other error fails as before.
+        RuntimeException gone = null;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            try {
+                eval("document.querySelector('#cab-list .cab-row').scrollIntoView(); return true;");
+                onWebView().withTimeout(60, TimeUnit.SECONDS)
+                        .withElement(findElement(Locator.CSS_SELECTOR, "#cab-list .cab-row")).perform(webClick());
+                gone = null;
+                break;
+            } catch (RuntimeException e) {
+                if (!String.valueOf(e.getMessage()).contains("no longer attached to the DOM")) throw e;
+                gone = e;
+                Log.w(TAG, "the videos' list was drawn again before the tap (attempt " + (attempt + 1) + "): finding the row again");
+            }
+        }
+        if (gone != null) throw gone;
         long until = System.currentTimeMillis() + 20_000;
         while (appInFront() && System.currentTimeMillis() < until) Thread.sleep(500);
         assertFalse("tapping a video left the app for YouTube or the browser", appInFront());
