@@ -73,8 +73,17 @@ if [ "$osm" = 1 ] && { [ ! -s gtfs/uk/rail.geojsonseq ] || [ ! -s gtfs/uk/tfl-ra
   for region in united-kingdom; do
     out="gtfs/uk/$region.osm.pbf"
     url="https://download.geofabrik.de/europe/$region-latest.osm.pbf"
-    curl -fsSL --retry 6 --retry-delay 20 --retry-all-errors --speed-limit 100000 --speed-time 60 -o "$out" "$url" ||
-      { echo "OSM: $url failed" >&2; exit 1; }
+    if ! curl -fsSL --retry 6 --retry-delay 20 --retry-all-errors --speed-limit 100000 --speed-time 60 -o "$out" "$url"; then
+      rm -f "$out"
+      # Geofabrik out of reach: with last week's track (from the cache) the
+      # UK is still built, only without London's own track for TfL's trains.
+      if [ -s gtfs/uk/rail.geojsonseq ]; then
+        echo "OSM: $url failed: using the track downloaded before$([ -s gtfs/uk/tfl-rail.geojsonseq ] || echo ', without London'"'"'s Underground track')" >&2
+        exit 0
+      fi
+      echo "OSM: $url failed" >&2
+      exit 1
+    fi
     osmium tags-filter --overwrite -o "gtfs/uk/$region-rail.osm.pbf" "$out" w/railway=rail,narrow_gauge,disused
     # London's track with the Underground, the DLR and the trams
     # (railway=subway, light_rail, tram), for TfL's trains only
