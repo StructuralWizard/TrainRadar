@@ -184,10 +184,12 @@ jobs:
         if: vars.UK_ENABLED == 'true'
         id: osm_uk
         with:
-          path: gtfs/uk/rail.geojsonseq
-          # v3: Geofabrik's United Kingdom extract (with Northern Ireland, plan 4).
-          key: osm-rail-uk-v3-${{ steps.week.outputs.week }}
-          restore-keys: osm-rail-uk-v3-
+          path: |
+            gtfs/uk/rail.geojsonseq
+            gtfs/uk/tfl-rail.geojsonseq
+          # v4: with London's Underground, DLR and tram track for TfL's trains.
+          key: osm-rail-uk-v4-${{ steps.week.outputs.week }}
+          restore-keys: osm-rail-uk-v4-
       - name: UK reference data
         if: vars.UK_ENABLED == 'true'
         continue-on-error: true
@@ -212,6 +214,7 @@ jobs:
               --rail gtfs/uk/rail.geojsonseq --report refdata-uk.md \
               $( [ -s gtfs/uk/ni-txc.zip ] && echo --ni-txc gtfs/uk/ni-txc.zip ) \
               $( [ -s gtfs/uk/tfl.zip ] && echo --uk-tfl-gtfs gtfs/uk/tfl.zip ) \
+              $( [ -s gtfs/uk/tfl-rail.geojsonseq ] && echo --uk-tfl-rail gtfs/uk/tfl-rail.geojsonseq ) \
             && cargo run --release -q -p trainradar-refdata-build -- verify build/uk-data; then
             mv build/uk-data build/data/uk
             [ -s gtfs/uk/tfl-index.json ] && cp gtfs/uk/tfl-index.json build/data/uk/
