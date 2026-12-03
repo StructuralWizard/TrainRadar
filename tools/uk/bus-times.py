@@ -2,7 +2,7 @@
 """UK buses: every bus stop's departures and every bus trip's stops, for
 the next DAYS days, for the buses Worker (docs/plan-buses.md, "Times").
 
-    python3 -I tools/uk/bus-times.py OUT_DIR --gtfs ZIP [--previous FILE] [--today YYYY-MM-DD]
+    python3 -I tools/uk/bus-times.py OUT_DIR --gtfs ZIP [--previous FILE,FILE…] [--today YYYY-MM-DD]
     python3 -I tools/uk/bus-times.py --self-test
 
 Reads BODS's GTFS timetable for England (the zip tools/uk/bus-lines.py
@@ -11,18 +11,20 @@ downloaded, --keep-gtfs). Only bus, coach and trolleybus routes
 --today (England's date; calendar.txt and calendar_dates.txt).
 
 Writes to OUT_DIR:
-- times-<hash>.bin: gzip members, one after another, each one JSON document:
+- times-<hash>-<n>.bin: gzip members, one after another, each one JSON
+  document, in files of at most PART_MAX bytes:
   - a stop's departures: {"r": [[number, operator]…], "h": [headsign…],
     "d": [[seconds after its service day's midnight, route index,
     headsign index, days, trip id]…]} by time; "days": bit i set when the
     trip runs on day i (0 = "base");
   - a trip: {"id", "r": [number, operator], "h", "m": days,
     "s": [[stop id, seconds, lon, lat]…]} (positions in 1e-5 degrees);
-  - per zoom-11 tile, its stops: {stop id: [offset, length]};
-  - per trip shard (shard_of(trip id)), its trips: {trip id: [offset, length]};
-- index.json: {"generated", "base", "days", "file", "previous", "stops",
-  "trips", "departures", "tiles": {"x/y": [offset, length]},
-  "shards": [[offset, length]…]} (bytes into the file), read by the
+  - per zoom-11 tile, its stops: {stop id: [file, offset, length]};
+  - per trip shard (shard_of(trip id)), its trips: {trip id: [file, offset, length]};
+- index.json: {"generated", "base", "days", "files", "previous", "stops",
+  "trips", "departures", "tiles": {"x/y": [file, offset, length]},
+  "shards": [[file, offset, length]…]} ("file": an index into "files";
+  "previous": last week's files, to delete once this index is up), read by the
   buses Worker to answer one stop or one trip with two byte-range reads.
 """
 
@@ -41,6 +43,8 @@ from collections import defaultdict
 
 DAYS = 16
 SHARDS = 512
+# Cloudflare's upload tool (wrangler r2 object put) takes files of 300 MiB at most.
+PART_MAX = 256 << 20
 
 
 def _lines():
@@ -204,20 +208,30 @@ def documents(stops, stop_ids, routes, trips, rows):
     return trip_docs(), stop_docs()
 
 
-def write(out_dir, base, stops, trip_docs, stop_docs, previous=None):
+def write(out_dir, base, stops, trip_docs, stop_docs, previous=None, part_max=PART_MAX):
+    """The documents into files of at most part_max bytes (Cloudflare's
+    upload tool takes 300 MiB at most); each pointer is [file, offset, length]."""
     os.makedirs(out_dir, exist_ok=True)
-    tmp = os.path.join(out_dir, "times.partial")
     digest = hashlib.sha256()
-    out = open(tmp, "wb")
+    parts = []  # temporary paths
+    out = None
     pos = 0
+    total = 0
 
     def put(doc):
-        nonlocal pos
+        nonlocal out, pos, total
         body = gzip.compress(json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode(), mtime=0)
+        if out is None or (pos and pos + len(body) > part_max):
+            if out:
+                out.close()
+            parts.append(os.path.join(out_dir, f"times.partial{len(parts)}"))
+            out = open(parts[-1], "wb")
+            pos = 0
         out.write(body)
         digest.update(body)
-        at = [pos, len(body)]
+        at = [len(parts) - 1, pos, len(body)]
         pos += len(body)
+        total += len(body)
         return at
 
     per_tile = defaultdict(dict)
@@ -235,15 +249,18 @@ def write(out_dir, base, stops, trip_docs, stop_docs, previous=None):
     tiles = {f"{x}/{y}": put(v) for (x, y), v in sorted(per_tile.items())}
     shards = [put(per_shard.get(i, {})) for i in range(SHARDS)]
     out.close()
-    name = f"times-{digest.hexdigest()[:10]}.bin"
-    os.replace(tmp, os.path.join(out_dir, name))
+    h = digest.hexdigest()[:10]
+    files = [f"times-{h}-{i}.bin" for i in range(len(parts))]
+    for tmp, name in zip(parts, files):
+        os.replace(tmp, os.path.join(out_dir, name))
+    previous = [f for f in (previous or []) if f not in files]
     n_stops = sum(len(v) for v in per_tile.values())
     meta = {
         "generated": datetime.date.today().isoformat(),
         "base": base.isoformat(),
         "days": DAYS,
-        "file": name,
-        "previous": previous if previous and previous != name else None,
+        "files": files,
+        "previous": previous,
         "stops": n_stops,
         "trips": n_trips,
         "departures": deps,
@@ -252,8 +269,8 @@ def write(out_dir, base, stops, trip_docs, stop_docs, previous=None):
     }
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, separators=(",", ":"))
-    biggest = max((v[1] for v in tiles.values()), default=0)
-    return f"bus times: {n_stops} stops, {n_trips} trips, {deps} departures over {DAYS} days from {base}, {pos / 1e6:.1f} MB ({name}; biggest tile index {biggest / 1e3:.0f} kB)"
+    biggest = max((v[2] for v in tiles.values()), default=0)
+    return f"bus times: {n_stops} stops, {n_trips} trips, {deps} departures over {DAYS} days from {base}, {total / 1e6:.1f} MB in {len(files)} files (times-{h}-*.bin; biggest tile index {biggest / 1e3:.0f} kB)"
 
 
 def london_today():
@@ -321,16 +338,21 @@ def self_test():
     assert [s[:2] for s in trip_docs["T1"]["s"]] == [["a", 28800], ["b", 29430], ["v", 30300]], trip_docs["T1"]
     assert trip_docs["T2"]["h"] == "Bloomsbury" and trip_docs["T2"]["s"][1][1] == 88800, trip_docs["T2"]
     with tempfile.TemporaryDirectory() as tmp:
-        print(write(tmp, base, stops, iter(trip_docs.items()), iter(stop_docs.items()), previous="times-old.bin"))
+        # Tiny parts: every document in a file of its own.
+        print(write(tmp, base, stops, iter(trip_docs.items()), iter(stop_docs.items()), previous=["times-old-0.bin"], part_max=1))
         meta = json.load(open(os.path.join(tmp, "index.json")))
-        body = open(os.path.join(tmp, meta["file"]), "rb").read()
-        part = lambda at: json.loads(gzip.decompress(body[at[0]:at[0] + at[1]]))
+        bodies = [open(os.path.join(tmp, f), "rb").read() for f in meta["files"]]
+        assert len(bodies) > 3 and meta["files"][0].endswith("-0.bin"), meta["files"][:2]
+        part = lambda at: json.loads(gzip.decompress(bodies[at[0]][at[1]:at[1] + at[2]]))
         x, y = BL.tile_of(-0.1, 51.53)
         tile = part(meta["tiles"][f"{x}/{y}"])
         assert part(tile["a"]) == a, tile
         shard = part(meta["shards"][shard_of("T1")])
         assert part(shard["T1"]) == trip_docs["T1"]
-        assert meta["base"] == "2026-12-14" and meta["days"] == DAYS and meta["trips"] == 2 and meta["previous"] == "times-old.bin", meta
+        assert meta["base"] == "2026-12-14" and meta["days"] == DAYS and meta["trips"] == 2 and meta["previous"] == ["times-old-0.bin"], meta
+    with tempfile.TemporaryDirectory() as tmp:
+        write(tmp, base, stops, iter(trip_docs.items()), iter(stop_docs.items()))
+        assert len(json.load(open(os.path.join(tmp, "index.json")))["files"]) == 1, "small: one file"
     assert [shard_of(s) for s in ("T1", "VJ_1234", "")] == [shard_of("T1"), shard_of("VJ_1234"), 0x811C9DC5 % SHARDS]
     print("bus times: self-test ok")
 
@@ -350,7 +372,8 @@ def main():
     if not trips:
         sys.exit("bus times: no trips in the timetable for these days")
     trip_docs, stop_docs = documents(stops, stop_ids, routes, trips, rows)
-    print(write(out_dir, base, stops, trip_docs, stop_docs, opts.get("--previous")))
+    previous = [f for f in opts.get("--previous", "").split(",") if f]
+    print(write(out_dir, base, stops, trip_docs, stop_docs, previous))
 
 
 if __name__ == "__main__":

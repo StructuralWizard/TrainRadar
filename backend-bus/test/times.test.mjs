@@ -49,22 +49,28 @@ test("the Worker: a stop's board and a trip by byte range from the weekly file",
   const nowS = Math.floor(now / 1000);
   const today = londonDate(now);
   const secs = nowS + 600 - serviceMidnightS(today);
-  const parts = [];
-  let pos = 0;
+  // Two files: the stop and the trip in the first, the indexes in the second.
+  const files = [[], []];
+  const pos = [0, 0];
+  let f = 0;
   const put = (doc) => {
     const b = gzipSync(Buffer.from(JSON.stringify(doc)));
-    parts.push(b);
-    const at = [pos, b.length];
-    pos += b.length;
+    files[f].push(b);
+    const at = [f, pos[f], b.length];
+    pos[f] += b.length;
     return at;
   };
   const stopAt = put({ r: [["38", "Arriva"]], h: ["Victoria"], d: [[secs, 0, 0, 1, "T1"]] });
   const tripAt = put({ id: "T1", r: ["38", "Arriva"], h: "Victoria", m: 1, s: [["S1", secs, -12800, 5150800]] });
+  f = 1;
   const tileAt = put({ S1: stopAt });
   const shards = Array.from({ length: 512 }, () => put({}));
   shards[shardOf("T1")] = put({ T1: tripAt });
-  const file = Buffer.concat(parts);
-  const objects = new Map([[TIMES_INDEX, JSON.stringify({ file: "times-x.bin", base: today, days: 16, tiles: { "1023/681": tileAt }, shards })], ["bus/times/times-x.bin", file]]);
+  const objects = new Map([
+    [TIMES_INDEX, JSON.stringify({ files: ["times-x-0.bin", "times-x-1.bin"], base: today, days: 16, tiles: { "1023/681": tileAt }, shards })],
+    ["bus/times/times-x-0.bin", Buffer.concat(files[0])],
+    ["bus/times/times-x-1.bin", Buffer.concat(files[1])],
+  ]);
   const reads = [];
   const env = {
     BUS_ENABLED: "true",

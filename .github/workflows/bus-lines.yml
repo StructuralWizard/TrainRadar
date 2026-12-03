@@ -115,8 +115,10 @@ jobs:
         run: |
           set -o pipefail
           curl -fsS https://live.mytrainradar.com/bus/times/index.json -o current-times.json 2>/dev/null || echo '{}' > current-times.json
-          prev=$(python3 -c 'import json; print(json.load(open("current-times.json")).get("file") or "")')
-          old=$(python3 -c 'import json; print(json.load(open("current-times.json")).get("previous") or "")')
+          # This week's files replace the ones the index names now; those stay
+          # until the Worker has read the new index, and go next week.
+          prev=$(python3 -c 'import json; print(",".join(json.load(open("current-times.json")).get("files") or []))')
+          old=$(python3 -c 'import json; print(" ".join(json.load(open("current-times.json")).get("previous") or []))')
           echo "old_times=$old" >> "$GITHUB_ENV"
           python3 -I tools/uk/bus-times.py times --gtfs gtfs.zip ${prev:+--previous "$prev"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -140,15 +142,18 @@ jobs:
       - name: Publish the times to the live bucket
         if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok == 'true'
         run: |
-          file=$(python3 -c 'import json; print(json.load(open("times/index.json"))["file"])')
-          npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/times/$file" --file "times/$file" --remote \
-            --content-type application/octet-stream --cache-control "public, max-age=604800, immutable"
+          # In files of at most 256 MiB (the upload tool takes 300 MiB), the index last.
+          files=$(python3 -c 'import json; print(" ".join(json.load(open("times/index.json"))["files"]))')
+          for f in $files; do
+            npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/times/$f" --file "times/$f" --remote \
+              --content-type application/octet-stream --cache-control "public, max-age=604800, immutable"
+          done
           npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/times/index.json" --file times/index.json --remote \
             --content-type application/json --cache-control "no-store"
-          if [ -n "$old_times" ] && [ "$old_times" != "$file" ]; then
-            npx --yes "$WRANGLER" r2 object delete "$BUCKET/bus/times/$old_times" --remote || true
-          fi
-          echo "Published bus/times/$file and its index on the live bucket." >> "$GITHUB_STEP_SUMMARY"
+          for f in $old_times; do
+            case " $files " in *" $f "*) ;; *) npx --yes "$WRANGLER" r2 object delete "$BUCKET/bus/times/$f" --remote || true ;; esac
+          done
+          echo "Published $(echo $files | wc -w) files under bus/times/ and their index on the live bucket." >> "$GITHUB_STEP_SUMMARY"
       - name: The times failed
         if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok != 'true'
         run: |
