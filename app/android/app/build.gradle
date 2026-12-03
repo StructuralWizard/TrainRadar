@@ -34,7 +34,10 @@ android {
             minifyEnabled shrink
             shrinkResources shrink
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (shrink) testProguardFiles 'proguard-test-rules.pro'
+            if (shrink) {
+                proguardFiles 'proguard-shrunk-debug-rules.pro'
+                testProguardFiles 'proguard-test-rules.pro'
+            }
         }
     }
 }
