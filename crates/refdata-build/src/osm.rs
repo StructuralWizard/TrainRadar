@@ -333,6 +333,57 @@ impl RailGraph {
         prefer: Option<Kind>,
     ) -> Option<RoutedLeg> {
         let (ids, _) = self.search(starts, goals, limit_m, prefer)?;
+        Some(self.leg_of(&ids))
+    }
+
+    /// A path from any node within `near_m` of `a` to any within it of `b`,
+    /// then carried on at both ends along the same track to its nearest
+    /// point to each stop: the path alone stops at the first node in reach,
+    /// up to `near_m` short of the station, and so would the next leg.
+    pub fn route_near(
+        &self,
+        a: LatLon,
+        b: LatLon,
+        near_m: f64,
+        limit_m: f64,
+        prefer: Option<Kind>,
+    ) -> Option<RoutedLeg> {
+        // Stations closer than twice the reach: never the same node for both.
+        let r = near_m.min(0.45 * haversine_m(a, b));
+        let (starts, goals) = (self.nodes_near(a, r), self.nodes_near(b, r));
+        if starts.is_empty() || goals.is_empty() {
+            return None;
+        }
+        let (mut ids, _) = self.search(&starts, &goals, limit_m + 2.0 * r, prefer)?;
+        if ids.len() < 2 {
+            return None;
+        }
+        ids.reverse();
+        self.carry_on(&mut ids, a);
+        ids.reverse();
+        self.carry_on(&mut ids, b);
+        Some(self.leg_of(&ids))
+    }
+
+    /// Extend `ids` past its last node while the track gets nearer to `p`.
+    fn carry_on(&self, ids: &mut Vec<u32>, p: LatLon) {
+        for _ in 0..200 {
+            let x = ids[ids.len() - 1];
+            let prev = ids[ids.len() - 2];
+            let here = haversine_m(p, self.nodes[x as usize]);
+            let next = self.adj[x as usize]
+                .iter()
+                .filter(|e| e.to != prev && !ids.contains(&e.to))
+                .map(|e| (e.to, haversine_m(p, self.nodes[e.to as usize])))
+                .min_by(|u, v| u.1.total_cmp(&v.1));
+            match next {
+                Some((n, d)) if d < here => ids.push(n),
+                _ => break,
+            }
+        }
+    }
+
+    fn leg_of(&self, ids: &[u32]) -> RoutedLeg {
         let mut gauge: HashMap<u16, f64> = HashMap::new();
         let mut speed: HashMap<u16, f64> = HashMap::new();
         for w in ids.windows(2) {
@@ -351,7 +402,7 @@ impl RailGraph {
             .iter()
             .map(|&i| self.elev.get(i as usize).copied().unwrap_or(f32::NAN))
             .collect();
-        Some((path, info, heights))
+        (path, info, heights)
     }
 
     /// A* behind [`Self::route_nodes`]: the node path and its length in metres.
@@ -600,6 +651,11 @@ pub struct Router<'g> {
     graph: &'g RailGraph,
     cache: HashMap<([i64; 4], Option<Kind>), Option<RoutedLeg>>,
     pub stats: RouteStats,
+    /// Start and end at any track node this near the stop (metres), not
+    /// only the nearest: where several lines' tracks pass a station (the
+    /// Underground under a main-line station), the nearest is often another
+    /// line's, and the path from it a long detour or none.
+    near_m: Option<f64>,
 }
 
 impl<'g> Router<'g> {
@@ -608,7 +664,14 @@ impl<'g> Router<'g> {
             graph,
             cache: HashMap::new(),
             stats: RouteStats::default(),
+            near_m: None,
         }
+    }
+
+    /// Route from and to any node within `m` metres of each stop.
+    pub fn near(mut self, m: f64) -> Self {
+        self.near_m = Some(m);
+        self
     }
 
     /// Track path between two stops (cached per pair of places), with at
@@ -630,6 +693,7 @@ impl<'g> Router<'g> {
         let (ka, kb) = (node_key(a), node_key(b));
         let graph = self.graph;
         let stats = &mut self.stats;
+        let near_m = self.near_m;
         self.cache
             .entry(([ka.0, ka.1, kb.0, kb.1], prefer))
             .or_insert_with(|| {
@@ -640,9 +704,13 @@ impl<'g> Router<'g> {
                     }
                 };
                 let limit = DETOUR_FACTOR * haversine_m(a, b) + DETOUR_SLACK_M;
-                let r = ends(a_id, a)
-                    .zip(ends(b_id, b))
-                    .and_then(|(s, g)| graph.route_nodes(&s, &g, limit, prefer))
+                let r = near_m
+                    .and_then(|m| graph.route_near(a, b, m, limit, prefer))
+                    .or_else(|| {
+                        ends(a_id, a)
+                            .zip(ends(b_id, b))
+                            .and_then(|(s, g)| graph.route_nodes(&s, &g, limit, prefer))
+                    })
                     .filter(|p| p.0.len() >= 2);
                 if r.is_some() {
                     stats.pairs_routed += 1;
@@ -675,6 +743,56 @@ pub mod tests {
 
     pub fn sample_graph() -> RailGraph {
         RailGraph::from_geojsonseq(SAMPLE.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn a_metro_under_a_main_line_station_is_followed_to_both_stations() {
+        // A main line west–east through station A (at -0.1000), nearest to
+        // it; a tube line 90 m south of A that turns north-east to station
+        // B, where the main line doesn't go. Nodes every ~70 m on the tube.
+        let mut tube = String::new();
+        for i in 0..=30 {
+            let lon = -0.1030 + 0.001 * f64::from(i);
+            let lat = if i <= 5 {
+                51.4992
+            } else {
+                51.4992 + 0.0006 * f64::from(i - 5)
+            };
+            tube.push_str(&format!("[{lon:.4},{lat:.4}],"));
+        }
+        tube.pop();
+        let src = format!(
+            concat!(
+                "{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"LineString\",\"coordinates\":",
+                "[[-0.1100,51.5001],[-0.1000,51.5001],[-0.0900,51.5001]]}},\"properties\":{{\"railway\":\"rail\"}}}}\n",
+                "{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"LineString\",\"coordinates\":",
+                "[{}]}},\"properties\":{{\"railway\":\"subway\",\"tunnel\":\"yes\"}}}}\n",
+            ),
+            tube
+        );
+        let g = RailGraph::from_geojsonseq(src.as_bytes()).unwrap();
+        let a = LatLon::new(51.5, -0.1);
+        let b = LatLon::new(51.5142, -0.0730);
+        assert!(
+            g.route(a, b).is_none(),
+            "from the nearest node (the main line): no path"
+        );
+        let mut r = Router::new(&g).near(200.0);
+        let (path, _, _) = r
+            .route_stops(("A", a), ("B", b), None)
+            .expect("along the tube");
+        let (first, last) = (path[0], path[path.len() - 1]);
+        // Carried on to the tube's nearest points to A and B, not cut 200 m short.
+        assert!(haversine_m(first, a) < 100.0, "{}", haversine_m(first, a));
+        assert!(haversine_m(last, b) < 100.0, "{}", haversine_m(last, b));
+        assert!(
+            path.iter().all(|p| p.lat < 51.5 || p.lon > -0.098),
+            "never on the main line"
+        );
+        // The leg back ends where this one starts: the line has no gaps.
+        let (back, _, _) = r.route_stops(("B", b), ("A", a), None).unwrap();
+        assert_eq!(back[back.len() - 1], first);
+        assert_eq!(back[0], last);
     }
 
     #[test]

@@ -81,7 +81,7 @@ pub enum Skip {
 impl Skip {
     pub fn label(self) -> &'static str {
         match self {
-            Skip::NotTrack => "not railway=rail/narrow_gauge/disused",
+            Skip::NotTrack => "not railway=rail/narrow_gauge/disused (or subway/light_rail/tram)",
             Skip::Lifecycle => "abandoned/razed",
             Skip::Usage => "usage=industrial/military/test",
             Skip::Gauge => "gauge under 1000 mm",
@@ -150,7 +150,12 @@ fn tag<'a>(props: &'a serde_json::Value, k: &str) -> &'a str {
 /// Classify one OSM way (`first`: its first point, to tell the country).
 pub fn classify(props: &serde_json::Value, first: LatLon) -> std::result::Result<WayClass, Skip> {
     let railway = tag(props, "railway");
-    if !matches!(railway, "rail" | "narrow_gauge" | "disused") {
+    // Metro, light rail and tram track only reaches a graph whose extract
+    // asked for it (London's, for TfL: tools/fetch-uk.sh).
+    if !matches!(
+        railway,
+        "rail" | "narrow_gauge" | "disused" | "subway" | "light_rail" | "tram"
+    ) {
         return Err(Skip::NotTrack);
     }
     let gone = ["abandoned", "razed", "demolished"]

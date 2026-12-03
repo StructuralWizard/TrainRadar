@@ -9,6 +9,8 @@
 #                     OpenDataNI; public; plan 4), found through the CKAN API
 #   rail.geojsonseq   OpenStreetMap track in the United Kingdom (Great
 #                     Britain and Northern Ireland) (needs osmium-tool; skipped with --no-osm)
+#   tfl-rail.geojsonseq  the same around London with the Underground, DLR and
+#                     tram track, for TfL's trains (refdata-build --uk-tfl-rail)
 # Network Rail, NaPTAN and Translink data: Open Government Licence v3.0.
 # OSM: ODbL 1.0.
 set -euo pipefail
@@ -63,7 +65,7 @@ else
   echo "ni-txc.zip: not available (no Northern Ireland this time)"
 fi
 
-if [ "$osm" = 1 ] && [ ! -s gtfs/uk/rail.geojsonseq ]; then
+if [ "$osm" = 1 ] && { [ ! -s gtfs/uk/rail.geojsonseq ] || [ ! -s gtfs/uk/tfl-rail.geojsonseq ]; }; then
   start=$SECONDS
   parts=()
   # One extract for Great Britain and Northern Ireland. (Since November 2026
@@ -74,6 +76,16 @@ if [ "$osm" = 1 ] && [ ! -s gtfs/uk/rail.geojsonseq ]; then
     curl -fsSL --retry 6 --retry-delay 20 --retry-all-errors --speed-limit 100000 --speed-time 60 -o "$out" "$url" ||
       { echo "OSM: $url failed" >&2; exit 1; }
     osmium tags-filter --overwrite -o "gtfs/uk/$region-rail.osm.pbf" "$out" w/railway=rail,narrow_gauge,disused
+    # London's track with the Underground, the DLR and the trams
+    # (railway=subway, light_rail, tram), for TfL's trains only
+    # (refdata-build --uk-tfl-rail): Amersham to Upminster, Epping to Croydon.
+    osmium tags-filter --overwrite -o gtfs/uk/tfl-all.osm.pbf "$out" w/railway=rail,narrow_gauge,subway,light_rail,tram
+    osmium extract --overwrite -b -0.75,51.25,0.45,51.80 -o gtfs/uk/tfl-rail.osm.pbf gtfs/uk/tfl-all.osm.pbf
+    osmium export --overwrite -f geojsonseq --geometry-types=linestring \
+      -o gtfs/uk/tfl-rail.geojsonseq.part gtfs/uk/tfl-rail.osm.pbf
+    mv gtfs/uk/tfl-rail.geojsonseq.part gtfs/uk/tfl-rail.geojsonseq
+    rm -f gtfs/uk/tfl-all.osm.pbf gtfs/uk/tfl-rail.osm.pbf
+    echo "tfl-rail.geojsonseq: $(wc -l <gtfs/uk/tfl-rail.geojsonseq) ways in London, $(du -h gtfs/uk/tfl-rail.geojsonseq | cut -f1)"
     rm "$out"
     parts+=("gtfs/uk/$region-rail.osm.pbf")
   done
