@@ -1672,7 +1672,8 @@ export function t(lang, key, vars = {}) {
 const ALIASES = { no: "nb", nn: "nb", fil: "tl" };
 
 /** The language picked before; else the browser's (or phone's) first
- * language that the app speaks, English excepted; else Spanish. */
+ * language that the app speaks; else English when the phone speaks
+ * something else (Korean, say), and Spanish when it says nothing. */
 export function pickLang(stored, languages = []) {
   if (LANGS.includes(stored)) return stored;
   for (const l of languages) {
@@ -1684,7 +1685,7 @@ export function pickLang(stored, languages = []) {
     if (/^zh-(hant|tw)\b/.test(zh)) return "zh-TW";
     const base = String(l).toLowerCase().split("-")[0];
     const code = ALIASES[base] || base;
-    if (code !== "en" && LANGS.includes(code)) return code;
+    if (LANGS.includes(code)) return code;
   }
-  return "es";
+  return languages.length ? "en" : "es";
 }

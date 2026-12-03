@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 
 const [url, out = "."] = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1200, height: 750 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ locale: "es-ES", viewport: { width: 1200, height: 750 }, deviceScaleFactor: 1 });
 await page.goto(url);
 await page.waitForFunction(() => window.__trainradar?.map?.getLayer("trains"), null, { timeout: 60000 });
 await page.waitForFunction(() => window.__trainradar.engine.positions(Date.now()).length > 20, null, { timeout: 60000 });

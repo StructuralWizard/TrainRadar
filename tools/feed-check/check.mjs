@@ -55,7 +55,7 @@ async function plainHttp(url) {
 // 2. Browser view: a page on a fake HTTPS origin calls fetch() exactly like
 //    the web app would. A CORS or mixed-content block shows up as TypeError.
 const browser = await chromium.launch();
-const page = await browser.newPage();
+const page = await browser.newPage({ locale: "es-ES" });
 await page.route(`${ORIGIN}/**`, (r) =>
   r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>check</title>" }),
 );

@@ -20,7 +20,7 @@ import { chromium } from "playwright";
 
 const [url, out = "."] = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 390, height: 780 } });
+const page = await browser.newPage({ locale: "es-ES", viewport: { width: 390, height: 780 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const fail = async (msg) => {

@@ -10,8 +10,8 @@
 import { chromium } from "playwright";
 const [URL, OUT = "."] = process.argv.slice(2);
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
-const p = await ctx.newPage();
+const ctx = await b.newContext({ locale: "es-ES", viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+const p = await ctx.newPage({ locale: "es-ES" });
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 const ready = () => p.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 });
 const log = (...a) => console.log(...a);
