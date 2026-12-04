@@ -671,8 +671,9 @@ export function layersSheet(lang, o) {
     );
   return [
     el("div", { class: "base-cards" }, card("standard", t(lang, "baseCardStandard")), card("satellite", t(lang, "baseSatellite"))),
+    ...(o.matrix || []),
     ...o.groups.map((g) => [
-      el("h3", { class: "group-h" }, g.title),
+      g.title ? el("h3", { class: "group-h" }, g.title) : null,
       el(
         "ul",
         { class: "switch-list" },
@@ -698,6 +699,73 @@ export function layersSheet(lang, o) {
       ),
     ]),
   ];
+}
+
+/**
+ * The layers matrix: a row per kind of service (`rows`: {key, label, cells:
+ * {l, s, t}}), a column each for its lines, stations and trains.
+ * `onChange(row, col, on)`. A row's name turns its three cells on or off
+ * together; so does a column's heading for its column.
+ */
+export function layerMatrix(lang, { idPrefix, rows, onChange }) {
+  const cols = [
+    ["l", t(lang, "showLinesOther")],
+    ["s", t(lang, "showStations")],
+    ["t", t(lang, "groupTrains")],
+  ];
+  const all = (cells) => cells.every(Boolean);
+  return el(
+    "table",
+    { class: "layer-matrix", id: `${idPrefix}-table` },
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        el("td", {}),
+        cols.map(([c, label]) => {
+          const isOn = () => all(rows.map((r) => r.cells[c]));
+          const flip = () => {
+            const on = isOn();
+            for (const r of rows) if (r.cells[c] === on) onChange(r.key, c, !on);
+          };
+          return el("th", { scope: "col" }, el("button", { type: "button", id: `${idPrefix}-col-${c}`, "aria-pressed": String(isOn()), onclick: flip }, label));
+        }),
+      ),
+    ),
+    el(
+      "tbody",
+      {},
+      rows.map((r) => {
+        const isOn = () => all(cols.map(([c]) => r.cells[c]));
+        const flip = () => {
+          const on = isOn();
+          for (const [c] of cols) if (r.cells[c] === on) onChange(r.key, c, !on);
+        };
+        return el(
+          "tr",
+          {},
+          el("th", { scope: "row" }, el("button", { type: "button", id: `${idPrefix}-row-${r.key}`, "aria-pressed": String(isOn()), onclick: flip }, r.label)),
+          cols.map(([c, label]) =>
+            el(
+              "td",
+              {},
+              el("input", {
+                type: "checkbox",
+                role: "switch",
+                class: "switch",
+                id: `${idPrefix}-${r.key}-${c}`,
+                "aria-label": `${r.label}: ${label}`,
+                checked: r.cells[c],
+                onchange: (e) => onChange(r.key, c, e.target.checked),
+              }),
+            ),
+          ),
+        );
+      }),
+    ),
+  );
 }
 
 /** Kind label of a place search hit ("Ciudad", "Estación"…). */

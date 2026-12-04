@@ -415,6 +415,8 @@ export const SV = {
   showTrackMd: "Meterspårig bana",
   showStations: "Stationer",
   showTfl: "Londons tunnelbana, DLR och spårvagnar",
+  rowUnderground: "Tunnelbana",
+  rowTrams: "Spårvagnar",
   showTflHint: "Linjer och tåg för Londons tunnelbana (Underground), DLR och spårvagnar (TfL)",
   modeTrains: "Tåg",
   modeBuses: "Bussar",

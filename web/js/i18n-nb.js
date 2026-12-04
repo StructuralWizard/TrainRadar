@@ -415,6 +415,8 @@ export const NB = {
   showTrackMd: "Meterspor",
   showStations: "Stasjoner",
   showTfl: "Londons T-bane, DLR og trikk",
+  rowUnderground: "T-bane",
+  rowTrams: "Trikk",
   showTflHint: "Linjer og tog for Londons T-bane (Underground), DLR og trikk (TfL)",
   modeTrains: "Tog",
   modeBuses: "Busser",

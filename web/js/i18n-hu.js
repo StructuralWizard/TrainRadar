@@ -415,6 +415,8 @@ export const HU = {
   showTrackMd: "Méteres nyomtávú pálya",
   showStations: "Állomások",
   showTfl: "Londoni metró, DLR és villamos",
+  rowUnderground: "Metró",
+  rowTrams: "Villamos",
   showTflHint: "A londoni metró (Underground), a DLR és a villamosok vonalai és szerelvényei (TfL)",
   modeTrains: "Vonatok",
   modeBuses: "Buszok",

@@ -415,6 +415,8 @@ export const PL = {
   showTrackMd: "Tory wąskie (metrowe)",
   showStations: "Stacje",
   showTfl: "Metro, DLR i tramwaje Londynu",
+  rowUnderground: "Metro",
+  rowTrams: "Tramwaje",
   showTflHint: "Linie i pociągi londyńskiego metra (Underground), DLR i tramwajów (TfL)",
   modeTrains: "Pociągi",
   modeBuses: "Autobusy",

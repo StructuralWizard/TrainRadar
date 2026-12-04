@@ -415,6 +415,8 @@ export const FI = {
   showTrackMd: "Metrin raideleveyden rata",
   showStations: "Asemat",
   showTfl: "Lontoon metro, DLR ja raitiovaunut",
+  rowUnderground: "Metro",
+  rowTrams: "Raitiovaunut",
   showTflHint: "Lontoon metron (Underground), DLR:n ja raitiovaunujen linjat ja junat (TfL)",
   modeTrains: "Junat",
   modeBuses: "Bussit",

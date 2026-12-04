@@ -416,6 +416,8 @@ export const ZH = {
   showTrackMd: "米轨铁路",
   showStations: "车站",
   showTfl: "伦敦地铁、DLR 和有轨电车",
+  rowUnderground: "地铁",
+  rowTrams: "有轨电车",
   showTflHint: "伦敦地铁(Underground)、DLR 和有轨电车的线路与列车(TfL)",
   modeTrains: "火车",
   modeBuses: "公交车",

@@ -103,6 +103,9 @@ pub const FLAG_COMMUTER: u32 = 8;
 /// Regional…); neither means long distance (Alvia, Intercity…).
 pub const FLAG_HIGH_SPEED: u32 = 16;
 pub const FLAG_MEDIUM_DISTANCE: u32 = 32;
+/// In a station's `kinds` only ([`Engine::stations_geojson`]): long-distance
+/// trains call there (a train's flags say so by having none of the others).
+pub const KIND_LONG_DISTANCE: u32 = 64;
 
 /// Everything the browser needs, behind one handle.
 #[wasm_bindgen]
@@ -473,9 +476,47 @@ impl Engine {
     }
 
     /// All stations as a GeoJSON FeatureCollection (name, id, services bitmask:
-    /// 1 = AV/LD/MD, 2 = Cercanías), for the map's station layer.
+    /// 1 = AV/LD/MD, 2 = Cercanías), for the map's station layer. From the
+    /// timetables loaded so far, each station also says what calls there:
+    /// `kinds` (the train flags' bits: 8 a Cercanías network, 16 high speed,
+    /// 32 medium distance, 64 long distance) and `lines` ("region|line",
+    /// comma-separated), so the layers sheet can show the stations of one
+    /// kind of service or of one line.
     #[wasm_bindgen(js_name = stationsGeoJson)]
     pub fn stations_geojson(&self) -> String {
+        use std::collections::{BTreeSet, HashMap, HashSet};
+        let mut served: HashMap<&str, (u32, BTreeSet<String>)> = HashMap::new();
+        for r in &self.net.regions {
+            // Spain's Cercanías networks have numbers for codes.
+            let commuter =
+                !r.tt.region.is_empty() && r.tt.region.bytes().all(|b| b.is_ascii_digit());
+            let mut seen: HashSet<(u32, u32)> = HashSet::new();
+            for trip in &r.tt.trips {
+                if !seen.insert((trip.pattern, trip.route)) {
+                    continue;
+                }
+                let name = r.tt.routes[trip.route as usize].short_name.as_str();
+                let kind = if commuter {
+                    FLAG_COMMUTER
+                } else {
+                    match products::group_of(name) {
+                        products::Group::HighSpeed => FLAG_HIGH_SPEED,
+                        products::Group::MediumDistance => FLAG_MEDIUM_DISTANCE,
+                        products::Group::LongDistance => KIND_LONG_DISTANCE,
+                    }
+                };
+                let line = format!("{}|{}", r.tt.region, name);
+                for &st in &r.tt.patterns[trip.pattern as usize].stops {
+                    let e = served
+                        .entry(r.tt.stops[st as usize].id.as_str())
+                        .or_default();
+                    e.0 |= kind;
+                    if !e.1.contains(&line) {
+                        e.1.insert(line.clone());
+                    }
+                }
+            }
+        }
         let mut s = String::from(r#"{"type":"FeatureCollection","features":["#);
         for (i, st) in self
             .net
@@ -494,6 +535,13 @@ impl Engine {
                 .s("id", &st.id)
                 .s("name", &st.name)
                 .n("services", st.services)
+                .n("kinds", served.get(st.id.as_str()).map_or(0, |x| x.0))
+                .s(
+                    "lines",
+                    &served.get(st.id.as_str()).map_or_else(String::new, |x| {
+                        x.1.iter().map(String::as_str).collect::<Vec<_>>().join(",")
+                    }),
+                )
                 .end();
             s.push('}');
         }

@@ -415,6 +415,8 @@ export const FR = {
   showTrackMd: "Lignes à voie métrique",
   showStations: "Gares",
   showTfl: "Métro, DLR et tramways de Londres",
+  rowUnderground: "Métro",
+  rowTrams: "Tramways",
   showTflHint: "Les lignes et les trains du métro (Underground), du DLR et des tramways de Londres (TfL)",
   modeTrains: "Trains",
   modeBuses: "Bus",

@@ -413,6 +413,8 @@ export const JA = {
   showTrackMd: "メーターゲージ線",
   showStations: "駅",
   showTfl: "ロンドン地下鉄・DLR・トラム",
+  rowUnderground: "地下鉄",
+  rowTrams: "トラム",
   showTflHint: "ロンドン地下鉄(アンダーグラウンド)、DLR、トラムの路線と列車(TfL)",
   modeTrains: "列車",
   modeBuses: "バス",

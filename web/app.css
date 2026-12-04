@@ -262,20 +262,24 @@ details.small summary { cursor: pointer; }
 .sources summary { cursor: pointer; }
 .sources { margin-top: 6px; }
 .track-key { width: 14px; height: 4px; border-radius: 2px; flex: none; }
-#f-tav + .track-key { background: #4338ca; }
-#f-tld + .track-key { background: #0f766e; }
 .cab-key { display: inline-block; width: 14px; height: 4px; border-radius: 2px; flex: none; background: #c026d3; box-shadow: 0 0 0 1px #fff; margin-inline-end: 6px; vertical-align: middle; }
-#f-tmd + .track-key { background: #b45309; }
 /* Train kind keys in Capas: a green arrow with the kind's border colour. */
 .train-key { width: 0; height: 0; flex: none; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid #1a9850; filter: drop-shadow(0 0 1.5px var(--k, #fff)) drop-shadow(0 0 1px var(--k, #fff)); }
-#f-av + .train-key { --k: #4338ca; }
-#f-ld + .train-key { --k: #0f766e; }
-#f-md + .train-key { --k: #475569; }
-#f-commuter + .train-key { --k: #94a3b8; }
 #f-scheduled + .train-key { border-bottom-color: #7c3aed; }
-#f-av + .train-key { border-left-width: 4px; border-right-width: 4px; border-bottom-width: 14px; }
-#f-md + .train-key { border-bottom-width: 10px; border-left-width: 7px; border-right-width: 7px; }
-#f-commuter + .train-key { border-bottom-width: 10px; border-left-width: 5px; border-right-width: 5px; }
+
+/* The layers matrix: a row per kind of service; its lines, stations and
+   trains. Row and column names are buttons (all three, or the column). */
+.layer-matrix { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 14px; }
+.layer-matrix th, .layer-matrix td { padding: 6px 2px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--tr-line, #e5e7eb); }
+.layer-matrix thead th, .layer-matrix thead td { border-bottom-width: 2px; }
+.layer-matrix tbody th { text-align: start; width: 46%; }
+.layer-matrix button { font: inherit; font-weight: 600; background: none; border: 0; padding: 6px 2px; color: inherit; cursor: pointer; text-align: inherit; min-height: 32px; }
+.layer-matrix thead button { font-size: 12px; font-weight: 600; opacity: 0.8; }
+.layer-matrix tbody button { font-weight: 500; }
+.layer-matrix button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; border-radius: 4px; }
+#layers .layer-matrix { font-size: 13px; }
+#layers .layer-matrix th, #layers .layer-matrix td { padding: 2px; }
+#layers .layer-matrix button { min-height: 24px; padding: 2px; }
 
 /* One-time "get the Android app" banner (only once a Play listing exists). */
 .app-banner { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: calc(64px + var(--safe-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--tr-surface); border-radius: var(--tr-radius-sm); box-shadow: var(--shadow); padding: 8px 10px; font-size: 14px; }

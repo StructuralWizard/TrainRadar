@@ -415,6 +415,8 @@ export const DE = {
   showTrackMd: "Meterspurstrecke",
   showStations: "Bahnhöfe",
   showTfl: "Londoner U-Bahn, DLR und Straßenbahn",
+  rowUnderground: "U-Bahn",
+  rowTrams: "Straßenbahn",
   showTflHint: "Linien und Züge der Londoner U-Bahn (Underground), der DLR und der Straßenbahn (TfL)",
   modeTrains: "Züge",
   modeBuses: "Busse",
