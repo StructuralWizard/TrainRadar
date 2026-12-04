@@ -715,6 +715,7 @@ export const ZH = {
   noticesNotYet: "{country}暂无通告：将随实时数据一同推出。",
   scheduledAll: "{n} 趟列车（按时刻表）",
   scheduledCountOther: "+ {n} 趟（按时刻表）",
+  summarySched: "另有 {n} 列没有实时数据，按时刻表显示位置",
   ukIncidentsTitle: "National Rail 通告",
   ukIncidentsNone: "目前没有 National Rail 通告。",
   ukIncidentsLoading: "正在加载 National Rail 通告…",

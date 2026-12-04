@@ -712,6 +712,7 @@ export const JA = {
   noticesNotYet: "{country}のお知らせはまだありません。リアルタイムデータとともに提供予定です。",
   scheduledAll: "時刻表による列車{n}本",
   scheduledCountOther: "+ 時刻表による{n}本",
+  summarySched: "ほか {n} 本はリアルタイム情報なし（時刻表による位置）",
   ukIncidentsTitle: "National Railのお知らせ",
   ukIncidentsNone: "現在、National Railのお知らせはありません。",
   ukIncidentsLoading: "National Railのお知らせを読み込み中…",

@@ -714,6 +714,7 @@ export const DE = {
   noticesNotYet: "Noch keine Meldungen für {country}: Sie kommen mit den Live-Daten.",
   scheduledAll: "{n} Züge nach Fahrplan",
   scheduledCountOther: "+ {n} nach Fahrplan",
+  summarySched: "{n} weitere ohne Live-Daten, nach Fahrplan platziert",
   ukIncidentsTitle: "Meldungen von National Rail",
   ukIncidentsNone: "Derzeit keine Meldungen von National Rail.",
   ukIncidentsLoading: "Meldungen von National Rail werden geladen…",

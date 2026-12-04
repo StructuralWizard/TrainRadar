@@ -714,6 +714,7 @@ export const FR = {
   noticesNotYet: "Pas encore d’infos trafic pour {country} : elles arriveront avec les données en direct.",
   scheduledAll: "{n} trains selon l’horaire",
   scheduledCountOther: "+ {n} selon l’horaire",
+  summarySched: "{n} autres sans données en direct, placés selon leur horaire",
   ukIncidentsTitle: "Infos trafic National Rail",
   ukIncidentsNone: "Aucune info trafic National Rail pour l’instant.",
   ukIncidentsLoading: "Chargement des infos trafic National Rail…",

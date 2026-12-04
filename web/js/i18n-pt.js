@@ -712,6 +712,7 @@ export const PT = {
   noticesNotYet: "Ainda sem avisos para {country}: chegarão com os dados em direto.",
   scheduledAll: "{n} comboios segundo o horário",
   scheduledCountOther: "+ {n} segundo o horário",
+  summarySched: "mais {n} sem dados em direto, colocados segundo o horário",
   ukIncidentsTitle: "Avisos da National Rail",
   ukIncidentsNone: "Sem avisos da National Rail neste momento.",
   ukIncidentsLoading: "A carregar avisos da National Rail…",

@@ -714,6 +714,7 @@ export const SK = {
   noticesNotYet: "Pre {country} zatiaľ nie sú oznamy: pribudnú spolu so živými údajmi.",
   scheduledAll: "Vlaky podľa cestovného poriadku: {n}",
   scheduledCountOther: "+ podľa cestovného poriadku: {n}",
+  summarySched: "ďalších {n} bez živých údajov, umiestnených podľa cestovného poriadku",
   ukIncidentsTitle: "Oznamy National Rail",
   ukIncidentsNone: "Momentálne nie sú žiadne oznamy National Rail.",
   ukIncidentsLoading: "Načítavajú sa oznamy National Rail…",

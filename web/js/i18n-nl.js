@@ -714,6 +714,7 @@ export const NL = {
   noticesNotYet: "Nog geen meldingen voor {country}: die komen samen met de live gegevens.",
   scheduledAll: "{n} treinen volgens dienstregeling",
   scheduledCountOther: "+ {n} volgens dienstregeling",
+  summarySched: "nog {n} zonder live gegevens, geplaatst volgens de dienstregeling",
   ukIncidentsTitle: "Meldingen van National Rail",
   ukIncidentsNone: "Op dit moment geen meldingen van National Rail.",
   ukIncidentsLoading: "Meldingen van National Rail laden…",

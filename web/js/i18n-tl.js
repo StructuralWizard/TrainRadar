@@ -740,6 +740,7 @@ export const TL = {
   noticesNotYet: "Wala pang abiso para sa {country}: darating ang mga ito kasama ng live na datos.",
   scheduledAll: "{n} tren ayon sa iskedyul",
   scheduledCountOther: "+ {n} ayon sa iskedyul",
+  summarySched: "{n} pa na walang live na datos, inilagay ayon sa timetable",
   ukIncidentsTitle: "Mga abiso ng National Rail",
   ukIncidentsNone: "Walang abiso ng National Rail ngayon.",
   ukIncidentsLoading: "Nilo-load ang mga abiso ng National Rail…",

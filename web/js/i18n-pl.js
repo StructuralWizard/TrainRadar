@@ -714,6 +714,7 @@ export const PL = {
   noticesNotYet: "Brak jeszcze komunikatów dla kraju {country}: pojawią się wraz z danymi na żywo.",
   scheduledAll: "Pociągi według rozkładu: {n}",
   scheduledCountOther: "+ według rozkładu: {n}",
+  summarySched: "jeszcze {n} bez danych na żywo, umieszczonych według rozkładu",
   ukIncidentsTitle: "Komunikaty National Rail",
   ukIncidentsNone: "Obecnie brak komunikatów National Rail.",
   ukIncidentsLoading: "Wczytywanie komunikatów National Rail…",

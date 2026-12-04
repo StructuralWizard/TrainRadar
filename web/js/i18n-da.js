@@ -714,6 +714,7 @@ export const DA = {
   noticesNotYet: "Endnu ingen driftsinfo for {country}: den kommer sammen med livedata.",
   scheduledAll: "{n} tog efter køreplan",
   scheduledCountOther: "+ {n} efter køreplan",
+  summarySched: "{n} flere uden livedata, placeret efter køreplanen",
   ukIncidentsTitle: "Driftsmeddelelser fra National Rail",
   ukIncidentsNone: "Ingen meddelelser fra National Rail lige nu.",
   ukIncidentsLoading: "Indlæser meddelelser fra National Rail…",

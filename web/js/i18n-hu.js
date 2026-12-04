@@ -714,6 +714,7 @@ export const HU = {
   noticesNotYet: "Még nincsenek közlemények ehhez: {country}. Az élő adatokkal együtt érkeznek.",
   scheduledAll: "{n} vonat menetrend szerint",
   scheduledCountOther: "+ {n} menetrend szerint",
+  summarySched: "további {n} élő adat nélkül, a menetrend szerint elhelyezve",
   ukIncidentsTitle: "National Rail közlemények",
   ukIncidentsNone: "Jelenleg nincs National Rail közlemény.",
   ukIncidentsLoading: "National Rail közlemények betöltése…",

@@ -714,6 +714,7 @@ export const NB = {
   noticesNotYet: "Ingen meldinger for {country} ennå: de kommer sammen med sanntidsdataene.",
   scheduledAll: "{n} tog etter rutetabell",
   scheduledCountOther: "+ {n} etter rutetabell",
+  summarySched: "{n} til uten sanntidsdata, plassert etter rutetabellen",
   ukIncidentsTitle: "Meldinger fra National Rail",
   ukIncidentsNone: "Ingen meldinger fra National Rail akkurat nå.",
   ukIncidentsLoading: "Laster meldinger fra National Rail…",

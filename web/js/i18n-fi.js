@@ -714,6 +714,7 @@ export const FI = {
   noticesNotYet: "Ei vielä tiedotteita ({country}): ne tulevat reaaliaikaisen datan mukana.",
   scheduledAll: "{n} junaa aikataulun mukaan",
   scheduledCountOther: "+ {n} aikataulun mukaan",
+  summarySched: "{n} muuta ilman reaaliaikaista tietoa, sijoitettu aikataulun mukaan",
   ukIncidentsTitle: "National Railin tiedotteet",
   ukIncidentsNone: "Ei National Railin tiedotteita juuri nyt.",
   ukIncidentsLoading: "Ladataan National Railin tiedotteita…",

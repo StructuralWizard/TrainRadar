@@ -714,6 +714,7 @@ export const IT = {
   noticesNotYet: "Ancora nessun avviso per {country}: arriveranno con i dati in tempo reale.",
   scheduledAll: "{n} treni da orario",
   scheduledCountOther: "+ {n} da orario",
+  summarySched: "altri {n} senza dati in tempo reale, posizionati secondo l'orario",
   ukIncidentsTitle: "Avvisi National Rail",
   ukIncidentsNone: "Nessun avviso National Rail al momento.",
   ukIncidentsLoading: "Caricamento avvisi National Rail…",

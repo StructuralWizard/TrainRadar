@@ -714,6 +714,7 @@ export const SV = {
   noticesNotYet: "Inga meddelanden för {country} än: de kommer med realtidsdatan.",
   scheduledAll: "{n} tåg enligt tidtabell",
   scheduledCountOther: "+ {n} enligt tidtabell",
+  summarySched: "{n} till utan realtidsdata, placerade enligt tidtabellen",
   ukIncidentsTitle: "Meddelanden från National Rail",
   ukIncidentsNone: "Inga meddelanden från National Rail just nu.",
   ukIncidentsLoading: "Laddar meddelanden från National Rail…",

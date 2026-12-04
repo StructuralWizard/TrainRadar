@@ -714,6 +714,7 @@ export const ET = {
   noticesNotYet: "Riigi {country} teateid veel pole: need lisanduvad koos reaalajas andmetega.",
   scheduledAll: "{n} rongi sõiduplaani järgi",
   scheduledCountOther: "+ {n} sõiduplaani järgi",
+  summarySched: "veel {n} ilma reaalajas andmeteta, paigutatud sõiduplaani järgi",
   ukIncidentsTitle: "National Raili teated",
   ukIncidentsNone: "Praegu National Raili teateid pole.",
   ukIncidentsLoading: "National Raili teadete laadimine…",

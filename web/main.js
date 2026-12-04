@@ -3467,7 +3467,10 @@ function renderHomeSummary(st, pos) {
     if (e.textContent !== text) e.textContent = text;
   };
   set("summary-of", t(lang, "delayedOnScreen", { n: formatCount(lang, late), total: formatCount(lang, live) }));
-  set("summary-sched", scheduled ? t(lang, COUNTRY_TEXT[country].scheduled, { n: formatCount(lang, scheduled) }).replace(/^\+\s*/, "") : "");
+  // "1,014 by timetable" didn't say what it counted: where the country's
+  // text is the general one, a fuller line (Spain's names OUIGO, the UK's NI Railways).
+  const schedKey = COUNTRY_TEXT[country].scheduled === "scheduledCountOther" ? "summarySched" : COUNTRY_TEXT[country].scheduled;
+  set("summary-sched", scheduled ? t(lang, schedKey, { n: formatCount(lang, scheduled) }).replace(/^\+\s*/, "") : "");
   const show = $("delayed-show");
   if (show.dataset.lang !== lang) {
     show.dataset.lang = lang;
