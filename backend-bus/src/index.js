@@ -193,7 +193,7 @@ export default {
       if (!enabled(env)) return json({ ok: false, off: true }, 60);
       return stub(env).fetch("https://bus/status");
     }
-    if (url.pathname === "/v1/notices") return enabled(env) ? notices(ctx) : json({ error: "off" }, 60, 503);
+    if (url.pathname === "/v1/notices") return enabled(env) ? notices(env, ctx) : json({ error: "off" }, 60, 503);
     if (url.pathname === "/v1/coverage") return enabled(env) ? coverage(env, ctx) : json({ error: "off" }, 60, 503);
     const stop = url.pathname.match(/^\/v1\/stop\/(\d+)\/(\d+)\/(\d+)\/([^/]{1,64})$/);
     const trip = url.pathname.match(/^\/v1\/trip\/([^/]{1,128})$/);

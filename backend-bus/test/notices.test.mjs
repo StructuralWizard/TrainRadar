@@ -27,3 +27,23 @@ test("TfL's status → notices by route: good service, repeats and past ones lef
   });
   assert.deepEqual(noticesOf(null, now), {});
 });
+
+test("/v1/notices: TfL asked with the key in a header only; a failure says TfL's status", async () => {
+  const { notices } = await import("../src/notices.js");
+  const store = new Map();
+  globalThis.caches = { default: { match: async (k) => store.get(k.url), put: async (k, v) => store.set(k.url, v) } };
+  const ctx = { waitUntil: (p) => p };
+  let asked;
+  const ok = async (url, init) => {
+    asked = { url, headers: init.headers };
+    return new Response(JSON.stringify([{ name: "1", lineStatuses: [{ statusSeverity: 0, reason: "On diversion.", validityPeriods: [] }] }]));
+  };
+  const res = await notices({ UK_TFL_APP_KEY: " k1 " }, ctx, 1_000_000, ok);
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).r, { 1: [["diversion", "On diversion.", 0]] });
+  assert.equal(asked.headers.app_key, "k1");
+  assert.ok(!asked.url.includes("k1") && asked.headers["User-Agent"]);
+  const bad = await notices({}, ctx, 9_000_000, async () => new Response("no", { status: 429 }));
+  assert.equal(bad.status, 503);
+  assert.equal((await bad.json()).why, "TfL 429");
+});
