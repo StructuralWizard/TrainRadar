@@ -1,21 +1,40 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Code shrinking for the release build (R8; app/build.gradle). Keep what is
+# found by name at run time; R8 removes and renames the rest.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Stack traces readable in Play Console (it maps names back with the
+# mapping file uploaded with the bundle).
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Our own classes: the plugin, widgets, workers and activities, loaded by
+# name from the manifest, Capacitor and WorkManager. Small; kept whole.
+-keep class com.metranos.trainradar.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Capacitor: the bridge, and plugins found by their annotation and called
+# by method name from JavaScript.
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keep class * extends com.getcapacitor.Plugin { *; }
+-keep class com.capacitorjs.** { *; }
+
+# Cordova (cordova-plugin-purchase through Capacitor's Cordova bridge):
+# plugins created from config.xml by class name.
+-keep class org.apache.cordova.** { *; }
+-keep class * extends org.apache.cordova.CordovaPlugin { *; }
+-keep class cc.fovea.** { *; }
+
+# Google Play Billing (the purchase plugin) and its AIDL interface.
+-keep class com.android.billingclient.** { *; }
+-keep class com.android.vending.billing.** { *; }
+
+# WebView bridges.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# WorkManager creates workers by class name, with this constructor.
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+-dontwarn org.apache.cordova.**
+-dontwarn com.getcapacitor.**
