@@ -60,7 +60,7 @@ await ready(page);
 await page.click("#tab-near");
 await page.waitForFunction(() => window.__trainradar.ref.loaded.size > 1, null, { timeout: 15000 });
 await page.waitForTimeout(1000);
-const pick = await page.evaluate(() => {
+const findMoving = () => page.evaluate(() => {
   const { engine } = window.__trainradar;
   const p = engine.positions(Date.now());
   // A moving Cercanías train, the one with the longest way to its next stop:
@@ -73,7 +73,11 @@ const pick = await page.evaluate(() => {
   }
   return best;
 });
-if (!pick) await fail("no moving Cercanías train in the demo right now");
+// The live feed's first poll may not be in yet: look again for a while
+// (the demo runs Cercanías trains round the clock).
+let pick = null;
+for (let i = 0; i < 20 && !(pick = await findMoving()); i++) await page.waitForTimeout(1000);
+if (!pick) await fail("no moving Cercanías train in the demo in 20 s");
 const follow = async () => {
   const p = await page.evaluate((i) => {
     const q = window.__trainradar.engine.positions(Date.now());

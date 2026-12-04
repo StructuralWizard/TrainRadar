@@ -106,18 +106,22 @@ await page.click("#detail-close").catch(() => page.keyboard.press("Escape"));
 
 // The London Underground switch (the UK only): off hides the TfL line and
 // trains, and they leave the count; kept after a reload; on brings them back.
-const london = () =>
-  page.evaluate(async () => {
+// Counted at one instant (`at`; now when not given): trains start and end
+// by the second, so two counts a second apart differ now and then.
+const london = (at = null) =>
+  page.evaluate(async (at) => {
     const { engine: e, map } = window.__trainradar;
-    const n = e.positions(Date.now()).length / 6;
+    const now = at ?? Date.now();
+    const n = e.positions(now).length / 6;
     let tfl = 0;
-    for (let i = 0; i < n; i++) if (JSON.parse(e.trainJson(i, Date.now())).trip_id?.startsWith("tfl:")) tfl++;
+    for (let i = 0; i < n; i++) if (JSON.parse(e.trainJson(i, now)).trip_id?.startsWith("tfl:")) tfl++;
     const feats = (await map.getSource("lines").getData()).features.filter((f) => f.properties.region === "uk-tfl").length;
-    const st = JSON.parse(e.statsJson(Date.now()));
+    const st = JSON.parse(e.statsJson(now));
     return { n, tfl, lines: feats, count: st.trains + st.scheduled };
-  });
+  }, at);
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.135, 51.5], zoom: 12 }));
-const on = await london();
+const at = await page.evaluate(() => Date.now());
+const on = await london(at);
 console.log("London, switch on:", JSON.stringify(on));
 if (!on.tfl || !on.lines) await fail(`TfL not shown by default: ${JSON.stringify(on)}`);
 await page.click("#fab-layers");
@@ -126,7 +130,7 @@ if (!(await page.isChecked("#sw-f-tfl"))) await fail("London Underground switch 
 await page.click("#sw-f-tfl");
 await page.click("#layers-panel-close");
 await page.waitForTimeout(800);
-const off = await london();
+const off = await london(at);
 console.log("London, switch off:", JSON.stringify(off));
 if (off.tfl || off.lines) await fail(`TfL still shown with the switch off: ${JSON.stringify(off)}`);
 if (off.count !== on.count - on.tfl) await fail(`count with TfL hidden: ${off.count}, expected ${on.count - on.tfl}`);

@@ -3,6 +3,13 @@
 //
 //   node tools/feed-check/web-smoke.mjs http://localhost:8080/ OUT_DIR [--print-screenshot]
 //
+// LIVE_FEEDS=1 (the real feeds: the Refdata job and the deploy's check of the
+// live site): Spain's trains stop for the night, and between 00:30 and 05:30
+// in Madrid the feeds are up to date and hold none. Then, and only then, the
+// page, the map, the notices and the language switch are checked and the
+// two checks that need a train (its popup, the delayed list) are said to be
+// left out; at any other hour, and always on the demo data, no train fails.
+//
 // Exits non-zero on failure. --print-screenshot writes a small JPEG of the
 // map as base64 to stdout (between markers), so it can be read from CI logs.
 import { chromium } from "playwright";
@@ -20,11 +27,30 @@ const fail = async (msg) => {
   process.exit(1);
 };
 
+/** Minutes after midnight in Madrid, now. */
+const madridMinutes = () => {
+  const [h, m] = new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number);
+  return h * 60 + m;
+};
+const nightHour = () => madridMinutes() >= 30 && madridMinutes() <= 5 * 60 + 30;
+let night = false;
+
 try {
   await page.goto(url);
-  await page.waitForFunction(() => /[1-9][\d.]* trenes/.test(document.getElementById("stats").textContent), null, {
-    timeout: 60_000,
-  });
+  const trains = await page
+    .waitForFunction(() => /[1-9][\d.]* trenes/.test(document.getElementById("stats").textContent), null, { timeout: 60_000 })
+    .then(() => true, () => false);
+  if (!trains) {
+    // The real feeds at night: read and current, with no train in them.
+    const state = await page.evaluate(() => ({
+      n: window.__trainradar?.engine ? window.__trainradar.engine.positions(Date.now()).length / 6 : null,
+      status: document.getElementById("status")?.textContent || "",
+      stats: document.getElementById("stats")?.textContent || "",
+    }));
+    night = process.env.LIVE_FEEDS === "1" && nightHour() && state.n === 0 && /Actualizado/.test(state.status);
+    if (!night) await fail(`no trains after 60 s: ${JSON.stringify(state)}`);
+    console.log(`night in Spain (${String(Math.floor(madridMinutes() / 60)).padStart(2, "0")}:${String(madridMinutes() % 60).padStart(2, "0")} in Madrid): the feeds are current and hold no train (${state.stats} | ${state.status})`);
+  }
   await page.waitForFunction(() => window.__trainradar?.map?.getSource("trains"), null, { timeout: 30_000 });
   await page.waitForTimeout(3000); // tiles and a second render
   console.log("stats:", await page.textContent("#stats"), "|", await page.textContent("#status"), "| chip:", await page.textContent("#live-chip"));
@@ -38,9 +64,10 @@ try {
     console.log("SCREENSHOT-END");
   }
 
+  if (night) console.log("night: a train's popup and the delayed list not checked (no train to open)");
   // Open the popup of a train with a gradient (track height known), else
   // one with a timetable match, else any.
-  const pt = await page.evaluate(async () => {
+  const pt = night ? null : await page.evaluate(async () => {
     const { engine, map } = window.__trainradar;
     const n = engine.positions(Date.now()).length / 6;
     let pick = -1;
@@ -61,6 +88,7 @@ try {
     const q = engine.positions(Date.now());
     return { ...map.project([q[pick * 6], q[pick * 6 + 1]]), graded };
   });
+  if (pt) {
   await page.mouse.click(pt.x, pt.y);
   await page.waitForSelector(".popup", { timeout: 5000 }).catch(() => fail("popup did not open"));
   console.log("popup:", (await page.textContent(".popup")).replace(/\s+/g, " "));
@@ -79,6 +107,7 @@ try {
   console.log("delayed list rows:", rows);
   if (rows < 1) await fail("delayed list is empty");
   await page.screenshot({ path: `${out}/delayed.png` });
+  }
 
   // Notices panel with whatever Renfe publishes right now. On a phone the
   // open sheet covers the bottom buttons, so close it first like a person.
@@ -92,7 +121,7 @@ try {
   await page.click("#tab-more");
   await page.click("#more-lang");
   await page.click("#lang-en");
-  await page.waitForFunction(() => /trains/.test(document.getElementById("stats").textContent));
+  await page.waitForFunction(() => /trains|timetable/.test(document.getElementById("stats").textContent + document.getElementById("live-chip").textContent));
   console.log("english:", await page.textContent("#stats"));
   if (errors.length) await fail(`page errors: ${errors.join("; ")}`);
   console.log("OK");
