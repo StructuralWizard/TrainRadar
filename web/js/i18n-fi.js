@@ -553,7 +553,7 @@ export const FI = {
   routeGo: "{from} → {to}",
   routeGoSub: "näytä junat",
   routeHelp: "Valitse lähtöpaikka ja määränpää (asema tai kaupunki) nähdäksesi, miten pääset perille seuraavien tuntien aikana, suoraan tai vaihtaen, reaaliaikaisine myöhästymisineen.",
-  routeNone: "Yhteyttä {from} → {to} ei löytynyt seuraaville tunneille (enintään 2 vaihtoa).",
+  routeNone: "Yhteyttä {from} → {to} ei löytynyt seuraaville tunneille (enintään 3 vaihtoa).",
   routeCountJ: "{n} yhteyttä perille ({d} suoraa)",
   routeDirect: "suora",
   routeChange1: "1 vaihto",

@@ -553,7 +553,7 @@ export const NL = {
   routeGo: "{from} → {to}",
   routeGoSub: "treinen bekijken",
   routeHelp: "Kies een vertrekpunt en een bestemming (station of plaats) om te zien hoe je er de komende uren komt, direct of met overstappen, met live vertragingen.",
-  routeNone: "Geen verbinding gevonden van {from} naar {to} in de komende uren (met maximaal 2 overstappen).",
+  routeNone: "Geen verbinding gevonden van {from} naar {to} in de komende uren (met maximaal 3 overstappen).",
   routeCountJ: "{n} reismogelijkheden ({d} direct)",
   routeDirect: "direct",
   routeChange1: "1 overstap",

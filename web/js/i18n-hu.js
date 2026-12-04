@@ -553,7 +553,7 @@ export const HU = {
   routeGo: "{from} → {to}",
   routeGoSub: "vonatok",
   routeHelp: "Válassz kiindulási pontot és úti célt (állomást vagy várost), hogy lásd, hogyan juthatsz el oda a következő órákban, közvetlenül vagy átszállással, élő késésekkel.",
-  routeNone: "Nincs útvonal a következő órákban (legfeljebb 2 átszállással): {from} → {to}.",
+  routeNone: "Nincs útvonal a következő órákban (legfeljebb 3 átszállással): {from} → {to}.",
   routeCountJ: "{n} útvonal ({d} közvetlen)",
   routeDirect: "közvetlen",
   routeChange1: "1 átszállás",

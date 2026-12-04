@@ -553,7 +553,7 @@ export const DA = {
   routeGo: "{from} → {to}",
   routeGoSub: "se tog",
   routeHelp: "Vælg et afgangssted og en destination (station eller by) for at se, hvordan du kommer frem de næste timer, direkte eller med skift, med forsinkelser live.",
-  routeNone: "Ingen forbindelse fundet fra {from} til {to} de næste timer (med op til 2 skift).",
+  routeNone: "Ingen forbindelse fundet fra {from} til {to} de næste timer (med op til 3 skift).",
   routeCountJ: "{n} forbindelser ({d} direkte)",
   routeDirect: "direkte",
   routeChange1: "1 skift",

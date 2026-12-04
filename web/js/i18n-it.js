@@ -553,7 +553,7 @@ export const IT = {
   routeGo: "{from} → {to}",
   routeGoSub: "vedi treni",
   routeHelp: "Scegli una partenza e un arrivo (stazione o città) per vedere come arrivarci nelle prossime ore, diretto o con cambi, con i ritardi in tempo reale.",
-  routeNone: "Nessuna soluzione trovata da {from} a {to} nelle prossime ore (con al massimo 2 cambi).",
+  routeNone: "Nessuna soluzione trovata da {from} a {to} nelle prossime ore (con al massimo 3 cambi).",
   routeCountJ: "{n} soluzioni ({d} dirette)",
   routeDirect: "diretto",
   routeChange1: "1 cambio",

@@ -569,7 +569,7 @@ export const TL = {
   routeGo: "{from} → {to}",
   routeGoSub: "tingnan ang mga tren",
   routeHelp: "Pumili ng pinagmulan at pupuntahan (istasyon o lungsod) para makita kung paano makarating doon sa mga susunod na oras, direkta man o may paglipat, kasama ang live na pagkaantala.",
-  routeNone: "Walang nahanap na biyahe mula {from} papuntang {to} sa mga susunod na oras (hanggang 2 paglipat).",
+  routeNone: "Walang nahanap na biyahe mula {from} papuntang {to} sa mga susunod na oras (hanggang 3 paglipat).",
   routeCountJ: "{n} paraan para makarating ({d} direkta)",
   routeDirect: "direkta",
   routeChange1: "1 paglipat",

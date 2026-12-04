@@ -553,7 +553,7 @@ export const PL = {
   routeGo: "{from} → {to}",
   routeGoSub: "zobacz pociągi",
   routeHelp: "Wybierz początek i cel (stację lub miasto), aby zobaczyć, jak dojechać w najbliższych godzinach, bezpośrednio lub z przesiadkami, z opóźnieniami na żywo.",
-  routeNone: "Nie znaleziono połączenia {from} → {to} w najbliższych godzinach (maks. 2 przesiadki).",
+  routeNone: "Nie znaleziono połączenia {from} → {to} w najbliższych godzinach (maks. 3 przesiadki).",
   routeCountJ: "Połączenia: {n} (bezpośrednie: {d})",
   routeDirect: "bezpośrednio",
   routeChange1: "1 przesiadka",

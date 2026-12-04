@@ -553,7 +553,7 @@ export const ET = {
   routeGo: "{from} → {to}",
   routeGoSub: "vaata ronge",
   routeHelp: "Vali lähte- ja sihtkoht (jaam või linn), et näha, kuidas järgmistel tundidel kohale jõuda – otse või ümberistumistega, reaalajas hilinemistega.",
-  routeNone: "Järgmistel tundidel ei leitud ühendust {from} → {to} (kuni 2 ümberistumisega).",
+  routeNone: "Järgmistel tundidel ei leitud ühendust {from} → {to} (kuni 3 ümberistumisega).",
   routeCountJ: "{n} võimalust kohale jõuda ({d} otse)",
   routeDirect: "otse",
   routeChange1: "1 ümberistumine",

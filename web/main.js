@@ -3921,9 +3921,11 @@ function renderLayers() {
 /*
  * Origin → destination: how to get there in the next hours between two
  * stations or cities (any of a city's main stations), direct or with up to
- * two changes, from the timetables with live delays (engine.journeysJson).
+ * three changes, from the timetables with live delays (engine.journeysJson).
  */
 const ROUTE_HORIZON = 6 * 3600;
+/** At most this many changes in a journey (the engine's own limit). */
+const ROUTE_CHANGES = 3;
 const route = { from: null, to: null }; // {kind: "station" | "city", item}
 let routeWhen = null; // Cómo llegar from a chosen date and time (ms), or now
 let routeCache = { key: "", at: 0, journeys: [] }; // the last search
@@ -3974,7 +3976,7 @@ function renderRoute() {
         .ready([...a, ...b].map((x) => [x.lon, x.lat]))
         .then((e) => {
           if (routeCache.key !== key) return;
-          routeCache.journeys = JSON.parse(e.journeysJson(ids[0], ids[1], when, 2, 10, ROUTE_HORIZON));
+          routeCache.journeys = JSON.parse(e.journeysJson(ids[0], ids[1], when, ROUTE_CHANGES, 10, ROUTE_HORIZON));
           renderRoute();
         })
         .catch((e) => {
@@ -3986,7 +3988,7 @@ function renderRoute() {
   } else {
     const key = [...ids, ref?.loaded.size || 0].join("|");
     if (routeCache.key !== key || Date.now() - routeCache.at > 60_000) {
-      routeCache = { key, at: Date.now(), journeys: JSON.parse(engine.journeysJson(ids[0], ids[1], Date.now(), 2, 10, ROUTE_HORIZON)) };
+      routeCache = { key, at: Date.now(), journeys: JSON.parse(engine.journeysJson(ids[0], ids[1], Date.now(), ROUTE_CHANGES, 10, ROUTE_HORIZON)) };
     }
   }
   const journeys = routeCache.journeys;

@@ -553,7 +553,7 @@ export const CS = {
   routeGo: "{from} → {to}",
   routeGoSub: "zobrazit vlaky",
   routeHelp: "Vyberte výchozí a cílové místo (stanici nebo město) a uvidíte, jak se tam v příštích hodinách dostanete, přímo nebo s přestupy, se zpožděním živě.",
-  routeNone: "Z {from} do {to} jsme v příštích hodinách nenašli žádné spojení (s nejvýše 2 přestupy).",
+  routeNone: "Z {from} do {to} jsme v příštích hodinách nenašli žádné spojení (s nejvýše 3 přestupy).",
   routeCountJ: "Spojení: {n} (přímá: {d})",
   routeDirect: "přímo",
   routeChange1: "1 přestup",

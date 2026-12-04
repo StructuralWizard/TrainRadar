@@ -553,7 +553,7 @@ export const NB = {
   routeGo: "{from} → {to}",
   routeGoSub: "se tog",
   routeHelp: "Velg hvor du reiser fra og til (stasjon eller by) for å se hvordan du kommer deg dit de neste timene, direkte eller med bytte, med forsinkelser i sanntid.",
-  routeNone: "Fant ingen reise fra {from} til {to} de neste timene (med opptil 2 bytter).",
+  routeNone: "Fant ingen reise fra {from} til {to} de neste timene (med opptil 3 bytter).",
   routeCountJ: "{n} reisealternativer ({d} direkte)",
   routeDirect: "direkte",
   routeChange1: "1 bytte",

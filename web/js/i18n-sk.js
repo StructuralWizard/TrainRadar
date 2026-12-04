@@ -553,7 +553,7 @@ export const SK = {
   routeGo: "{from} → {to}",
   routeGoSub: "zobraziť vlaky",
   routeHelp: "Vyberte východisko a cieľ (stanicu alebo mesto) a uvidíte, ako sa tam dostať v najbližších hodinách, priamo alebo s prestupmi, so živými meškaniami.",
-  routeNone: "Z {from} do {to} sa v najbližších hodinách nenašlo žiadne spojenie (s najviac 2 prestupmi).",
+  routeNone: "Z {from} do {to} sa v najbližších hodinách nenašlo žiadne spojenie (s najviac 3 prestupmi).",
   routeCountJ: "Spojenia: {n} (priame: {d})",
   routeDirect: "priamo",
   routeChange1: "1 prestup",

@@ -553,7 +553,7 @@ export const FR = {
   routeGo: "{from} → {to}",
   routeGoSub: "voir les trains",
   routeHelp: "Choisissez un départ et une arrivée (gare ou ville) pour voir comment y aller dans les prochaines heures, en direct ou avec correspondances, avec les retards en direct.",
-  routeNone: "Aucun itinéraire trouvé de {from} à {to} dans les prochaines heures (avec 2 correspondances maximum).",
+  routeNone: "Aucun itinéraire trouvé de {from} à {to} dans les prochaines heures (avec 3 correspondances maximum).",
   routeCountJ: "{n} itinéraires possibles ({d} directs)",
   routeDirect: "direct",
   routeChange1: "1 correspondance",

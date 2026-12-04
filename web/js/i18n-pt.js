@@ -551,7 +551,7 @@ export const PT = {
   routeGo: "{from} → {to}",
   routeGoSub: "ver comboios",
   routeHelp: "Escolha uma origem e um destino (estação ou cidade) para ver como lá chegar nas próximas horas, direto ou com transbordos, com atrasos em direto.",
-  routeNone: "Não encontrámos forma de ir de {from} a {to} nas próximas horas (com até 2 transbordos).",
+  routeNone: "Não encontrámos forma de ir de {from} a {to} nas próximas horas (com até 3 transbordos).",
   routeCountJ: "{n} formas de lá chegar ({d} diretas)",
   routeDirect: "direto",
   routeChange1: "1 transbordo",

@@ -553,7 +553,7 @@ export const DE = {
   routeGo: "{from} → {to}",
   routeGoSub: "Züge ansehen",
   routeHelp: "Wähle Start und Ziel (Bahnhof oder Stadt), um zu sehen, wie du in den nächsten Stunden hinkommst – direkt oder mit Umstiegen, mit Live-Verspätungen.",
-  routeNone: "Keine Verbindung von {from} nach {to} in den nächsten Stunden gefunden (mit bis zu 2 Umstiegen).",
+  routeNone: "Keine Verbindung von {from} nach {to} in den nächsten Stunden gefunden (mit bis zu 3 Umstiegen).",
   routeCountJ: "{n} Verbindungen ({d} direkt)",
   routeDirect: "direkt",
   routeChange1: "1 Umstieg",

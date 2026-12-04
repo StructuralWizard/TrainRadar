@@ -551,7 +551,7 @@ export const JA = {
   routeGo: "{from} → {to}",
   routeGoSub: "列車を見る",
   routeHelp: "出発地と目的地（駅または都市）を選ぶと、今後数時間の行き方を直通・乗り換えともにリアルタイムの遅延付きで表示します。",
-  routeNone: "今後数時間、{from}から{to}への行き方は見つかりません（乗り換え2回まで）。",
+  routeNone: "今後数時間、{from}から{to}への行き方は見つかりません（乗り換え3回まで）。",
   routeCountJ: "行き方 {n}件（直通{d}件）",
   routeDirect: "直通",
   routeChange1: "乗り換え1回",

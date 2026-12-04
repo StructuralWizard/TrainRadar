@@ -554,7 +554,7 @@ export const ZH = {
   routeGo: "{from} → {to}",
   routeGoSub: "查看列车",
   routeHelp: "选择出发地和目的地（车站或城市），查看未来几小时的出行方式，直达或换乘，附实时误点。",
-  routeNone: "未来几小时内找不到从 {from} 到 {to} 的路线（最多换乘 2 次）。",
+  routeNone: "未来几小时内找不到从 {from} 到 {to} 的路线（最多换乘 3 次）。",
   routeCountJ: "{n} 种出行方式（{d} 种直达）",
   routeDirect: "直达",
   routeChange1: "换乘 1 次",

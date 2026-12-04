@@ -553,7 +553,7 @@ export const SV = {
   routeGo: "{from} → {to}",
   routeGoSub: "se tåg",
   routeHelp: "Välj en avresa och en destination (station eller ort) för att se hur du tar dig dit de närmaste timmarna, direkt eller med byten, med förseningar i realtid.",
-  routeNone: "Hittade ingen resväg från {from} till {to} de närmaste timmarna (med upp till 2 byten).",
+  routeNone: "Hittade ingen resväg från {from} till {to} de närmaste timmarna (med upp till 3 byten).",
   routeCountJ: "{n} resvägar ({d} direkta)",
   routeDirect: "direkt",
   routeChange1: "1 byte",
