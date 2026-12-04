@@ -197,7 +197,7 @@ check(await page.locator(chip).isVisible(), `the route chip: ${await page.textCo
 await page.click(chip);
 await page.waitForTimeout(300);
 check(await page.locator("#bus-route-chips").isHidden(), "the route chip clears the filter");
-check((await shown("buses")).join() === "38:,73:" && (await shown("bus-lines")).join() === "38:,73:", "every route back, in blue");
+check((await shown("buses")).join() === "38:,73:" && (await shown("bus-lines")).join() === "38:,73:", "every route back, in the buses' red");
 
 // A bus stop: its card, its routes, the buses on their way; a route from it.
 if (!(await page.locator("#detail").isHidden())) await page.click("#detail .ts-head button >> nth=-1");

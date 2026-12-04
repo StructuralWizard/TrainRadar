@@ -732,7 +732,9 @@ export { empty as emptyGeoJson, maplibregl };
 
 /** Layers that draw trains (hidden in Buses mode, docs/plan-buses.md 5). */
 /** The bus routes' lines and their numbers. */
-export const BUS_LINE_COLOR = "#1d4ed8";
+// London's bus red by default (the maintainer's choice): buses, their lines,
+// the stops' plates and the shade where they run.
+export const BUS_LINE_COLOR = "#dc2626";
 export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "buses", "bus-heading", "bus-labels"];
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 

@@ -50,7 +50,7 @@ test("bus lines: the tile's delta-coded runs as lines, with route numbers; only 
   assert.equal(fc.features.length, 2, "a run of one point is skipped");
   assert.deepEqual(fc.features[0].geometry.coordinates, [[-0.1278, 51.5081], [-0.1277, 51.50815], [-0.1279, 51.50815]]);
   assert.deepEqual(fc.features.map((f) => f.properties.r), ["38", "73"]);
-  assert.deepEqual(fc.features[0].properties, { r: "38" }, "none chosen: no colour (blue)");
+  assert.deepEqual(fc.features[0].properties, { r: "38" }, "none chosen: no colour (the buses' red)");
   assert.deepEqual(linesGeoJson(tiles, ["38"]).features.map((f) => f.properties), [{ r: "38", c: ROUTE_COLORS[0] }]);
   assert.deepEqual(linesGeoJson(tiles, ["73", "38"]).features.map((f) => f.properties.c), [ROUTE_COLORS[1], ROUTE_COLORS[0]]);
   assert.equal(linesUrl("https://bus.test/", "1023/681"), "https://bus.test/v1/lines/11/1023/681");
