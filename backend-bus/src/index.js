@@ -19,6 +19,9 @@
 //   /v1/stop/11/<x>/<y>/<id> a bus stop's next departures, from the weekly
 //                        timetable file (tools/uk/bus-times.py, times.js)
 //   /v1/trip/<id>        a bus trip's stops and times, from the same file
+//   /v1/notices          London's bus notices (diversions, closures) by
+//                        route, from TfL's open data (notices.js), cached
+//                        for five minutes
 //   /v1/status           health (live.js status())
 // and every 5 minutes the status goes to bus/rt/status.json in the live
 // bucket for ops. A cron (every minute) re-arms the alarm. BUS_ENABLED is the
@@ -26,6 +29,7 @@
 
 import { emptyState, nextDelayMs, poll, status } from "./live.js";
 import { inEngland, tileBody, Z } from "./tiles.js";
+import { notices } from "./notices.js";
 import { stopBoard, tripStops } from "./times.js";
 
 const TILE_S = 15;
@@ -189,6 +193,7 @@ export default {
       if (!enabled(env)) return json({ ok: false, off: true }, 60);
       return stub(env).fetch("https://bus/status");
     }
+    if (url.pathname === "/v1/notices") return enabled(env) ? notices(ctx) : json({ error: "off" }, 60, 503);
     if (url.pathname === "/v1/coverage") return enabled(env) ? coverage(env, ctx) : json({ error: "off" }, 60, 503);
     const stop = url.pathname.match(/^\/v1\/stop\/(\d+)\/(\d+)\/(\d+)\/([^/]{1,64})$/);
     const trip = url.pathname.match(/^\/v1\/trip\/([^/]{1,128})$/);
@@ -201,7 +206,7 @@ export default {
       return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]));
     }
     const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
-    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
+    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
     const [z, x, y] = m.slice(2).map(Number);
     if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
     if (!enabled(env)) return json({ error: "off" }, 60, 503);

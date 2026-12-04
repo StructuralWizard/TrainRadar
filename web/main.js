@@ -15,7 +15,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -382,6 +382,32 @@ const show = {
 const BUS_OFFERED = busesOffered(country, CONFIG.busBase);
 let buses = busMode(store.get(MODE_KEY), BUS_OFFERED);
 let busTiles = new Map(); // "x/y" → tile document
+// London's bus notices (diversions, closures) by route, from TfL through
+// the Worker; asked every five minutes in Buses mode unless switched off
+// in the layers sheet (kept on this device).
+let busNotices = { at: 0, pending: false, doc: null };
+let showBusNotices = store.get(NOTICES_KEY) !== "0";
+/** A place's notices for some routes, when they are switched on. */
+const busNoticesFor = (routes, lon, lat) => (showBusNotices ? routeNotices(busNotices.doc, routes, lon, lat) : []);
+function loadBusNotices() {
+  const now = Date.now();
+  if (!showBusNotices || busNotices.pending || now - busNotices.at < NOTICES_EVERY_MS) return;
+  busNotices.pending = true;
+  busNotices.at = now;
+  fetch(noticesUrl(CONFIG.busBase))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (j?.r) busNotices.doc = j; // a failed answer keeps the last one
+    })
+    .catch(() => {})
+    .finally(() => {
+      busNotices.pending = false;
+      if (!buses) return;
+      renderBusChips();
+      if (busSelected) showBus(busSelected, false);
+      if (busStopSelected) showBusStop(busStopSelected, false);
+    });
+}
 // The bus routes' lines by tile (weekly data: each tile asked once per
 // visit; null while asked or when it failed) and the tiles on screen.
 const busLineTiles = new Map();
@@ -1287,6 +1313,7 @@ async function refreshBuses() {
   if (!buses || !map) return;
   const run = ++busRun;
   loadBusCoverage();
+  loadBusNotices();
   if (busLinesHour !== null && busLinesHour !== londonHour(Date.now())) drawBusLines();
   const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom(), busMinZoom()) : [];
   loadBusLines(keys);
@@ -1354,6 +1381,7 @@ function renderBusChips() {
         "button",
         { class: "map-chip bus-route-chip", type: "button", onclick: () => setBusRoutes(busRoutes.filter((x) => x !== r)) },
         el("i", { class: "bus-route-dot", style: `background:${ROUTE_COLORS[i]}`, "aria-hidden": "true" }),
+        busNoticesFor([r], map.getCenter().lng, map.getCenter().lat).length ? el("span", { class: "bus-notice-mark", title: t(lang, "busNoticesTitle") }, "⚠") : null,
         `${t(lang, "busRouteChip", { r })} ✕`,
       ),
     ),
@@ -1413,6 +1441,7 @@ function showBusStop(id, open) {
       chosen: busRoutes,
       colors: ROUTE_COLORS,
       onRoute: toggleBusRoute,
+      notices: busNoticesFor(stop.routes.map((r) => r[0]), stop.lon, stop.lat),
       coming: busesComing(busTiles, stop),
       onBus: (busId) => {
         const b = findBus(busTiles, busId);
@@ -1524,6 +1553,7 @@ function showBus(id, open) {
     },
     // How late it is and its next stops, estimated from where it is.
     live: busLive(bus),
+    notices: bus.route ? busNoticesFor([bus.route], bus.lon, bus.lat) : [],
     // A next stop opens its card, the map on it.
     onStop: (stop) => {
       map.easeTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
@@ -3862,6 +3892,30 @@ function renderLayers() {
             ES ? sw("f-stopped", "showStopped") : null,
           ].filter(Boolean),
         },
+        // Buses mode: London's diversions and notices on the cards.
+        ...(BUS_OFFERED && buses
+          ? [
+              {
+                title: t(lang, "modeBuses"),
+                items: [
+                  {
+                    id: "bus-notices",
+                    label: t(lang, "busNoticesSwitch"),
+                    hint: t(lang, "busNoticesSource"),
+                    on: showBusNotices,
+                    onChange: (on) => {
+                      showBusNotices = on;
+                      store.set(NOTICES_KEY, on ? "1" : "0");
+                      if (on) loadBusNotices();
+                      renderBusChips();
+                      if (busSelected) showBus(busSelected, false);
+                      if (busStopSelected) showBusStop(busStopSelected, false);
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
       ],
     }).flat(),
   );

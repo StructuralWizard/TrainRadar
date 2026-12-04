@@ -87,6 +87,10 @@ await page.route("**/bus-stub/v1/trip/**", (route) => {
 });
 
 // Where the routes are, for the map zoomed out: London's tile, busy.
+// London's notices: the 73 is on diversion (TfL's words stay in English).
+await page.route("**/bus-stub/v1/notices", (route) =>
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ at: Math.floor(Date.now() / 1000), r: { 73: [["diversion", "OXFORD STREET, W1: ROUTE 73 is on diversion via Wigmore Street due to works.", Math.floor(Date.now() / 1000) + 5 * 86400]] } }) }),
+);
 await page.route("**/bus-stub/v1/coverage", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, t: "1023/681:9 1024/681:4" }) }));
 
 // Spain: no switch.
@@ -214,7 +218,10 @@ await page.waitForSelector("#detail:not([hidden]) .sheet-bus-stop", { timeout: 1
 const stopCard = await page.textContent("#detail .sheet-bus-stop");
 check(stopCard.includes("Trafalgar Square (Stop S)"), `the stop card: ${stopCard.slice(0, 80)}`);
 const stopRoutes = await page.$$eval("#detail .bus-stop-route", (b) => b.map((x) => x.textContent));
-check(stopRoutes.join() === "38,73", `its routes: ${stopRoutes}`);
+check(stopRoutes.join() === "38,73⚠", `its routes, the diverted one marked: ${stopRoutes}`);
+// London's notices: the 73's diversion on the stop's card, TfL's words.
+const notice = (await page.textContent("#detail .bus-notice-list").catch(() => "")) || "";
+check(/73/.test(notice) && /Wigmore Street/.test(notice) && (await page.$$("#detail .bus-notice-diversion")).length === 1, `the 73's diversion on the card: ${notice.slice(0, 120)}`);
 const comingIds = await page.$$eval("#detail .bus-coming", (b) => b.map((x) => x.textContent));
 check(comingIds.length === 2, `the buses on their way: ${comingIds.join(" | ")}`);
 await page.waitForSelector("#detail .bus-dep", { timeout: 10000 }).catch(() => fail("no departures on the stop card"));
@@ -232,7 +239,18 @@ check((await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "73", "t
 const stopsNow = await page.evaluate(() => [...new Set(window.__trainradar.map.querySourceFeatures("bus-stops").map((f) => f.properties.id))]);
 check(stopsNow.join() === "490S1", `only the 73's stops: ${stopsNow}`);
 check((await page.getAttribute("#detail .bus-stop-route >> nth=1", "aria-pressed")) === "true", "the 73 shown as chosen on the card");
+check(/⚠/.test(await page.textContent("#bus-route-chips .bus-route-chip")), "the 73's chip on the map marked as diverted");
 await page.click("#bus-route-chips .bus-route-chip");
+await page.waitForTimeout(300);
+// The layers sheet's switch turns the notices off (kept on the device) and on.
+await page.evaluate(() => (document.getElementById("detail").hidden = true));
+await page.click("#fab-layers");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-bus-notices", { timeout: 5000 }).catch(() => fail("no bus notices switch in Buses mode"));
+check(await page.isChecked("#sw-bus-notices"), "bus notices on by default");
+await page.uncheck("#sw-bus-notices");
+check((await page.evaluate(() => localStorage.getItem("bus-notices"))) === "0", "the notices' choice kept");
+await page.check("#sw-bus-notices");
+await page.click("#layers-panel-close");
 await page.waitForTimeout(300);
 
 // Kept on reload; Trains brings the trains back.
