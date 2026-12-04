@@ -63,6 +63,17 @@ jobs:
           fi
       - run: python3 -I tools/uk/bus-lines.py --self-test
       - run: python3 -I tools/uk/bus-times.py --self-test
+      # Preparing England's roads took 66 of the build's 82 minutes, and
+      # roads change slowly: the prepared graph is kept for the month.
+      - name: Month (the roads' cache key)
+        id: month
+        if: steps.gate.outputs.on == 'true'
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.gate.outputs.on == 'true'
+        with:
+          path: osrm
+          key: osrm-england-car-v6.0.0-${{ steps.month.outputs.month }}
       - name: England's roads for OSRM
         id: roads
         if: steps.gate.outputs.on == 'true'
@@ -71,16 +82,28 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p osrm
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o england.osm.pbf \
-            https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf
-          command -v osmium >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q osmium-tool; }
-          # Roads only: a smaller graph, built faster.
-          osmium tags-filter --overwrite -o osrm/roads.osm.pbf england.osm.pbf w/highway
-          rm -f england.osm.pbf
-          docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua /data/roads.osm.pbf
-          docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-partition /data/roads.osrm
-          docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-customize /data/roads.osrm
-          rm -f osrm/roads.osm.pbf
+          # A graph that failed half-way isn't kept in the cache.
+          trap '[ -f osrm/.ready ] || sudo rm -rf osrm' EXIT
+          if [ -f osrm/.ready ]; then
+            echo "England's roads: this month's prepared graph, from the cache ($(du -sh osrm | cut -f1))." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            sudo rm -rf osrm && mkdir -p osrm
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o england.osm.pbf \
+              https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf
+            command -v osmium >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q osmium-tool; }
+            # Roads only: a smaller graph, built faster.
+            osmium tags-filter --overwrite -o osrm/roads.osm.pbf england.osm.pbf w/highway
+            rm -f england.osm.pbf
+            docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua /data/roads.osm.pbf
+            docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-partition /data/roads.osrm
+            docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-customize /data/roads.osrm
+            rm -f osrm/roads.osm.pbf
+            # Docker wrote them as root: the cache has to read them. Marked
+            # ready only now, so a half-prepared graph is never kept.
+            sudo chown -R "$(id -u):$(id -g)" osrm
+            touch osrm/.ready
+            echo "England's roads prepared: $(du -sh osrm | cut -f1), kept for the month." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           docker run -d --name osrm -p 127.0.0.1:5000:5000 -v "$PWD/osrm:/data" "$OSRM_IMAGE" \
             osrm-routed --algorithm mld /data/roads.osrm
           # Ready: a short route in London answers.
