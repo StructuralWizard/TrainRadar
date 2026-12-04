@@ -153,6 +153,30 @@ if (!again.tfl || !again.lines) await fail(`TfL not back with the switch on: ${J
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.135, 51.5], zoom: 12 }));
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/uk-london-tfl-on.png` });
+// The Underground's lines follow their own switch only: with "Lines" off
+// they stay (they went with it, as if "Lines" were their switch) and
+// National Rail's go; "Lines" on again brings those back.
+const drawnLines = () =>
+  page.evaluate(() => {
+    const f = window.__trainradar.map.queryRenderedFeatures({ layers: ["lines"] });
+    return { tfl: f.filter((x) => x.properties.region === "uk-tfl").length, other: f.filter((x) => x.properties.region !== "uk-tfl").length };
+  });
+const withLines = await drawnLines();
+await page.click("#fab-layers");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-lines", { timeout: 5000 }).catch(() => fail("no Lines switch"));
+await page.click("#sw-f-lines");
+await page.click("#layers-panel-close");
+await page.waitForTimeout(800);
+const noLines = await drawnLines();
+console.log("lines drawn, Lines on / off:", JSON.stringify(withLines), JSON.stringify(noLines));
+if (!noLines.tfl) await fail("the Underground's lines went with the Lines switch");
+if (noLines.other) await fail("National Rail's lines still drawn with Lines off");
+await page.click("#fab-layers");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-lines", { timeout: 5000 });
+await page.click("#sw-f-lines");
+await page.click("#layers-panel-close");
+await page.waitForTimeout(500);
+if ((await drawnLines()).tfl < 1) await fail("the Underground's lines gone after Lines came back");
 
 // Avisos: National Rail's notices, credited.
 await page.click("#tab-incidents");
