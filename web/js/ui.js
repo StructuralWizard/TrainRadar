@@ -53,9 +53,9 @@ export function legend(lang) {
 /** Buses mode's key (UK): a bus's dot (no delays yet) and a route's line. */
 export function busLegend(lang, lineColor) {
   return [
-    el("span", { class: "legend-item" }, el("i", { style: `background:${COLORS[3]}` }), t(lang, "legendBus")),
+    el("span", { class: "legend-item" }, el("i", { style: `background:${lineColor}` }), t(lang, "legendBus")),
     el("span", { class: "legend-item" }, el("i", { class: "legend-line", style: `background:${lineColor}` }), t(lang, "legendBusRoute")),
-    el("span", { class: "legend-item" }, el("i", { class: "legend-stop" }), t(lang, "legendBusStop")),
+    el("span", { class: "legend-item" }, el("i", { class: "legend-stop", style: `background:${lineColor}` }), t(lang, "legendBusStop")),
   ];
 }
 
