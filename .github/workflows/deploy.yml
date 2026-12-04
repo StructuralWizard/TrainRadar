@@ -1273,7 +1273,8 @@ jobs:
           # Every other country deployed opens from its ?country= link too.
           COUNTRIES=$(for m in dist/data/*/manifest.json; do [ -f "$m" ] && basename "$(dirname "$m")"; done | grep -vx plan | tr '\n' ' ' || true)
           export COUNTRIES
-          mkdir -p shots && node tools/feed-check/web-smoke.mjs "$SITE/" shots | tee smoke.txt
+          # LIVE_FEEDS: Renfe's real feeds hold no train in the small hours (web-smoke.mjs).
+          mkdir -p shots && LIVE_FEEDS=1 node tools/feed-check/web-smoke.mjs "$SITE/" shots | tee smoke.txt
           echo "Live: $SITE" >> "$GITHUB_STEP_SUMMARY"
           grep -E "^(stats|OK|country)" smoke.txt | sed 's/$/  /' >> "$GITHUB_STEP_SUMMARY" || true
           if grep -q "^country .*: FAIL" smoke.txt; then echo "::warning::A country did not open from its link: see the summary."; fi

@@ -60,6 +60,17 @@ jobs:
           python3 -I tools/cabrides/build.py refdata/cabrides demo/data
       - name: Web bundle for the app (TARGET=android, demo data)
         run: TARGET=android DIST=app/www DATA_DIR=demo/data RT_FIXTURES=demo/rt tools/build-web.sh
+      # Gradle's libraries (Maven Central, Google): downloaded once and kept,
+      # keyed by the build files. Three runs in one evening failed on
+      # "Could not resolve org.jetbrains.kotlin:kotlin-stdlib" while they
+      # were being downloaded again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Unit tests (alert rules) and the test APKs
         id: apks
         run: |
@@ -67,10 +78,13 @@ jobs:
           # Gradle and its libraries are downloaded, and the servers time out
           # now and then: try a few times (what was downloaded is kept).
           for i in 1 2 3; do
-            (cd app/android && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest) && break
+            (cd app/android && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -Pshrink=true) && break
             [ "$i" = 3 ] && exit 1
             sleep $(( i * 30 ))
           done
+          # Code shrinking (R8, as in the release build): the APK's size.
+          apk=app/android/app/build/outputs/apk/debug/app-debug.apk
+          echo "Shrunk debug APK: $(du -h "$apk" | cut -f1) ($(unzip -l "$apk" | awk '/classes[0-9]*\.dex$/ {s+=$1} END {printf "%.1f", s/1e6}') MB of code)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Emulator smoke test (map renders, a train popup opens, cab-ride videos open)
         timeout-minutes: 25
@@ -110,7 +124,7 @@ jobs:
             "$adb" shell settings put global "$s" 0
           done
           "$adb" logcat -c
-          if ! (cd app/android && ./gradlew --no-daemon :app:connectedDebugAndroidTest); then
+          if ! (cd app/android && ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pshrink=true); then
             echo "::error::app smoke test failed; the app's console and WebView messages:"
             # The whole log goes in the artifact; here, without the plugin
             # chatter, enough to cover both tests (a page reload or a WebView
