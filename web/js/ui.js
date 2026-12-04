@@ -60,14 +60,15 @@ export function busLegend(lang, lineColor) {
 }
 
 /** The kind-of-service key: the colour of track and of each train's ring. */
-export function serviceLegend(lang, short = false, spain = true) {
+export function serviceLegend(lang, short = false, own = "legendCer") {
   const item = (cls, style, k) => el("span", { class: "legend-item" }, el("i", { class: `legend-line ${cls}`, style }), t(lang, k));
   return [
     el("span", { class: "legend-head" }, `${t(lang, short ? "legendServiceShort" : "legendService")}:`),
     item("", `background:${SERVICE_COLORS.av}`, "legendAv"),
     item("", `background:${SERVICE_COLORS.conv}`, "legendConv"),
-    // Cercanías lines in their own colours: Spain's.
-    spain ? item("legend-line-cer", null, "legendCer") : null,
+    // Lines in their own colours (`own`: the string's key, or none):
+    // Spain's Cercanías; London's Underground, DLR and Trams.
+    own ? item("legend-line-cer", null, own) : null,
   ].filter(Boolean);
 }
 

@@ -17,6 +17,27 @@ export function fold(s) {
     .trim();
 }
 
+/**
+ * Where the query literally sits in a name, whatever its accents and case:
+ * [start, end) in the name's own characters, or null (a match forgiven as
+ * a typo has nothing to mark). For showing why a search result is there.
+ */
+export function matchRange(name, q) {
+  const want = fold(q);
+  if (!want) return null;
+  // One folded character per character of the name, so positions carry over.
+  const chars = [...String(name || "")];
+  const folded = chars.map((c) => {
+    const f = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return /^[a-z0-9ñ]$/.test(f) ? f : f.length > 1 && /^[a-z0-9ñ]+$/.test(f) ? f[0] : " ";
+  });
+  const at = folded.join("").indexOf(want);
+  if (at < 0) return null;
+  // Back to UTF-16 offsets (the name may hold characters outside the BMP).
+  const offset = (n) => chars.slice(0, n).join("").length;
+  return [offset(at), offset(at + want.length)];
+}
+
 /** Edit distance with swaps of neighbours (optimal string alignment). */
 export function editDistance(a, b, max = 3) {
   if (Math.abs(a.length - b.length) > max) return max + 1;

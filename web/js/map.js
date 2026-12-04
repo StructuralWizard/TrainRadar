@@ -274,6 +274,8 @@ function addIcons(map) {
 
 /** Zoom from which trains are arrows (below: dots). */
 export const ARROW_ZOOM = 9;
+/** From here a train's label shows even when it only names its line. */
+export const LINE_ONLY_LABEL_ZOOM = 13.5;
 
 /** IGN orthophoto (PNOA, CC BY 4.0): the "satellite" base map. */
 export const SATELLITE_TILES = "https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{y}.jpeg";
@@ -658,7 +660,10 @@ export function addLayers(map) {
     type: "symbol",
     source: "trains",
     minzoom: 11,
-    filter: ["all", ["has", "lb"], ["!=", ["get", "dim"], 1]],
+    // A label that only names the line (London's Underground trains: no
+    // number, no delay) waits until the map is closer: at city zoom dozens
+    // of "Piccadilly" chips covered the lines they named.
+    filter: ["all", ["has", "lb"], ["!=", ["get", "dim"], 1], ["any", ["!=", ["get", "lz"], 1], [">=", ["zoom"], LINE_ONLY_LABEL_ZOOM]]],
     layout: {
       "text-field": ["get", "lb"],
       "text-size": 11.5,
@@ -699,6 +704,7 @@ export function trainsGeoJson(flat, highlight = null, hidden = () => false, meta
     const m = meta(i);
     if (m?.lc) props.lc = m.lc;
     if (m?.lb) props.lb = m.lb;
+    if (m?.lz) props.lz = 1;
     features.push({ type: "Feature", id: i, geometry: { type: "Point", coordinates: [flat[o], flat[o + 1]] }, properties: props });
   }
   return { type: "FeatureCollection", features };
@@ -755,7 +761,10 @@ export function addBusLayers(map, busZoom, labelZoom) {
     paint: {
       "line-color": lineColor,
       "line-width": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 2.5, 1], labelZoom, ["case", chosen, 4, 2.2], 18, ["case", chosen, 6, 4]],
-      "line-opacity": ["case", chosen, 0.85, 0.45],
+      // Every route's line overlaps others on the main roads: fainter at
+      // city zoom, where they added up to a solid web, and as before from
+      // the zoom where their numbers show.
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 0.85, 0.2], labelZoom, ["case", chosen, 0.85, 0.45]],
     },
   });
   map.addLayer({
@@ -769,7 +778,7 @@ export function addBusLayers(map, busZoom, labelZoom) {
       "symbol-placement": "line",
       "symbol-spacing": 320,
       "text-field": ["get", "r"],
-      "text-size": 10.5,
+      "text-size": 12,
       "text-keep-upright": true,
     },
     paint: { "text-color": lineColor, "text-halo-color": "#ffffff", "text-halo-width": 1.6 },

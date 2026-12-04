@@ -202,3 +202,114 @@ export function busesComing(busTiles, stop, { maxM = 5000, max = 8 } = {}) {
   }
   return out.sort((a, b) => a.m - b.m).slice(0, max);
 }
+
+// ── Live estimates (docs/plan-buses.md, "Times", part 2) ────────────────
+// A live bus that names its trip is set against that trip's timetable
+// (the buses Worker's /v1/trip/<id>): how late it is where it is now, and
+// when it should reach its next stops. All of it worked out here, from the
+// bus's position: an estimate, said as such.
+
+/** A trip's stops and times: {id, r: [number, operator], h, m: days, base,
+ * s: [[stop id, seconds after its service day's midnight, lon, lat]…]}
+ * (positions in 1e-5 degrees; `m` bit i: runs on day `base` + i). */
+export const tripUrl = (base, tripId) => `${base}v1/trip/${encodeURIComponent(tripId)}`;
+
+/** London's offset from UTC in seconds at an instant (ms). */
+function londonOffsetS(ms) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      .formatToParts(new Date(ms))
+      .map((x) => [x.type, Number(x.value)]),
+  );
+  return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000) / 1000;
+}
+const DAY_MS = 86_400_000;
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** The unix seconds of a service day's "midnight" in London: noon less 12 h
+ * (right on the days the clocks change), as the Worker's times.js. */
+export function serviceMidnightS(date) {
+  const noon = Date.parse(`${date}T12:00:00Z`);
+  return noon / 1000 - londonOffsetS(noon) - 12 * 3600;
+}
+
+/** Metres between two points (equirectangular: fine over a bus route). */
+function metres(lon1, lat1, lon2, lat2) {
+  const k = Math.cos(((lat1 + lat2) / 2) * (Math.PI / 180));
+  return Math.hypot((lon2 - lon1) * k, lat2 - lat1) * 111_320;
+}
+
+/** Further than this from every stretch between two stops: not on this trip. */
+export const OFF_ROUTE_M = 400;
+/** A bus this much "early" or "late" isn't on this run of the trip. */
+const MAX_EARLY_S = 20 * 60;
+const MAX_LATE_S = 3 * 3600;
+
+/**
+ * Where a live bus is on its trip, at its fix (`bus.seen`, else `nowS`):
+ * { delayS, at: index of the stop it last passed, midnightS,
+ *   next: [{ id, lon, lat, sched, eta }…] } (unix seconds; every stop still
+ * ahead), or null when the trip doesn't run now or the bus isn't on it.
+ *
+ * The bus is put on the nearest stretch between two consecutive stops;
+ * where a route passes a place twice, the stretch whose timetable is
+ * nearest to the bus's time wins. Its delay is its time less the
+ * timetable's at that point; the next stops are the timetable's times
+ * plus that delay (never before the fix).
+ */
+export function tripProgress(trip, bus, nowS) {
+  const s = trip?.s;
+  if (!s || s.length < 2 || !trip.base || !Number.isFinite(bus?.lon) || !Number.isFinite(bus?.lat)) return null;
+  const fix = bus.seen || nowS;
+  const base = Date.parse(`${trip.base}T00:00:00Z`);
+  const today = isoDay(fix * 1000 + londonOffsetS(fix * 1000) * 1000);
+  let best = null;
+  // Yesterday's service day too: trips past midnight.
+  for (const date of [isoDay(Date.parse(`${today}T00:00:00Z`) - DAY_MS), today]) {
+    const i = Math.round((Date.parse(`${date}T00:00:00Z`) - base) / DAY_MS);
+    if (i < 0 || i > 30 || !((trip.m >> i) & 1)) continue;
+    const mid = serviceMidnightS(date);
+    for (let k = 0; k + 1 < s.length; k++) {
+      const [ax, ay, bx, by] = [s[k][2] / 1e5, s[k][3] / 1e5, s[k + 1][2] / 1e5, s[k + 1][3] / 1e5];
+      // The nearest point of the stretch, as a fraction of it.
+      const kx = Math.cos(ay * (Math.PI / 180));
+      const [dx, dy] = [(bx - ax) * kx, by - ay];
+      const len2 = dx * dx + dy * dy;
+      const f = len2 ? Math.max(0, Math.min(1, (((bus.lon - ax) * kx) * dx + (bus.lat - ay) * dy) / len2)) : 0;
+      const off = metres(bus.lon, bus.lat, ax + (bx - ax) * f, ay + (by - ay) * f);
+      if (off > OFF_ROUTE_M) continue;
+      const sched = mid + s[k][1] + f * (s[k + 1][1] - s[k][1]);
+      const delay = fix - sched;
+      if (delay < -MAX_EARLY_S || delay > MAX_LATE_S) continue;
+      // Nearest stretch; between two as near (within 30 m), the one on time.
+      const score = off + Math.abs(delay) / 60;
+      if (!best || score < best.score) best = { score, k, f, mid, delay };
+    }
+  }
+  if (!best) return null;
+  const delayS = Math.round(best.delay);
+  const next = [];
+  for (let k = best.k + 1; k < s.length; k++) {
+    const sched = best.mid + s[k][1];
+    next.push({ id: s[k][0], lon: s[k][2] / 1e5, lat: s[k][3] / 1e5, sched, eta: Math.max(fix, sched + delayS) });
+  }
+  return { delayS, at: best.k, midnightS: best.mid, next };
+}
+
+/** A live bus running a trip, across the tiles, or null. */
+export function findBusByTrip(tiles, tripId) {
+  if (!tripId) return null;
+  for (const tile of tiles.values()) for (const row of tile?.b || []) if (row[6] === tripId) return busFromRow(row);
+  return null;
+}
+
+/** A stop's name by its id in the line tiles loaded, or null. */
+export function stopName(tiles, id) {
+  for (const tile of tiles.values()) {
+    const s = (tile?.s || []).find((x) => x[0] === id);
+    if (s) return s[1];
+  }
+  return null;
+}
+
+/** The zoom-11 tile ("x/y") a place is in: where its stop's name is. */
+export const tileKeyOf = (lon, lat) => tileXY(lon, lat, TILE_Z).join("/");

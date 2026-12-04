@@ -939,6 +939,16 @@ const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
  * busFromRow. `o`: { now, onClose, onlyRoute: { on, also, onToggle } }
  * ("Only route 38", or "Also route 38" when other routes are chosen).
  */
+/** A bus's delay as the card's pill: "+4", "On time", or "—" when it can't
+ * be set against a timetable. */
+function busPill(lang, live) {
+  if (!live) return el("span", { class: "ts-pill tone-none", "aria-label": t(lang, "legendUnknown") }, "—");
+  const mins = delayMinutes(live.delayS);
+  return mins <= 0
+    ? el("span", { class: "ts-pill tone-ok" }, t(lang, "onTime"))
+    : el("span", { class: `ts-pill tone-${delayTone(live.delayS)}`, "aria-label": t(lang, "late", { m: mins }) }, `+${formatCount(lang, mins)}`);
+}
+
 export function busSheet(lang, bus, o = {}) {
   const now = (o.now ?? Date.now()) / 1000;
   const sub = [];
@@ -967,10 +977,24 @@ export function busSheet(lang, bus, o = {}) {
         el("h2", { class: "ts-title popup-title" }, bus.route ? lineBadge(bus.route) : null, el("span", { class: "ts-number" }, t(lang, "busTitle"))),
         sub.length ? el("p", { class: "ts-meta" }, sub.join(" · ")) : null,
       ),
-      el("span", { class: "ts-pill tone-none", "aria-label": t(lang, "legendUnknown") }, "—"),
+      busPill(lang, o.live),
       closeButton(lang, o.onClose),
     ),
+    o.live?.headsign ? el("p", { class: "ts-meta bus-headsign" }, `→ ${o.live.headsign}`) : null,
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
+    o.live?.next.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busNextStops")),
+          el(
+            "ul",
+            { class: "bus-dep-list bus-next-list" },
+            o.live.next.map((x) =>
+              el("li", { class: "bus-dep" }, el("span", { class: "bus-dep-time" }, formatClock(x.eta)), el("span", { class: "bus-dep-head" }, x.name || "…"), el("span", { class: "bus-dep-in" }, minutesUntil(lang, x.eta))),
+            ),
+          ),
+          el("p", { class: "small muted" }, t(lang, "busEstimated")),
+        ]
+      : null,
     el("p", { class: "small muted" }, t(lang, "busSource")),
   );
 }
@@ -983,23 +1007,27 @@ export function busSheet(lang, bus, o = {}) {
  * coming: [{ bus, m }] (js/buses.js busesComing), onBus(id) }.
  */
 /** A stop's timetabled departures: `d` {state: "loading"|"ok"|"error", list}. */
-function departureList(lang, d) {
+function departureList(lang, d, onBus) {
   if (!d || d.state === "loading") return el("p", { class: "muted" }, t(lang, "loading"));
   if (d.state === "error") return el("p", { class: "muted" }, t(lang, "busStopNoTimes"));
   if (!d.list.length) return el("p", { class: "muted" }, t(lang, "busStopNoDepartures"));
   return el(
     "ul",
     { class: "bus-dep-list" },
-    d.list.map((x) =>
-      el(
-        "li",
-        { class: "bus-dep" },
-        el("span", { class: "bus-dep-time" }, formatClock(x.t)),
+    d.list.map((x) => {
+      // With a live bus on this trip: its estimated time here, how late,
+      // and the row opens the bus.
+      const at = x.live ? x.live.eta : x.t;
+      const mins = x.live ? delayMinutes(x.live.delayS) : 0;
+      const cells = [
+        el("span", { class: "bus-dep-time" }, formatClock(at)),
         lineBadge(x.route),
         el("span", { class: "bus-dep-head" }, x.head),
-        el("span", { class: "bus-dep-in" }, minutesUntil(lang, x.t)),
-      ),
-    ),
+        x.live ? el("span", { class: `bus-dep-live tone-${mins > 0 ? delayTone(x.live.delayS) : "ok"}`, title: t(lang, "busDepLive") }, mins > 0 ? `+${formatCount(lang, mins)}` : t(lang, "busDepLive")) : null,
+        el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)),
+      ];
+      return el("li", {}, x.live ? el("button", { class: "bus-dep bus-dep-btn", type: "button", onclick: () => onBus?.(x.live.busId) }, cells) : el("div", { class: "bus-dep" }, cells));
+    }),
   );
 }
 
@@ -1045,7 +1073,7 @@ export function busStopSheet(lang, stop, o = {}) {
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
     el("div", { class: "chip-row" }, routeChips),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopDepartures")),
-    departureList(lang, o.departures),
+    departureList(lang, o.departures, o.onBus),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),
     el("p", { class: "small muted" }, t(lang, "busStopSource")),
