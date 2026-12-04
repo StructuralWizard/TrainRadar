@@ -634,6 +634,8 @@ export const ZH = {
   tabMore: "更多",
   delayedNow: "当前误点",
   delayedOf: "{n} / {total}",
+  delayedOnScreen: "画面内 {total} 列中 {n} 列",
+  noDelaysView: "地图此范围内没有晚点 5 分钟及以上的列车。",
   bucketMajor: "15 分钟以上",
   bucketMinor: "5–14 分钟",
   bucketOnTime: "准点",

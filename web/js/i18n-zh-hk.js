@@ -635,6 +635,8 @@ export const ZH_HK = {
   tabMore: "更多",
   delayedNow: "當前誤點",
   delayedOf: "{n} / {total}",
+  delayedOnScreen: "畫面內 {total} 班中 {n} 班",
+  noDelaysView: "地圖這部分沒有延誤 5 分鐘或以上的列車。",
   bucketMajor: "15 分鐘以上",
   bucketMinor: "5–14 分鐘",
   bucketOnTime: "準點",

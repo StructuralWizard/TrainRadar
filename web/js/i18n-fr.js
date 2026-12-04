@@ -633,6 +633,8 @@ export const FR = {
   tabMore: "Plus",
   delayedNow: "Retards en cours",
   delayedOf: "{n} sur {total}",
+  delayedOnScreen: "{n} sur {total} à l'écran",
+  noDelaysView: "Aucun train en retard de 5 min ou plus dans cette partie de la carte.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "À l’heure",

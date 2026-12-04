@@ -633,6 +633,8 @@ export const DA = {
   tabMore: "Mere",
   delayedNow: "Forsinkelser nu",
   delayedOf: "{n} af {total}",
+  delayedOnScreen: "{n} af {total} på skærmen",
+  noDelaysView: "Ingen tog er 5 min eller mere forsinket i denne del af kortet.",
   bucketMajor: "15+ min.",
   bucketMinor: "5–14 min.",
   bucketOnTime: "Til tiden",

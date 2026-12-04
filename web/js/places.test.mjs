@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CITIES, COMMUNITIES, PROVINCES, cityStations, editDistance, fold, matchScore, parseRoute, placeByCode, searchPlaces } from "./places.js";
+import { CITIES, COMMUNITIES, PROVINCES, cityStations, editDistance, fold, matchRange, matchScore, parseRoute, placeByCode, searchPlaces } from "./places.js";
 
 const ST = [
   { id: "60000", name: "Madrid-Puerta de Atocha", lat: 40.4065, lon: -3.6895 },
@@ -89,4 +89,17 @@ test("places data: codes, boxes, communities", () => {
   assert.equal(placeByCode("ccaa:ct").name, "Cataluña");
   assert.equal(placeByCode("city:vigo").name, "Vigo");
   assert.equal(placeByCode("x:1"), null);
+});
+
+test("where the query sits in a name, across accents and case; nothing for a typo", () => {
+  assert.deepEqual(matchRange("Avenue Road", "ave"), [0, 3]);
+  assert.deepEqual(matchRange("Warwick Avenue", "AVE"), [8, 11]);
+  assert.deepEqual(matchRange("Córdoba", "cordo"), [0, 5]);
+  assert.deepEqual(matchRange("León", "LEON"), [0, 4]);
+  assert.deepEqual(matchRange("Madrid-Chamartín", "chamartin"), [7, 16]);
+  assert.deepEqual(matchRange("A Coruña", "coruña"), [2, 8]);
+  assert.deepEqual(matchRange("Abergavenny", "ave"), [5, 8], "in the middle of a word too");
+  assert.equal(matchRange("Barcelona-Sants", "barcelna"), null, "found by forgiving a typo: nothing to mark");
+  assert.equal(matchRange("Madrid", ""), null);
+  assert.equal(matchRange("", "x"), null);
 });

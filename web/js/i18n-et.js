@@ -633,6 +633,8 @@ export const ET = {
   tabMore: "Veel",
   delayedNow: "Praegused hilinemised",
   delayedOf: "{n}/{total}",
+  delayedOnScreen: "{n} / {total} ekraanil",
+  noDelaysView: "Selles kaardiosas pole ühtegi rongi, mis hilineks 5 min või rohkem.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Graafikus",

@@ -659,6 +659,8 @@ export const TL = {
   tabMore: "Iba pa",
   delayedNow: "Mga huli ngayon",
   delayedOf: "{n} sa {total}",
+  delayedOnScreen: "{n} sa {total} sa screen",
+  noDelaysView: "Walang tren na 5 min o higit pang huli sa bahaging ito ng mapa.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Nasa oras",

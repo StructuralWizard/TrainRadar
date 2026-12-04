@@ -631,6 +631,8 @@ export const PT = {
   tabMore: "Mais",
   delayedNow: "Atrasos agora",
   delayedOf: "{n} de {total}",
+  delayedOnScreen: "{n} de {total} no ecrã",
+  noDelaysView: "Nenhum comboio com 5 min ou mais de atraso nesta parte do mapa.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "A horas",

@@ -633,6 +633,8 @@ export const HU = {
   tabMore: "Továbbiak",
   delayedNow: "Aktuális késések",
   delayedOf: "{n}/{total}",
+  delayedOnScreen: "{n} / {total} a képernyőn",
+  noDelaysView: "A térkép ezen részén egy vonat sem késik 5 percet vagy többet.",
   bucketMajor: "15+ perc",
   bucketMinor: "5–14 perc",
   bucketOnTime: "Pontos",

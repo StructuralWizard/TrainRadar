@@ -780,6 +780,8 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .route-delay.tone-text-minor { color: var(--tr-minor); }
 .route-delay.tone-text-major { color: var(--tr-major); }
 .search-results .search-place, .search-results .search-route { display: flex; align-items: center; gap: 6px; }
+/* The part of a name the search matched. */
+.search-results mark { background: none; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 /* Journeys with changes: a row per journey, its trains inside. */
 .journey > summary { list-style: none; cursor: pointer; }
 .journey > summary::-webkit-details-marker { display: none; }

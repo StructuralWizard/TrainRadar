@@ -633,6 +633,8 @@ export const NL = {
   tabMore: "Meer",
   delayedNow: "Actuele vertragingen",
   delayedOf: "{n} van {total}",
+  delayedOnScreen: "{n} van {total} in beeld",
+  noDelaysView: "Geen treinen met 5 min of meer vertraging in dit deel van de kaart.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Op tijd",

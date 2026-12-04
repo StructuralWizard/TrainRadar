@@ -633,6 +633,8 @@ export const SK = {
   tabMore: "Viac",
   delayedNow: "Aktuálne meškania",
   delayedOf: "{n} z {total}",
+  delayedOnScreen: "{n} z {total} na obrazovke",
+  noDelaysView: "V tejto časti mapy nemešká žiadny vlak 5 min a viac.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Načas",

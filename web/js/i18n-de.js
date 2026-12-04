@@ -633,6 +633,8 @@ export const DE = {
   tabMore: "Mehr",
   delayedNow: "Verspätungen jetzt",
   delayedOf: "{n} von {total}",
+  delayedOnScreen: "{n} von {total} im Ausschnitt",
+  noDelaysView: "In diesem Kartenausschnitt hat kein Zug 5 min oder mehr Verspätung.",
   bucketMajor: "15+ Min.",
   bucketMinor: "5–14 Min.",
   bucketOnTime: "Pünktlich",

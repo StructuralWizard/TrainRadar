@@ -633,6 +633,8 @@ export const PL = {
   tabMore: "Więcej",
   delayedNow: "Opóźnienia teraz",
   delayedOf: "{n} z {total}",
+  delayedOnScreen: "{n} z {total} na ekranie",
+  noDelaysView: "W tej części mapy żaden pociąg nie jest opóźniony o 5 min lub więcej.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Punktualnie",

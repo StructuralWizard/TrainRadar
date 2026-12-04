@@ -633,6 +633,8 @@ export const SV = {
   tabMore: "Mer",
   delayedNow: "Förseningar nu",
   delayedOf: "{n} av {total}",
+  delayedOnScreen: "{n} av {total} i bild",
+  noDelaysView: "Inga tåg är 5 min eller mer försenade i den här delen av kartan.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "I tid",

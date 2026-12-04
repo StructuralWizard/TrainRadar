@@ -8,12 +8,13 @@ import { RefData, TFL_REGION, isTflStation, isTflTrain, offersTflLayer, tflLayer
 import { Feeds } from "./js/feeds.js";
 import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel } from "./js/format.js";
 import { Sheets, isPhone } from "./js/sheet.js";
-import { COMMUNITIES, PROVINCES, cityBox, fold, parseRoute, placeByCode, searchPlaces } from "./js/places.js";
+import { COMMUNITIES, PROVINCES, cityBox, fold, matchRange, parseRoute, placeByCode, searchPlaces } from "./js/places.js";
 import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { countInView, delayedInView } from "./js/onscreen.js";
 import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findStop, linesGeoJson, linesUrl, stopUrl, stopsGeoJson, tileUrl, tilesFor } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
@@ -2966,6 +2967,13 @@ function goBack() {
   return false;
 }
 
+/** A name with the part the search matched marked (nothing marked when it
+ * was found by forgiving a typo). */
+function marked(name, q) {
+  const r = matchRange(name, q);
+  return r ? [name.slice(0, r[0]), el("mark", {}, name.slice(r[0], r[1])), name.slice(r[1])] : [name];
+}
+
 function renderSearch() {
   const q = $("search-q").value.trim();
   const ul = $("search-results");
@@ -2998,7 +3006,7 @@ function renderSearch() {
           },
         },
         icon(PLACE_ICON[h.kind], 16),
-        el("strong", {}, h.item.name),
+        el("strong", {}, ...marked(h.item.name, q)),
         el("span", { class: "muted" }, ` · ${placeKind(lang, h.kind)}`),
       ),
     ),
@@ -3348,9 +3356,17 @@ function renderMore() {
  * Built once (and per language); afterwards only the numbers change, so a
  * tap never lands on a box being replaced. */
 let summaryLang = "";
+/** The map's view as [west, south, east, north], for "Delays now". */
+function viewBounds() {
+  const b = map?.getBounds();
+  return b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : null;
+}
+
+/** "Delays now" follows the map: it counts the trains on screen (zoomed out
+ * to the whole country, that is every train). */
 function renderHomeSummary(st, pos) {
-  const c = [0, 0, 0, 0];
-  for (let i = 0; i + 5 < pos.length; i += 6) if (!(pos[i + 5] & FLAG.scheduled)) c[pos[i + 2]] += 1;
+  const { c, live, scheduled } = countInView(pos, viewBounds(), FLAG.scheduled);
+  const late = c[1] + c[2];
   if (summaryLang !== lang) {
     summaryLang = lang;
     const bucket = (cls, key) =>
@@ -3378,15 +3394,15 @@ function renderHomeSummary(st, pos) {
     const e = $(id);
     if (e.textContent !== text) e.textContent = text;
   };
-  set("summary-of", t(lang, "delayedOf", { n: formatCount(lang, st.delayed), total: formatCount(lang, st.trains) }));
-  set("summary-sched", st.scheduled ? t(lang, COUNTRY_TEXT[country].scheduled, { n: formatCount(lang, st.scheduled) }).replace(/^\+\s*/, "") : "");
+  set("summary-of", t(lang, "delayedOnScreen", { n: formatCount(lang, late), total: formatCount(lang, live) }));
+  set("summary-sched", scheduled ? t(lang, COUNTRY_TEXT[country].scheduled, { n: formatCount(lang, scheduled) }).replace(/^\+\s*/, "") : "");
   const show = $("delayed-show");
   if (show.dataset.lang !== lang) {
     show.dataset.lang = lang;
     show.replaceChildren(icon("chevronUp", 16), el("span", {}, t(lang, "delayedNow")), el("span", { class: "delayed-show-n", id: "delayed-show-n" }));
     show.setAttribute("aria-label", t(lang, "delayedShow"));
   }
-  set("delayed-show-n", formatCount(lang, st.delayed));
+  set("delayed-show-n", formatCount(lang, late));
   set("bucket-major-n", formatCount(lang, c[2]));
   set("bucket-minor-n", formatCount(lang, c[1]));
   set("bucket-ontime-n", formatCount(lang, c[0]));
@@ -3453,6 +3469,10 @@ function updateNetChip() {
 /** Desktop (≥ 900 px): the map key as a small card at the map's bottom
  * left, folded or open as the user left it (on a phone it's in Capas). */
 const LEGEND_KEY = "legend-open";
+/** The map key's third item: the lines drawn in their own colours here
+ * (Spain's Cercanías; London's Underground, DLR and Trams while shown). */
+const ownLinesKey = () => (ES ? "legendCer" : UK && tflOffered() && show.tfl ? "showTfl" : null);
+
 function renderLegend() {
   const open = store.get(LEGEND_KEY) !== "0";
   const toggle = () => {
@@ -3472,7 +3492,7 @@ function renderLegend() {
           { class: "legend-body" },
           ...(BUS_OFFERED && buses
             ? [el("div", { class: "legend-row" }, ...busLegend(lang, BUS_LINE_COLOR))]
-            : [el("div", { class: "legend-row" }, ...legend(lang)), el("div", { class: "legend-row" }, ...serviceLegend(lang, true, ES))]),
+            : [el("div", { class: "legend-row" }, ...legend(lang)), el("div", { class: "legend-row" }, ...serviceLegend(lang, true, ownLinesKey()))]),
           // The cab-ride layer, while it shows.
           show.cab && !ridesNone ? el("div", { class: "legend-row" }, el("i", { class: "cab-key", "aria-hidden": "true" }), t(lang, "cabTitle")) : null,
         )
@@ -3670,7 +3690,7 @@ function renderLayers() {
       ? [el("p", { class: "legend-row" }, ...busLegend(lang, BUS_LINE_COLOR))]
       : [
           el("p", { class: "legend-row" }, el("span", { class: "legend-head" }, `${t(lang, "legendDelay")}:`), ...legend(lang)),
-          el("p", { class: "legend-row" }, ...serviceLegend(lang, false, ES)),
+          el("p", { class: "legend-row" }, ...serviceLegend(lang, false, ownLinesKey())),
         ]),
     // Spain's station key (long-distance and Cercanías interchanges).
     ES ? el("p", { class: "small muted" }, t(lang, "legendStations")) : null,
@@ -4092,10 +4112,13 @@ function renderDelayedList() {
       ...choices.map((c) => chip(`${c.from.name} → ${c.to.name}`, `${c.from.id}>${c.to.id}`)),
     );
   }
-  const list = JSON.parse(only ? engine.delayedBetweenJson(Date.now(), 50, only.from.id, only.to.id) : engine.delayedJson(Date.now(), 50));
+  // A commute's trains wherever they are; otherwise the trains on screen.
+  const list = only
+    ? JSON.parse(engine.delayedBetweenJson(Date.now(), 50, only.from.id, only.to.id))
+    : delayedInView(JSON.parse(engine.delayedJson(Date.now(), 5000)), viewBounds(), 50);
   const ul = $("delayed-list");
   if (!list.length) {
-    ul.replaceChildren(el("li", { class: "muted" }, only ? t(lang, "noDelaysCommute", { from: only.from.name, to: only.to.name }) : t(lang, "noDelays")));
+    ul.replaceChildren(el("li", { class: "muted" }, only ? t(lang, "noDelaysCommute", { from: only.from.name, to: only.to.name }) : t(lang, "noDelaysView")));
     return;
   }
   ul.replaceChildren(
@@ -4411,6 +4434,8 @@ async function main() {
     attribution(),
   ));
   map.on("moveend", saveView);
+  // "Delays now" follows the map.
+  map.on("moveend", () => engine && !$("delayed").hidden && renderDelayedList());
   // A drag by the user stops "Seguir".
   map.on("dragstart", (e) => {
     if (e.originalEvent && following) {
@@ -4840,6 +4865,7 @@ for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "t
       refreshLines();
       drawStations();
       if (replay) drawReplay();
+      if ($("legend")) renderLegend(); // the Underground's item in the map key
     }
     if (key === "cab") {
       store.set("cab-layer", e.target.checked ? "1" : "0");

@@ -631,6 +631,8 @@ export const JA = {
   tabMore: "その他",
   delayedNow: "現在の遅延",
   delayedOf: "{n} / {total}",
+  delayedOnScreen: "画面内 {total} 本中 {n} 本",
+  noDelaysView: "地図のこの範囲に5分以上遅れている列車はありません。",
   bucketMajor: "15分以上",
   bucketMinor: "5–14分",
   bucketOnTime: "定刻",

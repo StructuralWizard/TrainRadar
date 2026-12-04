@@ -633,6 +633,8 @@ export const CS = {
   tabMore: "Více",
   delayedNow: "Aktuální zpoždění",
   delayedOf: "{n} z {total}",
+  delayedOnScreen: "{n} z {total} na obrazovce",
+  noDelaysView: "V této části mapy nemá žádný vlak zpoždění 5 min a více.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Včas",

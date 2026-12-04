@@ -633,6 +633,8 @@ export const FI = {
   tabMore: "Lisää",
   delayedNow: "Myöhästymiset nyt",
   delayedOf: "{n}/{total}",
+  delayedOnScreen: "{n} / {total} näkymässä",
+  noDelaysView: "Tässä kartan osassa ei ole yhtään junaa 5 min tai enemmän myöhässä.",
   bucketMajor: "15+ min",
   bucketMinor: "5–14 min",
   bucketOnTime: "Ajallaan",
