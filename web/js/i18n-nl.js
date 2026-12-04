@@ -450,6 +450,8 @@ export const NL = {
   busNoticeUntil: "tot {date}",
   busNoticesSwitch: "Busomleidingen en meldingen (Londen)",
   busNoticesSource: "Meldingen van TfL over de Londense bussen, in het Engels.",
+  nightLines: "Alleen nachtlijnen",
+  nightLinesHint: "Trein- en buslijnen die tussen 1:00 en 4:30 rijden.",
   busStopDepartures: "Volgende vertrekken",
   busNextStops: "Volgende haltes",
   busEstimated: "Geschat op basis van de positie van de bus en de dienstregeling.",

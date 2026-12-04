@@ -179,3 +179,12 @@ test("London's notices for routes at a place: diversions first, none outside Lon
   assert.deepEqual(routeNotices(doc, ["1"], -2.24, 53.48), [], "Manchester's route 1 isn't TfL's");
   assert.deepEqual(routeNotices(null, ["1"], -0.12, 51.5), []);
 });
+
+test("night routes: any of 01:00 to 04:59", async () => {
+  const { runsAt, NIGHT } = await import("./buses.js");
+  const at = (...hours) => hours.reduce((m, h) => m | (1 << h), 0);
+  assert.ok(runsAt(["N9", "x", at(0, 1, 2, 3, 4)], NIGHT));
+  assert.ok(runsAt(["25", "x", at(4, 5, 6, 23)], NIGHT), "starts at 4");
+  assert.ok(!runsAt(["73", "x", at(0, 5, 6, 12, 23)], NIGHT), "a day route, to midnight and from 5");
+  assert.ok(runsAt(["1", "x"], NIGHT), "hours not known: drawn");
+});

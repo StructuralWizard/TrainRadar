@@ -16,7 +16,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -380,6 +380,10 @@ const show = {
 // Trams), a cell each for its lines, stations and trains; the cells turned
 // off are kept on this device. The UK's old single Underground switch, if
 // it was off, starts TfL's rows off.
+// "Night lines only" (kept on this device): the railway lines with a train
+// between 01:00 and 04:30, and in Buses mode the routes that run then.
+const NIGHT_KEY = "night-lines";
+let nightOnly = store.get(NIGHT_KEY) === "1";
 const MX_KEY = `layer-matrix-${UK ? "uk" : "kind"}`;
 const mx = loadMatrix(store.get(MX_KEY), rowsFor(country, true), UK && store.get("tfl-layer") === "0");
 // UK buses' state (the Buses mode below, docs/plan-buses.md B1).
@@ -1275,7 +1279,7 @@ function drawBusLines() {
   const keys = busRoutes.length ? [...busLineTiles.keys()] : busLineKeys;
   const shown = new Map(buses ? keys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
   busLinesHour = londonHour(Date.now());
-  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes, busLinesHour));
+  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes, nightOnly ? NIGHT : busLinesHour));
   map?.getSource("bus-stops")?.setData(stopsGeoJson(shown, busRoutes));
 }
 
@@ -3873,6 +3877,18 @@ function renderLayers() {
           title: "",
           items: [
             sw("f-scheduled", ES ? "showScheduled" : "kindTimetable", "scheduledHint"),
+            {
+              id: "night-lines",
+              label: t(lang, "nightLines"),
+              hint: t(lang, "nightLinesHint"),
+              on: nightOnly,
+              onChange: (on) => {
+                nightOnly = on;
+                store.set(NIGHT_KEY, on ? "1" : "0");
+                applyLayerVisibility();
+                drawBusLines();
+              },
+            },
             // Countries with cab-ride videos (all but a few): the filmed stretches.
             ridesNone ? null : sw("f-cab", "cabTitle", "cabLayerHint"),
           ].filter(Boolean),
@@ -5022,14 +5038,17 @@ function applyLayerVisibility() {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", !busOnly && want[key] ? "visible" : "none");
     }
   }
-  // The UK: only the lines of the rows whose "Lines" cell is on (each line
-  // has its row: refreshLines).
-  if (UK && map.getLayer("lines")) {
-    const all = rows.every((r) => mx[r].l);
-    const ofRows = ["in", ["get", "row"], ["literal", rows.filter((r) => mx[r].l)]];
+  // Which lines: in the UK those of the rows whose "Lines" cell is on (each
+  // line has its row: refreshLines); with "Night lines only", those with a
+  // train on the move in the small hours (the engine's `night`).
+  if (map.getLayer("lines")) {
+    const parts = [];
+    if (UK && !rows.every((r) => mx[r].l)) parts.push(["in", ["get", "row"], ["literal", rows.filter((r) => mx[r].l)]]);
+    if (nightOnly) parts.push(["==", ["get", "night"], true]);
     const notice = ["==", ["get", "notice"], true];
+    const all = (list) => (list.length > 1 ? ["all", ...list] : list[0] || null);
     for (const id of LAYER_IDS.lines) {
-      if (map.getLayer(id)) map.setFilter(id, id === "lines-notice" ? (all ? notice : ["all", notice, ofRows]) : all ? null : ofRows);
+      if (map.getLayer(id)) map.setFilter(id, all(id === "lines-notice" ? [notice, ...parts] : parts));
     }
   }
   // Cab-ride layer on: the rest of the network faded behind it.

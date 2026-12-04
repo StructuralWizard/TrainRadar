@@ -448,6 +448,8 @@ export const JA = {
   busNoticeUntil: "{date}まで",
   busNoticesSwitch: "バスの迂回とお知らせ（ロンドン）",
   busNoticesSource: "ロンドンのバスに関するTfLのお知らせ（英語）。",
+  nightLines: "深夜路線のみ",
+  nightLinesHint: "1:00〜4:30に運行する鉄道路線とバス路線。",
   busStopDepartures: "次の発車",
   busNextStops: "次の停留所",
   busEstimated: "バスの現在位置と時刻表からの推定です。",

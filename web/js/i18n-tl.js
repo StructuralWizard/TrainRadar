@@ -464,6 +464,8 @@ export const TL = {
   busNoticeUntil: "hanggang {date}",
   busNoticesSwitch: "Mga diversion at abiso ng bus (London)",
   busNoticesSource: "Mga abiso ng TfL para sa mga bus ng London, sa Ingles.",
+  nightLines: "Mga night line lang",
+  nightLinesHint: "Mga linya ng tren at ruta ng bus na tumatakbo mula 1:00 hanggang 4:30.",
   busStopDepartures: "Mga susunod na alis",
   busNextStops: "Mga susunod na hintuan",
   busEstimated: "Tantiya mula sa kinaroroonan ng bus at sa timetable nito.",

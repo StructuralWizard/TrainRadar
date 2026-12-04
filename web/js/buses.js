@@ -73,8 +73,12 @@ const routeColor = (routes, r) => ROUTE_COLORS[routes.indexOf(r)];
  * `hour`. Without its hours, or without an hour to ask about: yes. */
 export function runsAt(route, hour) {
   const hours = route?.[2];
-  return hour === null || hour === undefined || !hours || ((hours >> hour) & 1) === 1;
+  if (hour === null || hour === undefined || !hours) return true;
+  // The night: any of 01:00 to 04:59.
+  return hour === NIGHT ? (hours & 0b11110) !== 0 : ((hours >> hour) & 1) === 1;
 }
+/** In place of an hour: the routes that run in the small hours. */
+export const NIGHT = "night";
 
 /** The hour of the day in London (0-23) at an instant. */
 export const londonHour = (ms) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));

@@ -450,6 +450,8 @@ export const HU = {
   busNoticeUntil: "{date}-ig",
   busNoticesSwitch: "Buszterelések és közlemények (London)",
   busNoticesSource: "A TfL közleményei a londoni buszokról, angolul.",
+  nightLines: "Csak éjszakai vonalak",
+  nightLinesHint: "Azok a vasút- és buszvonalak, amelyek 1:00 és 4:30 között közlekednek.",
   busStopDepartures: "Következő indulások",
   busNextStops: "Következő megállók",
   busEstimated: "Becslés a busz helyzete és a menetrend alapján.",

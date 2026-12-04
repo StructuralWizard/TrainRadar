@@ -450,6 +450,8 @@ export const PL = {
   busNoticeUntil: "do {date}",
   busNoticesSwitch: "Objazdy i komunikaty autobusowe (Londyn)",
   busNoticesSource: "Komunikaty TfL o autobusach w Londynie, po angielsku.",
+  nightLines: "Tylko linie nocne",
+  nightLinesHint: "Linie kolejowe i autobusowe kursujące między 1:00 a 4:30.",
   busStopDepartures: "Najbliższe odjazdy",
   busNextStops: "Następne przystanki",
   busEstimated: "Szacunek na podstawie położenia autobusu i rozkładu.",

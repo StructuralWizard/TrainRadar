@@ -450,6 +450,8 @@ export const FI = {
   busNoticeUntil: "{date} asti",
   busNoticesSwitch: "Bussien poikkeusreitit ja tiedotteet (Lontoo)",
   busNoticesSource: "TfL:n tiedotteet Lontoon busseista, englanniksi.",
+  nightLines: "Vain yölinjat",
+  nightLinesHint: "Juna- ja bussilinjat, jotka liikennöivät klo 1.00–4.30.",
   busStopDepartures: "Seuraavat lähdöt",
   busNextStops: "Seuraavat pysäkit",
   busEstimated: "Arvio bussin sijainnin ja aikataulun perusteella.",

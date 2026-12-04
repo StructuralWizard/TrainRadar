@@ -451,6 +451,8 @@ export const ZH = {
   busNoticeUntil: "至 {date}",
   busNoticesSwitch: "公交改道与通知（伦敦）",
   busNoticesSource: "TfL 针对伦敦公交发布的通知（英文）。",
+  nightLines: "仅显示夜间线路",
+  nightLinesHint: "凌晨 1:00 至 4:30 运行的铁路和公交线路。",
   busStopDepartures: "下一班发车",
   busNextStops: "下一站",
   busEstimated: "根据公交位置和时刻表估算。",

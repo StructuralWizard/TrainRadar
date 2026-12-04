@@ -450,6 +450,8 @@ export const ET = {
   busNoticeUntil: "kuni {date}",
   busNoticesSwitch: "Busside ümbersõidud ja teated (London)",
   busNoticesSource: "TfL-i teated Londoni busside kohta, inglise keeles.",
+  nightLines: "Ainult ööliinid",
+  nightLinesHint: "Rongi- ja bussiliinid, mis sõidavad kella 1.00 ja 4.30 vahel.",
   busStopDepartures: "Järgmised väljumised",
   busNextStops: "Järgmised peatused",
   busEstimated: "Hinnang bussi asukoha ja sõiduplaani põhjal.",

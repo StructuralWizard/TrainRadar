@@ -450,6 +450,8 @@ export const DA = {
   busNoticeUntil: "til {date}",
   busNoticesSwitch: "Busomkørsler og meddelelser (London)",
   busNoticesSource: "TfL's meddelelser for Londons busser, på engelsk.",
+  nightLines: "Kun natlinjer",
+  nightLinesHint: "Tog- og buslinjer, der kører mellem 1:00 og 4:30.",
   busStopDepartures: "Næste afgange",
   busNextStops: "Næste stop",
   busEstimated: "Anslået ud fra bussens position og køreplanen.",

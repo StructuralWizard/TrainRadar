@@ -450,6 +450,8 @@ export const SK = {
   busNoticeUntil: "do {date}",
   busNoticesSwitch: "Obchádzky a oznamy autobusov (Londýn)",
   busNoticesSource: "Oznamy TfL pre londýnske autobusy, po anglicky.",
+  nightLines: "Len nočné linky",
+  nightLinesHint: "Železničné a autobusové linky, ktoré jazdia medzi 1:00 a 4:30.",
   busStopDepartures: "Najbližšie odchody",
   busNextStops: "Ďalšie zastávky",
   busEstimated: "Odhad podľa polohy autobusu a cestovného poriadku.",

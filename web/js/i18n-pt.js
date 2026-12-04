@@ -448,6 +448,8 @@ export const PT = {
   busNoticeUntil: "até {date}",
   busNoticesSwitch: "Desvios e avisos de autocarros (Londres)",
   busNoticesSource: "Avisos da TfL para os autocarros de Londres, em inglês.",
+  nightLines: "Só linhas noturnas",
+  nightLinesHint: "As linhas de comboio e de autocarro que circulam entre a 1:00 e as 4:30.",
   busStopDepartures: "Próximas partidas",
   busNextStops: "Próximas paragens",
   busEstimated: "Estimado pela posição do autocarro e pelo horário.",

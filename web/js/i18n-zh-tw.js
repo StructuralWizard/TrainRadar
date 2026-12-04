@@ -452,6 +452,8 @@ export const ZH_TW = {
   busNoticeUntil: "至 {date}",
   busNoticesSwitch: "公車改道與公告（倫敦）",
   busNoticesSource: "TfL 針對倫敦公車發布的公告（英文）。",
+  nightLines: "只顯示夜間路線",
+  nightLinesHint: "凌晨 1:00 至 4:30 行駛的鐵路與公車路線。",
   busStopDepartures: "下一班發車",
   busNextStops: "下一站",
   busEstimated: "依公車位置與時刻表估算。",

@@ -450,6 +450,8 @@ export const FR = {
   busNoticeUntil: "jusqu'au {date}",
   busNoticesSwitch: "Déviations et avis des bus (Londres)",
   busNoticesSource: "Avis de TfL pour les bus de Londres, en anglais.",
+  nightLines: "Lignes de nuit seulement",
+  nightLinesHint: "Les lignes de train et de bus qui circulent entre 1 h et 4 h 30.",
   busStopDepartures: "Prochains départs",
   busNextStops: "Prochains arrêts",
   busEstimated: "Estimé d'après la position du bus et son horaire.",
