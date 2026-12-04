@@ -155,6 +155,13 @@ export function findBus(tiles, id) {
 /** The compass point for a bearing (0 = north), as an index 0–7 into N, NE, E… */
 export const compass = (deg) => (deg == null ? null : Math.round((((deg % 360) + 360) % 360) / 45) % 8);
 
+/** A stop's letter from its name ("Trafalgar Square (Stop S)" → "S"; also
+ * "Stand B", "Stop 12"), or "": for its plate on the map. */
+export function stopLetter(name) {
+  const m = /\((?:Stop|Stand|Bay)\s+([A-Za-z0-9]{1,3})\)\s*$/.exec(name || "") || /\b(?:Stop|Stand|Bay)\s+([A-Za-z0-9]{1,3})\s*$/.exec(name || "");
+  return m ? m[1].toUpperCase() : "";
+}
+
 /**
  * The bus stops in the line tiles (weekly, tools/uk/bus-lines.py "s":
  * [id, name, lon, lat, route index…] in 1e-5 degrees), shown from
@@ -168,7 +175,10 @@ export function stopsGeoJson(tiles, routes = []) {
       if (seen.has(s[0]) || s.length < 4) continue;
       if (routes.length && !s.slice(4).some((i) => routes.includes(tile.r?.[i]?.[0]))) continue;
       seen.add(s[0]);
-      features.push({ type: "Feature", geometry: { type: "Point", coordinates: [s[2] / 1e5, s[3] / 1e5] }, properties: { id: s[0], n: s[1] } });
+      const properties = { id: s[0], n: s[1] };
+      const letter = stopLetter(s[1]);
+      if (letter) properties.l = letter;
+      features.push({ type: "Feature", geometry: { type: "Point", coordinates: [s[2] / 1e5, s[3] / 1e5] }, properties });
     }
   }
   return { type: "FeatureCollection", features };

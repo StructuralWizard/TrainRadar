@@ -382,6 +382,8 @@ const show = {
 // it was off, starts TfL's rows off.
 // "Night lines only" (kept on this device): the railway lines with a train
 // between 01:00 and 04:30, and in Buses mode the routes that run then.
+/** TfL's colours for its two National Rail lines. */
+const UK_LINE_COLORS = { lo: "#ee7c0e", xr: "#6950a1" };
 const NIGHT_KEY = "night-lines";
 let nightOnly = store.get(NIGHT_KEY) === "1";
 const MX_KEY = `layer-matrix-${UK ? "uk" : "kind"}`;
@@ -800,7 +802,12 @@ function refreshLines() {
   for (const f of data.features) {
     f.properties.notice = (f.properties.notice_kinds & mask) !== 0;
     const { line, region, color } = f.properties;
-    if (UK) f.properties.row = ukLineRow(region, line);
+    if (UK) {
+      f.properties.row = ukLineRow(region, line);
+      // The Overground and the Elizabeth line in their own colours
+      // (Network Rail's data gives operators none).
+      if (UK_LINE_COLORS[f.properties.row]) f.properties.color = UK_LINE_COLORS[f.properties.row];
+    }
     if (line && color) {
       lineColors.set(`${region}|${line}`, color);
       if (!lineColors.has(`|${line}`)) lineColors.set(`|${line}`, color);

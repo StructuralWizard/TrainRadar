@@ -770,47 +770,52 @@ function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
-/** The buses' and stops' pictures: a chip per colour for a bus's route
- * number (stretched to the text, a white edge around it), and the stop: a
- * small blue plate with a white bus, as on a bus-stop flag. */
+/** The buses' and stops' pictures. A bus: a plate per colour with a small
+ * white bus at its left and room for the route number at its right
+ * (stretched to the text, a white edge around it). A stop: a small square
+ * plate in the buses' colour, as a bus-stop flag; its letter goes on it
+ * when the stop has one. */
 function addBusImages(map, colors) {
   for (const color of colors) {
     const id = `bus-chip-${color}`;
     if (map.hasImage(id)) continue;
-    map.addImage(
-      id,
-      busImage(20, (g, n) => {
-        g.fillStyle = "#ffffff";
-        roundRect(g, 0, 0, n, n, 7);
-        g.fill();
-        g.fillStyle = color;
-        roundRect(g, 1.5, 1.5, n - 3, n - 3, 5.5);
-        g.fill();
-      }),
-      { pixelRatio: 2, stretchX: [[16, 24]], stretchY: [[16, 24]], content: [10, 6, 30, 34] },
-    );
+    const [w, h] = [36, 20];
+    const c = document.createElement("canvas");
+    c.width = w * 2;
+    c.height = h * 2;
+    const g = c.getContext("2d");
+    g.scale(2, 2);
+    g.fillStyle = "#ffffff";
+    roundRect(g, 0, 0, w, h, 7);
+    g.fill();
+    g.fillStyle = color;
+    roundRect(g, 1.5, 1.5, w - 3, h - 3, 5.5);
+    g.fill();
+    // The bus, front on: body, windscreen, lights, wheels.
+    g.fillStyle = "#ffffff";
+    roundRect(g, 4.6, 4.2, 9.4, 10, 1.7);
+    g.fill();
+    g.fillRect(5.5, 14.2, 2.1, 1.8);
+    g.fillRect(11, 14.2, 2.1, 1.8);
+    g.fillStyle = color;
+    roundRect(g, 5.9, 5.7, 6.8, 3.9, 0.8);
+    g.fill();
+    g.fillRect(6, 11.4, 1.6, 1.3);
+    g.fillRect(11, 11.4, 1.6, 1.3);
+    const { data } = g.getImageData(0, 0, c.width, c.height);
+    // Only the part right of the bus stretches, to fit the number.
+    map.addImage(id, { width: c.width, height: c.height, data }, { pixelRatio: 2, stretchX: [[40, 56]], stretchY: [[16, 24]], content: [32, 6, 62, 34] });
   }
   if (!map.hasImage("bus-stop")) {
     map.addImage(
       "bus-stop",
-      busImage(18, (g, n) => {
+      busImage(16, (g, n) => {
         g.fillStyle = "#ffffff";
-        roundRect(g, 0, 0, n, n, 5);
+        roundRect(g, 0, 0, n, n, 3.5);
         g.fill();
         g.fillStyle = BUS_LINE_COLOR;
-        roundRect(g, 1.2, 1.2, n - 2.4, n - 2.4, 4);
+        roundRect(g, 1.4, 1.4, n - 2.8, n - 2.8, 2.4);
         g.fill();
-        // The bus, front on: body, windscreen, lights' strip, wheels.
-        g.fillStyle = "#ffffff";
-        roundRect(g, 4.6, 3.6, 8.8, 9.4, 1.6);
-        g.fill();
-        g.fillRect(5.4, 13, 2, 1.7);
-        g.fillRect(10.6, 13, 2, 1.7);
-        g.fillStyle = BUS_LINE_COLOR;
-        roundRect(g, 5.8, 5, 6.4, 3.6, 0.7);
-        g.fill();
-        g.fillRect(5.9, 10.3, 1.5, 1.2);
-        g.fillRect(10.6, 10.3, 1.5, 1.2);
       }),
       { pixelRatio: 2 },
     );
@@ -900,7 +905,13 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
       "icon-size": ["interpolate", ["linear"], ["zoom"], labelZoom, 0.7, 17, 1, 19, 1.25],
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
+      // The stop's letter on the plate ("S" of "Stop S"), when it has one.
+      "text-field": ["step", ["zoom"], "", 15.5, ["coalesce", ["get", "l"], ""]],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 15.5, 8, 19, 11],
+      "text-allow-overlap": true,
+      "text-ignore-placement": true,
     },
+    paint: { "text-color": "#ffffff" },
   });
   map.addLayer({
     id: "bus-stop-labels",

@@ -195,3 +195,13 @@ test("night routes: any of 01:00 to 04:59", async () => {
   assert.ok(!runsAt(["73", "x", at(0, 5, 6, 12, 23)], NIGHT), "a day route, to midnight and from 5");
   assert.ok(runsAt(["1", "x"], NIGHT), "hours not known: drawn");
 });
+
+test("a stop's letter from its name", async () => {
+  const { stopLetter } = await import("./buses.js");
+  assert.equal(stopLetter("Trafalgar Square (Stop S)"), "S");
+  assert.equal(stopLetter("Victoria Bus Station Stand b"), "B");
+  assert.equal(stopLetter("High Street (Stop 12)"), "12");
+  assert.equal(stopLetter("Balham Station"), "");
+  assert.equal(stopLetter("Bus Stop Lane"), "");
+  assert.equal(stopLetter(""), "");
+});
