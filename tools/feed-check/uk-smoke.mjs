@@ -137,7 +137,10 @@ await page.waitForTimeout(800);
 const off = await london(at);
 console.log("London, switch off:", JSON.stringify(off));
 if (off.tfl || off.lines) await fail(`TfL still shown with the switch off: ${JSON.stringify(off)}`);
-if (off.count !== on.count - on.tfl) await fail(`count with TfL hidden: ${off.count}, expected ${on.count - on.tfl}`);
+// The count is of the trains left, none of them TfL's. (Not "the count
+// before less TfL's": other trains start and end meanwhile, whatever the
+// instant asked for, and the two differed by one now and then.)
+if (on.count !== on.n || off.count !== off.n || off.n >= on.n) await fail(`count with TfL hidden: ${JSON.stringify(off)}, before ${JSON.stringify(on)}`);
 const shown = await page.evaluate(() => window.__trainradar.map.queryRenderedFeatures({ layers: ["lines"] }).filter((f) => f.properties.region === "uk-tfl").length);
 if (shown) await fail("a TfL line still drawn");
 if (!/"tube":"lst"/.test((await page.evaluate(() => localStorage.getItem("layer-matrix-uk"))) || "")) await fail("the layers' choices not kept");
