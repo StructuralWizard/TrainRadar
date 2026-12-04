@@ -311,8 +311,12 @@ if ((await page.$eval("#fab-layers", (e) => e.getBoundingClientRect().x)) < 200)
       map.jumpTo({ center: c, zoom: 13 });
       await new Promise((ok) => setTimeout(ok, 1200));
       const p = map.project(c);
-      const box = [[p.x - 16, p.y - 16], [p.x + 16, p.y + 16]];
-      if (!map.queryRenderedFeatures(box, { layers: ["trains", "incidents"] }).length) return { x: p.x + r.left, y: p.y + r.top };
+      // The layers the app's own tap looks at (main.js: trains and their
+      // rings, then notices), with room to spare: the tap takes anything
+      // within 10 px, and a train moves on while this looks. Without the
+      // rings, a train some 30 px away passed as "not there" and took the tap.
+      const box = [[p.x - 28, p.y - 28], [p.x + 28, p.y + 28]];
+      if (!map.queryRenderedFeatures(box, { layers: ["trains", "trains-ring", "incidents"] }).length) return { x: p.x + r.left, y: p.y + r.top };
     }
     return null;
   });
