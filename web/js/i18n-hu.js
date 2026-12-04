@@ -454,6 +454,7 @@ export const HU = {
   busNextStops: "Következő megállók",
   busEstimated: "Becslés a busz helyzete és a menetrend alapján.",
   busDepLive: "Élő",
+  busDepHint: "Kék: koppints a busz megtekintéséhez. Szürke: menetrend szerint, még nincs látható busz.",
   busStopNoDepartures: "Nincs indulás a következő 3 órában",
   busStopNoTimes: "Az időpontok most nem érhetők el",
   baseStandard: "Térkép",

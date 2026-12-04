@@ -454,6 +454,7 @@ export const ET = {
   busNextStops: "Järgmised peatused",
   busEstimated: "Hinnang bussi asukoha ja sõiduplaani põhjal.",
   busDepLive: "Reaalajas",
+  busDepHint: "Sinine: puuduta bussi nägemiseks. Hall: sõiduplaani järgi, bussi veel näha pole.",
   busStopNoDepartures: "Järgmise 3 tunni jooksul väljumisi pole",
   busStopNoTimes: "Ajad pole praegu saadaval",
   baseStandard: "Kaart",

@@ -454,6 +454,7 @@ export const SV = {
   busNextStops: "Nästa hållplatser",
   busEstimated: "Uppskattat utifrån bussens position och tidtabellen.",
   busDepLive: "Realtid",
+  busDepHint: "Blå: tryck för att se bussen. Grå: enligt tidtabellen, ingen buss att visa än.",
   busStopNoDepartures: "Inga avgångar de närmaste 3 timmarna",
   busStopNoTimes: "Tider är inte tillgängliga just nu",
   baseStandard: "Karta",

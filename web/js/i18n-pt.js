@@ -452,6 +452,7 @@ export const PT = {
   busNextStops: "Próximas paragens",
   busEstimated: "Estimado pela posição do autocarro e pelo horário.",
   busDepLive: "Em direto",
+  busDepHint: "Azul: toque para ver o autocarro. Cinzento: segundo o horário, ainda sem autocarro para mostrar.",
   busStopNoDepartures: "Nenhuma partida nas próximas 3 horas",
   busStopNoTimes: "Horários indisponíveis neste momento",
   baseStandard: "Mapa",
