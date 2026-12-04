@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, MAX_TILES, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -18,6 +18,8 @@ test("the tiles for a view: zoom 11 ones, from zoom 12, nearest the centre first
   assert.ok(tiles.includes("1023/681"), tiles.join(" "));
   assert.ok(tiles.length <= 4);
   assert.deepEqual(tilesFor(london, BUS_ZOOM - 0.5), [], "zoomed out: none");
+  assert.ok(tilesFor(london, 10.5, ROUTES_ZOOM).length > 0, "with routes chosen: from further out");
+  assert.deepEqual(tilesFor(london, 9.5, ROUTES_ZOOM), []);
   assert.equal(tilesFor([[-3, 50], [1, 54]], 12).length, MAX_TILES);
   assert.equal(tileUrl("https://bus.example/", "1023/681"), "https://bus.example/v1/tile/11/1023/681");
 });

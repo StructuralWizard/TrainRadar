@@ -15,7 +15,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1233,7 +1233,10 @@ function setBusMode(on) {
 
 /** The bus lines of the tiles on screen (none outside Buses mode). */
 function drawBusLines() {
-  const shown = new Map(buses ? busLineKeys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
+  // The tiles on screen; with routes chosen, every tile loaded, so a
+  // route's line stays whole while the map moves along it or zooms out.
+  const keys = busRoutes.length ? [...busLineTiles.keys()] : busLineKeys;
+  const shown = new Map(buses ? keys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
   map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes));
   map?.getSource("bus-stops")?.setData(stopsGeoJson(shown, busRoutes));
 }
@@ -1257,11 +1260,14 @@ function loadBusLines(keys) {
 }
 
 /** The buses on screen: the tiles covering the view, again every 15 s while shown. */
+/** Buses show from zoom 12; with routes chosen, theirs from further out. */
+const busMinZoom = () => (busRoutes.length ? ROUTES_ZOOM : BUS_ZOOM);
+
 async function refreshBuses() {
   clearTimeout(busTimer);
   if (!buses || !map) return;
   const run = ++busRun;
-  const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom()) : [];
+  const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom(), busMinZoom()) : [];
   loadBusLines(keys);
   if (keys.length) {
     const got = await Promise.all(
@@ -1307,7 +1313,7 @@ function renderBusChips() {
   let text = "";
   if (buses) {
     const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
-    if (map && map.getZoom() < BUS_ZOOM) text = t(lang, "busZoomHint");
+    if (map && map.getZoom() < busMinZoom()) text = t(lang, "busZoomHint");
     else if (busError) text = t(lang, "busesError");
     else if (busTiles.size && !n) text = t(lang, "busesNone");
   } else if (!store.get(TIP_KEY)) {
@@ -1341,6 +1347,8 @@ function setBusRoutes(routes) {
   renderBusChips();
   if (busSelected) showBus(busSelected, false);
   if (busStopSelected) showBusStop(busStopSelected, false);
+  // Zoomed out past the buses' zoom, a chosen route decides what is asked for.
+  if (map && map.getZoom() < BUS_ZOOM) refreshBuses();
 }
 
 /** A route on or off the map (a stop's route chips; the bus card's button). */
@@ -1356,6 +1364,14 @@ function liveDepartures(list, stopId) {
     return at ? { ...d, live: { busId: bus.id, eta: at.eta, delayS: at.eta - at.sched } } : d;
   });
   return out.sort((a, b) => (a.live?.eta ?? a.t) - (b.live?.eta ?? b.t));
+}
+
+/** Open a stop's card; its tile of stops may still be on its way (a stop
+ * from a bus's route, off the tiles on screen): then when it comes. */
+function openBusStopWhenLoaded(stop, tries = 0) {
+  if (findStop(busLineTiles, stop.id)) return showBusStop(stop.id, true);
+  busStopName(stop); // asks for its tile
+  if (tries < 20) setTimeout(() => openBusStopWhenLoaded(stop, tries + 1), 250);
 }
 
 /** A bus stop's card in the detail sheet; `open` false only refreshes an open one. */
@@ -1377,7 +1393,11 @@ function showBusStop(id, open) {
       colors: ROUTE_COLORS,
       onRoute: toggleBusRoute,
       coming: busesComing(busTiles, stop),
-      onBus: (busId) => showBus(busId, true),
+      onBus: (busId) => {
+        const b = findBus(busTiles, busId);
+        if (b) map.easeTo({ center: [b.lon, b.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM) });
+        showBus(busId, true);
+      },
       departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000), id) } : null,
     }),
   );
@@ -1483,6 +1503,11 @@ function showBus(id, open) {
     },
     // How late it is and its next stops, estimated from where it is.
     live: busLive(bus),
+    // A next stop opens its card, the map on it.
+    onStop: (stop) => {
+      map.easeTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
+      openBusStopWhenLoaded(stop);
+    },
     // "Only route 38"; with routes already chosen, "Also route 38" (up to
     // MAX_ROUTES, the oldest dropped); pressed again, the route is dropped.
     onlyRoute: {
@@ -4592,7 +4617,7 @@ async function main() {
   setMapLanguage(map, lang);
   addLayers(map);
   if (BUS_OFFERED) {
-    addBusLayers(map, BUS_ZOOM, LABEL_ZOOM);
+    addBusLayers(map, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
     map.on("moveend", () => buses && refreshBuses());
     document.addEventListener("visibilitychange", () => buses && document.visibilityState === "visible" && refreshBuses());
     applyBusMode();

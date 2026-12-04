@@ -6,6 +6,9 @@
 /** Buses appear from this zoom (one dot each), their route numbers from LABEL_ZOOM. */
 export const BUS_ZOOM = 12;
 export const LABEL_ZOOM = 15;
+/** With routes chosen, their lines and buses show from here already: far
+ * enough out to follow a route across a city. */
+export const ROUTES_ZOOM = 10;
 /** The Worker's tile zoom, and how often the app asks again (its edge cache: 15 s). */
 export const TILE_Z = 11;
 export const BUS_EVERY_MS = 15_000;
@@ -33,8 +36,8 @@ function tileXY(lon, lat, z) {
  * The zoom-11 tiles covering a view [[west, south], [east, north]], as
  * "x/y", nearest the centre first, at most MAX_TILES; none below BUS_ZOOM.
  */
-export function tilesFor(bounds, zoom) {
-  if (zoom < BUS_ZOOM) return [];
+export function tilesFor(bounds, zoom, minZoom = BUS_ZOOM) {
+  if (zoom < minZoom) return [];
   const [[w, s], [e, n]] = bounds;
   const [x0, y0] = tileXY(w, n, TILE_Z);
   const [x1, y1] = tileXY(e, s, TILE_Z);
