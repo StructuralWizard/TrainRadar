@@ -733,7 +733,7 @@ export { empty as emptyGeoJson, maplibregl };
 /** Layers that draw trains (hidden in Buses mode, docs/plan-buses.md 5). */
 /** The bus routes' lines and their numbers. */
 export const BUS_LINE_COLOR = "#1d4ed8";
-export const BUS_LAYERS = ["bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "buses", "bus-heading", "bus-labels"];
+export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "buses", "bus-heading", "bus-labels"];
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 
 /**
@@ -836,6 +836,23 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
   // The routes' lines (js/buses.js linesGeoJson), under the buses: thin,
   // their route numbers along them from labelZoom; with routes chosen,
   // only theirs, bolder, each in its colour.
+  // Zoomed out past the lines: a shade where the routes are, darker where
+  // there are more (js/buses.js coverageGeoJson), so the map isn't blank
+  // and says where zooming in will find buses.
+  map.addSource("bus-coverage", { type: "geojson", data: empty() });
+  map.addLayer({
+    id: "bus-coverage",
+    type: "fill",
+    source: "bus-coverage",
+    maxzoom: busZoom,
+    layout: { visibility: "none" },
+    paint: {
+      "fill-color": BUS_LINE_COLOR,
+      // Faint over the countryside, clearly darker over towns and cities.
+      "fill-opacity": ["interpolate", ["linear"], ["get", "w"], 1, 0.03, 5, 0.13, 7, 0.28, 9, 0.5],
+      "fill-antialias": false,
+    },
+  });
   map.addSource("bus-lines", { type: "geojson", data: empty() });
   map.addLayer({
     id: "bus-lines",

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ENGLAND, fetchFeed, parseFeed } from "../src/bods.js";
 import { inEngland, index, tileBody, tileOf } from "../src/tiles.js";
 import { DAILY_CAP, EVERY_MS, MAX_BACKOFF_MS, SLOW_MS, emptyState, nextDelayMs, poll, status } from "../src/live.js";
-import worker, { BusLive, LINES_INDEX, resetLines } from "../src/index.js";
+import worker, { BusLive, LINES_INDEX, coverageWeight, resetLines } from "../src/index.js";
 
 // A tiny protobuf writer for test feeds.
 const enc = new TextEncoder();
@@ -241,6 +241,23 @@ test("bus lines: one tile by byte range from the weekly file, cached for a day",
   assert.equal(ranges.length, 1, "the second phone from the edge cache");
   assert.deepEqual((await (await get("/v1/lines/11/1030/690")).json()).l, [], "a tile without lines: empty");
   assert.deepEqual((await (await get("/v1/lines/11/0/0")).json()).l, [], "outside England: empty");
+  // Where the routes are, for the map zoomed out: each tile and its weight.
+  const cov = await get("/v1/coverage");
+  assert.equal(cov.headers.get("Cache-Control"), "public, max-age=86400");
+  const doc = await cov.json();
+  assert.equal(doc.z, 11);
+  assert.deepEqual(doc.t.split(" ").map((x) => x.split(":")[0]), ["1023/681", "1024/681"]);
+  assert.ok(doc.t.split(" ").every((x) => /^\d+\/\d+:[1-9]$/.test(x)), doc.t);
   env.BUS_ENABLED = "false";
   assert.equal((await get("/v1/lines/11/1023/681")).status, 503, "off");
+  assert.equal((await get("/v1/coverage")).status, 503, "off");
+});
+
+test("coverage weights: 1 for a hamlet's tile, 9 for the busiest, in between by a log scale", () => {
+  assert.equal(coverageWeight(137, 454142), 1);
+  assert.equal(coverageWeight(454142, 454142), 9);
+  const mid = coverageWeight(13768, 454142);
+  assert.ok(mid >= 3 && mid <= 5, String(mid));
+  assert.ok(coverageWeight(72906, 454142) > mid);
+  assert.equal(coverageWeight(0, 0), 1);
 });

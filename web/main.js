@@ -15,7 +15,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1260,6 +1260,20 @@ function loadBusLines(keys) {
 }
 
 /** The buses on screen: the tiles covering the view, again every 15 s while shown. */
+/** Where the routes are, for the map zoomed out: asked once per visit. */
+let busCoverage = null; // null: not asked; "asked"; or done
+function loadBusCoverage() {
+  if (busCoverage || !map?.getSource("bus-coverage")) return;
+  busCoverage = "asked";
+  fetch(coverageUrl(CONFIG.busBase))
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((j) => {
+      busCoverage = "done";
+      map.getSource("bus-coverage")?.setData(coverageGeoJson(j));
+    })
+    .catch(() => (busCoverage = null)); // asked again on the next refresh
+}
+
 /** Buses show from zoom 12; with routes chosen, theirs from further out. */
 const busMinZoom = () => (busRoutes.length ? ROUTES_ZOOM : BUS_ZOOM);
 
@@ -1267,6 +1281,7 @@ async function refreshBuses() {
   clearTimeout(busTimer);
   if (!buses || !map) return;
   const run = ++busRun;
+  loadBusCoverage();
   const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom(), busMinZoom()) : [];
   loadBusLines(keys);
   if (keys.length) {

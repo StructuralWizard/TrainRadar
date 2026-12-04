@@ -316,3 +316,27 @@ export function stopName(tiles, id) {
 
 /** The zoom-11 tile ("x/y") a place is in: where its stop's name is. */
 export const tileKeyOf = (lon, lat) => tileXY(lon, lat, TILE_Z).join("/");
+
+// ── Where the buses are, zoomed out ─────────────────────────────────────
+/** Every tile with bus routes and how much it holds (the Worker's
+ * /v1/coverage: {z, t: "x/y:w …"}, w 1-9). */
+export const coverageUrl = (base) => `${base}v1/coverage`;
+
+/** A tile's corners: [west, south, east, north]. */
+export function tileBounds(x, y, z = TILE_Z) {
+  const n = 2 ** z;
+  const lat = (ty) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI;
+  return [(x / n) * 360 - 180, lat(y + 1), ((x + 1) / n) * 360 - 180, lat(y)];
+}
+
+/** The coverage as squares to shade, each with its weight `w`. */
+export function coverageGeoJson(doc) {
+  const features = [];
+  for (const part of String(doc?.t || "").split(" ")) {
+    const m = part.match(/^(\d+)\/(\d+):(\d)$/);
+    if (!m) continue;
+    const [w, s, e, n] = tileBounds(Number(m[1]), Number(m[2]), doc.z || TILE_Z);
+    features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, properties: { w: Number(m[3]) } });
+  }
+  return { type: "FeatureCollection", features };
+}

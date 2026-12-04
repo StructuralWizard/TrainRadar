@@ -86,6 +86,9 @@ await page.route("**/bus-stub/v1/trip/**", (route) => {
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ id, r: ["38", "Arriva London"], h: "Victoria", m: 1, base: today, s }) });
 });
 
+// Where the routes are, for the map zoomed out: London's tile, busy.
+await page.route("**/bus-stub/v1/coverage", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, t: "1023/681:9 1024/681:4" }) }));
+
 // Spain: no switch.
 await page.goto(url);
 await page.waitForFunction(() => window.__trainradar?.map, null, { timeout: 30000 }).catch(() => fail("no map"));
@@ -115,6 +118,8 @@ const countsHidden = async () => (await Promise.all(COUNTS.map((c) => page.locat
 check(await countsHidden(), "Buses only: the trains' counts and delays hidden");
 check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${await page.textContent("#bus-hint")}`);
 check(asked.length === 0, "zoomed out: no tiles asked");
+await page.waitForFunction(() => window.__trainradar.map.querySourceFeatures("bus-coverage").length > 0, null, { timeout: 10000 }).catch(() => fail("no shade where the buses are"));
+check((await vis("bus-coverage")) === "visible", "zoomed out: a shade where the buses are");
 
 // Zoomed in on Trafalgar Square: tiles asked, buses drawn.
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.1278, 51.5081], zoom: 16 }));

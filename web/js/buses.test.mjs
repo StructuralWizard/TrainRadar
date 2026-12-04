@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, coverageGeoJson, coverageUrl, tileBounds, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -139,4 +139,16 @@ test("a bus by its trip, a stop's name, and a place's tile", () => {
   assert.equal(stopName(lineTiles, "490S1"), "Trafalgar Square");
   assert.equal(stopName(lineTiles, "nope"), null);
   assert.equal(tileKeyOf(-0.1281, 51.508), "1023/681");
+});
+
+test("where the buses are, zoomed out: a square per tile with its weight", () => {
+  assert.equal(coverageUrl("https://bus.test/"), "https://bus.test/v1/coverage");
+  const [w, s, e, n] = tileBounds(1023, 681);
+  assert.ok(w < -0.1281 && e > -0.1281 && s < 51.508 && n > 51.508, "Trafalgar Square is in its tile");
+  assert.ok(Math.abs(e - w - 360 / 2048) < 1e-9);
+  const fc = coverageGeoJson({ z: 11, t: "1023/681:9 1024/681:3 junk 5/5:x" });
+  assert.equal(fc.features.length, 2);
+  assert.deepEqual(fc.features.map((f) => f.properties.w), [9, 3]);
+  assert.equal(fc.features[0].geometry.coordinates[0].length, 5);
+  assert.deepEqual(coverageGeoJson(null).features, []);
 });
