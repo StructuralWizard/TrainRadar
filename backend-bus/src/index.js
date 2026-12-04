@@ -12,6 +12,10 @@
 //                        (tools/uk/bus-lines.py, the bus-lines workflow) into
 //                        one file in the live bucket, read by byte range
 //                        through its index; cached at the edge for a day
+//   /v1/coverage         where the bus routes are, for the map zoomed out:
+//                        every tile that has lines, with a weight 1-9 by
+//                        how much it holds (cities dark, countryside
+//                        light); from the lines' index, cached for a day
 //   /v1/stop/11/<x>/<y>/<id> a bus stop's next departures, from the weekly
 //                        timetable file (tools/uk/bus-times.py, times.js)
 //   /v1/trip/<id>        a bus trip's stops and times, from the same file
@@ -149,6 +153,29 @@ async function linesTile(env, ctx, x, y) {
   return res;
 }
 
+/** How much a tile of lines holds, 1-9: by its size in the weekly file, on
+ * a log scale between a hamlet's one route and a city centre's hundreds. */
+export function coverageWeight(bytes, max) {
+  const lo = Math.log(1500);
+  const hi = Math.log(Math.max(max, 3000));
+  return Math.max(1, Math.min(9, Math.round(1 + (8 * (Math.log(Math.max(bytes, 1)) - lo)) / (hi - lo))));
+}
+
+/** Every tile with bus lines and its weight: {z, t: "x/y:w x/y:w …"}. */
+async function coverage(env, ctx) {
+  const idx = await loadLinesIndex(env, Date.now());
+  if (!idx?.file) return json({ error: "no bus lines yet" }, 300, 404);
+  const key = new Request(`https://bus.mytrainradar.com/v1/coverage?f=${idx.file}`);
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const tiles = Object.entries(idx.tiles || {});
+  const max = tiles.reduce((m, [, at]) => Math.max(m, at[1]), 0);
+  const res = json({ z: Z, t: tiles.map(([k, at]) => `${k}:${coverageWeight(at[1], max)}`).join(" ") }, LINES_S);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async scheduled(event, env) {
     if (enabled(env)) await stub(env).fetch("https://bus/ensure");
@@ -162,6 +189,7 @@ export default {
       if (!enabled(env)) return json({ ok: false, off: true }, 60);
       return stub(env).fetch("https://bus/status");
     }
+    if (url.pathname === "/v1/coverage") return enabled(env) ? coverage(env, ctx) : json({ error: "off" }, 60, 503);
     const stop = url.pathname.match(/^\/v1\/stop\/(\d+)\/(\d+)\/(\d+)\/([^/]{1,64})$/);
     const trip = url.pathname.match(/^\/v1\/trip\/([^/]{1,128})$/);
     if (stop || trip) {
@@ -173,7 +201,7 @@ export default {
       return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]));
     }
     const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
-    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
+    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
     const [z, x, y] = m.slice(2).map(Number);
     if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
     if (!enabled(env)) return json({ error: "off" }, 60, 503);

@@ -989,7 +989,17 @@ export function busSheet(lang, bus, o = {}) {
             "ul",
             { class: "bus-dep-list bus-next-list" },
             o.live.next.map((x) =>
-              el("li", { class: "bus-dep" }, el("span", { class: "bus-dep-time" }, formatClock(x.eta)), el("span", { class: "bus-dep-head" }, x.name || "…"), el("span", { class: "bus-dep-in" }, minutesUntil(lang, x.eta))),
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  { class: "bus-dep bus-dep-btn", type: "button", onclick: () => o.onStop?.(x) },
+                  el("span", { class: "bus-dep-time" }, formatClock(x.eta)),
+                  el("span", { class: "bus-dep-head" }, x.name || "…"),
+                  el("span", { class: "bus-dep-in" }, minutesUntil(lang, x.eta)),
+                ),
+              ),
             ),
           ),
           el("p", { class: "small muted" }, t(lang, "busEstimated")),

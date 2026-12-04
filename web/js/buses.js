@@ -6,6 +6,9 @@
 /** Buses appear from this zoom (one dot each), their route numbers from LABEL_ZOOM. */
 export const BUS_ZOOM = 12;
 export const LABEL_ZOOM = 15;
+/** With routes chosen, their lines and buses show from here already: far
+ * enough out to follow a route across a city. */
+export const ROUTES_ZOOM = 10;
 /** The Worker's tile zoom, and how often the app asks again (its edge cache: 15 s). */
 export const TILE_Z = 11;
 export const BUS_EVERY_MS = 15_000;
@@ -33,8 +36,8 @@ function tileXY(lon, lat, z) {
  * The zoom-11 tiles covering a view [[west, south], [east, north]], as
  * "x/y", nearest the centre first, at most MAX_TILES; none below BUS_ZOOM.
  */
-export function tilesFor(bounds, zoom) {
-  if (zoom < BUS_ZOOM) return [];
+export function tilesFor(bounds, zoom, minZoom = BUS_ZOOM) {
+  if (zoom < minZoom) return [];
   const [[w, s], [e, n]] = bounds;
   const [x0, y0] = tileXY(w, n, TILE_Z);
   const [x1, y1] = tileXY(e, s, TILE_Z);
@@ -64,13 +67,28 @@ export const MAX_ROUTES = ROUTE_COLORS.length;
 const routeColor = (routes, r) => ROUTE_COLORS[routes.indexOf(r)];
 
 /** The routes' lines; with routes chosen, only theirs, each in its colour (`c`). */
-export function linesGeoJson(tiles, routes = []) {
+/** Whether a route ([number, operator, hours]; tools/uk/bus-lines.py: bit h
+ * of `hours` set when it runs between h:00 and h:59 on some day) runs at
+ * `hour`. Without its hours, or without an hour to ask about: yes. */
+export function runsAt(route, hour) {
+  const hours = route?.[2];
+  return hour === null || hour === undefined || !hours || ((hours >> hour) & 1) === 1;
+}
+
+/** The hour of the day in London (0-23) at an instant. */
+export const londonHour = (ms) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));
+
+export function linesGeoJson(tiles, routes = [], hour = null) {
   const features = [];
   for (const tile of tiles.values()) {
     for (const l of tile?.l || []) {
       if (l.length < 5) continue;
       const r = tile.r?.[l[0]]?.[0] || "";
       if (routes.length && !routes.includes(r)) continue;
+      // No route chosen: only the routes that run at this hour (`hour`,
+      // 0-23 in London), so the night shows the night buses and not the
+      // whole day's web. A chosen route is always drawn.
+      if (!routes.length && !runsAt(tile.r?.[l[0]], hour)) continue;
       let lon = l[1];
       let lat = l[2];
       const coordinates = [[lon / 1e5, lat / 1e5]];
@@ -313,3 +331,27 @@ export function stopName(tiles, id) {
 
 /** The zoom-11 tile ("x/y") a place is in: where its stop's name is. */
 export const tileKeyOf = (lon, lat) => tileXY(lon, lat, TILE_Z).join("/");
+
+// ── Where the buses are, zoomed out ─────────────────────────────────────
+/** Every tile with bus routes and how much it holds (the Worker's
+ * /v1/coverage: {z, t: "x/y:w …"}, w 1-9). */
+export const coverageUrl = (base) => `${base}v1/coverage`;
+
+/** A tile's corners: [west, south, east, north]. */
+export function tileBounds(x, y, z = TILE_Z) {
+  const n = 2 ** z;
+  const lat = (ty) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI;
+  return [(x / n) * 360 - 180, lat(y + 1), ((x + 1) / n) * 360 - 180, lat(y)];
+}
+
+/** The coverage as squares to shade, each with its weight `w`. */
+export function coverageGeoJson(doc) {
+  const features = [];
+  for (const part of String(doc?.t || "").split(" ")) {
+    const m = part.match(/^(\d+)\/(\d+):(\d)$/);
+    if (!m) continue;
+    const [w, s, e, n] = tileBounds(Number(m[1]), Number(m[2]), doc.z || TILE_Z);
+    features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, properties: { w: Number(m[3]) } });
+  }
+  return { type: "FeatureCollection", features };
+}
