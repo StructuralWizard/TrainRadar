@@ -71,6 +71,15 @@ shows the live URL and a smoke test of the live site.
 The data files are gzip-compressed at build time and decompressed in the
 browser, so phones download the small size however they're served.
 
+## When a country's build fails
+
+The site is published whole, and each country's data step may fail without stopping the deploy (an
+outside download, a bad feed). A country that is switched on but wasn't built keeps the data deployed
+before: `tools/keep-previous-data.py` downloads it back from the live site, by the list
+(`data/<code>/files.txt`) the deploy before wrote, all files or none. A country switched off
+(`XX_ENABLED` not `true`) is never brought back. The maintainer gets a Telegram message
+(`ALERTS_TELEGRAM_*`) naming the countries kept, and any that couldn't be and are gone from the site.
+
 ## Free-tier limits
 
 - **Pages:** unlimited requests and bandwidth for static assets; 500 builds a

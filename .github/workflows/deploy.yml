@@ -1174,6 +1174,34 @@ jobs:
           echo "site=https://$pages" >> "$GITHUB_OUTPUT"
           echo "proxy=https://trainradar-proxy.$workers.workers.dev/" >> "$GITHUB_OUTPUT"
 
+      # The site is published whole: a country whose step above failed (an
+      # outside download, a bad feed) would disappear from it. It keeps the
+      # data deployed before instead (tools/keep-previous-data.py); a
+      # country switched off stays off. Either way the maintainer is told.
+      - name: Keep the previous data of a country whose build failed
+        id: keep
+        env:
+          VARS: ${{ toJSON(vars) }}
+          SITE: ${{ steps.urls.outputs.site }}
+        run: python3 -I tools/keep-previous-data.py build/data "$SITE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tell the maintainer (Telegram) about a country kept or lost
+        if: steps.keep.outputs.kept != '' || steps.keep.outputs.lost != ''
+        continue-on-error: true
+        env:
+          ALERTS_TELEGRAM_BOT_TOKEN: ${{ secrets.ALERTS_TELEGRAM_BOT_TOKEN }}
+          ALERTS_TELEGRAM_CHAT_ID: ${{ secrets.ALERTS_TELEGRAM_CHAT_ID }}
+          KEPT: ${{ steps.keep.outputs.kept }}
+          LOST: ${{ steps.keep.outputs.lost }}
+        run: |
+          [ -z "$LOST" ] || echo "::error::Deployed without: $LOST (their builds failed and the data deployed before couldn't be kept)."
+          [ -z "$KEPT" ] || echo "::warning::Builds failed, the data deployed before kept: $KEPT."
+          if [ -z "$ALERTS_TELEGRAM_BOT_TOKEN" ] || [ -z "$ALERTS_TELEGRAM_CHAT_ID" ]; then echo "No Telegram alert: not set up."; exit 0; fi
+          text="TrainRadar deploy ${GITHUB_SHA::7}:${LOST:+ LOST from the site: $LOST.}${KEPT:+ Build failed, previous data kept: $KEPT.} $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # The token only in the URL, as Telegram's API requires; nothing printed.
+          curl -fsS -o /dev/null --retry 3 "https://api.telegram.org/bot${ALERTS_TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${ALERTS_TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null \
+            && echo "Telegram: sent." || echo "Telegram: not sent."
+
       - name: Deploy the Worker (CORS pass-through)
         env:
           SITE: ${{ steps.urls.outputs.site }}
