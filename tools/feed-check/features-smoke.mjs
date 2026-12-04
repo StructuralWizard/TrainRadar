@@ -108,8 +108,9 @@ const pt = await page.evaluate(async () => {
     map.jumpTo({ center: c, zoom: 13 });
     await new Promise((r) => setTimeout(r, 1200));
     const p = map.project(c);
-    const box = [[p.x - 16, p.y - 16], [p.x + 16, p.y + 16]];
-    if (p.y < 680 && !map.queryRenderedFeatures(box, { layers: ["trains", "incidents"] }).length) return p;
+    // As the app's tap sees it, with room to spare (see the desktop check below).
+    const box = [[p.x - 28, p.y - 28], [p.x + 28, p.y + 28]];
+    if (p.y < 680 && !map.queryRenderedFeatures(box, { layers: ["trains", "trains-ring", "incidents"] }).length) return p;
   }
   return null;
 });
