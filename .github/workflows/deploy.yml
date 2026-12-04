@@ -1391,11 +1391,17 @@ jobs:
         if: steps.gate.outputs.on == 'true'
         env:
           UK_BODS_API_KEY: ${{ secrets.UK_BODS_API_KEY }}
+          UK_TFL_APP_KEY: ${{ secrets.UK_TFL_APP_KEY }}
         run: |
           npx --yes "$WRANGLER" deploy --config backend-bus/wrangler.toml --var "BUS_ENABLED:true"
           # The key on stdin, never on the command line; without spaces or
           # newlines (a pasted key often ends in one).
           printf '%s' "$UK_BODS_API_KEY" | tr -d '[:space:]' | npx --yes "$WRANGLER" secret put UK_BODS_API_KEY --config backend-bus/wrangler.toml >/dev/null
+          # London's bus notices (TfL), when the key is set: sent only in a
+          # request header (backend-bus/src/notices.js).
+          if [ -n "$UK_TFL_APP_KEY" ]; then
+            printf '%s' "$UK_TFL_APP_KEY" | tr -d '[:space:]' | npx --yes "$WRANGLER" secret put UK_TFL_APP_KEY --config backend-bus/wrangler.toml >/dev/null
+          fi
           echo "Buses deployed: https://bus.mytrainradar.com/v1/status, and bus/rt/status.json on the live domain." >> "$GITHUB_STEP_SUMMARY"
 
   ops:
