@@ -49,6 +49,13 @@ export function tilesFor(bounds, zoom, minZoom = BUS_ZOOM) {
   return out.slice(0, MAX_TILES).map(([x, y]) => `${x}/${y}`);
 }
 
+/** A tile ("x/y") and its eight neighbours. */
+export function tilesAround(key) {
+  const [x, y] = key.split("/").map(Number);
+  const out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) out.push(`${x + dx}/${y + dy}`);
+  return out;
+}
 export const tileUrl = (base, key) => `${base}v1/tile/${TILE_Z}/${key}`;
 /** The bus routes' lines in a tile (weekly; tools/uk/bus-lines.py):
  *   { z, x, y, r: [[route number, operator]], l: [[route index, lon0, lat0, dlon, dlat, …]] }

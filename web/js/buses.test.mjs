@@ -167,6 +167,13 @@ test("only the routes that run at this hour are drawn; a chosen one always", () 
   assert.equal(londonHour(Date.UTC(2026, 6, 4, 23, 30)), 0, "BST");
 });
 
+test("a tile and its eight neighbours", async () => {
+  const { tilesAround } = await import("./buses.js");
+  const a = tilesAround("1023/681");
+  assert.equal(a.length, 9);
+  assert.ok(a.includes("1023/681") && a.includes("1022/680") && a.includes("1024/682"));
+});
+
 test("London's notices for routes at a place: diversions first, none outside London", async () => {
   const { routeNotices, inLondon } = await import("./buses.js");
   const doc = { at: 1, r: { 1: [["notice", "Delays.", 0], ["diversion", "On diversion.", 99]], N9: [["closure", "Stop closed.", 0]] } };

@@ -456,6 +456,7 @@ export const CS = {
   busNextStops: "Další zastávky",
   busEstimated: "Odhad podle polohy autobusu a jízdního řádu.",
   busDepLive: "Živě",
+  busDepHint: "Modře: klepnutím zobrazíte autobus. Šedě: podle jízdního řádu, autobus zatím není vidět.",
   busStopNoDepartures: "Žádné odjezdy v příštích 3 hodinách",
   busStopNoTimes: "Časy teď nejsou k dispozici",
   baseStandard: "Mapa",

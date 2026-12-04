@@ -456,6 +456,7 @@ export const FI = {
   busNextStops: "Seuraavat pysäkit",
   busEstimated: "Arvio bussin sijainnin ja aikataulun perusteella.",
   busDepLive: "Live",
+  busDepHint: "Sininen: napauta nähdäksesi bussin. Harmaa: aikataulun mukaan, bussia ei vielä näy.",
   busStopNoDepartures: "Ei lähtöjä seuraavan 3 tunnin aikana",
   busStopNoTimes: "Aikoja ei juuri nyt saatavilla",
   baseStandard: "Kartta",

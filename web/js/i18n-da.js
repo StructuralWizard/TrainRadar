@@ -456,6 +456,7 @@ export const DA = {
   busNextStops: "Næste stop",
   busEstimated: "Anslået ud fra bussens position og køreplanen.",
   busDepLive: "Live",
+  busDepHint: "Blå: tryk for at se bussen. Grå: efter køreplanen, ingen bus at vise endnu.",
   busStopNoDepartures: "Ingen afgange de næste 3 timer",
   busStopNoTimes: "Tider er ikke tilgængelige lige nu",
   baseStandard: "Kort",

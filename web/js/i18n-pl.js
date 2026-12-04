@@ -456,6 +456,7 @@ export const PL = {
   busNextStops: "Następne przystanki",
   busEstimated: "Szacunek na podstawie położenia autobusu i rozkładu.",
   busDepLive: "Na żywo",
+  busDepHint: "Niebieski: dotknij, by zobaczyć autobus. Szary: według rozkładu, autobusu jeszcze nie widać.",
   busStopNoDepartures: "Brak odjazdów w ciągu najbliższych 3 godzin",
   busStopNoTimes: "Godziny są teraz niedostępne",
   baseStandard: "Mapa",

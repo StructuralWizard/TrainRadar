@@ -34,17 +34,19 @@ await page.screenshot({ path: `${out}/incidents.png` });
 await page.click("#inc-close");
 
 // Tap the Pinto marker: the panel opens filtered to Pinto. (If a train is
-// standing on it, the tap rightly opens the train; skip this check then.)
+// on it or within a tap's reach, as one is for a moment every few minutes
+// of the demo's timetable, the tap rightly opens the train; skip this
+// check then.)
 const pt = await page.evaluate(async () => {
   const { map } = window.__trainradar;
   map.jumpTo({ center: [-3.7016, 40.2433], zoom: 12 });
   await new Promise((r) => setTimeout(r, 1500));
   const p = map.project([-3.7016, 40.2433]);
-  const box = [[p.x - 10, p.y - 10], [p.x + 10, p.y + 10]];
-  return { ...p, covered: map.queryRenderedFeatures(box, { layers: ["trains"] }).length > 0 };
+  const box = [[p.x - 28, p.y - 28], [p.x + 28, p.y + 28]];
+  return { ...p, covered: map.queryRenderedFeatures(box, { layers: ["trains", "trains-ring"] }).length > 0 };
 });
 if (pt.covered) {
-  console.log("marker filter: skipped (a train is standing at Pinto)");
+  console.log("marker filter: skipped (a train is at Pinto)");
 } else {
   await page.mouse.click(pt.x, pt.y);
   await page

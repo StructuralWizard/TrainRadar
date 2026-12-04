@@ -456,6 +456,7 @@ export const IT = {
   busNextStops: "Prossime fermate",
   busEstimated: "Stima in base alla posizione dell'autobus e all'orario.",
   busDepLive: "In tempo reale",
+  busDepHint: "Blu: tocca per vedere l'autobus. Grigio: secondo l'orario, nessun autobus ancora da mostrare.",
   busStopNoDepartures: "Nessuna partenza nelle prossime 3 ore",
   busStopNoTimes: "Orari non disponibili al momento",
   baseStandard: "Mappa",

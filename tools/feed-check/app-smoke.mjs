@@ -463,6 +463,11 @@ if (pressedBg[0] !== "rgb(240, 253, 244)" || pressedBg[1] !== "rgb(22, 101, 52)"
 // Delays list (Pro): "All" or one commute's trains only, remembered.
 await pp.click("#commute-close", { timeout: 2000 }).catch(() => {});
 await pp.click("#tab-map"); // phone: back to the map, then expand the home sheet
+// "All" lists the delayed trains on screen: the whole country in view, so a
+// commute's delayed trains (wherever they are) are among them. (Zoomed in,
+// one near Córdoba wasn't in "All" at some hours and the check below failed.)
+await pp.evaluate(() => window.__trainradar.map.jumpTo({ center: [-3.7, 40.2], zoom: 4.5 }));
+await pp.waitForTimeout(1500);
   await pp.click(".bucket-major");
   await pp.waitForTimeout(400);
 await pp.waitForSelector("#delayed-filter:not([hidden]) button", { timeout: 5000 }).catch(() => fail("delays filter didn't show"));

@@ -820,58 +820,104 @@ impl Engine {
                     .iter()
                     .map(|p| p.run.iter().sum::<u32>() + p.dwell.iter().sum::<u32>())
                     .collect();
-            // Longest trip per line name draws that line; a line with a
-            // train on the move in the small hours is a night line.
-            let mut best: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
+            // Each line is drawn along every stretch its trips cover: its
+            // longest pattern whole, then the stretches of the others that
+            // aren't drawn yet (the branches: the DLR's, the Elizabeth
+            // line's, the Overground's lines). A line with a train on the
+            // move in the small hours is a night line.
+            let mut patterns: BTreeMap<&str, Vec<(u32, u32)>> = BTreeMap::new();
+            let mut seen: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
             let mut night: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+            let mut route_of: BTreeMap<&str, u32> = BTreeMap::new();
             for (ti, trip) in r.tt.trips.iter().enumerate() {
                 let name = r.tt.routes[trip.route as usize].short_name.as_str();
                 if trip.days != 0 && runs_at_night(trip.start, took[trip.pattern as usize]) {
                     night.insert(name);
                 }
-                let len = r.sched[trip.pattern as usize]
-                    .last()
-                    .map_or(0, |x| x.dist_m);
-                if best.get(name).is_none_or(|b| len > b.0) {
-                    best.insert(name, (len, ti as u32));
+                route_of.entry(name).or_insert(trip.route);
+                if seen.insert((trip.route, trip.pattern)) {
+                    patterns
+                        .entry(name)
+                        .or_default()
+                        .push((trip.pattern, ti as u32));
                 }
             }
-            for (name, (_, ti)) in best {
-                let tref = network::TripRef {
-                    region: ri as u16,
-                    trip: ti,
-                };
-                let trip = &r.tt.trips[ti as usize];
-                let color = r.tt.routes[trip.route as usize]
+            for (name, mut pats) in patterns {
+                let len = |p: u32| r.sched[p as usize].last().map_or(0, |x| x.dist_m);
+                pats.sort_by(|a, b| len(b.0).cmp(&len(a.0)).then(a.0.cmp(&b.0)));
+                pats.dedup_by_key(|x| x.0);
+                let color = r.tt.routes[route_of[name] as usize]
                     .color
                     .map_or_else(|| "#6b7280".to_owned(), |c| format!("#{c:06x}"));
-                let coords: Vec<String> = self
-                    .net
-                    .trip_line(tref)
-                    .iter()
-                    .map(|p| format!("[{:.5},{:.5}]", p.lon, p.lat))
-                    .collect();
-                if !first {
-                    s.push(',');
+                let notice = noticed
+                    .get(&(r.tt.region.clone(), name.to_owned()))
+                    .copied()
+                    .unwrap_or(0);
+                // Pairs of stops already joined by a drawn stretch.
+                let mut drawn: std::collections::HashSet<(u32, u32)> =
+                    std::collections::HashSet::new();
+                for (pi, ti) in pats {
+                    let stops = &r.tt.patterns[pi as usize].stops;
+                    let sched = &r.sched[pi as usize];
+                    let pair = |i: usize| {
+                        let (a, b) = (stops[i], stops[i + 1]);
+                        (a.min(b), a.max(b))
+                    };
+                    // Runs of stretches not drawn yet: [from stop, to stop].
+                    let mut runs: Vec<(usize, usize)> = Vec::new();
+                    for i in 0..stops.len().saturating_sub(1) {
+                        if drawn.contains(&pair(i)) {
+                            continue;
+                        }
+                        match runs.last_mut() {
+                            Some(run) if run.1 == i => run.1 = i + 1,
+                            _ => runs.push((i, i + 1)),
+                        }
+                    }
+                    if runs.is_empty() {
+                        continue;
+                    }
+                    for i in 0..stops.len().saturating_sub(1) {
+                        drawn.insert(pair(i));
+                    }
+                    let whole = self.net.trip_line(network::TripRef {
+                        region: ri as u16,
+                        trip: ti,
+                    });
+                    let all = runs.len() == 1 && runs[0] == (0, stops.len() - 1);
+                    let line = trainradar_proto::geo::Polyline::new(whole.clone());
+                    for (from, to) in runs {
+                        let pts = if all {
+                            whole.clone()
+                        } else {
+                            line.slice(f64::from(sched[from].dist_m), f64::from(sched[to].dist_m))
+                        };
+                        if pts.len() < 2 {
+                            continue;
+                        }
+                        let coords: Vec<String> = pts
+                            .iter()
+                            .map(|p| format!("[{:.5},{:.5}]", p.lon, p.lat))
+                            .collect();
+                        if !first {
+                            s.push(',');
+                        }
+                        first = false;
+                        s.push_str(
+                            r#"{"type":"Feature","geometry":{"type":"LineString","coordinates":["#,
+                        );
+                        s.push_str(&coords.join(","));
+                        s.push_str("]},\"properties\":");
+                        json::Obj::new(&mut s)
+                            .s("line", name)
+                            .s("region", &r.tt.region)
+                            .b("night", night.contains(name))
+                            .s("color", &color)
+                            .n("notice_kinds", notice)
+                            .end();
+                        s.push('}');
+                    }
                 }
-                first = false;
-                s.push_str(r#"{"type":"Feature","geometry":{"type":"LineString","coordinates":["#);
-                s.push_str(&coords.join(","));
-                s.push_str("]},\"properties\":");
-                json::Obj::new(&mut s)
-                    .s("line", name)
-                    .s("region", &r.tt.region)
-                    .b("night", night.contains(name))
-                    .s("color", &color)
-                    .n(
-                        "notice_kinds",
-                        noticed
-                            .get(&(r.tt.region.clone(), name.to_owned()))
-                            .copied()
-                            .unwrap_or(0),
-                    )
-                    .end();
-                s.push('}');
             }
         }
         s.push_str("]}");
