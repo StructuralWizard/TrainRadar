@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, coverageGeoJson, coverageUrl, tileBounds, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, londonHour, runsAt, coverageGeoJson, coverageUrl, tileBounds, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -151,4 +151,18 @@ test("where the buses are, zoomed out: a square per tile with its weight", () =>
   assert.deepEqual(fc.features.map((f) => f.properties.w), [9, 3]);
   assert.equal(fc.features[0].geometry.coordinates[0].length, 5);
   assert.deepEqual(coverageGeoJson(null).features, []);
+});
+
+test("only the routes that run at this hour are drawn; a chosen one always", () => {
+  const day = (1 << 7) | (1 << 8);
+  const night = (1 << 23) | (1 << 0) | (1 << 1);
+  const tiles = new Map([["1023/681", { r: [["73", "Arriva", day], ["N73", "Arriva", night], ["X5", "Stagecoach", 0], ["38", "Arriva"]], l: [[0, -12900, 5150800, 200, 0], [1, -12900, 5150700, 200, 0], [2, -12900, 5150600, 200, 0], [3, -12900, 5150500, 200, 0]] }]]);
+  const drawn = (routes, hour) => linesGeoJson(tiles, routes, hour).features.map((f) => f.properties.r);
+  assert.deepEqual(drawn([], 8), ["73", "X5", "38"], "by day: no night bus; routes without hours stay");
+  assert.deepEqual(drawn([], 1), ["N73", "X5", "38"], "at 1 am: the night bus, not the day's");
+  assert.deepEqual(drawn([], null), ["73", "N73", "X5", "38"], "no hour asked: every route");
+  assert.deepEqual(drawn(["73"], 1), ["73"], "a chosen route is drawn at any hour");
+  assert.ok(runsAt(["N73", "Arriva", night], 23) && !runsAt(["N73", "Arriva", night], 12));
+  assert.equal(londonHour(Date.UTC(2026, 11, 4, 1, 30)), 1, "GMT");
+  assert.equal(londonHour(Date.UTC(2026, 6, 4, 23, 30)), 0, "BST");
 });

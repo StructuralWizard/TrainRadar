@@ -67,13 +67,28 @@ export const MAX_ROUTES = ROUTE_COLORS.length;
 const routeColor = (routes, r) => ROUTE_COLORS[routes.indexOf(r)];
 
 /** The routes' lines; with routes chosen, only theirs, each in its colour (`c`). */
-export function linesGeoJson(tiles, routes = []) {
+/** Whether a route ([number, operator, hours]; tools/uk/bus-lines.py: bit h
+ * of `hours` set when it runs between h:00 and h:59 on some day) runs at
+ * `hour`. Without its hours, or without an hour to ask about: yes. */
+export function runsAt(route, hour) {
+  const hours = route?.[2];
+  return hour === null || hour === undefined || !hours || ((hours >> hour) & 1) === 1;
+}
+
+/** The hour of the day in London (0-23) at an instant. */
+export const londonHour = (ms) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));
+
+export function linesGeoJson(tiles, routes = [], hour = null) {
   const features = [];
   for (const tile of tiles.values()) {
     for (const l of tile?.l || []) {
       if (l.length < 5) continue;
       const r = tile.r?.[l[0]]?.[0] || "";
       if (routes.length && !routes.includes(r)) continue;
+      // No route chosen: only the routes that run at this hour (`hour`,
+      // 0-23 in London), so the night shows the night buses and not the
+      // whole day's web. A chosen route is always drawn.
+      if (!routes.length && !runsAt(tile.r?.[l[0]], hour)) continue;
       let lon = l[1];
       let lat = l[2];
       const coordinates = [[lon / 1e5, lat / 1e5]];

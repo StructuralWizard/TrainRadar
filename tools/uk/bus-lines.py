@@ -19,11 +19,14 @@ tiles, the buses' tiles (backend-bus/src/tiles.js).
 
 Writes to OUT_DIR:
 - lines-<hash>.json: every tile's document, one after another, each
-  {"z": 11, "x": …, "y": …, "r": [[route number, operator], …],
+  {"z": 11, "x": …, "y": …, "r": [[route number, operator, hours], …],
    "l": [[route index, lon0, lat0, dlon, dlat, …], …],
    "s": [[stop id, name, lon, lat, route index, …], …]}
   (coordinates in 1e-5 degrees; a line's, each after the first as a
-  difference). "s": the bus stops in the tile with the routes that call
+  difference). "hours": the hours of the day the route runs in, on any day
+  of the timetable: bit h set when a bus of it is timetabled at a stop
+  between h:00 and h:59 (times past 24:00 as the next day's small hours);
+  0 when its times couldn't be read. "s": the bus stops in the tile with the routes that call
   there (any of a route's stop patterns, two trips of each read);
 - index.json: {"generated", "z", "file", "previous", "routes", "lines", "stops",
   "tiles": {"x/y": [offset, length]}} (bytes into the file), read by the
@@ -233,12 +236,15 @@ def build(z, route=None):
     # none) are read, enough to find every stop of every pattern.
     pattern_trips = defaultdict(int)
     serving = {}  # trip id → route id
+    trip_route = {}  # every bus trip → route id, for the hours each route runs in
+    hours = defaultdict(int)  # route id → bits, one per hour of the day
     for t in rows(z, "trips.txt"):
         rid = (t.get("route_id") or "").strip()
         if rid not in route_info:
             continue
         d = (t.get("direction_id") or "").strip()
         sid = (t.get("shape_id") or "").strip() if "shapes.txt" in names else ""
+        trip_route[t["trip_id"]] = rid
         pk = (rid, d, sid)
         if pattern_trips[pk] < 2:
             pattern_trips[pk] += 1
@@ -298,6 +304,13 @@ def build(z, route=None):
     for st in rows(z, "stop_times.txt"):
         tid = st.get("trip_id")
         sid = st.get("stop_id")
+        rid = trip_route.get(tid)
+        if rid is not None:
+            hm = st.get("departure_time") or st.get("arrival_time") or ""
+            try:
+                hours[rid] |= 1 << (int(hm[: hm.index(":")]) % 24)
+            except ValueError:
+                pass
         if tid in serving and sid in stops:
             stop_routes[sid].add(serving[tid])
         if tid in wanted_trips:
@@ -329,7 +342,7 @@ def build(z, route=None):
     def ri(rid):
         if rid not in rindex:
             rindex[rid] = len(routes)
-            routes.append(list(route_info[rid]))
+            routes.append([*route_info[rid], hours.get(rid, 0)])
         return rindex[rid]
 
     for rid, pts in lines:
@@ -489,11 +502,17 @@ def self_test():
                                       [["a", "Angel", 51.53, -0.1], ["b", "Barnsbury", 51.54, -0.1], ["c", "Canonbury", 51.55, -0.1],
                                        ["z", "No bus", 51.56, -0.1]]))
         # The 38 (t1) calls at a too; z has no bus.
-        z.writestr("stop_times.txt", table(["trip_id", "stop_id", "stop_sequence"],
-                                           [["t5", "b", 2], ["t5", "a", 1], ["t6", "a", 1], ["t6", "b", 2], ["t6", "c", 3],
-                                            ["t1", "a", 1], ["t9", "a", 1], ["t9", "z", 2]]))
+        # The 73 runs by day (07:10 to 08:05); the 38 at night (23:50 to
+        # 25:10, that is 01:10); the X5's times aren't given.
+        z.writestr("stop_times.txt", table(["trip_id", "stop_id", "stop_sequence", "departure_time"],
+                                           [["t5", "b", 2, "07:20:00"], ["t5", "a", 1, "07:10:00"], ["t6", "a", 1, "07:40:00"],
+                                            ["t6", "b", 2, "07:50:00"], ["t6", "c", 3, "08:05:00"],
+                                            ["t1", "a", 1, "23:50:00"], ["t2", "a", 1, "25:10:00"], ["t9", "a", 1, "09:00:00"],
+                                            ["t9", "z", 2, "09:10:00"]]))
     routes, lines, stops = build(zipfile.ZipFile(mem))
     assert sorted(r[0] for r in routes) == ["38", "73", "X5"], routes
+    by_number = {r[0]: r[2] for r in routes}
+    assert by_number == {"73": 1 << 7 | 1 << 8, "38": 1 << 23 | 1 << 1, "X5": 0}, by_number  # the hours each runs in
     assert len(lines) == 5, lines  # s1, s2, s3, 73's stops and X5's shape
     s1 = next(p for _, p in lines if p[0] == (-0.02, 51.5))
     assert (-0.01, 51.5) not in s1 and len(s1) == 2, s1  # straight: simplified to its ends
@@ -509,7 +528,7 @@ def self_test():
     assert a[1:4] == ["Angel", -10000, 5153000] and sorted(ss["r"][i][0] for i in a[4:]) == ["38", "73"], (a, ss["r"])
     assert "1023/681" in docs and "1024/681" in docs, docs.keys()
     d = json.loads(docs["1024/681"])
-    assert d["r"] == [["38", "Go-Ahead London"]] and d["l"][0][1:3] == [-2000, 5150000], d
+    assert d["r"] == [["38", "Go-Ahead London", 1 << 23 | 1 << 1]] and d["l"][0][1:3] == [-2000, 5150000], d
     assert d["l"][0][3:5] == [3000, 0], d  # the second point as a difference
     with tempfile.TemporaryDirectory() as tmp:
         print(write(tmp, routes, lines, previous="lines-old.json", stops=stops))

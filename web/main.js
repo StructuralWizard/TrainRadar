@@ -15,7 +15,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1231,13 +1231,18 @@ function setBusMode(on) {
   applyBusMode();
 }
 
+/** The hour (in London) the lines were last drawn for: only the routes
+ * that run in it are drawn, so they are drawn again when it changes. */
+let busLinesHour = null;
+
 /** The bus lines of the tiles on screen (none outside Buses mode). */
 function drawBusLines() {
   // The tiles on screen; with routes chosen, every tile loaded, so a
   // route's line stays whole while the map moves along it or zooms out.
   const keys = busRoutes.length ? [...busLineTiles.keys()] : busLineKeys;
   const shown = new Map(buses ? keys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
-  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes));
+  busLinesHour = londonHour(Date.now());
+  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes, busLinesHour));
   map?.getSource("bus-stops")?.setData(stopsGeoJson(shown, busRoutes));
 }
 
@@ -1282,6 +1287,7 @@ async function refreshBuses() {
   if (!buses || !map) return;
   const run = ++busRun;
   loadBusCoverage();
+  if (busLinesHour !== null && busLinesHour !== londonHour(Date.now())) drawBusLines();
   const keys = document.visibilityState === "visible" ? tilesFor(map.getBounds().toArray(), map.getZoom(), busMinZoom()) : [];
   loadBusLines(keys);
   if (keys.length) {
