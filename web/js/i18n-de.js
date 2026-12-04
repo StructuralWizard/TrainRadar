@@ -445,6 +445,7 @@ export const DE = {
   busNextStops: "Nächste Halte",
   busEstimated: "Geschätzt aus der Position des Busses und seinem Fahrplan.",
   busDepLive: "Live",
+  busDepHint: "Blau: antippen, um den Bus zu sehen. Grau: laut Fahrplan, noch kein Bus zu sehen.",
   busStopNoDepartures: "Keine Abfahrten in den nächsten 3 Stunden",
   busStopNoTimes: "Zeiten gerade nicht verfügbar",
   baseStandard: "Karte",

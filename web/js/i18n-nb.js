@@ -445,6 +445,7 @@ export const NB = {
   busNextStops: "Neste holdeplasser",
   busEstimated: "Anslått ut fra bussens posisjon og rutetabellen.",
   busDepLive: "Sanntid",
+  busDepHint: "Blå: trykk for å se bussen. Grå: etter rutetabellen, ingen buss å vise ennå.",
   busStopNoDepartures: "Ingen avganger de neste 3 timene",
   busStopNoTimes: "Tider er ikke tilgjengelige akkurat nå",
   baseStandard: "Kart",

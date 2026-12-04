@@ -459,6 +459,7 @@ export const TL = {
   busNextStops: "Mga susunod na hintuan",
   busEstimated: "Tantiya mula sa kinaroroonan ng bus at sa timetable nito.",
   busDepLive: "Live",
+  busDepHint: "Asul: i-tap para makita ang bus. Abo: ayon sa timetable, wala pang bus na maipapakita.",
   busStopNoDepartures: "Walang alis sa susunod na 3 oras",
   busStopNoTimes: "Hindi available ang mga oras ngayon",
   baseStandard: "Mapa",

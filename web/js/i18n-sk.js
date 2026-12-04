@@ -445,6 +445,7 @@ export const SK = {
   busNextStops: "Ďalšie zastávky",
   busEstimated: "Odhad podľa polohy autobusu a cestovného poriadku.",
   busDepLive: "Naživo",
+  busDepHint: "Modrá: ťuknutím zobrazíte autobus. Sivá: podľa cestovného poriadku, autobus zatiaľ nevidno.",
   busStopNoDepartures: "Žiadne odchody v najbližších 3 hodinách",
   busStopNoTimes: "Časy teraz nie sú k dispozícii",
   baseStandard: "Mapa",

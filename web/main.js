@@ -15,7 +15,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -382,6 +382,11 @@ const show = {
 const BUS_OFFERED = busesOffered(country, CONFIG.busBase);
 let buses = busMode(store.get(MODE_KEY), BUS_OFFERED);
 let busTiles = new Map(); // "x/y" → tile document
+// While a stop's card is open: the buses of the tiles around the stop that
+// aren't on screen, so a departure's bus is found before it gets here.
+let busNearTiles = new Map();
+/** The buses known: around the open stop and on screen. */
+const busTilesKnown = () => (busNearTiles.size ? new Map([...busNearTiles, ...busTiles]) : busTiles);
 // The bus routes' lines by tile (weekly data: each tile asked once per
 // visit; null while asked or when it failed) and the tiles on screen.
 const busLineTiles = new Map();
@@ -1307,11 +1312,36 @@ async function refreshBuses() {
     busError = false;
     busTiles = new Map();
   }
+  loadBusesNearStop(keys, run);
   map.getSource("buses")?.setData(busesGeoJson(busTiles, busRoutes));
   if (busSelected) showBus(busSelected, false);
   if (busStopSelected) showBusStop(busStopSelected, false);
   renderBusChips();
   if (document.visibilityState === "visible") busTimer = setTimeout(refreshBuses, BUS_EVERY_MS);
+}
+
+/** The tiles around the open stop that aren't on screen (the stop's own
+ * and its eight neighbours); the card is drawn again when they come. */
+function loadBusesNearStop(onScreen, run) {
+  const stop = busStopSelected && document.visibilityState === "visible" ? findStop(busLineTiles, busStopSelected) : null;
+  if (!stop) {
+    busNearTiles = new Map();
+    return;
+  }
+  const want = tilesAround(stop.key).filter((k) => !onScreen.includes(k));
+  for (const k of busNearTiles.keys()) if (!want.includes(k)) busNearTiles.delete(k);
+  Promise.all(
+    want.map((k) =>
+      fetch(tileUrl(CONFIG.busBase, k))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => (j ? [k, j] : null))
+        .catch(() => null),
+    ),
+  ).then((got) => {
+    if (run !== busRun || busStopSelected !== stop.id) return;
+    busNearTiles = new Map(got.filter(Boolean));
+    showBusStop(stop.id, false);
+  });
 }
 
 /** Desktop, Buses mode: the side panel, in place of "Delays now" (app.css):
@@ -1380,9 +1410,12 @@ const toggleBusRoute = (r) => setBusRoutes(busRoutes.includes(r) ? busRoutes.fil
  * time at this stop), and the list in the order they should come. */
 function liveDepartures(list, stopId) {
   const out = list.map((d) => {
-    const bus = findBusByTrip(busTiles, d.trip);
-    const at = bus && busProgress(bus)?.next.find((x) => x.id === stopId);
-    return at ? { ...d, live: { busId: bus.id, eta: at.eta, delayS: at.eta - at.sched } } : d;
+    // A bus is on this trip: the row opens it; its estimated time here
+    // once its trip's stops have come (and while it hasn't passed).
+    const bus = findBusByTrip(busTilesKnown(), d.trip);
+    if (!bus) return d;
+    const at = busProgress(bus)?.next.find((x) => x.id === stopId);
+    return { ...d, live: at ? { busId: bus.id, eta: at.eta, delayS: at.eta - at.sched } : { busId: bus.id, eta: null, delayS: 0 } };
   });
   return out.sort((a, b) => (a.live?.eta ?? a.t) - (b.live?.eta ?? b.t));
 }
@@ -1415,7 +1448,7 @@ function showBusStop(id, open) {
       onRoute: toggleBusRoute,
       coming: busesComing(busTiles, stop),
       onBus: (busId) => {
-        const b = findBus(busTiles, busId);
+        const b = findBus(busTilesKnown(), busId);
         if (b) map.easeTo({ center: [b.lon, b.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM) });
         showBus(busId, true);
       },
@@ -1512,7 +1545,9 @@ function busLive(bus, max = 6) {
 function showBus(id, open) {
   const sheet = $("detail");
   if (!open && (sheet.hidden || detailKind !== "bus")) return;
-  const bus = findBus(busTiles, id);
+  // A bus opened from a stop's card may be off the screen still (the map
+  // is on its way there): from the tiles around that stop.
+  const bus = findBus(busTiles, id) || findBus(busNearTiles, id);
   if (!bus) return; // gone from the tiles: the card keeps its last state
   if (open) clearSelection();
   busSelected = id;

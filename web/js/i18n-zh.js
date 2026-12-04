@@ -446,6 +446,7 @@ export const ZH = {
   busNextStops: "下一站",
   busEstimated: "根据公交位置和时刻表估算。",
   busDepLive: "实时",
+  busDepHint: "蓝色：点按可查看公交车。灰色：按时刻表，暂无可显示的公交车。",
   busStopNoDepartures: "未来 3 小时没有班次",
   busStopNoTimes: "暂时无法提供时间",
   baseStandard: "地图",

@@ -1027,16 +1027,20 @@ function departureList(lang, d, onBus) {
     d.list.map((x) => {
       // With a live bus on this trip: its estimated time here, how late,
       // and the row opens the bus.
-      const at = x.live ? x.live.eta : x.t;
-      const mins = x.live ? delayMinutes(x.live.delayS) : 0;
+      const at = x.live?.eta ?? x.t;
+      const timed = x.live && x.live.eta !== null;
+      const mins = timed ? delayMinutes(x.live.delayS) : 0;
       const cells = [
         el("span", { class: "bus-dep-time" }, formatClock(at)),
         lineBadge(x.route),
         el("span", { class: "bus-dep-head" }, x.head),
         x.live ? el("span", { class: `bus-dep-live tone-${mins > 0 ? delayTone(x.live.delayS) : "ok"}`, title: t(lang, "busDepLive") }, mins > 0 ? `+${formatCount(lang, mins)}` : t(lang, "busDepLive")) : null,
         el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)),
+        x.live ? icon("chevronRight", 16) : null,
       ];
-      return el("li", {}, x.live ? el("button", { class: "bus-dep bus-dep-btn", type: "button", onclick: () => onBus?.(x.live.busId) }, cells) : el("div", { class: "bus-dep" }, cells));
+      // In the link colour with an arrow: opens its bus. Grey: by the
+      // timetable only, no bus to open.
+      return el("li", {}, x.live ? el("button", { class: "bus-dep bus-dep-btn", type: "button", onclick: () => onBus?.(x.live.busId) }, cells) : el("div", { class: "bus-dep bus-dep-plain" }, cells));
     }),
   );
 }
@@ -1083,6 +1087,7 @@ export function busStopSheet(lang, stop, o = {}) {
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
     el("div", { class: "chip-row" }, routeChips),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopDepartures")),
+    o.departures?.state === "ok" && o.departures.list.length ? el("p", { class: "small muted bus-dep-hint" }, t(lang, "busDepHint")) : null,
     departureList(lang, o.departures, o.onBus),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),

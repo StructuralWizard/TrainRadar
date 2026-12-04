@@ -445,6 +445,7 @@ export const NL = {
   busNextStops: "Volgende haltes",
   busEstimated: "Geschat op basis van de positie van de bus en de dienstregeling.",
   busDepLive: "Live",
+  busDepHint: "Blauw: tik om de bus te zien. Grijs: volgens de dienstregeling, nog geen bus te zien.",
   busStopNoDepartures: "Geen vertrekken in de komende 3 uur",
   busStopNoTimes: "Tijden nu niet beschikbaar",
   baseStandard: "Kaart",

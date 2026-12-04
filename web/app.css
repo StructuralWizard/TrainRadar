@@ -1080,6 +1080,11 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-dep-in { color: var(--tr-muted, inherit); font-size: 0.9em; white-space: nowrap; }
 /* A departure with a live bus: the row opens the bus; "+4" or "Live". */
 .bus-dep-btn { width: 100%; border-width: 0 0 1px; border-style: solid; border-color: var(--tr-line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bus-dep-btn .bus-dep-time, .bus-dep-btn .bus-dep-head, .bus-dep-btn > svg { color: var(--tr-link); }
+.bus-dep-btn > svg { flex: none; }
+.bus-dep-plain { color: var(--tr-muted, #6b7280); }
+.bus-dep-plain .bus-dep-time { font-weight: 500; }
+.bus-dep-hint { margin: 0 0 2px; }
 .bus-dep-live { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 0.8em; font-weight: 600; background: var(--tr-ontime-soft, #dcfce7); color: #166534; }
 .bus-dep-live.tone-minor { background: #ffedd5; color: #9a3412; }
 .bus-dep-live.tone-major { background: #fee2e2; color: #991b1b; }

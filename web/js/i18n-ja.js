@@ -443,6 +443,7 @@ export const JA = {
   busNextStops: "次の停留所",
   busEstimated: "バスの現在位置と時刻表からの推定です。",
   busDepLive: "リアルタイム",
+  busDepHint: "青：タップするとバスを表示。グレー：時刻表のみ（表示できるバスはまだありません）。",
   busStopNoDepartures: "今後3時間に発車はありません",
   busStopNoTimes: "現在、時刻を表示できません",
   baseStandard: "地図",
