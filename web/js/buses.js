@@ -341,6 +341,29 @@ export function stopName(tiles, id) {
 export const tileKeyOf = (lon, lat) => tileXY(lon, lat, TILE_Z).join("/");
 
 // ── Where the buses are, zoomed out ─────────────────────────────────────
+// ── London's bus notices (TfL) ───────────────────────────────────────────
+/** Diversions, closures and other notices by route (the Worker's
+ * /v1/notices: { at, r: { route: [[kind, text, until]…] } }). */
+export const noticesUrl = (base) => `${base}v1/notices`;
+export const NOTICES_EVERY_MS = 5 * 60_000;
+export const NOTICES_KEY = "bus-notices";
+/** Greater London, roughly: TfL's route numbers mean TfL's routes only
+ * here (a route 1 runs in many towns). */
+const LONDON = [-0.53, 51.26, 0.34, 51.71];
+export const inLondon = (lon, lat) => lon >= LONDON[0] && lon <= LONDON[2] && lat >= LONDON[1] && lat <= LONDON[3];
+
+/** The notices of routes at a place: [{route, kind, text, until}], the
+ * diversions first, in the routes' order; none outside London. */
+export function routeNotices(doc, routes, lon, lat) {
+  if (!doc?.r || !inLondon(lon, lat)) return [];
+  const rank = { diversion: 0, closure: 1, notice: 2 };
+  const out = [];
+  for (const route of [...new Set(routes)]) {
+    for (const [kind, text, until] of doc.r[String(route).toUpperCase()] || []) out.push({ route, kind, text, until });
+  }
+  return out.sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
+}
+
 /** Every tile with bus routes and how much it holds (the Worker's
  * /v1/coverage: {z, t: "x/y:w …"}, w 1-9). */
 export const coverageUrl = (base) => `${base}v1/coverage`;

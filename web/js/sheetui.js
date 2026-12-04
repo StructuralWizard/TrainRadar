@@ -2,7 +2,7 @@
 // desktop keeps the map popups (ui.js trainPopup / stationPopup). Feed text
 // (names, lines, notices) only ever goes into textContent.
 import { t } from "./i18n.js";
-import { formatAgo, formatClock, formatCount, formatDistance, formatDuration, fromZonedInput, zonedInput } from "./format.js";
+import { formatAgo, formatClock, formatDay, formatCount, formatDistance, formatDuration, fromZonedInput, zonedInput } from "./format.js";
 import { icon } from "./icons.js";
 import { fold, matchScore } from "./places.js";
 import { journeyKey } from "./route.js";
@@ -982,6 +982,7 @@ export function busSheet(lang, bus, o = {}) {
     ),
     o.live?.headsign ? el("p", { class: "ts-meta bus-headsign" }, `→ ${o.live.headsign}`) : null,
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
+    busNoticeList(lang, o.notices),
     o.live?.next.length
       ? [
           el("h3", { class: "sheet-h3" }, t(lang, "busNextStops")),
@@ -1045,6 +1046,29 @@ function departureList(lang, d, onBus) {
   );
 }
 
+/** London's bus notices for a card (buses.js routeNotices): the route,
+ * what it is (diversion, closure, notice), TfL's words and until when. */
+function busNoticeList(lang, notices) {
+  if (!notices?.length) return null;
+  const label = { diversion: "busNoticeDiversion", closure: "busNoticeClosure" };
+  return [
+    el("h3", { class: "sheet-h3", id: "bus-notices-h" }, t(lang, "busNoticesTitle")),
+    el(
+      "ul",
+      { class: "bus-notice-list" },
+      notices.map((n) =>
+        el(
+          "li",
+          { class: `bus-notice bus-notice-${n.kind}` },
+          el("p", { class: "bus-notice-head" }, lineBadge(n.route), el("strong", {}, t(lang, label[n.kind] || "busNoticeOther")), n.until ? el("span", { class: "muted" }, t(lang, "busNoticeUntil", { date: formatDay(lang, n.until) })) : null),
+          el("p", { class: "bus-notice-text", lang: "en" }, n.text),
+        ),
+      ),
+    ),
+    el("p", { class: "small muted" }, t(lang, "busNoticesSource")),
+  ];
+}
+
 export function busStopSheet(lang, stop, o = {}) {
   const chosen = o.chosen || [];
   const numbers = [...new Set(stop.routes.map((r) => r[0]))];
@@ -1055,6 +1079,7 @@ export function busStopSheet(lang, stop, o = {}) {
       { class: "chip-btn bus-stop-route", type: "button", "aria-pressed": String(i >= 0), onclick: () => o.onRoute?.(r) },
       i >= 0 ? el("i", { class: "bus-route-dot", style: `background:${o.colors?.[i]}`, "aria-hidden": "true" }) : null,
       r,
+      (o.notices || []).some((n) => n.route === r) ? el("span", { class: "bus-notice-mark", title: t(lang, "busNoticesTitle") }, "⚠") : null,
     );
   });
   const coming = (o.coming || []).map(({ bus, m }) =>
@@ -1086,6 +1111,7 @@ export function busStopSheet(lang, stop, o = {}) {
     ),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
     el("div", { class: "chip-row" }, routeChips),
+    busNoticeList(lang, o.notices),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopDepartures")),
     o.departures?.state === "ok" && o.departures.list.length ? el("p", { class: "small muted bus-dep-hint" }, t(lang, "busDepHint")) : null,
     departureList(lang, o.departures, o.onBus),

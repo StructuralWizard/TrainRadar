@@ -172,4 +172,15 @@ test("a tile and its eight neighbours", async () => {
   const a = tilesAround("1023/681");
   assert.equal(a.length, 9);
   assert.ok(a.includes("1023/681") && a.includes("1022/680") && a.includes("1024/682"));
+test("London's notices for routes at a place: diversions first, none outside London", async () => {
+  const { routeNotices, inLondon } = await import("./buses.js");
+  const doc = { at: 1, r: { 1: [["notice", "Delays.", 0], ["diversion", "On diversion.", 99]], N9: [["closure", "Stop closed.", 0]] } };
+  assert.ok(inLondon(-0.12, 51.5) && !inLondon(-2.24, 53.48));
+  assert.deepEqual(routeNotices(doc, ["1", "n9", "1", "38"], -0.12, 51.5), [
+    { route: "1", kind: "diversion", text: "On diversion.", until: 99 },
+    { route: "n9", kind: "closure", text: "Stop closed.", until: 0 },
+    { route: "1", kind: "notice", text: "Delays.", until: 0 },
+  ]);
+  assert.deepEqual(routeNotices(doc, ["1"], -2.24, 53.48), [], "Manchester's route 1 isn't TfL's");
+  assert.deepEqual(routeNotices(null, ["1"], -0.12, 51.5), []);
 });
