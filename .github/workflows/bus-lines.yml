@@ -12,6 +12,9 @@
 # stops for the next 16 days (tools/uk/bus-times.py), published the same way
 # under bus/times/ for the Worker's /v1/stop and /v1/trip; if that fails, the
 # lines are still published and last week's times stay.
+# Run by hand on another branch than main, it is a dry run: everything is
+# built from the real timetable and its sizes reported, nothing is published
+# (to try a change to the build before merging it).
 # Off unless the variable BUS_ENABLED is true; uses the secret UK_BODS_API_KEY.
 name: Bus lines
 
@@ -149,8 +152,18 @@ jobs:
         if: steps.gate.outputs.on == 'true'
         with:
           node-version: 22
+      - name: Dry run off main (built and measured, nothing published)
+        if: steps.gate.outputs.on == 'true' && github.ref != 'refs/heads/main'
+        run: |
+          {
+            echo "## Dry run on ${GITHUB_REF_NAME}: nothing published"
+            echo
+            echo '```'
+            ls -l out times 2>/dev/null | awk 'NF >= 9 {printf "%10.1f MB  %s\n", $5 / 1e6, $9} NF < 9 {print}'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish to the live bucket
-        if: steps.gate.outputs.on == 'true'
+        if: steps.gate.outputs.on == 'true' && github.ref == 'refs/heads/main'
         run: |
           file=$(python3 -c 'import json; print(json.load(open("out/index.json"))["file"])')
           npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/lines/$file" --file "out/$file" --remote \
@@ -163,7 +176,7 @@ jobs:
           fi
           echo "Published bus/lines/$file and its index on the live bucket." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish the times to the live bucket
-        if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok == 'true'
+        if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok == 'true' && github.ref == 'refs/heads/main'
         run: |
           # In files of at most 256 MiB (the upload tool takes 300 MiB), the index last.
           files=$(python3 -c 'import json; print(" ".join(json.load(open("times/index.json"))["files"]))')

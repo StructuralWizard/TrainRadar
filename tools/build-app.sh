@@ -12,10 +12,10 @@ SITE="${SITE:-https://trainradar.pages.dev}"
 
 data=build/app-data
 rm -rf "$data" && mkdir -p "$data"
-curl -fsS "$SITE/data/manifest.json" -o "$data/manifest.json"
+curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$SITE/data/manifest.json" -o "$data/manifest.json"
 for f in $(jq -r '.stations.file, (.network.file // empty), (.regions[] | .file, (.geometry.file // empty))' "$data/manifest.json"); do
   case "$f" in *[!A-Za-z0-9._-]*) echo "odd file name in the manifest: $f" >&2; exit 1 ;; esac
-  curl -fsS "$SITE/data/$f" -o "$data/$f"
+  curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$SITE/data/$f" -o "$data/$f"
 done
 # Android's build tools unpack *.gz assets and drop the suffix, so the app
 # would ask for files that aren't there. Store them unpacked under names
@@ -36,7 +36,7 @@ done
 if ls "$data" | grep -q '\.gz$'; then echo "gzip files left in $data" >&2; exit 1; fi
 # The world view (every country, zoomed out): the app fetches the site's
 # copy when it can; this one is for offline starts.
-curl -fsS "$SITE/data/world.json" -o "$data/world.json" || echo "no world.json on $SITE: the app fetches it" >&2
+curl -fsS --retry 5 --retry-all-errors --retry-delay 5 "$SITE/data/world.json" -o "$data/world.json" || echo "no world.json on $SITE: the app fetches it" >&2
 echo "reference data: $(du -sh "$data" | cut -f1) from $SITE"
 
 rm -rf app/www
