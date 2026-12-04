@@ -4918,6 +4918,20 @@ function applyLayerVisibility() {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
     }
   }
+  // London's Underground, DLR and Trams have their own switch: their lines
+  // follow it alone, not "Lines" too (with "Lines" off they went as well,
+  // as if that were their switch). National Rail's lines, the Overground
+  // among them, stay with "Lines".
+  if (UK && map.getLayer("lines")) {
+    const tflOnly = !show.lines && tflOffered() && show.tfl;
+    const ofTfl = ["==", ["get", "region"], TFL_REGION];
+    const notice = ["==", ["get", "notice"], true];
+    for (const id of LAYER_IDS.lines) {
+      if (!map.getLayer(id)) continue;
+      map.setLayoutProperty(id, "visibility", !busOnly && (show.lines || tflOnly) ? "visible" : "none");
+      map.setFilter(id, id === "lines-notice" ? (tflOnly ? ["all", notice, ofTfl] : notice) : tflOnly ? ofTfl : null);
+    }
+  }
   // Cab-ride layer on: the rest of the network faded behind it.
   for (const id of FADE_UNDER_CAB) {
     if (map.getLayer(id)) map.setPaintProperty(id, "line-opacity", show.cab ? 0.3 : id.endsWith("casing") ? 0.9 : id === "lines" ? 0.95 : TRACK_OPACITY);
