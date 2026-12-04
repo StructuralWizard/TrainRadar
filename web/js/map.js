@@ -761,7 +761,10 @@ export function addBusLayers(map, busZoom, labelZoom) {
     paint: {
       "line-color": lineColor,
       "line-width": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 2.5, 1], labelZoom, ["case", chosen, 4, 2.2], 18, ["case", chosen, 6, 4]],
-      "line-opacity": ["case", chosen, 0.85, 0.45],
+      // Every route's line overlaps others on the main roads: fainter at
+      // city zoom, where they added up to a solid web, and as before from
+      // the zoom where their numbers show.
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 0.85, 0.2], labelZoom, ["case", chosen, 0.85, 0.45]],
     },
   });
   map.addLayer({
@@ -775,7 +778,7 @@ export function addBusLayers(map, busZoom, labelZoom) {
       "symbol-placement": "line",
       "symbol-spacing": 320,
       "text-field": ["get", "r"],
-      "text-size": 10.5,
+      "text-size": 12,
       "text-keep-upright": true,
     },
     paint: { "text-color": lineColor, "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
