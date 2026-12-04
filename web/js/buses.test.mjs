@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, MAX_TILES, ROUTE_COLORS, busMode, busesComing, departures, findStop, stopUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, MAX_TILES, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -95,4 +95,46 @@ test("a stop's departures: its tile in the URL; from a minute ago on, with route
   ]);
   assert.deepEqual(departures(null, 0), []);
   assert.equal(departures(board, 0, 1).length, 1);
+});
+
+test("a live bus against its trip: its delay where it is, and its next stops", () => {
+  // Tuesday 1 December 2026 (GMT): a trip from 08:00, a stop every 5 minutes
+  // going east along 51.5°N, about 700 m apart.
+  const mid = serviceMidnightS("2026-12-01");
+  assert.equal(mid, Date.UTC(2026, 11, 1) / 1000);
+  assert.equal(serviceMidnightS("2026-07-01"), Date.UTC(2026, 6, 1) / 1000 - 3600, "BST");
+  const stops = [0, 1, 2, 3].map((k) => [`S${k}`, 8 * 3600 + k * 300, Math.round((-0.13 + k * 0.01) * 1e5), 5150000]);
+  const trip = { id: "T", r: ["38", "Arriva"], h: "Victoria", m: 0b1, base: "2026-12-01", s: stops };
+  // Halfway between S1 and S2 at 08:11:30: timetabled there at 08:07:30, so 4 minutes late.
+  const seen = mid + 8 * 3600 + 11 * 60 + 30;
+  const p = tripProgress(trip, { lon: -0.115, lat: 51.5001, seen }, seen + 20);
+  assert.equal(p.at, 1);
+  assert.ok(Math.abs(p.delayS - 240) <= 2, String(p.delayS));
+  assert.deepEqual(p.next.map((x) => x.id), ["S2", "S3"]);
+  assert.equal(p.next[0].sched, mid + 8 * 3600 + 600);
+  assert.ok(Math.abs(p.next[0].eta - (mid + 8 * 3600 + 600 + 240)) <= 2);
+  // Early: the next stop is never before the fix.
+  const early = tripProgress(trip, { lon: -0.1101, lat: 51.5, seen: mid + 8 * 3600 + 400 }, 0);
+  assert.ok(early.delayS < 0 && early.next[0].eta >= mid + 8 * 3600 + 400);
+  // Not this trip: off the route, a day it doesn't run, hours away.
+  assert.equal(tripProgress(trip, { lon: -0.115, lat: 51.51, seen }, seen), null, "1 km off the route");
+  assert.equal(tripProgress({ ...trip, m: 0b10 }, { lon: -0.115, lat: 51.5, seen }, seen), null, "runs tomorrow only");
+  assert.equal(tripProgress(trip, { lon: -0.115, lat: 51.5, seen: seen + 5 * 3600 }, seen), null, "five hours late: another run");
+  assert.equal(tripProgress(null, { lon: 0, lat: 0 }, seen), null);
+  // After midnight: yesterday's service day (a 24:10 departure).
+  const night = { ...trip, s: stops.map(([id, t, x, y]) => [id, t + 16 * 3600 + 600, x, y]) };
+  const at = mid + 24 * 3600 + 600 + 450; // 00:17:30 on the 2nd
+  assert.ok(Math.abs(tripProgress(night, { lon: -0.115, lat: 51.5, seen: at }, at).delayS) <= 2);
+  assert.equal(tripUrl("https://bus.test/", "VJ 1/2"), "https://bus.test/v1/trip/VJ%201%2F2");
+});
+
+test("a bus by its trip, a stop's name, and a place's tile", () => {
+  const busTiles = new Map([["1023/681", { b: [["v1", "38", -0.12, 51.5, 90, 100, "T1", "R", "Arriva"], ["v2", "73", -0.12, 51.5, 90, 100, "", "R", "X"]] }]]);
+  assert.equal(findBusByTrip(busTiles, "T1").id, "v1");
+  assert.equal(findBusByTrip(busTiles, "T9"), null);
+  assert.equal(findBusByTrip(busTiles, ""), null, "buses without a trip aren't matched to departures without one");
+  const lineTiles = new Map([["1023/681", { s: [["490S1", "Trafalgar Square", -12800, 5150800, 0]] }]]);
+  assert.equal(stopName(lineTiles, "490S1"), "Trafalgar Square");
+  assert.equal(stopName(lineTiles, "nope"), null);
+  assert.equal(tileKeyOf(-0.1281, 51.508), "1023/681");
 });

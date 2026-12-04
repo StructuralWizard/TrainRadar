@@ -1077,6 +1077,12 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-dep-time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3em; }
 .bus-dep-head { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bus-dep-in { color: var(--tr-muted, inherit); font-size: 0.9em; white-space: nowrap; }
+/* A departure with a live bus: the row opens the bus; "+4" or "Live". */
+.bus-dep-btn { width: 100%; border-width: 0 0 1px; border-style: solid; border-color: var(--tr-line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bus-dep-live { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 0.8em; font-weight: 600; background: var(--tr-ontime-soft, #dcfce7); color: #166534; }
+.bus-dep-live.tone-minor { background: #ffedd5; color: #9a3412; }
+.bus-dep-live.tone-major { background: #fee2e2; color: #991b1b; }
+.bus-headsign { margin-top: -4px; }
 .bus-coming { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--tr-line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .bus-coming-op { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bus-coming-m { font-variant-numeric: tabular-nums; color: var(--tr-muted); }

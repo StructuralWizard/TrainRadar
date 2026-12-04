@@ -15,7 +15,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findStop, linesGeoJson, linesUrl, stopUrl, stopsGeoJson, tileUrl, tilesFor } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1346,6 +1346,18 @@ function setBusRoutes(routes) {
 /** A route on or off the map (a stop's route chips; the bus card's button). */
 const toggleBusRoute = (r) => setBusRoutes(busRoutes.includes(r) ? busRoutes.filter((x) => x !== r) : [...busRoutes, r].slice(-MAX_ROUTES));
 
+/** A stop's timetabled departures, each with its live bus when one runs
+ * that trip nearby: `live` { busId, eta, delayS } (the bus's estimated
+ * time at this stop), and the list in the order they should come. */
+function liveDepartures(list, stopId) {
+  const out = list.map((d) => {
+    const bus = findBusByTrip(busTiles, d.trip);
+    const at = bus && busProgress(bus)?.next.find((x) => x.id === stopId);
+    return at ? { ...d, live: { busId: bus.id, eta: at.eta, delayS: at.eta - at.sched } } : d;
+  });
+  return out.sort((a, b) => (a.live?.eta ?? a.t) - (b.live?.eta ?? b.t));
+}
+
 /** A bus stop's card in the detail sheet; `open` false only refreshes an open one. */
 function showBusStop(id, open) {
   const sheet = $("detail");
@@ -1366,7 +1378,7 @@ function showBusStop(id, open) {
       onRoute: toggleBusRoute,
       coming: busesComing(busTiles, stop),
       onBus: (busId) => showBus(busId, true),
-      departures: busBoard.id === id ? { state: busBoard.state, list: departures(busBoard.doc, Date.now() / 1000) } : null,
+      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000), id) } : null,
     }),
   );
   loadBusBoard(stop);
@@ -1397,6 +1409,64 @@ function loadBusBoard(stop) {
     });
 }
 
+/** Trips' timetables asked for (the buses Worker's /v1/trip): trip id →
+ * { doc } once there, { doc: null } when it has none; a few dozen kept. */
+const busTrips = new Map();
+/** The trip's timetable if it's here; otherwise asks for it (once) and
+ * refreshes the open card when it comes. */
+function busTrip(tripId) {
+  if (!tripId) return null;
+  const have = busTrips.get(tripId);
+  if (have) return have.doc;
+  if (busTrips.size >= 60) busTrips.delete(busTrips.keys().next().value);
+  const entry = { doc: null };
+  busTrips.set(tripId, entry);
+  fetch(tripUrl(CONFIG.busBase, tripId))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j?.s) return;
+      entry.doc = j;
+      if (busSelected) showBus(busSelected, false);
+      if (busStopSelected) showBusStop(busStopSelected, false);
+    })
+    .catch(() => busTrips.delete(tripId)); // asked again on the next refresh
+  return null;
+}
+
+/** A stop's name: from the line tiles here, else its tile is asked for
+ * (the card shows the name on a later refresh). */
+function busStopName(stop) {
+  const name = stopName(busLineTiles, stop.id);
+  if (name !== null) return name;
+  const k = tileKeyOf(stop.lon, stop.lat);
+  if (!busLineTiles.has(k)) {
+    busLineTiles.set(k, null);
+    fetch(linesUrl(CONFIG.busBase, k))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j) return busLineTiles.delete(k);
+        busLineTiles.set(k, j);
+        if (busSelected) showBus(busSelected, false);
+      })
+      .catch(() => busLineTiles.delete(k));
+  }
+  return "";
+}
+
+/** A live bus on its trip (js/buses.js tripProgress) with the trip, or null
+ * without a trip, its timetable (asked for) or a place on it. */
+function busProgress(bus) {
+  const trip = busTrip(bus?.trip);
+  const p = trip && tripProgress(trip, bus, Date.now() / 1000);
+  return p ? { ...p, trip } : null;
+}
+
+/** For the bus's card: { delayS, headsign, next: [{ id, name, eta, sched }…] }. */
+function busLive(bus, max = 6) {
+  const p = busProgress(bus);
+  return p && { delayS: p.delayS, headsign: p.trip.h || "", next: p.next.slice(0, max).map((x) => ({ ...x, name: busStopName(x) })) };
+}
+
 /** A bus's card in the detail sheet; `open` false only refreshes an open one. */
 function showBus(id, open) {
   const sheet = $("detail");
@@ -1411,6 +1481,8 @@ function showBus(id, open) {
       sheet.hidden = true;
       busSelected = null;
     },
+    // How late it is and its next stops, estimated from where it is.
+    live: busLive(bus),
     // "Only route 38"; with routes already chosen, "Also route 38" (up to
     // MAX_ROUTES, the oldest dropped); pressed again, the route is dropped.
     onlyRoute: {

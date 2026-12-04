@@ -64,8 +64,26 @@ const stopAsked = [];
 await page.route("**/bus-stub/v1/stop/**", (route) => {
   stopAsked.push(new URL(route.request().url()).pathname);
   const now = NOW_S();
-  const d = [[now + 300, 0, 0, "T38"], [now + 720, 1, 1, "T73"]];
+  // The 38's is the trip bus V1 is running (VJ1, below): a live estimate.
+  const d = [[now + 300, 0, 0, "VJ1"], [now + 720, 1, 1, "T73"]];
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "490S1", at: now, r: [["38", "Arriva London"], ["73", "Stagecoach"]], h: ["Victoria", "Oxford Circus"], d }) });
+});
+
+// Bus V1's trip (VJ1): from the east to the stop (2 minutes), then Pall
+// Mall (2 more), timetabled so that V1, 70 % of the way to the stop, is
+// 4 minutes late. Seconds after today's midnight in London (GMT or BST).
+const tripAsked = [];
+await page.route("**/bus-stub/v1/trip/**", (route) => {
+  const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop());
+  tripAsked.push(id);
+  if (id !== "VJ1") return route.fulfill({ status: 404, contentType: "application/json", body: '{"error":"no such trip"}' });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const noon = Date.parse(`${today}T12:00:00Z`);
+  const offset = (Date.parse(new Date(noon).toLocaleString("sv-SE", { timeZone: "Europe/London" }).replace(" ", "T") + "Z") - noon) / 1000;
+  const midnight = noon / 1000 - offset - 12 * 3600;
+  const t0 = NOW_S() - 20 - 240 - 84 - midnight; // V1's fix, less its 4 minutes, less 70 % of the first 2 minutes
+  const s = [["490S0", t0, -12600, 5150800], ["490S1", t0 + 120, -12900, 5150760], ["490S2", t0 + 240, -12950, 5150650]];
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ id, r: ["38", "Arriva London"], h: "Victoria", m: 1, base: today, s }) });
 });
 
 // Spain: no switch.
@@ -130,6 +148,15 @@ await page.mouse.click(at.x, at.y);
 await page.waitForSelector("#detail:not([hidden]) .sheet-bus", { timeout: 10000 }).catch(() => fail("no bus card"));
 const card = await page.textContent("#detail .sheet-bus");
 check(card.includes("38") && card.includes("Arriva London") && /Bus Open Data Service/.test(card), `the bus card: ${card.slice(0, 120)}`);
+// Its trip's timetable gives how late it is and its next stops.
+await page.waitForSelector("#detail .sheet-bus .bus-next-list .bus-dep", { timeout: 10000 }).catch(() => fail("no next stops on the bus card"));
+await page.waitForFunction(() => /Trafalgar Square/.test(document.querySelector("#detail .bus-next-list")?.textContent || ""), null, { timeout: 10000 }).catch(() => fail("the next stops have no names"));
+const pill = (await page.textContent("#detail .sheet-bus .ts-pill")).trim();
+const nextStops = await page.$$eval("#detail .sheet-bus .bus-next-list .bus-dep", (r) => r.map((x) => x.textContent));
+check(/^\+[345]$/.test(pill), `the bus is about 4 minutes late: ${pill}`);
+check(nextStops.length === 2 && nextStops[0].includes("Trafalgar Square (Stop S)") && nextStops[1].includes("Pall Mall"), `its next stops: ${nextStops.join(" | ")}`);
+check((await page.textContent("#detail .sheet-bus")).includes("Victoria"), "its destination");
+check(tripAsked.includes("VJ1"), `the trip asked: ${tripAsked}`);
 await page.screenshot({ path: `${out}/bus-3-card.png` });
 await page.click("#bus-route-btn");
 await page.waitForTimeout(300);
@@ -188,6 +215,10 @@ check(comingIds.length === 2, `the buses on their way: ${comingIds.join(" | ")}`
 await page.waitForSelector("#detail .bus-dep", { timeout: 10000 }).catch(() => fail("no departures on the stop card"));
 const deps = await page.$$eval("#detail .bus-dep", (b) => b.map((x) => x.textContent));
 check(deps.length === 2 && deps[0].includes("Victoria") && deps[1].includes("Oxford Circus"), `the next departures: ${deps.join(" | ")}`);
+// The 38's departure has its bus: the estimated time and "+4"; the row opens the bus.
+const liveTag = await page.textContent("#detail .bus-dep-btn .bus-dep-live").catch(() => null);
+check(/^\+[345]$/.test((liveTag || "").trim()), `the 38's departure is live, about 4 minutes late: ${liveTag}`);
+check((await page.$$("#detail .bus-dep-btn")).length === 1, "only the departure with a bus opens one");
 check(stopAsked.some((p) => p.endsWith("/v1/stop/11/1023/681/490S1")), `the stop asked by its tile: ${stopAsked}`);
 await page.screenshot({ path: `${out}/bus-5-stop.png` });
 await page.click("#detail .bus-stop-route >> nth=1"); // the 73
