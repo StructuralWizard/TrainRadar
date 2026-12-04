@@ -18,6 +18,9 @@ export const CHANGE_WALK_M = 250;
 /** Time to change buses, besides the walk. */
 const CHANGE_S = 60;
 const CELL = 0.004; // degrees: the grid the stops are looked up by
+/** Answers asked of the Worker per ride: stop boards, then trips. */
+const MAX_BOARDS = 8;
+const MAX_TRIPS = 16;
 
 const rad = Math.PI / 180;
 export function metres(aLon, aLat, bLon, bLat) {
@@ -161,7 +164,7 @@ export async function planBusJourneys({ graph, from, to, nowS, io, maxChanges = 
       .map((s) => ({ ...s, best: Math.min(...usable(s.stop).map((k) => hops.get(k)), 99) }))
       .filter((s) => s.best < 99)
       .sort((a, b) => a.best - b.best || a.t - b.t)
-      .slice(0, 10);
+      .slice(0, MAX_BOARDS);
     const reached = new Map(); // stop id → {stop, t, legs}
     const rides = [];
     await Promise.all(
@@ -175,16 +178,19 @@ export async function planBusJourneys({ graph, from, to, nowS, io, maxChanges = 
           const r = board.r?.[ri];
           if (!r || !ok.has(routeKey(r))) continue;
           const k = `${routeKey(r)}|${hi}`;
-          if ((taken.get(k) || 0) >= 2) continue;
+          // The next two of each route and direction from the origin (a
+          // choice of times), then the next one: each is an answer to ask.
+          if ((taken.get(k) || 0) >= (ride === 1 ? 2 : 1)) continue;
           taken.set(k, (taken.get(k) || 0) + 1);
           rides.push({ src, t, r, head: board.h?.[hi] || "", trip });
         }
       }),
     );
-    // The soonest rides first, so many: each is one more answer to ask for.
-    rides.sort((a, b) => a.t - b.t);
+    // The routes nearest the destination first, then the soonest; so many.
+    const hop = (rd) => hops.get(routeKey(rd.r)) ?? 9;
+    rides.sort((a, b) => hop(a) - hop(b) || a.t - b.t);
     await Promise.all(
-      rides.slice(0, 30).map(async (rd) => {
+      rides.slice(0, MAX_TRIPS).map(async (rd) => {
         const doc = await io.trip(rd.trip);
         const s = doc?.s;
         if (!s) return;
@@ -200,7 +206,9 @@ export async function planBusJourneys({ graph, from, to, nowS, io, maxChanges = 
         }
       }),
     );
-    if (found.length >= limit || !left) break;
+    // Found some: more changes are only worth asking for when nothing has
+    // been found yet (they'd rarely be better, and each round costs).
+    if (found.length || !left) break;
     // The next ride's stops: for each route that can still get there, where
     // it can be boarded soonest and where nearest the destination, at a
     // stop reached or a short walk from one.
@@ -210,8 +218,12 @@ export async function planBusJourneys({ graph, from, to, nowS, io, maxChanges = 
         if (stop.id !== at.stop.id && m === 0) continue;
         const walk = stop.id === at.stop.id ? [] : [{ walk: true, from: place(at.stop), to: place(stop), secs: walkS(m), m: Math.round(m) }];
         const cand = { stop, t: at.t + (walk.length ? walkS(m) : 0), legs: [...at.legs, ...walk], toDest: metres(stop.lon, stop.lat, dest.lon, dest.lat) };
+        const last = at.legs.findLast((l) => !l.walk);
         for (const k of stop.routes) {
           if (!hops.has(k) || hops.get(k) > left - 1) continue;
+          // Not back on a route already ridden, nor one no nearer than the last.
+          if (at.legs.some((l) => !l.walk && routeKey([l.route, l.operator]) === k)) continue;
+          if (last && hops.get(k) >= (hops.get(routeKey([last.route, last.operator])) ?? 9)) continue;
           if (!perRoute.has(k)) perRoute.set(k, []);
           perRoute.get(k).push(cand);
         }
