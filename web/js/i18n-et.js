@@ -415,6 +415,8 @@ export const ET = {
   showTrackMd: "Meetrise rööpmelaiusega raudtee",
   showStations: "Jaamad",
   showTfl: "Londoni metroo, DLR ja trammid",
+  rowUnderground: "Metroo",
+  rowTrams: "Trammid",
   showTflHint: "Londoni metroo (Underground), DLR-i ja trammide liinid ning rongid (TfL)",
   modeTrains: "Rongid",
   modeBuses: "Bussid",

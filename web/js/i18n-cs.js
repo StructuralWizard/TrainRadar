@@ -415,6 +415,8 @@ export const CS = {
   showTrackMd: "Úzkorozchodná trať",
   showStations: "Stanice",
   showTfl: "Londýnské metro, DLR a tramvaje",
+  rowUnderground: "Metro",
+  rowTrams: "Tramvaje",
   showTflHint: "Linky a vlaky londýnského metra, DLR a tramvají (TfL)",
   modeTrains: "Vlaky",
   modeBuses: "Autobusy",

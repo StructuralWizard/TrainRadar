@@ -415,6 +415,8 @@ export const DA = {
   showTrackMd: "Meterspor",
   showStations: "Stationer",
   showTfl: "Londons Underground, DLR og sporvogne",
+  rowUnderground: "Underground",
+  rowTrams: "Sporvogne",
   showTflHint: "Linjer og tog for Londons metro (Underground), DLR og sporvogne (TfL)",
   modeTrains: "Tog",
   modeBuses: "Busser",

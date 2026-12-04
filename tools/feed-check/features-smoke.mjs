@@ -135,14 +135,28 @@ await page.click("#detail-close");
 
 // Layer switches hide and show their layers; the satellite choice adds imagery.
 await page.click("#fab-layers"); // phone: Capas is a sheet of switches
-await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-tav", { timeout: 5000 }).catch(() => fail("layers sheet didn't open"));
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-mx-av-l", { timeout: 5000 }).catch(() => fail("layers sheet didn't open"));
 await page.screenshot({ path: `${out}/layers-sheet.png` });
-for (const [box, layer] of [["#sw-f-tav", "track-av"], ["#sw-f-tld", "track-ld"], ["#sw-f-tmd", "track-md"], ["#sw-f-stations", "stations"], ["#sw-f-stopped", "stopped-ring"]]) {
+// The matrix: a row's "Lines" cell is its track; "Stations", the column's
+// name, turns every row's stations off and on.
+for (const [box, layer] of [["#sw-mx-av-l", "track-av"], ["#sw-mx-ld-l", "track-ld"], ["#sw-mx-md-l", "track-md"], ["#sw-mx-commuter-l", "lines"], ["#sw-f-stopped", "stopped-ring"]]) {
   await page.uncheck(box);
   const v = await page.evaluate((l) => window.__trainradar.map.getLayoutProperty(l, "visibility"), layer);
   if (v !== "none") await fail(`${layer} still visible`);
   await page.check(box);
 }
+const stationCount = () => page.evaluate(async () => (await window.__trainradar.map.getSource("stations").getData()).features.length);
+const allStations = await stationCount();
+await page.uncheck("#sw-mx-commuter-s");
+const noCercanias = await stationCount();
+console.log("stations with / without Cercanías:", allStations, noCercanias);
+if (!(noCercanias > 0 && noCercanias < allStations)) await fail(`Cercanías stations off: ${noCercanias} of ${allStations}`);
+await page.check("#sw-mx-commuter-s");
+await page.click("#sw-mx-col-s");
+if ((await page.evaluate(() => window.__trainradar.map.getLayoutProperty("stations", "visibility"))) !== "none") await fail("stations still visible with the column off");
+if (await page.isChecked("#sw-mx-av-s")) await fail("the Stations column name didn't turn its cells off");
+await page.click("#sw-mx-col-s");
+if ((await stationCount()) !== allStations) await fail("stations not back with the column on");
 // Notice kinds: the demo's Pinto marker is a works notice.
 const markers = () => page.evaluate(() => window.__trainradar.map.getSource("incidents").serialize().data.features.length);
 if ((await markers()) < 1) await fail("no notice marker");
@@ -152,12 +166,12 @@ await page.check("#sw-f-k-works");
 // Train types: hiding high speed removes the AVE trains.
 const count = () => page.evaluate(() => window.__trainradar.map.getSource("trains").serialize().data.features.length);
 const before = await count();
-await page.uncheck("#sw-f-av");
+await page.uncheck("#sw-mx-av-t");
 await page.waitForTimeout(1500);
 const after = await count();
 console.log("trains with / without AV:", before, after);
 if (!(after < before)) await fail("hiding AV didn't hide any train");
-await page.check("#sw-f-av");
+await page.check("#sw-mx-av-t");
 await page.click("#base-satellite");
 const sat = await page.evaluate(() => window.__trainradar.map.getLayoutProperty("satellite", "visibility"));
 if (sat !== "visible") await fail("satellite layer not shown");

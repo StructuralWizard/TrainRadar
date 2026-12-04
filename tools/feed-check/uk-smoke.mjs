@@ -120,14 +120,46 @@ const london = (at = null) =>
     return { n, tfl, lines: feats, count: st.trains + st.scheduled };
   }, at);
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.135, 51.5], zoom: 12 }));
-const at = await page.evaluate(() => Date.now());
-const on = await london(at);
+let at = await page.evaluate(() => Date.now());
+let on = await london(at);
 console.log("London, switch on:", JSON.stringify(on));
 if (!on.tfl || !on.lines) await fail(`TfL not shown by default: ${JSON.stringify(on)}`);
 await page.click("#fab-layers");
-await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-tfl", { timeout: 5000 }).catch(() => fail("no London Underground switch in the UK"));
-if (!(await page.isChecked("#sw-f-tfl"))) await fail("London Underground switch off by default");
-await page.click("#sw-f-tfl");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-mx-tube-t", { timeout: 5000 }).catch(() => fail("no Underground row in the UK's layers"));
+await page.screenshot({ path: `${out}/uk-layers-matrix.png` });
+if (!(await page.isChecked("#sw-mx-tube-t"))) await fail("the Underground's trains off by default");
+// The Underground's trains alone: gone from the map, its lines stay.
+const drawnTfl = () => page.evaluate(async () => {
+  const { engine: e, map } = window.__trainradar;
+  const now = Date.now();
+  const shown = new Set((await map.getSource("trains").getData()).features.map((f) => f.properties.i));
+  let trains = 0;
+  for (const i of shown) if (JSON.parse(e.trainJson(i, now)).trip_id?.startsWith("tfl:")) trains++;
+  const lines = map.queryRenderedFeatures({ layers: ["lines"] }).filter((f) => f.properties.region === "uk-tfl").length;
+  const stations = (await map.getSource("stations").getData()).features.filter((f) => f.properties.id.startsWith("940G")).length;
+  return { trains, lines, stations, others: shown.size - trains };
+});
+const allOn = await drawnTfl();
+await page.uncheck("#sw-mx-tube-t");
+await page.waitForTimeout(800);
+const noTrains = await drawnTfl();
+console.log("Underground, all on / trains off:", JSON.stringify(allOn), JSON.stringify(noTrains));
+if (!allOn.trains || !allOn.stations) await fail(`Underground not drawn: ${JSON.stringify(allOn)}`);
+if (noTrains.trains || !noTrains.lines || !noTrains.stations || !noTrains.others) await fail(`Underground trains off: ${JSON.stringify(noTrains)}`);
+// Its stations alone: gone, National Rail's stay.
+await page.check("#sw-mx-tube-t");
+await page.uncheck("#sw-mx-tube-s");
+await page.waitForTimeout(500);
+const noStations = await drawnTfl();
+const nrStations = await page.evaluate(async () => (await window.__trainradar.map.getSource("stations").getData()).features.length);
+if (noStations.stations || !nrStations || !noStations.trains) await fail(`Underground stations off: ${JSON.stringify(noStations)}, others ${nrStations}`);
+await page.check("#sw-mx-tube-s");
+// The rows' names turn their three cells off: all of TfL's, and its trains
+// and lines leave the engine and the count.
+at = await page.evaluate(() => Date.now());
+on = await london(at);
+for (const r of ["tube", "dlr", "tram"]) await page.click(`#sw-mx-row-${r}`);
+if (await page.isChecked("#sw-mx-tube-l")) await fail("the Underground's name didn't turn its row off");
 await page.click("#layers-panel-close");
 await page.waitForTimeout(800);
 const off = await london(at);
@@ -136,16 +168,16 @@ if (off.tfl || off.lines) await fail(`TfL still shown with the switch off: ${JSO
 if (off.count !== on.count - on.tfl) await fail(`count with TfL hidden: ${off.count}, expected ${on.count - on.tfl}`);
 const shown = await page.evaluate(() => window.__trainradar.map.queryRenderedFeatures({ layers: ["lines"] }).filter((f) => f.properties.region === "uk-tfl").length);
 if (shown) await fail("a TfL line still drawn");
-if ((await page.evaluate(() => localStorage.getItem("tfl-layer"))) !== "0") await fail("London Underground choice not kept");
+if (!/"tube":"lst"/.test((await page.evaluate(() => localStorage.getItem("layer-matrix-uk"))) || "")) await fail("the layers' choices not kept");
 await page.screenshot({ path: `${out}/uk-london-tfl-off.png` });
 await page.reload();
 await page.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 }).catch(() => fail("UK reload"));
 await page.waitForTimeout(1500);
 if ((await london()).tfl) await fail("TfL trains back after a reload with the switch off");
 await page.click("#fab-layers");
-await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-tfl", { timeout: 5000 });
-if (await page.isChecked("#sw-f-tfl")) await fail("switch on after a reload");
-await page.click("#sw-f-tfl");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-mx-tube-t", { timeout: 5000 });
+if (await page.isChecked("#sw-mx-tube-t")) await fail("the Underground's row on after a reload");
+for (const r of ["tube", "dlr", "tram"]) await page.click(`#sw-mx-row-${r}`);
 await page.click("#layers-panel-close");
 await page.waitForTimeout(800);
 const again = await london();
@@ -153,9 +185,8 @@ if (!again.tfl || !again.lines) await fail(`TfL not back with the switch on: ${J
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.135, 51.5], zoom: 12 }));
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/uk-london-tfl-on.png` });
-// The Underground's lines follow their own switch only: with "Lines" off
-// they stay (they went with it, as if "Lines" were their switch) and
-// National Rail's go; "Lines" on again brings those back.
+// Each row's lines follow their own cell: with National Rail's off the
+// Underground's stay; on again brings National Rail's back.
 const drawnLines = () =>
   page.evaluate(() => {
     const f = window.__trainradar.map.queryRenderedFeatures({ layers: ["lines"] });
@@ -163,20 +194,20 @@ const drawnLines = () =>
   });
 const withLines = await drawnLines();
 await page.click("#fab-layers");
-await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-lines", { timeout: 5000 }).catch(() => fail("no Lines switch"));
-await page.click("#sw-f-lines");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-mx-nr-l", { timeout: 5000 }).catch(() => fail("no National Rail row"));
+await page.click("#sw-mx-nr-l");
 await page.click("#layers-panel-close");
 await page.waitForTimeout(800);
 const noLines = await drawnLines();
 console.log("lines drawn, Lines on / off:", JSON.stringify(withLines), JSON.stringify(noLines));
-if (!noLines.tfl) await fail("the Underground's lines went with the Lines switch");
-if (noLines.other) await fail("National Rail's lines still drawn with Lines off");
+if (!noLines.tfl) await fail("the Underground's lines went with National Rail's");
+if (noLines.other) await fail("National Rail's lines still drawn with their cell off");
 await page.click("#fab-layers");
-await page.waitForSelector("#layers-panel:not([hidden]) #sw-f-lines", { timeout: 5000 });
-await page.click("#sw-f-lines");
+await page.waitForSelector("#layers-panel:not([hidden]) #sw-mx-nr-l", { timeout: 5000 });
+await page.click("#sw-mx-nr-l");
 await page.click("#layers-panel-close");
 await page.waitForTimeout(500);
-if ((await drawnLines()).tfl < 1) await fail("the Underground's lines gone after Lines came back");
+if ((await drawnLines()).tfl < 1) await fail("the Underground's lines gone after National Rail's came back");
 
 // Avisos: National Rail's notices, credited.
 await page.click("#tab-incidents");

@@ -688,7 +688,7 @@ export function trainsGeoJson(flat, highlight = null, hidden = () => false, meta
   for (let i = 0; i * STRIDE < flat.length; i++) {
     const o = i * STRIDE;
     const flags = flat[o + 5];
-    if (hidden(flags)) continue;
+    if (hidden(flags, i)) continue;
     const props = {
       i,
       c: flat[o + 2],

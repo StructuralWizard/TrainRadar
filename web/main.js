@@ -4,7 +4,8 @@
 import init, { Engine } from "./pkg/engine.js";
 import { CONFIG } from "./js/config.js";
 import { COUNTRY_INFO, COUNTRY_KEY, applyCountry, areaKey, areaName, areasOf, pickCountry, viewKey, withPlaces } from "./js/country.js";
-import { RefData, TFL_REGION, isTflStation, isTflTrain, offersTflLayer, tflLayerOn } from "./js/data.js";
+import { RefData, TFL_REGION, offersTflLayer } from "./js/data.js";
+import { COLS, TFL_ROWS, anyOn, classRow, classStationRows, loadMatrix, rowsFor, storeMatrix, ukLineRow, ukStationRows, ukTrainRow } from "./js/layermatrix.js";
 import { Feeds } from "./js/feeds.js";
 import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel } from "./js/format.js";
 import { Sheets, isPhone } from "./js/sheet.js";
@@ -13,7 +14,7 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
@@ -370,14 +371,17 @@ const favLimit = () => (CONFIG.pro ? Infinity : FREE_LIMIT);
 let favs = []; // favourite trains and stations (favourites.js)
 let favFull = null; // key of the item whose save just hit the limit
 const show = {
-  commuter: true, av: true, ld: true, md: true, scheduled: true,
-  lines: true, tav: true, tld: true, tmd: true, stations: true, stopped: true,
+  scheduled: true, stopped: true,
   // Cab-ride videos: off unless chosen (kept on this device).
   cab: store.get("cab-layer") === "1",
-  // The UK: London's Underground, DLR and Trams (TfL); on unless turned off
-  // (kept on this device). The engine leaves their trains and lines out.
-  tfl: tflLayerOn(store.get("tfl-layer")),
 };
+// The layers sheet's matrix (js/layermatrix.js): a row per kind of service
+// (the UK: National Rail, Overground, Elizabeth line, Underground, DLR,
+// Trams), a cell each for its lines, stations and trains; the cells turned
+// off are kept on this device. The UK's old single Underground switch, if
+// it was off, starts TfL's rows off.
+const MX_KEY = `layer-matrix-${UK ? "uk" : "kind"}`;
+const mx = loadMatrix(store.get(MX_KEY), rowsFor(country, true), UK && store.get("tfl-layer") === "0");
 // UK buses' state (the Buses mode below, docs/plan-buses.md B1).
 const BUS_OFFERED = busesOffered(country, CONFIG.busBase);
 let buses = busMode(store.get(MODE_KEY), BUS_OFFERED);
@@ -395,10 +399,13 @@ let busTimer = null;
 let busRun = 0;
 /** Is the "London Underground" switch offered (the UK, TfL's data loaded)? */
 const tflOffered = () => offersTflLayer(country, ref?.loaded);
-/** Show or hide its row in the layers list. */
-function showTflRow() {
-  $("f-tfl").parentElement.hidden = !tflOffered();
-}
+/** The matrix rows offered now (TfL's once its data is loaded). */
+const mxRows = () => rowsFor(country, tflOffered());
+/** Is the cell on? A row not offered counts as off. */
+const cellOn = (row, col) => !!mx[row]?.[col] && mxRows().includes(row);
+/** TfL's region left out of the engine (its trains, lines and counts):
+ * when none of its rows shows lines or trains. */
+const tflHidden = () => UK && !anyOn(mx, "l", TFL_ROWS) && !anyOn(mx, "t", TFL_ROWS);
 // Map layers each "Capas" checkbox shows or hides (trains are filtered in render()).
 const LAYER_IDS = {
   lines: ["lines-casing", "lines", "lines-notice"],
@@ -449,29 +456,19 @@ function applyLang() {
   $("inc-title").textContent = t(lang, UK ? "ukIncidentsTitle" : ES ? "incidentsTitle" : "noticesTitle");
   $("inc-close").setAttribute("aria-label", t(lang, "close"));
   $("layers-title").textContent = t(lang, "layers");
+  $("layer-matrix").replaceChildren(matrixView("mx"));
   for (const [id, k] of [
-    ["g-trains", "groupTrains"],
     ["g-map", "groupMap"],
     ["g-incidents", "groupIncidents"],
     ["g-base", "groupBase"],
-    ["f-commuter-l", "showCommuter"],
-    ["f-av-l", "showAv"],
-    ["f-ld-l", "showLd"],
-    ["f-md-l", "showMd"],
-    ["f-scheduled-l", "showScheduled"],
+    ["f-scheduled-l", ES ? "showScheduled" : "kindTimetable"],
     ["f-k-disruption-l", "kind_disruption"],
     ["f-k-works-l", "kind_works"],
     ["f-k-accessibility-l", "kind_accessibility"],
     ["f-k-strike-l", "kind_strike"],
     ["f-k-other-l", "kind_other"],
     ["f-stopped-l", "showStopped"],
-    ["f-lines-l", "showLines"],
-    ["f-tav-l", "showTrackAv"],
-    ["f-tld-l", "showTrackLd"],
-    ["f-tmd-l", "showTrackMd"],
-    ["f-stations-l", "showStations"],
     ["f-cab-l", "cabTitle"],
-    ["f-tfl-l", "showTfl"],
     ["mode-trains", "modeTrains"],
     ["mode-buses", "modeBuses"],
     ["b-standard-l", "baseStandard"],
@@ -720,12 +717,21 @@ function renderNear(force = false) {
   );
 }
 
-function hiddenByFilter(flags) {
-  if (flags & FLAG.scheduled) return !show.scheduled;
-  if (flags & FLAG.commuter) return !show.commuter;
-  if (flags & FLAG.highSpeed) return !show.av;
-  if (flags & FLAG.medium) return !show.md;
-  return !show.ld;
+// The UK: each train's row (by its trip id and line), by index as in
+// engine.positions; refreshed with the trains (only read while a row's
+// trains are off).
+let ukRows = { at: 0, n: -1, rows: [] };
+function ukTrainRows(n, now) {
+  if (n !== ukRows.n || now - ukRows.at > 2000) {
+    ukRows = { at: now, n, rows: JSON.parse(engine.replayFrameJson(now)).map(([key, route]) => ukTrainRow(key, route)) };
+  }
+  return ukRows.rows;
+}
+/** A hidden-train test for trainsGeoJson: (flags, index) → hidden. */
+function trainFilter(pos, now) {
+  if (!UK) return (flags) => (flags & FLAG.scheduled && !show.scheduled) || !mx[classRow(flags)].t;
+  const rows = mxRows().every((r) => mx[r].t) ? null : ukTrainRows(pos.length / 6, now);
+  return (flags, i) => (flags & FLAG.scheduled && !show.scheduled) || (rows ? !cellOn(rows[i] || "nr", "t") : false);
 }
 
 /** Draw the selected train's route and highlight its line's trains. */
@@ -759,6 +765,7 @@ function refreshLines() {
   for (const f of data.features) {
     f.properties.notice = (f.properties.notice_kinds & mask) !== 0;
     const { line, region, color } = f.properties;
+    if (UK) f.properties.row = ukLineRow(region, line);
     if (line && color) {
       lineColors.set(`${region}|${line}`, color);
       if (!lineColors.has(`|${line}`)) lineColors.set(`|${line}`, color);
@@ -2141,7 +2148,9 @@ function drawStations() {
   const src = map?.getSource("stations");
   if (!src || !engine) return;
   const fc = JSON.parse(engine.stationsGeoJson());
-  if (UK && !show.tfl) fc.features = fc.features.filter((f) => !isTflStation(f.properties.id));
+  // Only the stations of the rows whose "Stations" cell is on.
+  const rowsOf = UK ? (p) => ukStationRows(p.id, p.lines) : (p) => classStationRows(p.kinds, p.services, ES);
+  if (!mxRows().every((r) => mx[r].s)) fc.features = fc.features.filter((f) => rowsOf(f.properties).some((r) => cellOn(r, "s")));
   src.setData(fc);
 }
 
@@ -3592,7 +3601,7 @@ function updateNetChip() {
 const LEGEND_KEY = "legend-open";
 /** The map key's third item: the lines drawn in their own colours here
  * (Spain's Cercanías; London's Underground, DLR and Trams while shown). */
-const ownLinesKey = () => (ES ? "legendCer" : UK && tflOffered() && show.tfl ? "showTfl" : null);
+const ownLinesKey = () => (ES ? "legendCer" : UK && TFL_ROWS.some((r) => cellOn(r, "l")) ? "showTfl" : null);
 
 function renderLegend() {
   const open = store.get(LEGEND_KEY) !== "0";
@@ -3821,6 +3830,7 @@ function renderLayers() {
   $("layers-panel-body").replaceChildren(
     key,
     ...layersSheet(lang, {
+      matrix: [el("h3", { class: "group-h" }, t(lang, "groupMap")), matrixView("sw-mx")],
       base,
       onBase: (v) => {
         const r = document.querySelector(`input[name="basemap"][value="${v}"]`);
@@ -3830,22 +3840,9 @@ function renderLayers() {
       },
       groups: [
         {
-          title: t(lang, "groupTrains"),
-          // Spain's own names (Cercanías, AVE, OUIGO); elsewhere, the kinds of service.
-          items: ES
-            ? [sw("f-commuter", "showCommuter"), sw("f-av", "showAv"), sw("f-ld", "showLd"), sw("f-md", "showMd"), sw("f-scheduled", "showScheduled", "scheduledHint")]
-            : [sw("f-commuter", "kindSuburban"), sw("f-av", "kindHighSpeed"), sw("f-ld", "kindLongDistance"), sw("f-md", "kindRegional"), sw("f-scheduled", "kindTimetable", "scheduledHint")],
-        },
-        {
-          title: t(lang, "groupMap"),
+          title: "",
           items: [
-            sw("f-lines", ES ? "showLines" : "showLinesOther"),
-            sw("f-tav", "showTrackAv"),
-            sw("f-tld", "showTrackLd"),
-            sw("f-tmd", "showTrackMd"),
-            sw("f-stations", "showStations"),
-            // The UK: London's Underground, DLR and Trams (their lines and trains).
-            tflOffered() ? sw("f-tfl", "showTfl", "showTflHint") : null,
+            sw("f-scheduled", ES ? "showScheduled" : "kindTimetable", "scheduledHint"),
             // Countries with cab-ride videos (all but a few): the filmed stretches.
             ridesNone ? null : sw("f-cab", "cabTitle", "cabLayerHint"),
           ].filter(Boolean),
@@ -4284,7 +4281,7 @@ function render(force = false) {
   lastRender = now;
   if (selected) updateRoute();
   const pos = engine.positions(now);
-  map.getSource("trains")?.setData(trainsGeoJson(pos, highlight, hiddenByFilter, trainMeta(pos, now)));
+  map.getSource("trains")?.setData(trainsGeoJson(pos, highlight, trainFilter(pos, now), trainMeta(pos, now)));
   const st = JSON.parse(engine.statsJson(now));
   renderHomeSummary(st, pos);
   renderLiveChip(st, now);
@@ -4367,8 +4364,8 @@ async function drawReplay() {
   replay.busy = true;
   const r = replay;
   const all = await r.data.at(r.t).catch(() => []);
-  // The Underground, DLR and Trams turned off: not replayed either.
-  const trains = UK && !show.tfl ? all.filter((x) => !isTflTrain(x.key)) : all;
+  // A row's trains turned off (the Underground, the DLR…): not replayed either.
+  const trains = UK ? all.filter((x) => cellOn(ukTrainRow(x.key, x.route), "t")) : all;
   r.busy = false;
   if (replay !== r) return;
   if (r.again) {
@@ -4584,7 +4581,7 @@ async function main() {
   engine = new Engine();
   engine.setCountry(country);
   // The UK with the Underground, DLR and Trams turned off: before any load.
-  if (UK && !show.tfl) engine.setRegionHidden?.(TFL_REGION, true, Date.now());
+  if (tflHidden()) engine.setRegionHidden?.(TFL_REGION, true, Date.now());
   ref = new RefData(engine, CONFIG.dataBase, CONFIG.remoteDataBase);
   ref.onGeometry = () => {
     refreshLines();
@@ -4592,7 +4589,7 @@ async function main() {
   };
   try {
     await ref.start();
-    showTflRow();
+    renderMatrix();
   } catch (e) {
     console.error(e);
     // Offline, a country not opened before has no copy on the device yet.
@@ -4954,28 +4951,29 @@ $("jump").addEventListener("change", (e) => {
 });
 function applyLayerVisibility() {
   if (!map?.getLayer("trains")) return;
-  const on = new Set();
-  for (const [key, ids] of Object.entries(LAYER_IDS)) if (show[key]) for (const id of ids) on.add(id);
+  // What each group of map layers follows: the matrix's cells (a row's
+  // lines; any row's stations: drawStations leaves the others out) and the
+  // switches below it.
+  const rows = mxRows();
+  const want = UK
+    ? { lines: anyOn(mx, "l", rows), tav: cellOn("nr", "l"), tld: cellOn("nr", "l"), tmd: cellOn("nr", "l") }
+    : { lines: mx.commuter.l, tav: mx.av.l, tld: mx.ld.l, tmd: mx.md.l };
+  Object.assign(want, { stations: anyOn(mx, "s", rows), stopped: show.stopped, cab: show.cab });
   // Buses mode shows buses only: no railway lines, stations or notices.
   const busOnly = BUS_OFFERED && buses;
-  for (const ids of Object.values(LAYER_IDS)) {
+  for (const [key, ids] of Object.entries(LAYER_IDS)) {
     for (const id of ids) {
-      const visible = !busOnly && on.has(id);
-      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", !busOnly && want[key] ? "visible" : "none");
     }
   }
-  // London's Underground, DLR and Trams have their own switch: their lines
-  // follow it alone, not "Lines" too (with "Lines" off they went as well,
-  // as if that were their switch). National Rail's lines, the Overground
-  // among them, stay with "Lines".
+  // The UK: only the lines of the rows whose "Lines" cell is on (each line
+  // has its row: refreshLines).
   if (UK && map.getLayer("lines")) {
-    const tflOnly = !show.lines && tflOffered() && show.tfl;
-    const ofTfl = ["==", ["get", "region"], TFL_REGION];
+    const all = rows.every((r) => mx[r].l);
+    const ofRows = ["in", ["get", "row"], ["literal", rows.filter((r) => mx[r].l)]];
     const notice = ["==", ["get", "notice"], true];
     for (const id of LAYER_IDS.lines) {
-      if (!map.getLayer(id)) continue;
-      map.setLayoutProperty(id, "visibility", !busOnly && (show.lines || tflOnly) ? "visible" : "none");
-      map.setFilter(id, id === "lines-notice" ? (tflOnly ? ["all", notice, ofTfl] : notice) : tflOnly ? ofTfl : null);
+      if (map.getLayer(id)) map.setFilter(id, id === "lines-notice" ? (all ? notice : ["all", notice, ofRows]) : all ? null : ofRows);
     }
   }
   // Cab-ride layer on: the rest of the network faded behind it.
@@ -4992,18 +4990,60 @@ for (const key of Object.keys(KINDS)) {
     renderIncidents();
   });
 }
-for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "tld", "tmd", "stations", "stopped", "cab", "tfl"]) {
+/** A cell of the matrix turned on or off. */
+function setCell(row, col, on) {
+  if (!mx[row]) return;
+  mx[row][col] = on;
+  store.set(MX_KEY, storeMatrix(mx));
+  if (UK) {
+    // TfL's region back in or out of the engine: its lines again.
+    if (TFL_ROWS.includes(row) && col !== "s") {
+      engine?.setRegionHidden?.(TFL_REGION, tflHidden(), Date.now());
+      refreshLines();
+    }
+    ukRows.n = -1;
+    if (col === "t" && !on && selected && ukTrainRow(selected.trip_id, selected.route) === row) clearSelection();
+    if (replay) drawReplay();
+  }
+  if (col === "s") drawStations();
+  if (col === "l" && $("legend")) renderLegend(); // the Underground's item in the map key
+  syncMatrix();
+  applyLayerVisibility();
+  render(true);
+}
+/** The row names and the matrix, for the layers sheet and the desktop panel. */
+function matrixView(idPrefix) {
+  // National Rail, Overground, Elizabeth line and DLR are names: as they are.
+  const names = UK
+    ? { nr: "National Rail", lo: "Overground", xr: "Elizabeth line", tube: t(lang, "rowUnderground"), dlr: "DLR", tram: t(lang, "rowTrams") }
+    : { commuter: t(lang, ES ? "showCommuter" : "kindSuburban"), av: t(lang, "kindHighSpeed"), ld: t(lang, "kindLongDistance"), md: t(lang, "kindRegional") };
+  return layerMatrix(lang, {
+    idPrefix,
+    rows: mxRows().map((key) => ({ key, label: names[key], cells: mx[key] })),
+    onChange: setCell,
+  });
+}
+/** Redraw the matrix wherever it shows (its rows or the language changed). */
+function renderMatrix() {
+  $("layer-matrix").replaceChildren(matrixView("mx"));
+  if (!$("layers-panel").hidden) renderLayers();
+}
+/** A cell changed: the switches and the row and column names, in place
+ * (the one just used keeps the focus). */
+function syncMatrix() {
+  const rows = mxRows();
+  for (const prefix of ["mx", "sw-mx"]) {
+    if (!$(`${prefix}-table`)) continue;
+    for (const r of rows) {
+      for (const c of COLS) if ($(`${prefix}-${r}-${c}`)) $(`${prefix}-${r}-${c}`).checked = mx[r][c];
+      $(`${prefix}-row-${r}`)?.setAttribute("aria-pressed", String(COLS.every((c) => mx[r][c])));
+    }
+    for (const c of COLS) $(`${prefix}-col-${c}`)?.setAttribute("aria-pressed", String(rows.every((r) => mx[r][c])));
+  }
+}
+for (const key of ["scheduled", "stopped", "cab"]) {
   $(`f-${key}`).addEventListener("change", (e) => {
     show[key] = e.target.checked;
-    if (key === "tfl") {
-      store.set("tfl-layer", e.target.checked ? "1" : "0");
-      engine?.setRegionHidden?.(TFL_REGION, !show.tfl, Date.now());
-      if (selected && isTflTrain(selected.trip_id) && !show.tfl) clearSelection();
-      refreshLines();
-      drawStations();
-      if (replay) drawReplay();
-      if ($("legend")) renderLegend(); // the Underground's item in the map key
-    }
     if (key === "cab") {
       store.set("cab-layer", e.target.checked ? "1" : "0");
       if (!$("layers-panel").hidden) renderLayers(); // the key's row
@@ -5014,7 +5054,6 @@ for (const key of ["commuter", "av", "ld", "md", "scheduled", "lines", "tav", "t
   });
 }
 $("f-cab").checked = show.cab;
-$("f-tfl").checked = show.tfl;
 for (const r of document.querySelectorAll('input[name="basemap"]')) {
   r.addEventListener("change", (e) => {
     if (!e.target.checked || !map?.getLayer("track-av")) return;

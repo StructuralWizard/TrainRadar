@@ -429,6 +429,8 @@ export const TL = {
   showTrackMd: "Metre-gauge na riles",
   showStations: "Mga istasyon",
   showTfl: "London Underground, DLR at Tram",
+  rowUnderground: "Underground",
+  rowTrams: "Tram",
   showTflHint: "Ang mga linya at tren ng Underground, DLR at mga tram ng London (TfL)",
   modeTrains: "Mga tren",
   modeBuses: "Mga bus",

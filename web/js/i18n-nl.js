@@ -415,6 +415,8 @@ export const NL = {
   showTrackMd: "Meterspoor",
   showStations: "Stations",
   showTfl: "Londense metro, DLR en trams",
+  rowUnderground: "Metro",
+  rowTrams: "Trams",
   showTflHint: "De lijnen en treinen van de Londense metro (Underground), de DLR en de trams (TfL)",
   modeTrains: "Treinen",
   modeBuses: "Bussen",

@@ -413,6 +413,8 @@ export const PT = {
   showTrackMd: "Via de bitola métrica",
   showStations: "Estações",
   showTfl: "Metro, DLR e elétricos de Londres",
+  rowUnderground: "Metro",
+  rowTrams: "Elétricos",
   showTflHint: "As linhas e os comboios do metro (Underground), do DLR e dos elétricos de Londres (TfL)",
   modeTrains: "Comboios",
   modeBuses: "Autocarros",
