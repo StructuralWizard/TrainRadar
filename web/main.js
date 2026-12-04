@@ -4217,7 +4217,9 @@ function trainMeta(pos, now) {
       n,
       rows: rows.map(([, route, number, , , , , delay, flags]) => {
         const cer = !!(flags & FLAG.commuter);
-        return { lb: trainLabel(route, number, delay, cer, t(lang, "onTime")), lc: cer && route ? lineColors.get(`|${route}`) || null : null };
+        // `lz`: the label only names the line (no number, no delay known).
+        const bare = !cer && !String(number || "").replace(/^0+/, "") && (delay === null || delay === undefined);
+        return { lb: trainLabel(route, number, delay, cer, t(lang, "onTime")), lc: cer && route ? lineColors.get(`|${route}`) || null : null, lz: bare ? 1 : 0 };
       }),
     };
   }
