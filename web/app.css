@@ -1089,3 +1089,6 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-hint { border-left-color: var(--tr-brand, #166534); cursor: pointer; }
 .sheet-bus .line-badge { min-width: 2.2em; text-align: center; }
 .mode-switch[hidden], .bus-route-chips[hidden], .bus-hint[hidden] { display: none; }
+/* A phone with the Trains / Buses switch (the UK): the median's chip made
+   the row wrap into two, over the map. The median stays in "Delays now". */
+@media (max-width: 479px) { .chips:has(#mode-switch:not([hidden])) #median-chip { display: none; } }
