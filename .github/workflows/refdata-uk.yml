@@ -1,8 +1,10 @@
 # Plan 3, phase 3b: builds the UK reference data (Great Britain timetable,
 # stations, OpenStreetMap track) from Network Rail's SCHEDULE and NaPTAN, and
-# reports what came out. Manual and main only: the schedule download needs
-# the Network Rail login (repository secrets). Nothing is deployed yet; the
-# files are uploaded as an artifact for checking.
+# reports what came out, with London's Underground, DLR and Trams as the
+# deploy builds them. Manual, on any branch of this repository (the schedule
+# download needs the Network Rail login, a repository secret): a dry run of
+# the UK's data before a change to its build is merged. Nothing is deployed;
+# the files are uploaded as an artifact for checking.
 name: Refdata UK
 
 on:
@@ -12,12 +14,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: refdata-uk
+  group: refdata-uk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -51,10 +52,17 @@ jobs:
           NETWORK_RAIL_PASSWORD: ${{ secrets.NETWORK_RAIL_PASSWORD }}
         run: set -o pipefail; tools/fetch-uk.sh | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build .bin files
+        env:
+          UK_TFL_APP_KEY: ${{ secrets.UK_TFL_APP_KEY }}
         run: |
+          # London's Underground, DLR and Trams, as the deploy does (optional).
+          python3 -I tools/uk/tfl-gtfs.py gtfs/uk/tfl.zip --index=gtfs/uk/tfl-index.json | tee -a "$GITHUB_STEP_SUMMARY" ||
+            { echo "::warning::TfL's timetables failed: built without the Underground, DLR and Trams."; rm -f gtfs/uk/tfl.zip; }
           target/release/refdata-build build --out build/uk --gzip \
             --uk-schedule gtfs/uk/schedule.json.gz --naptan gtfs/uk/naptan.csv --corpus gtfs/uk/corpus.json.gz \
             --rail gtfs/uk/rail.geojsonseq --report refdata-uk.md \
+            $( [ -s gtfs/uk/tfl.zip ] && echo --uk-tfl-gtfs gtfs/uk/tfl.zip ) \
+            $( [ -s gtfs/uk/tfl-rail.geojsonseq ] && echo --uk-tfl-rail gtfs/uk/tfl-rail.geojsonseq ) \
             $( [ -s gtfs/uk/ni-txc.zip ] && echo --ni-txc gtfs/uk/ni-txc.zip ) 2> build.log || { tail -50 build.log; exit 1; }
           tail -20 build.log
           target/release/refdata-build verify build/uk
