@@ -19,6 +19,9 @@
 //   /v1/stop/11/<x>/<y>/<id> a bus stop's next departures, from the weekly
 //                        timetable file (tools/uk/bus-times.py, times.js)
 //   /v1/trip/<id>        a bus trip's stops and times, from the same file
+//   /v1/search?q=…       bus stops by name, from the weekly lines file's
+//                        index of names (search.js); &near=lon,lat puts
+//                        the nearest first
 //   /v1/notices          London's bus notices (diversions, closures) by
 //                        route, from TfL's open data (notices.js), cached
 //                        for five minutes
@@ -30,6 +33,7 @@
 import { emptyState, nextDelayMs, poll, status } from "./live.js";
 import { inEngland, tileBody, Z } from "./tiles.js";
 import { notices } from "./notices.js";
+import { searchStops } from "./search.js";
 import { stopBoard, tripStops } from "./times.js";
 
 const TILE_S = 15;
@@ -193,6 +197,15 @@ export default {
       if (!enabled(env)) return json({ ok: false, off: true }, 60);
       return stub(env).fetch("https://bus/status");
     }
+    if (url.pathname === "/v1/search") {
+      if (!enabled(env)) return json({ error: "off" }, 60, 503);
+      const idx = await loadLinesIndex(env, Date.now());
+      const read = async (file, offset, length) => {
+        const o = await env.LIVE.get(LINES_DIR + file, { range: { offset, length } });
+        return o ? o.text() : null;
+      };
+      return searchStops(idx, read, (url.searchParams.get("q") || "").slice(0, 80), url.searchParams.get("near") || "");
+    }
     if (url.pathname === "/v1/notices") return enabled(env) ? notices(env, ctx) : json({ error: "off" }, 60, 503);
     if (url.pathname === "/v1/coverage") return enabled(env) ? coverage(env, ctx) : json({ error: "off" }, 60, 503);
     const stop = url.pathname.match(/^\/v1\/stop\/(\d+)\/(\d+)\/(\d+)\/([^/]{1,64})$/);
@@ -206,7 +219,7 @@ export default {
       return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]));
     }
     const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
-    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
+    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/search?q=, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
     const [z, x, y] = m.slice(2).map(Number);
     if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
     if (!enabled(env)) return json({ error: "off" }, 60, 503);
