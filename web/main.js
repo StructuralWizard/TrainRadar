@@ -1245,14 +1245,22 @@ function applyBusLayers() {
   for (const id of BUS_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", buses ? "visible" : "none");
 }
 
-function applyBusMode() {
+/** The mode kept on the device, on the page before anything is drawn: with
+ * Buses kept, the page opened on the trains' chips and delays and then
+ * switched. (The map's layers follow in applyBusMode, once they exist.) */
+function applyBusModeChrome() {
   $("mode-switch").hidden = !BUS_OFFERED;
   // The trains' counts and delays are hidden while the map shows buses (app.css).
   document.body.classList.toggle("bus-mode", BUS_OFFERED && buses);
-  if ($("legend")) renderLegend();
   if (!BUS_OFFERED) return;
   $("mode-trains").setAttribute("aria-pressed", String(!buses));
   $("mode-buses").setAttribute("aria-pressed", String(buses));
+}
+
+function applyBusMode() {
+  applyBusModeChrome();
+  if ($("legend")) renderLegend();
+  if (!BUS_OFFERED) return;
   applyLayerVisibility();
   applyBusLayers();
   if (buses) refreshBuses();
@@ -4684,6 +4692,7 @@ function loadVisibleRegions() {
 }
 
 async function main() {
+  applyBusModeChrome();
   applyLang();
   renderLoadingSkeleton();
   sheets.apply(); // phone: the home sheet peeks from the start

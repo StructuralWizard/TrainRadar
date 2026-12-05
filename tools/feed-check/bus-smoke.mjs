@@ -254,7 +254,26 @@ await page.click("#layers-panel-close");
 await page.waitForTimeout(300);
 
 // Kept on reload; Trains brings the trains back.
-await page.reload();
+// Kept, and on the page from its first moment: the data held back, the
+// page must already be in Buses mode (it opened on the trains' chips and
+// delays, then switched).
+let letData;
+const dataHeld = new Promise((r) => (letData = r));
+const holdData = async (route) => {
+  await dataHeld;
+  route.continue();
+};
+await page.route(/\/data\//, holdData);
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForSelector("#mode-switch:not([hidden])", { timeout: 10000 }).catch(() => fail("no mode switch before the data"));
+const early = await page.evaluate(() => ({
+  mode: document.body.classList.contains("bus-mode"),
+  pressed: document.getElementById("mode-buses").getAttribute("aria-pressed"),
+  trainsChip: !!document.getElementById("live-chip").getClientRects().length,
+}));
+check(early.mode && early.pressed === "true" && !early.trainsChip, `Buses kept: on the page before the data, no trains' chip (${JSON.stringify(early)})`);
+letData();
+await page.unroute(/\/data\//, holdData);
 await page.waitForFunction(() => document.getElementById("mode-buses")?.getAttribute("aria-pressed") === "true", null, { timeout: 30000 }).catch(() => fail("Buses not kept"));
 await page.waitForFunction(() => window.__trainradar?.map?.getLayer("buses"), null, { timeout: 30000 });
 await page.click("#mode-trains");
