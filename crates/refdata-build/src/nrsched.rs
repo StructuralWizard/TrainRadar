@@ -89,6 +89,18 @@ pub fn norm_name(s: &str) -> String {
     n
 }
 
+/// Stations NaPTAN's rail list doesn't place, by TIPLOC: the Elizabeth
+/// line's own platforms south-east of Whitechapel. Without them their calls
+/// were dropped (no Abbey Wood branch on the map), and Canary Wharf was
+/// placed by name at the DLR's station. Name and position from TfL's open
+/// data (Line/elizabeth/StopPoints; Powered by TfL Open Data).
+pub const EXTRA_STATIONS: &[(&str, &str, f64, f64)] = &[
+    ("CANWHRF", "Canary Wharf", 51.5062, -0.01883),
+    ("CUSTMHS", "Custom House", 51.50944, 0.02768),
+    ("WOLWXR", "Woolwich", 51.49211, 0.07043),
+    ("ABWDXR", "Abbey Wood", 51.49128, 0.12109),
+];
+
 pub fn read_naptan<R: std::io::Read>(csv: R) -> Result<Naptan, String> {
     let mut rdr = csv::ReaderBuilder::new().flexible(true).from_reader(csv);
     let h = rdr.headers().map_err(|e| e.to_string())?.clone();
@@ -373,6 +385,9 @@ pub fn load<R: BufRead>(
     let resolve = |tiploc: &str| -> Option<(String, String, LatLon, u8)> {
         if let Some((n, c)) = naptan.stations.get(tiploc) {
             return Some((tiploc.to_owned(), n.clone(), *c, 0));
+        }
+        if let Some((t, n, la, lo)) = EXTRA_STATIONS.iter().find(|x| x.0 == tiploc) {
+            return Some(((*t).to_owned(), (*n).to_owned(), LatLon::new(*la, *lo), 0));
         }
         let corpus = corpus?;
         if let Some(t) = corpus
@@ -699,6 +714,21 @@ mod tests {
         assert_eq!(t.stop_times.len(), 4);
         assert_eq!(t.stop_times[1].0, t.stop_times[2].0, "one stop, two calls");
         assert_eq!(feed.stops.len(), 3);
+    }
+
+    #[test]
+    fn extra_stations_are_in_east_london() {
+        for (tiploc, name, la, lo) in EXTRA_STATIONS {
+            assert!(
+                (51.48..51.52).contains(la) && (-0.03..0.13).contains(lo),
+                "{tiploc}"
+            );
+            assert!(!name.is_empty(), "{tiploc}");
+        }
+        let mut t: Vec<_> = EXTRA_STATIONS.iter().map(|x| x.0).collect();
+        t.sort_unstable();
+        t.dedup();
+        assert_eq!(t.len(), EXTRA_STATIONS.len());
     }
 
     #[test]

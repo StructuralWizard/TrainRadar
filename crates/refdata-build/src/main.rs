@@ -498,7 +498,20 @@ fn run_build(a: BuildArgs) -> Result<()> {
         }
     }
     let graph = graph;
-    let mut router = graph.as_ref().map(osm::Router::new);
+    // The UK: from and to any track near each station, the shortest way
+    // winning, not from the nearest track alone. In London several lines
+    // pass a station (the Elizabeth line's tunnel under Whitechapel and
+    // Liverpool Street, the Overground beside it), and from the nearest
+    // one its trains were drawn along another line: Stratford to
+    // Whitechapel by Hackney and Dalston.
+    let mut router = graph.as_ref().map(|g| {
+        let r = osm::Router::new(g);
+        if a.uk_schedule.is_some() {
+            r.near(UK_NEAR_M)
+        } else {
+            r
+        }
+    });
     // TfL's trains on their own track (railway=subway, light_rail and tram
     // in London, which the national extract leaves out); without it they'd
     // be routed along National Rail's.
@@ -1281,6 +1294,9 @@ fn size_report(m: &Manifest, n_stations: usize, load_report: &str) -> String {
 
 /// A TfL station's platforms are within this of its position (metres).
 const TFL_NEAR_M: f64 = 200.0;
+/// The same for National Rail's stations: the Elizabeth line's platforms at
+/// Liverpool Street are some 250 m from the main-line station's point.
+const UK_NEAR_M: f64 = 300.0;
 
 fn read_graph(p: &Path) -> Result<osm::RailGraph> {
     let f = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
