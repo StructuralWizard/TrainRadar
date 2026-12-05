@@ -3648,8 +3648,9 @@ function phoneChrome() {
   for (const b of document.querySelectorAll('.sheet-head button[id$="-close"], #app-banner-close, #country-note-close')) b.replaceChildren(icon("close", 18));
   $("route-swap").replaceChildren(icon("swap", 20));
   $("search-icon").replaceChildren(icon("search", 20));
-  $("net-chip").replaceChildren(el("span", { id: "net-chip-l" }, netName()), icon("chevronDown", 16));
+  $("net-chip").replaceChildren(el("span", { id: "net-chip-l" }, netChipText()), icon("chevronDown", 16));
   $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name: netName() }));
+  $("net-chip").title = netName();
   const dot = (c, label) => el("span", {}, el("i", { style: `background:${c}` }), label);
   $("legend-chip").replaceChildren(dot("#16a34a", "<5"), dot("#ea8a0c", "5–14"), dot("#dc2626", "15+"));
   $("legend-chip").setAttribute("aria-label", t(lang, "legendChipLabel"));
@@ -3676,6 +3677,11 @@ const netName = () => {
   if (n) return n.code && ref?.region(n.code) ? areaName(n.name) : n.name;
   return ES ? t(lang, "netSpain") : countryName(country);
 };
+/** The pill in the search bar: an area's name, or for the whole country its
+ * short code ("UK", "ES"), so the search box keeps its room ("United
+ * Kingdom" left "Find a train, statio…"). The picker and the pill's label
+ * for screen readers have the full name. */
+const netChipText = () => (currentNetwork() ? netName() : country.toUpperCase());
 /** This country's areas (country.js), for the drop-downs: its timetable's,
  * and where that has fewer than two, the regions of areas.json that have
  * stations (the UK's regions, Sweden's counties…). */
@@ -3693,10 +3699,11 @@ const placeArea = (code) => (String(code).startsWith("adm:") ? countryAreas().fi
 function updateNetChip() {
   const l = $("net-chip-l");
   if (!l) return;
-  const name = netName();
-  if (l.textContent !== name) {
-    l.textContent = name;
-    $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name }));
+  const text = netChipText();
+  if (l.textContent !== text) {
+    l.textContent = text;
+    $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name: netName() }));
+    $("net-chip").title = netName();
   }
 }
 

@@ -568,7 +568,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   #search-q::-webkit-search-cancel-button { display: none; }
   .search:has(#search-q:focus) { box-shadow: 0 0 0 3px var(--tr-focus), 0 4px 16px rgba(17, 24, 39, 0.14); }
   .net-chip {
-    display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 48%; height: 40px; padding: 0 10px 0 14px;
+    display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 38%; height: 40px; padding: 0 10px 0 14px;
     border: 0; border-radius: 20px; background: #eef2ff; color: var(--tr-brand); font-weight: 600; font-size: 14px;
   }
   .net-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

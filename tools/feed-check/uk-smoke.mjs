@@ -73,7 +73,16 @@ const late = trains.find((t) => t.delay === 420 || t.delay === 60);
 if (!late) await fail(`no TRUST delay applied: ${JSON.stringify(trains)}`);
 // London time: a train every 10 minutes taking 45: four or five running.
 if (trains.length < 3 || trains.length > 6) await fail(`${trains.length} trains running (London time?)`);
-if ((await page.textContent("#net-chip")).trim() !== "Reino Unido") await fail("chip isn't Reino Unido");
+// The pill is the country's code (the search box keeps its room); its label has the name.
+if ((await page.textContent("#net-chip")).trim() !== "UK" || !/Reino Unido/.test(await page.getAttribute("#net-chip", "aria-label"))) await fail(`chip isn't UK (Reino Unido): ${await page.textContent("#net-chip")}`);
+const box = await page.evaluate(() => {
+  const q = document.getElementById("search-q");
+  const cs = getComputedStyle(q);
+  const g = document.createElement("canvas").getContext("2d");
+  g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return { shown: Math.floor(q.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), needed: Math.ceil(g.measureText(q.placeholder).width), hint: q.placeholder };
+});
+if (box.needed > box.shown + 1) await fail(`the search box's hint is cut off: ${JSON.stringify(box)}`);
 const credits = await page.evaluate(() => document.querySelector(".maplibregl-ctrl-attrib")?.textContent || "");
 if (!/Network Rail Infrastructure Limited/.test(credits) || !/Open Government Licence/.test(credits) || !/Translink/.test(credits)) await fail(`credits: ${credits.slice(0, 300)}`);
 
@@ -100,7 +109,7 @@ const niSheet = (await page.textContent("#detail")).replace(/\s+/g, " ");
 if (!/los datos en directo de NI Railways no son públicos/.test(niSheet) || !/Horario: Translink \(NI Railways\)/.test(niSheet)) await fail(`NI sheet: ${niSheet.slice(0, 400)}`);
 // NI Railways (and, with TfL's data, the Underground) counted as "by timetable".
 if (!/\+ \d+ según horario/.test(await page.textContent("#stats"))) await fail(`stats: ${await page.textContent("#stats")}`);
-if ((await page.textContent("#net-chip")).trim() !== "Reino Unido") await fail(`chip over NI: ${await page.textContent("#net-chip")}`);
+if ((await page.textContent("#net-chip")).trim() !== "UK") await fail(`chip over NI: ${await page.textContent("#net-chip")}`);
 await page.screenshot({ path: `${out}/uk-ni-train.png` });
 await page.click("#detail-close").catch(() => page.keyboard.press("Escape"));
 
@@ -252,7 +261,7 @@ if (JSON.stringify(countries[0].slice(0, 2)) !== JSON.stringify(["uk", "true"]) 
 await page.screenshot({ path: `${out}/uk-networks.png` });
 await Promise.all([page.waitForNavigation(), page.selectOption("#net-country", "es")]);
 await page.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 }).catch(() => fail("Spain didn't load"));
-if ((await page.textContent("#net-chip")).trim() === "Reino Unido") await fail("still the UK after choosing España");
+if ((await page.textContent("#net-chip")).trim() !== "ES") await fail(`still the UK after choosing España: ${await page.textContent("#net-chip")}`);
 const saved = await page.evaluate(() => localStorage.getItem("country"));
 if (saved !== "es") await fail(`saved country ${saved}`);
 console.log("switch back to Spain:", (await page.textContent("#net-chip")).trim());
