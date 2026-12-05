@@ -290,9 +290,27 @@ const liveTag = await page.textContent("#detail .bus-dep-btn .bus-dep-live").cat
 check(/^\+[345]$/.test((liveTag || "").trim()), `the 38's departure is live, about 4 minutes late: ${liveTag}`);
 check((await page.$$("#detail .bus-dep-btn")).length === 1, "only the departure with a bus opens one");
 check(stopAsked.some((p) => p.endsWith("/v1/stop/11/1023/681/490S1")), `the stop asked by its tile: ${stopAsked}`);
+// The sentence about blue and grey rows is gone: a row with a tracked bus has its pill.
+check(!/Azul|Blue:/.test(await page.textContent("#detail .sheet-bus-stop")), "no colour legend sentence on the stop card");
+// The stop is marked on the map and sits above the sheet.
+await page.waitForTimeout(1200);
+const stopSeen = await page.evaluate(() => {
+  const { map } = window.__trainradar;
+  const s = map.querySourceFeatures("bus-stops").find((f) => f.properties.id === "490S1");
+  const p = map.project(s.geometry.coordinates);
+  return { above: map.getCanvas().getBoundingClientRect().top + p.y < document.getElementById("detail").getBoundingClientRect().top, halo: JSON.stringify(map.getFilter("bus-stop-halo")) };
+});
+check(stopSeen.above && /490S1/.test(stopSeen.halo), `the open stop is marked and above the sheet: ${JSON.stringify(stopSeen)}`);
+// Save: the stop is kept on the device and listed in the buses' panel.
+await page.click("#bus-stop-save");
+check((await page.getAttribute("#bus-stop-save", "aria-pressed")) === "true" && /490S1/.test((await page.evaluate(() => localStorage.getItem("bus-stop-favs"))) || ""), "the stop saved");
+check((await page.locator("#bus-panel-saved button").count()) === 1, "the saved stop listed in the buses' panel");
 await page.screenshot({ path: `${out}/bus-5-stop.png` });
 await page.click("#detail .bus-stop-route >> nth=1"); // the 73
 await page.waitForTimeout(300);
+// The chip filters the departures too: only the 73's.
+const only73 = await page.$$eval("#detail .bus-dep", (b) => b.map((x) => x.textContent));
+check(only73.length === 1 && only73[0].includes("Oxford Circus"), `the 73's chip: only its departures (${only73.join(" | ")})`);
 check((await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "73", "the 73 from the stop: only its line");
 const stopsNow = await page.evaluate(() => [...new Set(window.__trainradar.map.querySourceFeatures("bus-stops").map((f) => f.properties.id))]);
 check(stopsNow.join() === "490S1", `only the 73's stops: ${stopsNow}`);

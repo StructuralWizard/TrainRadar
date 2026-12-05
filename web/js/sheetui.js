@@ -1109,7 +1109,8 @@ function departureList(lang, d, onBus) {
         lineBadge(x.route),
         el("span", { class: "bus-dep-head" }, x.head),
         x.live ? el("span", { class: `bus-dep-live tone-${mins > 0 ? delayTone(x.live.delayS) : "ok"}`, title: t(lang, "busDepLive") }, mins > 0 ? `+${formatCount(lang, mins)}` : t(lang, "busDepLive")) : null,
-        el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)),
+        // "in 12 min" up to an hour ahead; further off, the clock time says it.
+        at - Date.now() / 1000 <= 3600 ? el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)) : null,
         x.live ? icon("chevronRight", 16) : null,
       ];
       // In the link colour with an arrow: opens its bus. Grey: by the
@@ -1182,11 +1183,11 @@ export function busStopSheet(lang, stop, o = {}) {
       ),
       closeButton(lang, o.onClose),
     ),
+    o.fav ? el("div", { class: "chip-row" }, el("button", { class: "chip-btn fav-btn", id: "bus-stop-save", type: "button", "aria-pressed": String(o.fav.on), onclick: o.fav.onToggle }, icon("star", 18), t(lang, o.fav.on ? "favOn" : "favAdd"))) : null,
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
-    el("div", { class: "chip-row" }, routeChips),
+    el("div", { class: "chip-row bus-stop-routes" }, routeChips),
     busNoticeList(lang, o.notices),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopDepartures")),
-    o.departures?.state === "ok" && o.departures.list.length ? el("p", { class: "small muted bus-dep-hint" }, t(lang, "busDepHint")) : null,
     departureList(lang, o.departures, o.onBus),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),

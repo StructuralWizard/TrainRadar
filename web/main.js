@@ -1443,6 +1443,34 @@ function renderBusPanel(why, zoomIn = false) {
           ),
         ]
       : null,
+    busStopFavs.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busSavedStops")),
+          el(
+            "ul",
+            { class: "bus-coming-list", id: "bus-panel-saved" },
+            busStopFavs.map((stop) =>
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  {
+                    class: "bus-coming",
+                    type: "button",
+                    onclick: () => {
+                      map.jumpTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
+                      openBusStopWhenLoaded(stop);
+                    },
+                  },
+                  icon("star", 16),
+                  el("span", { class: "bus-coming-op" }, stop.name || t(lang, "busStopTitle")),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : null,
     near.length
       ? [
           el("h3", { class: "sheet-h3" }, t(lang, "busNearestStops")),
@@ -1564,6 +1592,7 @@ function showBusStop(id, open) {
   if (open) clearSelection();
   busStopSelected = id;
   busSelected = null;
+  const only = busRoutes.filter((r) => stop.routes.some((x) => x[0] === r));
   $("detail-body").replaceChildren(
     busStopSheet(lang, stop, {
       onClose: () => {
@@ -1573,6 +1602,8 @@ function showBusStop(id, open) {
       chosen: busRoutes,
       colors: ROUTE_COLORS,
       onRoute: toggleBusRoute,
+      // Saved on this device, to find it again in the buses' panel.
+      fav: { on: busStopFavs.some((f) => f.id === stop.id), onToggle: () => toggleBusStopFav(stop) },
       notices: busNoticesFor(stop.routes.map((r) => r[0]), stop.lon, stop.lat),
       coming: busesComing(busTiles, stop),
       onBus: (busId) => {
@@ -1580,9 +1611,11 @@ function showBusStop(id, open) {
         if (b) map.easeTo({ center: [b.lon, b.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM) });
         showBus(busId, true);
       },
-      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000), id) } : null,
+      // With routes of this stop chosen (its chips), only their departures.
+      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000, 30), id).filter((d) => !only.length || only.includes(d.route)).slice(0, 12) } : null,
     }),
   );
+  markBusSelection();
   loadBusBoard(stop);
   if (open) {
     detailKind = "busstop";
@@ -1590,7 +1623,28 @@ function showBusStop(id, open) {
     if (sheet.hidden) openSheet("detail");
     sheets.setSnap("detail", "half");
     sheet.scrollTop = 0;
+    // The stop stays in the part of the map the card leaves visible.
+    flyToVisible(stop.lon, stop.lat, map.getZoom());
   }
+}
+
+// Bus stops saved on this device (the stop card's star), newest first.
+const BUS_STOP_FAVS_KEY = "bus-stop-favs";
+let busStopFavs = (() => {
+  try {
+    const list = JSON.parse(store.get(BUS_STOP_FAVS_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((f) => f && typeof f.id === "string" && Number.isFinite(f.lon) && Number.isFinite(f.lat)).slice(0, 30) : [];
+  } catch {
+    return [];
+  }
+})();
+function toggleBusStopFav(stop) {
+  const had = busStopFavs.some((f) => f.id === stop.id);
+  busStopFavs = had ? busStopFavs.filter((f) => f.id !== stop.id) : [{ id: stop.id, key: stop.key, name: stop.name, lon: stop.lon, lat: stop.lat }, ...busStopFavs].slice(0, 30);
+  store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
+  haptic?.();
+  showBusStop(stop.id, false);
+  renderBusChips(); // the panel's list of saved stops
 }
 
 /** The stop's departures, asked again after a minute (the card refreshes with the buses). */
