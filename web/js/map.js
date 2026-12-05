@@ -618,8 +618,10 @@ export function addLayers(map) {
     source: "trains",
     layout: {
       "icon-image": "tr-dot",
+      // Every train is drawn, and each keeps its place: a label never
+      // sits on another train's marker.
       "icon-allow-overlap": true,
-      "icon-ignore-placement": true,
+      "icon-ignore-placement": false,
       "icon-size": size,
       "symbol-sort-key": ["get", "c"],
     },
@@ -669,7 +671,14 @@ export function addLayers(map) {
       "text-size": 11.5,
       "text-anchor": "left",
       "text-offset": [2.3, 0],
+      // Labels give way to each other and to the trains' markers (at city
+      // zoom they piled up): where two would overlap, the later train's
+      // shows and the other waits for room.
+      "text-allow-overlap": false,
+      "icon-allow-overlap": false,
       "text-optional": true,
+      "text-padding": 3,
+      "icon-padding": 3,
       "icon-image": "tr-label",
       "icon-text-fit": "both",
       "icon-text-fit-padding": [3, 7, 3, 7],
