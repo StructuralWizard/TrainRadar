@@ -479,6 +479,8 @@ export const NL = {
   busNoRoute: "Lijn niet opgegeven door de vervoerder",
   busTowards: "richting {dest}",
   busNoTrip: "De vervoerder zegt niet welke rit deze bus rijdt: geen haltes om te tonen.",
+  busTripLooking: "De rit wordt in de dienstregeling gezocht…",
+  busTripGuessed: "De vervoerder zegt niet welke rit deze bus rijdt: de rit van zijn lijn die het best bij zijn positie past, wordt getoond.",
   busDepLive: "Live",
   busStopNoDepartures: "Geen vertrekken in de komende 3 uur",
   busStopNoTimes: "Tijden nu niet beschikbaar",

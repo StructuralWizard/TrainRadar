@@ -479,6 +479,8 @@ export const ET = {
   busNoRoute: "Vedaja ei ole liini märkinud",
   busTowards: "suund {dest}",
   busNoTrip: "Vedaja ei ütle, millist reisi buss sõidab: peatusi ei saa näidata.",
+  busTripLooking: "Otsin selle reisi sõiduplaanist…",
+  busTripGuessed: "Vedaja ei ütle, millist reisi see buss sõidab: näidatakse selle liini reisi, mis sobib kõige paremini bussi asukohaga.",
   busDepLive: "Reaalajas",
   busStopNoDepartures: "Järgmise 3 tunni jooksul väljumisi pole",
   busStopNoTimes: "Ajad pole praegu saadaval",

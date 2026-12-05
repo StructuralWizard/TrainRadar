@@ -16,7 +16,8 @@
 //                        every tile that has lines, with a weight 1-9 by
 //                        how much it holds (cities dark, countryside
 //                        light); from the lines' index, cached for a day
-//   /v1/stop/11/<x>/<y>/<id> a bus stop's next departures, from the weekly
+//   /v1/stop/11/<x>/<y>/<id> a bus stop's next departures (?past=1: the
+//                        last half hour's too), from the weekly
 //                        timetable file (tools/uk/bus-times.py, times.js)
 //   /v1/trip/<id>        a bus trip's stops and times, from the same file
 //   /v1/search?q=…       bus stops by name, from the weekly lines file's
@@ -216,7 +217,7 @@ export default {
       const [z, x, y] = stop.slice(1, 4).map(Number);
       if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
       if (!inEngland(x, y)) return json({ error: "outside England" }, 3600, 404);
-      return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]));
+      return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]), Date.now(), url.searchParams.get("past") === "1");
     }
     const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
     if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/search?q=, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });

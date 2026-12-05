@@ -378,6 +378,72 @@ export function tripProgress(trip, bus, nowS) {
   return { delayS, at: best.k, midnightS: best.mid, next };
 }
 
+// A bus whose trip the timetable doesn't know (the feed gives none, or one
+// that isn't in this week's file: most of London's): the trip of its route
+// that fits where it is now is taken instead, and shown as a guess.
+const GUESS_EARLY_S = 5 * 60;
+const GUESS_LATE_S = 25 * 60;
+
+/** Stops of a bus's route to ask for their departures (the line tiles
+ * loaded): the two nearest and the two after them from 400 m on (the
+ * nearest two can be on the same side of the road), within `maxM`. Their
+ * boards with the last half hour (`pastStopUrl`) hold the trip the bus is
+ * on, either way along the road.
+ * → [{id, key, name, lon, lat, m}], nearest first. */
+export function routeStopsNear(tiles, bus, maxM = 1500) {
+  const all = [];
+  const seen = new Set();
+  for (const [key, tile] of tiles) {
+    for (const st of tile?.s || []) {
+      if (st.length < 5 || seen.has(st[0])) continue;
+      if (!st.slice(4).some((i) => tile.r?.[i]?.[0] === bus.route)) continue;
+      seen.add(st[0]);
+      const m = metres(bus.lon, bus.lat, st[2] / 1e5, st[3] / 1e5);
+      if (m <= maxM) all.push({ id: st[0], key, name: st[1], lon: st[2] / 1e5, lat: st[3] / 1e5, m });
+    }
+  }
+  all.sort((a, b) => a.m - b.m);
+  const band = (from) => all.filter((x) => x.m >= from).slice(0, 2);
+  return [...new Set([...band(0), ...band(400)])];
+}
+
+/** A stop's board with the departures of the last half hour too. */
+export const pastStopUrl = (base, stop) => `${stopUrl(base, stop)}?past=1`;
+
+/** The trips of a route leaving a stop about now (its board): those from
+ * half an hour ago (a late bus) to 10 minutes ahead, the nearest to now
+ * first, at most `max` ids. */
+export function tripsAboutNow(board, route, nowS, max = 8) {
+  return (board?.d || [])
+    .filter((d) => board.r?.[d[1]]?.[0] === route && d[3] && d[0] >= nowS - GUESS_LATE_S - 300 && d[0] <= nowS + GUESS_EARLY_S + 300)
+    .sort((a, b) => Math.abs(a[0] - nowS) - Math.abs(b[0] - nowS))
+    .slice(0, max)
+    .map((d) => d[3]);
+}
+
+/** Among trips' timetables ([{id, doc}]), the one a bus is most likely
+ * running: on its line, heading its way (within 135° when the bus says where
+ * it's heading; 0 counts as not said), and nearest its timetable (5 minutes early to 25 late).
+ * → {id, doc} or null. */
+export function guessTrip(bus, trips, nowS) {
+  let best = null;
+  for (const t of trips) {
+    const p = tripProgress(t.doc, bus, nowS);
+    if (!p || p.delayS < -GUESS_EARLY_S || p.delayS > GUESS_LATE_S || !p.next.length) continue;
+    const [a, b] = [t.doc.s[p.at], t.doc.s[p.at + 1]];
+    // (London's buses give their heading to 45°, and 0 for none too.)
+    if (bus.bearing != null && bus.bearing > 0 && b) {
+      const kx = Math.cos((a[3] / 1e5) * (Math.PI / 180));
+      const way = ((Math.atan2((b[2] - a[2]) * kx, b[3] - a[3]) * 180) / Math.PI + 360) % 360;
+      const off = Math.abs(((way - bus.bearing + 540) % 360) - 180);
+      if (off > 135) continue;
+    }
+    const score = Math.abs(p.delayS);
+    if (!best || score < best.score) best = { score, id: t.id, doc: t.doc };
+  }
+  return best && { id: best.id, doc: best.doc };
+}
+
 /** A live bus running a trip, across the tiles, or null. */
 export function findBusByTrip(tiles, tripId) {
   if (!tripId) return null;

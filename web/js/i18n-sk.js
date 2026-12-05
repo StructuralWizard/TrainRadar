@@ -479,6 +479,8 @@ export const SK = {
   busNoRoute: "Linku dopravca neuvádza",
   busTowards: "smer {dest}",
   busNoTrip: "Dopravca neuvádza, ktorý spoj autobus ide: zastávky nemožno zobraziť.",
+  busTripLooking: "Hľadám jeho spoj v cestovnom poriadku…",
+  busTripGuessed: "Dopravca neuvádza, na ktorom spoji tento autobus ide: zobrazuje sa spoj jeho linky, ktorý najlepšie zodpovedá jeho polohe.",
   busDepLive: "Naživo",
   busStopNoDepartures: "Žiadne odchody v najbližších 3 hodinách",
   busStopNoTimes: "Časy teraz nie sú k dispozícii",

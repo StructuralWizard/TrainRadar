@@ -479,6 +479,8 @@ export const FR = {
   busNoRoute: "Ligne non indiquée par l'exploitant",
   busTowards: "vers {dest}",
   busNoTrip: "L'exploitant n'indique pas quelle course fait ce bus : aucun arrêt à afficher.",
+  busTripLooking: "Recherche de sa course dans l'horaire…",
+  busTripGuessed: "L'opérateur n'indique pas quelle course effectue ce bus : celle de sa ligne qui correspond le mieux à sa position est affichée.",
   busDepLive: "En direct",
   busStopNoDepartures: "Aucun départ dans les 3 prochaines heures",
   busStopNoTimes: "Horaires indisponibles pour le moment",

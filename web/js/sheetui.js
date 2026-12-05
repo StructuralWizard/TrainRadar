@@ -1057,7 +1057,32 @@ export function busSheet(lang, bus, o = {}) {
     busNoticeList(lang, o.notices),
     // The trip isn't known (the feed doesn't say, or it isn't in this
     // week's timetable): no stops to show, and why.
-    bus.route && !o.live ? el("p", { class: "small muted", id: "bus-no-trip" }, t(lang, "busNoTrip")) : null,
+    bus.route && !o.live ? (o.looking ? el("p", { class: "small muted", id: "bus-trip-looking", role: "status" }, t(lang, "busTripLooking")) : el("p", { class: "small muted", id: "bus-no-trip" }, t(lang, "busNoTrip"))) : null,
+    // No trip found for it: the nearest stops of its route all the same.
+    bus.route && !o.live && !o.looking && o.nearStops?.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busNearestStops")),
+          el(
+            "ul",
+            { class: "bus-coming-list", id: "bus-near-stops" },
+            o.nearStops.map((stop) =>
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  { class: "bus-coming", type: "button", onclick: () => o.onStop?.(stop) },
+                  el("span", { class: "bus-coming-op" }, stop.name || t(lang, "busStopTitle")),
+                  el("span", { class: "bus-coming-m" }, formatDistance(lang, stop.m)),
+                  icon("chevronRight", 16),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : null,
+    // Its own trip isn't known: the one of its route that fits where it is.
+    o.live?.guessed ? el("p", { class: "small muted", id: "bus-trip-guessed" }, t(lang, "busTripGuessed")) : null,
     o.live?.next.length
       ? [
           el("h3", { class: "sheet-h3" }, t(lang, "busNextStops")),
