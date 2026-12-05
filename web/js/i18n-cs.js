@@ -423,7 +423,7 @@ export const CS = {
   modeBuses: "Autobusy",
   modeLabel: "Zobrazit vlaky nebo autobusy",
   busZoomHint: "Přibližte mapu, abyste viděli autobusy",
-  busTip: "Novinka: autobusy v Anglii. Klepněte na Autobusy",
+  busTip: "Novinka: autobusy v Anglii. Vyzkoušejte „Autobusy“",
   busTitle: "Autobus",
   busHeading: "Směr {dir}",
   busOnlyRoute: "Jen linka {r}",

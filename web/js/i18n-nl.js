@@ -423,7 +423,7 @@ export const NL = {
   modeBuses: "Bussen",
   modeLabel: "Treinen of bussen tonen",
   busZoomHint: "Zoom in om bussen te zien",
-  busTip: "Nieuw: bussen in Engeland. Tik op Bussen",
+  busTip: "Nieuw: bussen in Engeland. Probeer 'Bussen'",
   busTitle: "Bus",
   busHeading: "Richting {dir}",
   busOnlyRoute: "Alleen lijn {r}",

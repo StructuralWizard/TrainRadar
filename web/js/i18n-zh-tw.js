@@ -425,7 +425,7 @@ export const ZH_TW = {
   modeBuses: "公車",
   modeLabel: "顯示火車或公車",
   busZoomHint: "放大地圖以查看公車",
-  busTip: "新功能：英格蘭的公車。點按「公車」",
+  busTip: "新功能：英格蘭公車。試試「公車」",
   busTitle: "公車",
   busHeading: "方向 {dir}",
   busOnlyRoute: "只看 {r} 路",

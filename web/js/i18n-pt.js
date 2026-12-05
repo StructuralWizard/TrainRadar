@@ -421,7 +421,7 @@ export const PT = {
   modeBuses: "Autocarros",
   modeLabel: "Ver comboios ou autocarros",
   busZoomHint: "Aproxime o mapa para ver os autocarros",
-  busTip: "Novo: autocarros em Inglaterra. Toque em Autocarros",
+  busTip: "Novo: autocarros em Inglaterra. Experimente «Autocarros»",
   busTitle: "Autocarro",
   busHeading: "Rumo {dir}",
   busOnlyRoute: "Só a linha {r}",

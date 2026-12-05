@@ -423,7 +423,7 @@ export const SK = {
   modeBuses: "Autobusy",
   modeLabel: "Zobraziť vlaky alebo autobusy",
   busZoomHint: "Priblížte mapu, aby ste videli autobusy",
-  busTip: "Novinka: autobusy v Anglicku. Ťuknite na Autobusy",
+  busTip: "Novinka: autobusy v Anglicku. Vyskúšajte „Autobusy“",
   busTitle: "Autobus",
   busHeading: "Smer {dir}",
   busOnlyRoute: "Iba linka {r}",

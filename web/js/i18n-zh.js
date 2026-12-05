@@ -424,7 +424,7 @@ export const ZH = {
   modeBuses: "公交车",
   modeLabel: "显示火车或公交车",
   busZoomHint: "放大地图以查看公交车",
-  busTip: "新功能：英格兰的公交车。点按“公交车”",
+  busTip: "新功能：英格兰公交。试试“公交”",
   busTitle: "公交车",
   busHeading: "方向 {dir}",
   busOnlyRoute: "只看 {r} 路",

@@ -423,7 +423,7 @@ export const ET = {
   modeBuses: "Bussid",
   modeLabel: "Näita ronge või busse",
   busZoomHint: "Busside nägemiseks suumi sisse",
-  busTip: "Uus: bussid Inglismaal. Puuduta „Bussid“",
+  busTip: "Uus: bussid Inglismaal. Proovi „Bussid“",
   busTitle: "Buss",
   busHeading: "Suund {dir}",
   busOnlyRoute: "Ainult liin {r}",

@@ -423,7 +423,7 @@ export const FR = {
   modeBuses: "Bus",
   modeLabel: "Afficher les trains ou les bus",
   busZoomHint: "Zoomez pour voir les bus",
-  busTip: "Nouveau : les bus en Angleterre. Touchez Bus",
+  busTip: "Nouveau : les bus en Angleterre. Essayez « Bus »",
   busTitle: "Bus",
   busHeading: "Cap {dir}",
   busOnlyRoute: "Seulement la ligne {r}",

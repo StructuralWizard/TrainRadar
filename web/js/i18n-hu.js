@@ -423,7 +423,7 @@ export const HU = {
   modeBuses: "Buszok",
   modeLabel: "Vonatok vagy buszok megjelenítése",
   busZoomHint: "Nagyítson a térképre a buszok megtekintéséhez",
-  busTip: "Újdonság: buszok Angliában. Koppintson a Buszok gombra",
+  busTip: "Új: buszok Angliában. Próbáld ki: „Buszok”",
   busTitle: "Busz",
   busHeading: "Irány: {dir}",
   busOnlyRoute: "Csak a(z) {r} járat",

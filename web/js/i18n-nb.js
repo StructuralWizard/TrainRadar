@@ -423,7 +423,7 @@ export const NB = {
   modeBuses: "Busser",
   modeLabel: "Vis tog eller busser",
   busZoomHint: "Zoom inn for å se busser",
-  busTip: "Nytt: busser i England. Trykk på Busser",
+  busTip: "Nytt: busser i England. Prøv «Busser»",
   busTitle: "Buss",
   busHeading: "Kurs {dir}",
   busOnlyRoute: "Bare linje {r}",

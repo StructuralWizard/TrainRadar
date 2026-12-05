@@ -423,7 +423,7 @@ export const DE = {
   modeBuses: "Busse",
   modeLabel: "Züge oder Busse anzeigen",
   busZoomHint: "Hineinzoomen, um Busse zu sehen",
-  busTip: "Neu: Busse in England. Tippen Sie auf Busse",
+  busTip: "Neu: Busse in England. Probiere „Busse“",
   busTitle: "Bus",
   busHeading: "Richtung {dir}",
   busOnlyRoute: "Nur Linie {r}",

@@ -423,7 +423,7 @@ export const FI = {
   modeBuses: "Bussit",
   modeLabel: "Näytä junat tai bussit",
   busZoomHint: "Lähennä karttaa nähdäksesi bussit",
-  busTip: "Uutta: bussit Englannissa. Napauta Bussit",
+  busTip: "Uutta: bussit Englannissa. Kokeile ”Bussit”",
   busTitle: "Bussi",
   busHeading: "Suunta {dir}",
   busOnlyRoute: "Vain linja {r}",

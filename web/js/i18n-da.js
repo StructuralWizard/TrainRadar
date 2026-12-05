@@ -423,7 +423,7 @@ export const DA = {
   modeBuses: "Busser",
   modeLabel: "Vis tog eller busser",
   busZoomHint: "Zoom ind for at se busser",
-  busTip: "Nyt: busser i England. Tryk på Busser",
+  busTip: "Nyt: busser i England. Prøv \"Busser\"",
   busTitle: "Bus",
   busHeading: "Kurs {dir}",
   busOnlyRoute: "Kun linje {r}",

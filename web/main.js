@@ -513,8 +513,6 @@ function applyLang() {
     ["f-k-other-l", "kind_other"],
     ["f-stopped-l", "showStopped"],
     ["f-cab-l", "cabTitle"],
-    ["mode-trains", "modeTrains"],
-    ["mode-buses", "modeBuses"],
     ["b-standard-l", "baseStandard"],
     ["b-satellite-l", "baseSatellite"],
   ]) {
@@ -522,6 +520,11 @@ function applyLang() {
   }
   $("search-q").placeholder = t(lang, "searchPlaceholderPhone");
   $("mode-switch").setAttribute("aria-label", t(lang, "modeLabel"));
+  // Each mode with its icon (a train, a bus).
+  $("mode-trains").replaceChildren(icon("train", 16), el("span", {}, t(lang, "modeTrains")));
+  $("mode-buses").replaceChildren(icon("bus", 16), el("span", {}, t(lang, "modeBuses")));
+  $("mode-trains").title = t(lang, "modeTrains");
+  $("mode-buses").title = t(lang, "modeBuses");
   phoneChrome();
   // "Cargando trenes…" from the first frame, until the engine has positions.
   if (!engine) renderLiveChip({ trains: 0, scheduled: 0, median_delay: null }, Date.now());
@@ -1517,10 +1520,20 @@ function renderBusChips() {
     else if (busError) text = t(lang, "busesError");
     else if (busTiles.size && !n) text = t(lang, "busesNone");
   } else if (!store.get(TIP_KEY)) {
-    text = t(lang, "busTip");
     store.set(TIP_KEY, "1"); // once
-    setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
+    if (matchMedia("(min-width: 900px)").matches) {
+      // A wide screen: the tip in the side panel, under the switch it is
+      // about, not over the trains' labels on the map.
+      const tip = $("bus-tip-panel");
+      tip.replaceChildren(el("span", {}, t(lang, "busTip")), el("button", { type: "button", class: "pill small", onclick: () => setBusMode(true) }, t(lang, "modeBuses")));
+      tip.hidden = false;
+      setTimeout(() => (tip.hidden = true), 20_000);
+    } else {
+      text = t(lang, "busTip");
+      setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
+    }
   }
+  if (buses) $("bus-tip-panel").hidden = true;
   // "Zoom in to see buses" is a button: it zooms to where they show, on the
   // map's centre. On a wide screen the panel has it, so the chip isn't
   // shown too (app.css).
@@ -4885,7 +4898,20 @@ function loadVisibleRegions() {
   }
 }
 
+/** From 900 px the Trains / Buses switch sits in the side panel's header
+ * (it floated over the map's labels); below, with the map's chips. */
+function placeModeSwitch() {
+  const sw = $("mode-switch");
+  if (matchMedia("(min-width: 900px)").matches) $("panel-brand").insertBefore(sw, $("lang"));
+  else $("chips").insertBefore(sw, $("bus-route-chips"));
+}
+matchMedia("(min-width: 900px)").addEventListener?.("change", () => {
+  placeModeSwitch();
+  renderBusChips();
+});
+
 async function main() {
+  placeModeSwitch();
   applyBusModeChrome();
   applyLang();
   renderLoadingSkeleton();

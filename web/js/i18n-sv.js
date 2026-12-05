@@ -423,7 +423,7 @@ export const SV = {
   modeBuses: "Bussar",
   modeLabel: "Visa tåg eller bussar",
   busZoomHint: "Zooma in för att se bussar",
-  busTip: "Nytt: bussar i England. Tryck på Bussar",
+  busTip: "Nytt: bussar i England. Prova \"Bussar\"",
   busTitle: "Buss",
   busHeading: "Riktning {dir}",
   busOnlyRoute: "Bara linje {r}",

@@ -421,7 +421,7 @@ export const JA = {
   modeBuses: "バス",
   modeLabel: "列車またはバスを表示",
   busZoomHint: "地図を拡大するとバスが表示されます",
-  busTip: "新機能：イングランドのバス。「バス」をタップ",
+  busTip: "新機能：イングランドのバス。「バス」を試す",
   busTitle: "バス",
   busHeading: "進行方向 {dir}",
   busOnlyRoute: "{r} 系統のみ",

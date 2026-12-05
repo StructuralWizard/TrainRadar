@@ -423,7 +423,7 @@ export const PL = {
   modeBuses: "Autobusy",
   modeLabel: "Pokaż pociągi lub autobusy",
   busZoomHint: "Przybliż mapę, aby zobaczyć autobusy",
-  busTip: "Nowość: autobusy w Anglii. Dotknij Autobusy",
+  busTip: "Nowość: autobusy w Anglii. Wypróbuj „Autobusy”",
   busTitle: "Autobus",
   busHeading: "Kierunek {dir}",
   busOnlyRoute: "Tylko linia {r}",

@@ -425,7 +425,7 @@ export const ZH_HK = {
   modeBuses: "巴士",
   modeLabel: "顯示火車或巴士",
   busZoomHint: "放大地圖以查看巴士",
-  busTip: "新功能：英格蘭的巴士。按「巴士」",
+  busTip: "新功能：英格蘭巴士。試試「巴士」",
   busTitle: "巴士",
   busHeading: "方向 {dir}",
   busOnlyRoute: "只看 {r} 號線",

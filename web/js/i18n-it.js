@@ -423,7 +423,7 @@ export const IT = {
   modeBuses: "Autobus",
   modeLabel: "Mostra treni o autobus",
   busZoomHint: "Ingrandisci la mappa per vedere gli autobus",
-  busTip: "Novità: autobus in Inghilterra. Tocca Autobus",
+  busTip: "Novità: autobus in Inghilterra. Prova «Autobus»",
   busTitle: "Autobus",
   busHeading: "Direzione {dir}",
   busOnlyRoute: "Solo la linea {r}",

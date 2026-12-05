@@ -437,7 +437,7 @@ export const TL = {
   modeBuses: "Mga bus",
   modeLabel: "Ipakita ang mga tren o bus",
   busZoomHint: "Mag-zoom in para makita ang mga bus",
-  busTip: "Bago: mga bus sa England. I-tap ang Mga bus",
+  busTip: "Bago: mga bus sa England. Subukan ang Buses",
   busTitle: "Bus",
   busHeading: "Direksyon {dir}",
   busOnlyRoute: "Ruta {r} lang",
