@@ -743,9 +743,11 @@ export { empty as emptyGeoJson, maplibregl };
 /** The bus routes' lines and their numbers. */
 // London's bus red by default (the maintainer's choice): buses, their lines,
 // the stops' plates and the shade where they run.
-// The buses' colour: the brand's blue. Not red: red is "15+ min late" on
-// the trains, and with buses, lines and stops all red nothing stood out.
-export const BUS_LINE_COLOR = "#1d4ed8";
+// The buses' colour: red, the maintainer's rule for buses. What keeps them
+// apart from a train 15+ min late (also red) and from each other is the
+// shape: a bus is a filled badge with its route number, a stop a white
+// square with a red border, a route a thin, light line.
+export const BUS_LINE_COLOR = "#dc2626";
 export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "bus-stop-halo", "bus-halo", "buses", "bus-heading", "bus-labels"];
 /** The halo around what is selected: the brand's blue. */
 const BRAND_HALO = "#1d4ed8";
