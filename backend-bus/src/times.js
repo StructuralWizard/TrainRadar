@@ -85,10 +85,14 @@ async function tileStops(env, idx, x, y) {
   return doc;
 }
 
-/** A stop's departures from nowS to nowS + AHEAD_S, at most MAX_DEPARTURES,
- * from the services of yesterday (times past 24:00) and today:
+/** How far back `?past=1` goes: the trips due here up to half an hour ago
+ * (the app looks among them for the trip of a bus the feed doesn't name). */
+export const PAST_S = 30 * 60;
+
+/** A stop's departures from nowS (less `pastS`) to nowS + AHEAD_S, at most
+ * MAX_DEPARTURES, from the services of yesterday (times past 24:00) and today:
  * {"r": routes, "h": headsigns, "d": [[epoch seconds, route index, headsign index, trip id]…]}. */
-export function nextDepartures(doc, base, days, nowS) {
+export function nextDepartures(doc, base, days, nowS, pastS = 60) {
   const today = londonDate(nowS * 1000);
   const out = [];
   for (const date of [addDays(today, -1), today]) {
@@ -97,7 +101,7 @@ export function nextDepartures(doc, base, days, nowS) {
     const mid = serviceMidnightS(date);
     for (const [secs, ri, hi, m, trip] of doc.d) {
       const t = mid + secs;
-      if (t >= nowS - 60 && t <= nowS + AHEAD_S && (m >> i) & 1) out.push([t, ri, hi, trip]);
+      if (t >= nowS - pastS && t <= nowS + AHEAD_S && (m >> i) & 1) out.push([t, ri, hi, trip]);
     }
   }
   out.sort((a, b) => a[0] - b[0]);
@@ -119,12 +123,13 @@ async function cached(ctx, key, make) {
   return res;
 }
 
-/** /v1/stop/11/<x>/<y>/<stop id>: the stop's next departures. */
-export async function stopBoard(env, ctx, x, y, stopId, now = Date.now()) {
+/** /v1/stop/11/<x>/<y>/<stop id>: the stop's next departures; with
+ * `past`, those of the last half hour too. */
+export async function stopBoard(env, ctx, x, y, stopId, now = Date.now(), past = false) {
   const idx = await loadIndex(env, now);
   if (!idx?.files?.length) return json({ error: "no bus times yet" }, 300, 404);
   const slot = Math.floor(now / (STOP_S * 1000));
-  const key = new Request(`https://bus.mytrainradar.com/v1/stop/${Z}/${x}/${y}/${encodeURIComponent(stopId)}?f=${idx.files[0]}&s=${slot}`);
+  const key = new Request(`https://bus.mytrainradar.com/v1/stop/${Z}/${x}/${y}/${encodeURIComponent(stopId)}?f=${idx.files[0]}&s=${slot}${past ? "&p=1" : ""}`);
   return cached(ctx, key, async () => {
     const stops = await tileStops(env, idx, x, y);
     if (stops === null) return json({ error: "bus times file missing" }, 60, 503);
@@ -133,7 +138,7 @@ export async function stopBoard(env, ctx, x, y, stopId, now = Date.now()) {
     if (!at) return json({ id: stopId, at: nowS, r: [], h: [], d: [] }, STOP_S);
     const doc = await part(env, idx, at);
     if (!doc) return json({ error: "bus times file missing" }, 60, 503);
-    return json({ id: stopId, at: nowS, ...nextDepartures(doc, idx.base, idx.days, nowS) }, STOP_S);
+    return json({ id: stopId, at: nowS, ...nextDepartures(doc, idx.base, idx.days, nowS, past ? PAST_S : 60) }, STOP_S);
   });
 }
 

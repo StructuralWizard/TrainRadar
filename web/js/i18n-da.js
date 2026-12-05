@@ -479,6 +479,8 @@ export const DA = {
   busNoRoute: "Linjen er ikke oplyst af operatøren",
   busTowards: "mod {dest}",
   busNoTrip: "Operatøren oplyser ikke, hvilken tur bussen kører: ingen stop at vise.",
+  busTripLooking: "Leder efter turen i køreplanen…",
+  busTripGuessed: "Operatøren oplyser ikke, hvilken tur bussen kører: den tur på linjen, der passer bedst til dens position, vises.",
   busDepLive: "Live",
   busStopNoDepartures: "Ingen afgange de næste 3 timer",
   busStopNoTimes: "Tider er ikke tilgængelige lige nu",

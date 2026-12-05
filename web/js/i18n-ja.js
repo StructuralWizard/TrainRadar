@@ -477,6 +477,8 @@ export const JA = {
   busNoRoute: "事業者が系統を公表していません",
   busTowards: "{dest}行き",
   busNoTrip: "事業者がこのバスの便を公表していないため、停留所を表示できません。",
+  busTripLooking: "時刻表から便を検索中…",
+  busTripGuessed: "事業者がこのバスの便を示していないため、現在位置に最も合う同じ系統の便を表示しています。",
   busDepLive: "リアルタイム",
   busStopNoDepartures: "今後3時間に発車はありません",
   busStopNoTimes: "現在、時刻を表示できません",

@@ -477,6 +477,8 @@ export const PT = {
   busNoRoute: "Linha não indicada pelo operador",
   busTowards: "para {dest}",
   busNoTrip: "O operador não indica que viagem faz este autocarro: não há paragens para mostrar.",
+  busTripLooking: "A procurar a sua viagem no horário…",
+  busTripGuessed: "O operador não indica que viagem faz este autocarro: é mostrada a da sua linha que melhor corresponde à sua posição.",
   busDepLive: "Em direto",
   busStopNoDepartures: "Nenhuma partida nas próximas 3 horas",
   busStopNoTimes: "Horários indisponíveis neste momento",

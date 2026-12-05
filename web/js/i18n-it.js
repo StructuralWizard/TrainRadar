@@ -479,6 +479,8 @@ export const IT = {
   busNoRoute: "Linea non indicata dall'operatore",
   busTowards: "verso {dest}",
   busNoTrip: "L'operatore non indica quale corsa effettua questo autobus: nessuna fermata da mostrare.",
+  busTripLooking: "Ricerca della sua corsa nell'orario…",
+  busTripGuessed: "L'operatore non indica quale corsa sta effettuando questo autobus: è mostrata quella della sua linea che meglio corrisponde alla sua posizione.",
   busDepLive: "In tempo reale",
   busStopNoDepartures: "Nessuna partenza nelle prossime 3 ore",
   busStopNoTimes: "Orari non disponibili al momento",

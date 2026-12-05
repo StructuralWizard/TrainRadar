@@ -479,6 +479,8 @@ export const FI = {
   busNoRoute: "Liikennöitsijä ei ilmoita linjaa",
   busTowards: "suuntaan {dest}",
   busNoTrip: "Liikennöitsijä ei kerro, mitä vuoroa bussi ajaa: pysäkkejä ei voi näyttää.",
+  busTripLooking: "Etsitään sen vuoroa aikataulusta…",
+  busTripGuessed: "Liikennöitsijä ei kerro, mitä vuoroa bussi ajaa: näytetään sen linjan vuoro, joka sopii parhaiten bussin sijaintiin.",
   busDepLive: "Live",
   busStopNoDepartures: "Ei lähtöjä seuraavan 3 tunnin aikana",
   busStopNoTimes: "Aikoja ei juuri nyt saatavilla",

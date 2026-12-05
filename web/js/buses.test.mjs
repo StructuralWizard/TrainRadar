@@ -253,3 +253,35 @@ test("the search: what is asked, and its answer", async () => {
   assert.deepEqual(parseBusRouteFavs('[{"route":"38","operator":"Arriva","lon":-0.1,"lat":51.5},{"route":"","lon":0,"lat":0}]'), [{ route: "38", operator: "Arriva", lon: -0.1, lat: 51.5 }]);
   assert.deepEqual(parseBusRouteFavs("nope"), []);
 });
+
+test("a bus whose trip isn't known: the trip of its route that fits where it is", async () => {
+  const { guessTrip, routeStopsNear, tripsAboutNow } = await import("./buses.js");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const noon = Date.parse(`${today}T12:00:00Z`);
+  const offset = (Date.parse(new Date(noon).toLocaleString("sv-SE", { timeZone: "Europe/London" }).replace(" ", "T") + "Z") - noon) / 1000;
+  const midnight = noon / 1000 - offset - 12 * 3600;
+  const now = Math.round(Date.now() / 1000);
+  const t0 = now - midnight;
+  // Eastbound along 51.5: A (-0.13) → B (-0.12) → C (-0.11), 2 minutes apart.
+  const east = (start) => ({ base: today, m: 1, h: "East", s: [["A", start, -13000, 5150000], ["B", start + 120, -12000, 5150000], ["C", start + 240, -11000, 5150000]] });
+  const west = (start) => ({ base: today, m: 1, h: "West", s: [["C2", start, -11000, 5150000], ["B2", start + 120, -12000, 5150000], ["A2", start + 240, -13000, 5150000]] });
+  // The bus is halfway between A and B, heading east.
+  const bus = { id: "V", route: "132", lon: -0.125, lat: 51.5, bearing: 90, seen: now };
+  const trips = [
+    { id: "late", doc: east(t0 - 60 - 600) }, // would be 10 minutes late
+    { id: "fits", doc: east(t0 - 60 - 120) }, // 2 minutes late
+    { id: "back", doc: west(t0 - 180) }, // on time, but the other way
+    { id: "far", doc: east(t0 - 60 - 3 * 3600) }, // hours ago
+  ];
+  assert.equal(guessTrip(bus, trips, now).id, "fits");
+  assert.equal(guessTrip({ ...bus, bearing: 270 }, trips, now).id, "back", "heading west: the trip back");
+  assert.equal(guessTrip({ ...bus, bearing: 0 }, trips, now).id, "back", "no heading (0): the nearest its timetable");
+  assert.equal(guessTrip({ ...bus, lat: 51.52 }, trips, now), null, "off the line");
+  assert.equal(guessTrip(bus, [trips[3]], now), null, "none about now");
+  // Its route's stops: the two nearest and the two after them from 400 m on.
+  const stop = (id, lon, ...r) => [id, `Stop ${id}`, lon, 5150000, ...r];
+  const tiles = new Map([["1023/681", { r: [["132", "Go Ahead London"], ["9", "X"]], s: [stop("A", -12700, 0), stop("B", -12400, 0, 1), stop("N", -12500, 1), stop("C", -11500, 0), stop("D", -11000, 0), stop("E", -10800, 0), stop("Z", -2000, 0)] }]]);
+  assert.deepEqual(routeStopsNear(tiles, bus).map((s) => s.id), ["B", "A", "C", "D"], "none of another route, none far");
+  const board = { r: [["132", "G"], ["9", "X"]], d: [[now - 3000, 0, 0, "old"], [now - 600, 0, 0, "t1"], [now + 60, 0, 0, "t2"], [now + 120, 1, 0, "other"], [now + 3000, 0, 0, "later"]] };
+  assert.deepEqual(tripsAboutNow(board, "132", now), ["t2", "t1"]);
+});

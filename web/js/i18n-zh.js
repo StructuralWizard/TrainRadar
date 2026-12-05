@@ -480,6 +480,8 @@ export const ZH = {
   busNoRoute: "运营商未提供线路",
   busTowards: "开往 {dest}",
   busNoTrip: "运营商未说明这辆公交车运行的班次：没有站点可显示。",
+  busTripLooking: "正在时刻表中查找其班次…",
+  busTripGuessed: "运营商未说明这辆公交车运行哪一班次：现显示该线路中最符合其位置的班次。",
   busDepLive: "实时",
   busStopNoDepartures: "未来 3 小时没有班次",
   busStopNoTimes: "暂时无法提供时间",

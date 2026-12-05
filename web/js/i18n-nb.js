@@ -479,6 +479,8 @@ export const NB = {
   busNoRoute: "Linjen er ikke oppgitt av operatøren",
   busTowards: "mot {dest}",
   busNoTrip: "Operatøren oppgir ikke hvilken tur bussen kjører: ingen holdeplasser å vise.",
+  busTripLooking: "Leter etter turen i rutetabellen…",
+  busTripGuessed: "Operatøren oppgir ikke hvilken tur bussen kjører: turen på linjen som passer best med posisjonen, vises.",
   busDepLive: "Sanntid",
   busStopNoDepartures: "Ingen avganger de neste 3 timene",
   busStopNoTimes: "Tider er ikke tilgjengelige akkurat nå",

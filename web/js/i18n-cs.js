@@ -479,6 +479,8 @@ export const CS = {
   busNoRoute: "Linku dopravce neuvádí",
   busTowards: "směr {dest}",
   busNoTrip: "Dopravce neuvádí, který spoj autobus jede: zastávky nelze zobrazit.",
+  busTripLooking: "Hledám jeho spoj v jízdním řádu…",
+  busTripGuessed: "Dopravce neuvádí, na kterém spoji tento autobus jede: zobrazuje se spoj jeho linky, který nejlépe odpovídá jeho poloze.",
   busDepLive: "Živě",
   busStopNoDepartures: "Žádné odjezdy v příštích 3 hodinách",
   busStopNoTimes: "Časy teď nejsou k dispozici",

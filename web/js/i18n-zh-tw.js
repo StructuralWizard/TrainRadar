@@ -481,6 +481,8 @@ export const ZH_TW = {
   busNoRoute: "業者未提供路線",
   busTowards: "往 {dest}",
   busNoTrip: "業者未說明這輛公車行駛的班次：沒有站牌可顯示。",
+  busTripLooking: "正在時刻表中尋找其班次…",
+  busTripGuessed: "業者未說明這輛公車行駛哪一班次：目前顯示該路線中最符合其位置的班次。",
   busDepLive: "即時",
   busStopNoDepartures: "未來 3 小時沒有班次",
   busStopNoTimes: "目前無法提供時間",

@@ -479,6 +479,8 @@ export const SV = {
   busNoRoute: "Linjen anges inte av operatören",
   busTowards: "mot {dest}",
   busNoTrip: "Operatören anger inte vilken tur bussen kör: inga hållplatser att visa.",
+  busTripLooking: "Letar efter turen i tidtabellen…",
+  busTripGuessed: "Operatören anger inte vilken tur bussen kör: den tur på linjen som bäst stämmer med bussens position visas.",
   busDepLive: "Realtid",
   busStopNoDepartures: "Inga avgångar de närmaste 3 timmarna",
   busStopNoTimes: "Tider är inte tillgängliga just nu",

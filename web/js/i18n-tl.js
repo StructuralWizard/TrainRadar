@@ -493,6 +493,8 @@ export const TL = {
   busNoRoute: "Hindi ibinigay ng operator ang ruta",
   busTowards: "patungong {dest}",
   busNoTrip: "Hindi sinasabi ng operator kung anong biyahe ng bus na ito: walang hintuang maipapakita.",
+  busTripLooking: "Hinahanap ang biyahe nito sa timetable…",
+  busTripGuessed: "Hindi sinasabi ng operator kung aling biyahe ang bus na ito: ipinapakita ang biyahe ng ruta nito na pinakaangkop sa kinaroroonan nito.",
   busDepLive: "Live",
   busStopNoDepartures: "Walang alis sa susunod na 3 oras",
   busStopNoTimes: "Hindi available ang mga oras ngayon",

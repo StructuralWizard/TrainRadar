@@ -479,6 +479,8 @@ export const PL = {
   busNoRoute: "Przewoźnik nie podał linii",
   busTowards: "kierunek {dest}",
   busNoTrip: "Przewoźnik nie podaje, który kurs wykonuje ten autobus: brak przystanków do pokazania.",
+  busTripLooking: "Szukam jego kursu w rozkładzie…",
+  busTripGuessed: "Przewoźnik nie podaje, który kurs wykonuje ten autobus: pokazano kurs jego linii najlepiej pasujący do jego położenia.",
   busDepLive: "Na żywo",
   busStopNoDepartures: "Brak odjazdów w ciągu najbliższych 3 godzin",
   busStopNoTimes: "Godziny są teraz niedostępne",

@@ -479,6 +479,8 @@ export const HU = {
   busNoRoute: "Az üzemeltető nem adta meg a vonalat",
   busTowards: "{dest} felé",
   busNoTrip: "Az üzemeltető nem közli, melyik menetet teljesíti a busz: nincs megjeleníthető megálló.",
+  busTripLooking: "A járat keresése a menetrendben…",
+  busTripGuessed: "Az üzemeltető nem közli, melyik menetet teljesíti ez a busz: a vonalának azt a menetét mutatjuk, amely a legjobban illik a helyzetéhez.",
   busDepLive: "Élő",
   busStopNoDepartures: "Nincs indulás a következő 3 órában",
   busStopNoTimes: "Az időpontok most nem érhetők el",

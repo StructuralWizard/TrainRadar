@@ -38,6 +38,10 @@ test("a stop's next departures: today's days only, times past 24:00 from yesterd
   const b = nextDepartures(doc, "2026-12-01", 16, now);
   assert.deepEqual(b.d.map((x) => x[3]), ["today-only-day0"]);
   assert.equal(b.d[0][0], now + 6 * 60);
+  // With the last half hour too (?past=1): nothing more here (07:00 is 74 minutes ago)…
+  assert.deepEqual(nextDepartures(doc, "2026-12-01", 16, now, 30 * 60).d.map((x) => x[3]), ["today-only-day0"]);
+  // …and at 07:20, the 07:00 that has gone.
+  assert.deepEqual(nextDepartures(doc, "2026-12-01", 16, now - 54 * 60, 30 * 60).d.map((x) => x[3]), ["gone", "today-only-day0"]);
   // 00:40 on the 2nd: yesterday's 24:30 has gone, so only today's (day 1) trips.
   const late = Date.UTC(2026, 11, 2, 0, 20) / 1000;
   assert.deepEqual(nextDepartures(doc, "2026-12-01", 16, late).d.map((x) => x[3]), ["night"]);

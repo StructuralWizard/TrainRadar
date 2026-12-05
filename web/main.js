@@ -17,7 +17,7 @@ import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, place
 import { PLACE_ICON, busJourneyResults, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1590,8 +1590,8 @@ const toggleBusRoute = (r) => setBusRoutes(busRoutes.includes(r) ? busRoutes.fil
 /** A stop's timetabled departures, each with its live bus when one runs
  * that trip nearby: `live` { busId, eta, delayS } (the bus's estimated
  * time at this stop), and the list in the order they should come. */
-function liveDepartures(list, stopId) {
-  const out = list.map((d) => {
+function liveDepartures(list, stopId, stop = null) {
+  let out = list.map((d) => {
     // A bus is on this trip: the row opens it; its estimated time here
     // once its trip's stops have come (and while it hasn't passed).
     const bus = findBusByTrip(busTilesKnown(), d.trip);
@@ -1599,6 +1599,20 @@ function liveDepartures(list, stopId) {
     const at = busProgress(bus)?.next.find((x) => x.id === stopId);
     return { ...d, live: at ? { busId: bus.id, eta: at.eta, delayS: at.eta - at.sched } : { busId: bus.id, eta: null, delayS: 0 } };
   });
+  // The buses on their way whose trip isn't known (most of London's): each
+  // goes with the next departure of its route that has no bus yet, nearest
+  // bus first, so the row opens a bus all the same.
+  if (stop) {
+    const taken = new Set(out.map((d) => d.live?.busId).filter(Boolean));
+    const soon = Date.now() / 1000 + 40 * 60;
+    for (const bus of busesComing(busTiles, stop)) {
+      if (taken.has(bus.id) || !busTripUnknown(bus)) continue;
+      const i = out.findIndex((d) => !d.live && d.route === bus.route && d.t <= soon);
+      if (i < 0) continue;
+      out[i] = { ...out[i], live: { busId: bus.id, eta: null, delayS: 0, guessed: true } };
+      taken.add(bus.id);
+    }
+  }
   return out.sort((a, b) => (a.live?.eta ?? a.t) - (b.live?.eta ?? b.t));
 }
 
@@ -1644,7 +1658,7 @@ function showBusStop(id, open) {
         showBus(busId, true);
       },
       // With routes of this stop chosen (its chips), only their departures.
-      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000, 30), id).filter((d) => !only.length || only.includes(d.route)).slice(0, 12) } : null,
+      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000, 30), id, stop).filter((d) => !only.length || only.includes(d.route)).slice(0, 12) } : null,
     }),
   );
   markBusSelection();
@@ -1805,7 +1819,12 @@ function busTrip(tripId) {
   fetch(tripUrl(CONFIG.busBase, tripId))
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
-      if (!j?.s) return;
+      // None in this week's timetable: the open bus's trip is guessed.
+      if (!j?.s) {
+        entry.none = true;
+        if (busSelected) showBus(busSelected, false);
+        return;
+      }
       entry.doc = j;
       if (busSelected) showBus(busSelected, false);
       if (busStopSelected) showBusStop(busStopSelected, false);
@@ -1839,13 +1858,53 @@ function busStopName(stop) {
 function busProgress(bus) {
   const trip = busTrip(bus?.trip);
   const p = trip && tripProgress(trip, bus, Date.now() / 1000);
-  return p ? { ...p, trip } : null;
+  if (p) return { ...p, trip };
+  // No trip known for it: the one guessed for it, if any (guessBusTrip).
+  const g = bus && busGuesses.get(bus.id)?.doc;
+  const q = g && tripProgress(g, bus, Date.now() / 1000);
+  return q ? { ...q, trip: g, guessed: true } : null;
+}
+
+/** Whether the timetable has no trip for a bus: the feed names none, or
+ * one that isn't in this week's file. */
+const busTripUnknown = (bus) => !!bus?.route && (!bus.trip || !!busTrips.get(bus.trip)?.none);
+
+// The trips guessed for buses whose own isn't known: bus id → { at, doc }.
+// Only for the bus whose card is open (a few small answers each).
+const busGuesses = new Map();
+const busGuessGet = (url) =>
+  fetch(url)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+function guessBusTrip(bus) {
+  if (!busTripUnknown(bus)) return;
+  const had = busGuesses.get(bus.id);
+  if (had && (had.pending || Date.now() - had.at < 120_000)) return;
+  if (busGuesses.size >= 40) busGuesses.delete(busGuesses.keys().next().value);
+  const entry = { at: Date.now(), pending: true, doc: had?.doc || null };
+  busGuesses.set(bus.id, entry);
+  const nowS = Date.now() / 1000;
+  const stops = routeStopsNear(busLineTiles, bus);
+  Promise.all(stops.map((stop) => busGuessGet(pastStopUrl(CONFIG.busBase, stop))))
+    .then((boards) => {
+      const ids = [...new Set(boards.flatMap((b) => tripsAboutNow(b, bus.route, nowS)))].slice(0, 16);
+      return Promise.all(ids.map((id) => busGuessGet(tripUrl(CONFIG.busBase, id)).then((doc) => ({ id, doc }))));
+    })
+    .then((trips) => {
+      entry.doc = guessTrip(bus, trips.filter((t) => t.doc?.s), nowS)?.doc || null;
+    })
+    .catch(() => {})
+    .finally(() => {
+      entry.pending = false;
+      entry.at = Date.now();
+      if (busSelected === bus.id) showBus(bus.id, false);
+    });
 }
 
 /** For the bus's card: { delayS, headsign, next: [{ id, name, eta, sched }…] }. */
 function busLive(bus, max = 6) {
   const p = busProgress(bus);
-  return p && { delayS: p.delayS, headsign: p.trip.h || "", next: p.next.slice(0, max).map((x) => ({ ...x, name: busStopName(x) })) };
+  return p && { delayS: p.delayS, guessed: !!p.guessed, headsign: p.trip.h || "", next: p.next.slice(0, max).map((x) => ({ ...x, name: busStopName(x) })) };
 }
 
 /** The halo on the map around the bus or the stop whose card is open. */
@@ -1865,6 +1924,7 @@ function showBus(id, open) {
   if (open) clearSelection();
   busSelected = id;
   busStopSelected = null;
+  guessBusTrip(bus);
   const body = busSheet(lang, bus, {
     onClose: () => {
       sheet.hidden = true;
@@ -1872,6 +1932,9 @@ function showBus(id, open) {
     },
     // How late it is and its next stops, estimated from where it is.
     live: busLive(bus),
+    nearStops: busTripUnknown(bus) ? routeStopsNear(busLineTiles, bus).slice(0, 3) : [],
+    // (Looking for the trip that fits it: no "no stops" yet.)
+    looking: busTripUnknown(bus) ? !!busGuesses.get(bus.id)?.pending : !!bus.trip && !busTrips.get(bus.trip)?.doc && !busTrips.get(bus.trip)?.none,
     notices: bus.route ? busNoticesFor([bus.route], bus.lon, bus.lat) : [],
     // A next stop opens its card, the map on it.
     onStop: (stop) => {
