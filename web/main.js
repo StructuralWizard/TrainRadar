@@ -3555,6 +3555,22 @@ function renderMore() {
  * Built once (and per language); afterwards only the numbers change, so a
  * tap never lands on a box being replaced. */
 let summaryLang = "";
+// Until the first trains arrive, "Delays now" is a skeleton (grey cards and
+// rows), not zeros and "no trains late": those are only true once known.
+let dataLoaded = false;
+function renderLoadingSkeleton() {
+  if (dataLoaded) return;
+  summaryLang = ""; // the real summary is built over this when the data comes
+  const bar = (cls) => el("span", { class: `skel ${cls}`, "aria-hidden": "true" });
+  $("delayed-summary").replaceChildren(
+    el("div", { class: "summary-head" }, el("h2", {}, t(lang, "delayedNow")), el("span", { class: "muted", id: "summary-of" }, t(lang, "loadingTrains"))),
+    el("div", { class: "buckets", id: "delayed-skeleton" }, ...[0, 1, 2].map(() => el("div", { class: "bucket skel-card" }, bar("skel-label"), bar("skel-n")))),
+  );
+  $("delayed-list").replaceChildren(...[0, 1, 2, 3, 4].map(() => el("li", { class: "delayed-item skel-row" }, bar("skel-pill"), el("span", { class: "skel-lines" }, bar("skel-line"), bar("skel-line skel-short")))));
+  $("delayed").setAttribute("aria-busy", "true");
+  $("live-text").textContent = t(lang, "loadingTrains");
+  $("live-chip").dataset.state = "loading";
+}
 /** The map's view as [west, south, east, north], for "Delays now". */
 function viewBounds() {
   const b = map?.getBounds();
@@ -4321,6 +4337,7 @@ function setupAppBanner() {
 const DELAYED_FILTER_KEY = "delayed-filter";
 
 function renderDelayedList() {
+  if (!dataLoaded) return; // the skeleton stays until the first trains
   // Pro with saved commutes: "All" or one commute's trains only.
   const choices = CONFIG.pro ? commutes.list : [];
   let filter = store.get(DELAYED_FILTER_KEY) || "";
@@ -4393,6 +4410,18 @@ function render(force = false) {
   const pos = engine.positions(now);
   map.getSource("trains")?.setData(trainsGeoJson(pos, highlight, trainFilter(pos, now), trainMeta(pos, now)));
   const st = JSON.parse(engine.statsJson(now));
+  if (!dataLoaded) {
+    // Still loading: no trains yet and no answer from the feeds (a country
+    // by timetable only, or feeds that fail, have nothing more to wait for).
+    const waiting = st.trains + st.scheduled === 0 && !(feeds?.lastUpdate() || 0) && !TIMETABLE_ONLY && !feeds?.failing();
+    if (waiting) {
+      renderLiveChip(st, now);
+      return;
+    }
+    dataLoaded = true;
+    $("delayed").removeAttribute("aria-busy");
+    force = true; // the list too, in place of its skeleton
+  }
   renderHomeSummary(st, pos);
   renderLiveChip(st, now);
   const scheduled = st.scheduled ? t(lang, COUNTRY_TEXT[country].scheduled, { n: st.scheduled }) : "";
@@ -4656,6 +4685,7 @@ function loadVisibleRegions() {
 
 async function main() {
   applyLang();
+  renderLoadingSkeleton();
   sheets.apply(); // phone: the home sheet peeks from the start
   // Where the app was left, else the country's default view.
   ({ map, attr } = createMap(

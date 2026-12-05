@@ -164,6 +164,43 @@ for (const [w, h] of [[375, 812], [768, 1024], [1024, 768], [1440, 900]]) {
   await p.close();
 }
 
+// First load: a skeleton and "Cargando trenes…", never zeros or an empty
+// panel, until the first trains arrive; then the real numbers.
+for (const [w, h] of [[375, 812], [1440, 900]]) {
+  const p = await browser.newPage({ locale: "es-ES", viewport: { width: w, height: h } });
+  try {
+    // The data and the feeds held back, as on a slow connection.
+    let release;
+    const held = new Promise((r) => (release = r));
+    await p.route(/\/(data|rt)\//, async (route) => {
+      await held;
+      route.continue();
+    });
+    await p.goto(url);
+    await p.waitForSelector("#delayed-skeleton", { timeout: 10000 });
+    await p.waitForTimeout(800);
+    const loading = await p.evaluate(() => ({
+      chip: document.getElementById("live-text").textContent,
+      panel: document.getElementById("delayed").textContent,
+      cards: document.querySelectorAll("#delayed-skeleton .skel-card").length,
+      rows: document.querySelectorAll("#delayed-list .skel-row").length,
+      shown: !!document.getElementById("delayed-skeleton").getClientRects().length,
+    }));
+    if (!/Cargando/.test(loading.chip)) throw new Error(`the chip while loading: ${loading.chip}`);
+    if (!loading.shown || loading.cards !== 3) throw new Error(`no skeleton cards: ${JSON.stringify(loading)}`);
+    if (w >= 900 && loading.rows < 3) throw new Error(`no skeleton rows in the panel: ${loading.rows}`);
+    if (/\b0\b|Ningún tren/.test(loading.panel)) throw new Error(`zeros or the empty state while loading: ${loading.panel.slice(0, 120)}`);
+    release();
+    await p.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0 && !document.getElementById("delayed-skeleton"), null, { timeout: 30000 });
+    if (!(await p.$("#bucket-ontime-n"))) throw new Error("no delay cards after loading");
+    console.log(`first load ${w}×${h}: skeleton, then the delays`);
+  } catch (e) {
+    await p.screenshot({ path: `${out}/skeleton-${w}-failure.png` }).catch(() => {});
+    await fail(`first load ${w}×${h}: ${e.message}`);
+  }
+  await p.close();
+}
+
 // The other countries deployed (COUNTRIES="uk ie fr …", from the site's
 // data/ folders): each must open from its link with its own data. Reported,
 // not failed: countries still being built never stop Spain's deploy.

@@ -293,6 +293,19 @@ details.small summary { cursor: pointer; }
 #layers .layer-matrix th, #layers .layer-matrix td { padding: 2px; }
 #layers .layer-matrix button { min-height: 24px; padding: 2px; }
 
+/* Loading: grey placeholders where the delays' cards and rows will be. */
+.skel { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--tr-line) 25%, color-mix(in srgb, var(--tr-line) 55%, var(--tr-surface)) 50%, var(--tr-line) 75%); background-size: 200% 100%; animation: skel 1.4s ease-in-out infinite; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+.skel-card { background: var(--tr-ground); gap: 8px; }
+.skel-label { width: 55%; height: 10px; }
+.skel-n { width: 34%; height: 20px; }
+.skel-row { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.skel-pill { width: 58px; height: 22px; border-radius: 11px; flex: none; }
+.skel-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.skel-line { height: 11px; width: 88%; }
+.skel-short { width: 52%; }
+
 /* One-time "get the Android app" banner (only once a Play listing exists). */
 .app-banner { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: calc(64px + var(--safe-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--tr-surface); border-radius: var(--tr-radius-sm); box-shadow: var(--shadow); padding: 8px 10px; font-size: 14px; }
 .app-banner[hidden] { display: none; }
