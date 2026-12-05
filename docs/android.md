@@ -98,6 +98,12 @@ its own copy. The site serves `data/*` with `Access-Control-Allow-Origin: *`
   or now with ↻ (at most once a minute). Tapping a widget opens its station or train.
   Battery: drawing never downloads, and a periodic job is kept while a widget exists,
   so WorkManager never toggles its components (that loop drained the battery in 2.9.1).
+- **Bus stop widget (Pro):** a saved bus stop's next buses by the weekly timetable
+  (`BusStopWidget`, `BusBoard`), chosen from the stops saved in Buses mode (the app
+  mirrors them to its preferences as `bus-stop-favs`). `WidgetsWorker` reads the stop's
+  board from the buses' Worker (`busBase` in `widget-config`); tapping it opens the
+  stop's card (`trainradar://busstop/uk/<id>@<lon>,<lat>`). Saved stops and routes can
+  also be put on the home screen from Saved (kinds `busstop`, `busroute`).
 - **Full history:** "See history →" in a train's punctuality box, or 📊 in a
   station's popup: a chart of the share on time per day (line or station) and, for a
   train, its runs day by day, from the history API. 7 days for everyone (the web too);

@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Ankomster</string>
     <string name="widget_train_label">Tåg</string>
     <string name="widget_notices_label">Renfes meddelanden</string>
+    <string name="widget_bus_label">Busshållplats</string>
+    <string name="widget_bus_description">Nästa bussar från en hållplats i England (TrainRadar Pro)</string>
     <string name="widget_refresh">Uppdatera</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Uppdatering klar</string>

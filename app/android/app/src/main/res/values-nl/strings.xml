@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Aankomst</string>
     <string name="widget_train_label">Trein</string>
     <string name="widget_notices_label">Meldingen van Renfe</string>
+    <string name="widget_bus_label">Bushalte</string>
+    <string name="widget_bus_description">Volgende bussen vanaf een halte in Engeland (TrainRadar Pro)</string>
     <string name="widget_refresh">Vernieuwen</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Update klaar</string>

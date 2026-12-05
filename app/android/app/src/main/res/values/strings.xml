@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Arrivals</string>
     <string name="widget_train_label">Train</string>
     <string name="widget_notices_label">Renfe notices</string>
+    <string name="widget_bus_label">Bus stop</string>
+    <string name="widget_bus_description">Next buses from a bus stop in England (TrainRadar Pro)</string>
     <string name="widget_refresh">Refresh</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Update ready</string>

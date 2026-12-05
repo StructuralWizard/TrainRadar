@@ -9,6 +9,8 @@
     <string name="widget_arrivals_label">Llegadas</string>
     <string name="widget_train_label">Tren</string>
     <string name="widget_notices_label">Avisos de Renfe</string>
+    <string name="widget_bus_label">Parada de autobús</string>
+    <string name="widget_bus_description">Próximos autobuses de una parada de Inglaterra (TrainRadar Pro)</string>
     <string name="widget_refresh">Actualizar</string>
     <!-- Actualizaciones desde la app (InAppUpdates.java) -->
     <string name="update_ready_title">Actualización lista</string>

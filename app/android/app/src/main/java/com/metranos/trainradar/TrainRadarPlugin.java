@@ -111,14 +111,15 @@ public class TrainRadarPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Only the app's own links: trainradar://station|train|commute/… */
+    /** Only the app's own links: trainradar://station|train|commute|busstop|busroute/… */
     static boolean ourLink(String url) {
-        return url != null && url.matches("trainradar://(station|train|commute)/[a-z]{2}/[A-Za-z0-9._%:-]{1,80}");
+        return url != null && url.matches("trainradar://(station|train|commute|busstop|busroute)/[a-z]{2}/[A-Za-z0-9._%:-]{1,80}");
     }
 
     static IconCompat iconFor(Context ctx, String kind) {
         int res = "train".equals(kind) ? R.drawable.ic_shortcut_train
                 : "commute".equals(kind) ? R.drawable.ic_shortcut_commute
+                : "busstop".equals(kind) || "busroute".equals(kind) ? R.drawable.ic_shortcut_bus
                 : R.drawable.ic_shortcut_station;
         return IconCompat.createWithResource(ctx, res);
     }

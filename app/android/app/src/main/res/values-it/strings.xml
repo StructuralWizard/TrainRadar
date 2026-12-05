@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Arrivi</string>
     <string name="widget_train_label">Treno</string>
     <string name="widget_notices_label">Avvisi Renfe</string>
+    <string name="widget_bus_label">Fermata dell\'autobus</string>
+    <string name="widget_bus_description">Prossimi autobus da una fermata in Inghilterra (TrainRadar Pro)</string>
     <string name="widget_refresh">Aggiorna</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Aggiornamento pronto</string>

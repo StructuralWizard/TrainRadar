@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">到站</string>
     <string name="widget_train_label">列车</string>
     <string name="widget_notices_label">Renfe 通告</string>
+    <string name="widget_bus_label">公交车站</string>
+    <string name="widget_bus_description">英格兰公交车站的下几班公交车（TrainRadar Pro）</string>
     <string name="widget_refresh">刷新</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">更新已就绪</string>

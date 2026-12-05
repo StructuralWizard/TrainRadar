@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Saapuvat</string>
     <string name="widget_train_label">Juna</string>
     <string name="widget_notices_label">Renfen tiedotteet</string>
+    <string name="widget_bus_label">Bussipysäkki</string>
+    <string name="widget_bus_description">Seuraavat bussit Englannin pysäkiltä (TrainRadar Pro)</string>
     <string name="widget_refresh">Päivitä</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Päivitys valmis</string>
