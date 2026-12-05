@@ -16,7 +16,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesInView, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1266,6 +1266,9 @@ function applyBusMode() {
   if (!BUS_OFFERED) return;
   applyLayerVisibility();
   applyBusLayers();
+  // The home sheet holds the buses' panel: brought back if it was put away
+  // (its "Delays now" button isn't shown in Buses mode).
+  if (buses) sheets.hideHome(false);
   if (buses) refreshBuses();
   else {
     clearTimeout(busTimer);
@@ -1406,15 +1409,72 @@ const zoomToBuses = () => map.easeTo({ zoom: busMinZoom() + 0.2, duration: 600 }
 function renderBusPanel(why, zoomIn = false) {
   // The buses on screen (the tiles loaded hold many more: "81 buses on the
   // map" with two in sight).
-  const n = busesInView(busTiles, viewBounds()).length;
-  $("delayed-bus").replaceChildren(
-    el("h2", {}, t(lang, "busPanelTitle")),
-    zoomIn
-      ? el("p", {}, el("button", { type: "button", class: "pill pill-strong bus-zoom-btn", id: "bus-zoom-btn", onclick: zoomToBuses }, icon("plus", 16), why))
-      : el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
+  const inView = busesInView(busTiles, viewBounds());
+  const n = inView.length;
+  // The routes on screen: a chip each; a tap shows only that route (the
+  // routes' filter), another tap drops it.
+  const routes = routesOf(inView).slice(0, 30);
+  // With the location on: the stops nearest you, each opening its card.
+  const near = userFix ? nearestStops(busLineTiles, userFix.lon, userFix.lat) : [];
+  const parts = [
+    el(
+      "div",
+      { class: "bus-panel-head sheet-grip" },
+      el("h2", {}, t(lang, "busPanelTitle")),
+      zoomIn
+        ? el("p", {}, el("button", { type: "button", class: "pill pill-strong bus-zoom-btn", id: "bus-zoom-btn", onclick: zoomToBuses }, icon("plus", 16), why))
+        : el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
+    ),
+    routes.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busRoutesOnScreen")),
+          el(
+            "div",
+            { class: "chip-row bus-panel-routes", id: "bus-panel-routes" },
+            routes.map((r) => {
+              const i = busRoutes.indexOf(r);
+              return el(
+                "button",
+                { class: "chip-btn bus-stop-route", type: "button", "aria-pressed": String(i >= 0), onclick: () => toggleBusRoute(r) },
+                i >= 0 ? el("i", { class: "bus-route-dot", style: `background:${ROUTE_COLORS[i]}`, "aria-hidden": "true" }) : null,
+                r,
+              );
+            }),
+          ),
+        ]
+      : null,
+    near.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busNearestStops")),
+          el(
+            "ul",
+            { class: "bus-coming-list", id: "bus-panel-stops" },
+            near.map((stop) =>
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  {
+                    class: "bus-coming",
+                    type: "button",
+                    onclick: () => {
+                      map.easeTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
+                      openBusStopWhenLoaded(stop);
+                    },
+                  },
+                  el("span", { class: "bus-coming-op" }, stop.name || t(lang, "busStopTitle")),
+                  el("span", { class: "bus-coming-m" }, formatDistance(lang, stop.m)),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : null,
     el("p", {}, t(lang, "busPanelHelp")),
     el("p", { class: "small muted" }, t(lang, "busSource")),
-  );
+  ];
+  $("delayed-bus").replaceChildren(...parts.flat().filter(Boolean));
 }
 
 /** The line under the chips (zoom in; none here; not arriving; the one-time

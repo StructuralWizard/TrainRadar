@@ -226,3 +226,16 @@ test("the buses inside the view, each once", async () => {
   assert.deepEqual(busesInView(tiles, view).map((b) => b.id), ["V1", "V4"]);
   assert.deepEqual(busesInView(tiles, null).map((b) => b.id), ["V1", "V2", "V4"], "no view: every bus");
 });
+
+test("the routes of some buses in order, and the stops nearest a place", async () => {
+  const { routesOf, nearestStops } = await import("./buses.js");
+  assert.deepEqual(routesOf([{ route: "73" }, { route: "N9" }, { route: "9" }, { route: "" }, { route: "73" }, { route: "X5" }, { route: "10" }]), ["9", "10", "73", "N9", "X5"]);
+  const tiles = new Map([
+    ["1023/681", { s: [["a", "Near", -12810, 5150800], ["b", "Far", -10000, 5150000], ["c", "Nearer", -12800, 5150810]] }],
+    ["1023/680", { s: [["a", "Near", -12810, 5150800]] }],
+  ]);
+  const near = nearestStops(tiles, -0.128, 51.5081, 3, 500);
+  assert.deepEqual(near.map((s) => s.id), ["c", "a"], "nearest first, each once, none past the limit");
+  assert.equal(near[0].key, "1023/681");
+  assert.ok(near[0].m < 5 && near[1].m > 5);
+});

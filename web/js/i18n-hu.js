@@ -436,6 +436,8 @@ export const HU = {
   busesOnMap: "{n} busz a térképen",
   busesOnMapOne: "1 busz a térképen",
   busPanelHelp: "Koppints egy buszra a járata és iránya megtekintéséhez, és hogy csak azt a járatot mutassa a térkép.",
+  busRoutesOnScreen: "Vonalak a képernyőn",
+  busNearestStops: "Legközelebbi megállók",
   legendBus: "Busz (élő pozíció)",
   legendBusRoute: "Buszjárat",
   legendBusStop: "Buszmegálló",

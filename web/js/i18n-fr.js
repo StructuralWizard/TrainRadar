@@ -436,6 +436,8 @@ export const FR = {
   busesOnMap: "{n} bus sur la carte",
   busesOnMapOne: "1 bus sur la carte",
   busPanelHelp: "Touchez un bus pour voir sa ligne et sa direction, et n'afficher que cette ligne sur la carte.",
+  busRoutesOnScreen: "Lignes à l'écran",
+  busNearestStops: "Arrêts les plus proches",
   legendBus: "Bus (position en direct)",
   legendBusRoute: "Ligne de bus",
   legendBusStop: "Arrêt de bus",

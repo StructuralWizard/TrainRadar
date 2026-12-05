@@ -436,6 +436,8 @@ export const PL = {
   busesOnMap: "Autobusy na mapie: {n}",
   busesOnMapOne: "1 autobus na mapie",
   busPanelHelp: "Dotknij autobusu, aby zobaczyć jego linię i kierunek oraz pokazać na mapie tylko tę linię.",
+  busRoutesOnScreen: "Linie na ekranie",
+  busNearestStops: "Najbliższe przystanki",
   legendBus: "Autobus (pozycja na żywo)",
   legendBusRoute: "Linia autobusowa",
   legendBusStop: "Przystanek autobusowy",

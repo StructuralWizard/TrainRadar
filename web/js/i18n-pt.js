@@ -434,6 +434,8 @@ export const PT = {
   busesOnMap: "{n} autocarros no mapa",
   busesOnMapOne: "1 autocarro no mapa",
   busPanelHelp: "Toque num autocarro para ver a sua linha e sentido e mostrar no mapa só essa linha.",
+  busRoutesOnScreen: "Linhas no ecrã",
+  busNearestStops: "Paragens mais próximas",
   legendBus: "Autocarro (posição em direto)",
   legendBusRoute: "Linha de autocarro",
   legendBusStop: "Paragem de autocarro",

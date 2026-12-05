@@ -341,15 +341,16 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
 /* Buses mode (UK): the trains' counts and delays aren't about the buses on the map. */
 body.bus-mode #stats, body.bus-mode #live-chip, body.bus-mode #median-chip, body.bus-mode #legend-chip,
 body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !important; }
-/* The delays' panel: on a phone hidden; from 900 px, the buses' panel in its place. */
+/* The buses' panel in the delays' place: the side panel from 900 px, the
+   home sheet (peek, half, full) on a phone or tablet. */
 .bus-panel { display: none; }
-@media (max-width: 899.98px) { body.bus-mode #delayed { display: none !important; } }
-@media (min-width: 900px) {
-  body.bus-mode #delayed > :not(#delayed-bus) { display: none !important; }
-  body.bus-mode #delayed-bus { display: block; padding-top: 16px; }
-  .bus-panel h2 { margin: 0 0 8px; font-size: 17px; }
-  .bus-panel-count { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
-}
+body.bus-mode #delayed > :not(#delayed-bus):not(.sheet-handle) { display: none !important; }
+body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
+.bus-panel h2 { margin: 0 0 6px; font-size: 17px; }
+.bus-panel-count { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
+.bus-panel-head { padding-bottom: 2px; }
+.bus-panel-routes { flex-wrap: wrap; }
+@media (min-width: 900px) { body.bus-mode #delayed-bus { padding-top: 16px; } }
 @media (min-width: 900px) { .replay-bar { left: auto; width: 420px; } }
 
 /* ------------------------------------------------------------------ */

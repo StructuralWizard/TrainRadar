@@ -436,6 +436,8 @@ export const DA = {
   busesOnMap: "{n} busser på kortet",
   busesOnMapOne: "1 bus på kortet",
   busPanelHelp: "Tryk på en bus for at se dens linje og retning og for kun at vise den linje på kortet.",
+  busRoutesOnScreen: "Linjer på skærmen",
+  busNearestStops: "Nærmeste stoppesteder",
   legendBus: "Bus (live-position)",
   legendBusRoute: "Buslinje",
   legendBusStop: "Busstoppested",

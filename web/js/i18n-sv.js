@@ -436,6 +436,8 @@ export const SV = {
   busesOnMap: "{n} bussar på kartan",
   busesOnMapOne: "1 buss på kartan",
   busPanelHelp: "Tryck på en buss för att se dess linje och riktning och visa bara den linjen på kartan.",
+  busRoutesOnScreen: "Linjer på skärmen",
+  busNearestStops: "Närmaste hållplatser",
   legendBus: "Buss (liveposition)",
   legendBusRoute: "Busslinje",
   legendBusStop: "Busshållplats",

@@ -438,6 +438,8 @@ export const ZH_TW = {
   busesOnMap: "地圖上有 {n} 輛公車",
   busesOnMapOne: "地圖上有 1 輛公車",
   busPanelHelp: "點選公車即可查看其路線與方向，並可在地圖上只顯示該路線。",
+  busRoutesOnScreen: "畫面內的路線",
+  busNearestStops: "最近的站牌",
   legendBus: "公車（即時位置）",
   legendBusRoute: "公車路線",
   legendBusStop: "公車站",

@@ -434,6 +434,8 @@ export const JA = {
   busesOnMap: "地図上のバス {n} 台",
   busesOnMapOne: "地図上のバス 1 台",
   busPanelHelp: "バスをタップすると系統と方向が表示され、その系統だけを地図に表示できます。",
+  busRoutesOnScreen: "画面内の系統",
+  busNearestStops: "最寄りの停留所",
   legendBus: "バス（リアルタイム位置）",
   legendBusRoute: "バス系統",
   legendBusStop: "バス停",

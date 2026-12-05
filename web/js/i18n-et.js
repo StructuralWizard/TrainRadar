@@ -436,6 +436,8 @@ export const ET = {
   busesOnMap: "{n} bussi kaardil",
   busesOnMapOne: "1 buss kaardil",
   busPanelHelp: "Puuduta bussi, et näha selle liini ja suunda ning jätta kaardile ainult see liin.",
+  busRoutesOnScreen: "Liinid ekraanil",
+  busNearestStops: "Lähimad peatused",
   legendBus: "Buss (reaalajas asukoht)",
   legendBusRoute: "Bussiliin",
   legendBusStop: "Bussipeatus",

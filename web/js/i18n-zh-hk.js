@@ -438,6 +438,8 @@ export const ZH_HK = {
   busesOnMap: "地圖上有 {n} 架巴士",
   busesOnMapOne: "地圖上有 1 架巴士",
   busPanelHelp: "點按巴士可查看其路線及方向，並可在地圖上只顯示該路線。",
+  busRoutesOnScreen: "畫面內的路線",
+  busNearestStops: "最近的巴士站",
   legendBus: "巴士（實時位置）",
   legendBusRoute: "巴士路線",
   legendBusStop: "巴士站",

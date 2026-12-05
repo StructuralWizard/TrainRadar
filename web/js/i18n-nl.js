@@ -436,6 +436,8 @@ export const NL = {
   busesOnMap: "{n} bussen op de kaart",
   busesOnMapOne: "1 bus op de kaart",
   busPanelHelp: "Tik op een bus om zijn lijn en richting te zien en alleen die lijn op de kaart te tonen.",
+  busRoutesOnScreen: "Lijnen in beeld",
+  busNearestStops: "Dichtstbijzijnde haltes",
   legendBus: "Bus (live positie)",
   legendBusRoute: "Buslijn",
   legendBusStop: "Bushalte",

@@ -437,6 +437,8 @@ export const ZH = {
   busesOnMap: "地图上有 {n} 辆公交车",
   busesOnMapOne: "地图上有 1 辆公交车",
   busPanelHelp: "点按公交车可查看其线路和方向，并可在地图上只显示该线路。",
+  busRoutesOnScreen: "屏幕内的线路",
+  busNearestStops: "最近的站点",
   legendBus: "公交车（实时位置）",
   legendBusRoute: "公交线路",
   legendBusStop: "公交站",

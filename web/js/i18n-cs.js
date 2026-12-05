@@ -436,6 +436,8 @@ export const CS = {
   busesOnMap: "{n} autobusů na mapě",
   busesOnMapOne: "1 autobus na mapě",
   busPanelHelp: "Klepnutím na autobus zobrazíte jeho linku a směr a můžete na mapě nechat jen tuto linku.",
+  busRoutesOnScreen: "Linky na obrazovce",
+  busNearestStops: "Nejbližší zastávky",
   legendBus: "Autobus (živá poloha)",
   legendBusRoute: "Autobusová linka",
   legendBusStop: "Autobusová zastávka",

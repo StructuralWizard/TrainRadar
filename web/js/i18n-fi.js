@@ -436,6 +436,8 @@ export const FI = {
   busesOnMap: "{n} bussia kartalla",
   busesOnMapOne: "1 bussi kartalla",
   busPanelHelp: "Napauta bussia nähdäksesi sen linjan ja suunnan ja näyttääksesi kartalla vain sen linjan.",
+  busRoutesOnScreen: "Linjat näkymässä",
+  busNearestStops: "Lähimmät pysäkit",
   legendBus: "Bussi (reaaliaikainen sijainti)",
   legendBusRoute: "Bussilinja",
   legendBusStop: "Bussipysäkki",

@@ -119,7 +119,7 @@ check((await vis("trains")) === "none" && (await vis("buses")) === "visible", "t
 const RAIL = ["stations", "station-labels", "lines", "track-md", "incidents"];
 const railHidden = async () => (await Promise.all(RAIL.map(vis))).every((v) => v === "none");
 check(await railHidden(), "Buses only: railway lines, stations and notices hidden");
-const COUNTS = ["#stats", "#live-chip", "#median-chip", "#delayed", "#delayed-show", "#delayed-btn"];
+const COUNTS = ["#stats", "#live-chip", "#median-chip", "#delayed-list", "#delayed-summary", "#delayed-show", "#delayed-btn"];
 const countsHidden = async () => (await Promise.all(COUNTS.map((c) => page.locator(c).isHidden()))).every(Boolean);
 check(await countsHidden(), "Buses only: the trains' counts and delays hidden");
 check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${await page.textContent("#bus-hint")}`);
@@ -143,6 +143,19 @@ check(asked.includes("1023/681"), `the tile around the view asked (${[...new Set
 await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("bus-lines") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail("no bus lines drawn"));
 check((await vis("bus-lines")) === "visible", "the routes' lines drawn under the buses");
 check(await page.locator("#bus-hint").isHidden(), "zoomed in: no hint");
+// Phone: the home sheet holds the buses' panel (there was none): how many
+// buses are on screen, and the routes on screen as chips.
+check(await page.locator("#delayed-bus").isVisible(), "phone: a sheet for Buses mode");
+await page.waitForFunction(() => document.querySelectorAll("#bus-panel-routes button").length === 2, null, { timeout: 8000 }).catch(async () => fail(`phone: no route chips in the buses' sheet: ${(await page.textContent("#delayed-bus")).slice(0, 200)}`));
+const phonePanel = await page.evaluate(() => ({ count: document.querySelector("#delayed-bus .bus-panel-count")?.textContent, routes: [...document.querySelectorAll("#bus-panel-routes button")].map((b) => b.textContent) }));
+check(/\b2\b/.test(phonePanel.count || "") && phonePanel.routes.join() === "38,73", `phone: the buses' sheet (${JSON.stringify(phonePanel)})`);
+// A route's chip shows only that route; again, every route.
+await page.click("#bus-panel-routes button >> nth=1");
+await page.waitForTimeout(400);
+check((await page.getAttribute("#bus-panel-routes button >> nth=1", "aria-pressed")) === "true" && (await page.locator("#bus-route-chips .bus-route-chip").count()) === 1, "phone: a route's chip in the sheet chooses that route");
+await page.click("#bus-panel-routes button >> nth=1");
+await page.waitForTimeout(400);
+check((await page.locator("#bus-route-chips .bus-route-chip").count()) === 0, "phone: the chip again drops the route");
 // Desktop: the buses' panel in place of the delays, and the buses' key.
 await page.setViewportSize({ width: 1100, height: 800 });
 await page.waitForTimeout(500);

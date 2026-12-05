@@ -163,6 +163,32 @@ export function busesInView(tiles, bounds) {
   return out;
 }
 
+/** The stops nearest a place in the line tiles loaded: up to `n` within
+ * `maxM` metres, nearest first, as {id, key, name, lon, lat, m}. */
+export function nearestStops(tiles, lon, lat, n = 3, maxM = 1000) {
+  const out = [];
+  const seen = new Set();
+  for (const [key, tile] of tiles) {
+    for (const s of tile?.s || []) {
+      if (s.length < 4 || seen.has(s[0])) continue;
+      seen.add(s[0]);
+      const m = metres(lon, lat, s[2] / 1e5, s[3] / 1e5);
+      if (m <= maxM) out.push({ id: s[0], key, name: s[1], lon: s[2] / 1e5, lat: s[3] / 1e5, m });
+    }
+  }
+  return out.sort((a, b) => a.m - b.m).slice(0, n);
+}
+
+/** The route numbers of some buses, in order ("9" before "10", "N9" after
+ * the numbers), each once. */
+export function routesOf(busList) {
+  const key = (r) => [/^\d/.test(r) ? 0 : 1, Number.parseInt(r, 10) || 0, r];
+  return [...new Set(busList.map((b) => b.route).filter(Boolean))].sort((a, b) => {
+    const [ka, kb] = [key(a), key(b)];
+    return ka[0] - kb[0] || ka[1] - kb[1] || (ka[2] < kb[2] ? -1 : ka[2] > kb[2] ? 1 : 0);
+  });
+}
+
 /** A bus by id across the tiles, or null. */
 export function findBus(tiles, id) {
   for (const tile of tiles.values()) for (const row of tile?.b || []) if (row[0] === id) return busFromRow(row);

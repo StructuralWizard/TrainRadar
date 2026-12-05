@@ -450,6 +450,8 @@ export const TL = {
   busesOnMap: "{n} bus sa mapa",
   busesOnMapOne: "1 bus sa mapa",
   busPanelHelp: "I-tap ang isang bus para makita ang ruta at direksyon nito, at para ipakita lang ang rutang iyon sa mapa.",
+  busRoutesOnScreen: "Mga ruta sa screen",
+  busNearestStops: "Pinakamalapit na hintuan",
   legendBus: "Bus (live na posisyon)",
   legendBusRoute: "Ruta ng bus",
   legendBusStop: "Hintuan ng bus",
