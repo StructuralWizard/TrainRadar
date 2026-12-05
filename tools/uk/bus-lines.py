@@ -2,7 +2,7 @@
 """UK buses: every bus route's line in England, by map tile, for the app's
 Buses mode (docs/plan-buses.md, "Bus lines").
 
-    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL] [--keep-gtfs PATH]
+    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL] [--keep-gtfs PATH] [--naptan CSV]
     python3 -I tools/uk/bus-lines.py --self-test
 
 Reads BODS's GTFS timetable for England (as tools/uk/bus-routes.py does,
@@ -42,6 +42,7 @@ import io
 import json
 import math
 import os
+import re
 import sys
 import shutil
 import tempfile
@@ -210,7 +211,44 @@ def is_bus(route_type):
     return n in (3, 11, 800) or 200 <= n <= 299 or 700 <= n <= 799
 
 
-def build(z, route=None):
+# A stop's letter, from NaPTAN's Indicator ("Stop S", "Stand B", "Bay 12",
+# or just "K"): what is on the stop's flag. Others ("opp", "adj", "o/s",
+# "nr", "E-bound") say where the stop is, not what it is called: no letter.
+LETTER = re.compile(r"^(?:(?:stop|stand|bay|stance|gate)\s+)?([A-Za-z]{1,2}\d?|\d{1,2}[A-Za-z]?)$", re.IGNORECASE)
+NOT_LETTERS = {"OPP", "ADJ", "NR", "OS", "AT", "ON", "BY", "NO", "IN", "E", "W", "N", "S", "NE", "NW", "SE", "SW", "EB", "WB", "NB", "SB"}
+
+
+def stop_letter(indicator):
+    """NaPTAN's Indicator → the stop's letter ("S", "KK", "12"), or ""."""
+    text = (indicator or "").strip()
+    m = LETTER.match(text)
+    if not m:
+        return ""
+    letter = m.group(1).upper()
+    # A bare word that is a direction or a preposition isn't a letter;
+    # "Stop E" is.
+    if letter in NOT_LETTERS and len(text) == len(m.group(1)):
+        return ""
+    return letter
+
+
+def naptan_letters(path):
+    """NaPTAN's access-nodes CSV → {ATCO code: letter}, for the stops that have one."""
+    out = {}
+    with open(path, newline="", encoding="utf-8-sig", errors="replace") as f:
+        for row in csv.DictReader(f):
+            letter = stop_letter(row.get("Indicator"))
+            if letter and row.get("ATCOCode"):
+                out[row["ATCOCode"]] = letter
+    return out
+
+
+def with_letter(name, letter):
+    """The stop's name with its letter, as the app reads it: "Balham Station (Stop A)"."""
+    return f"{name} (Stop {letter})" if letter and name and not re.search(r"\((?:Stop|Stand|Bay)\s", name) else name
+
+
+def build(z, route=None, letters=None):
     """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])],
     stops [(stop id, name, (lon, lat), [route index…])]).
     route: osrm_router's function, to join the stops of lines without a shape along the roads."""
@@ -296,7 +334,7 @@ def build(z, route=None):
     for st in rows(z, "stops.txt"):
         try:
             stops[st["stop_id"]] = (float(st["stop_lon"]), float(st["stop_lat"]))
-            stop_names[st["stop_id"]] = (st.get("stop_name") or "").strip()
+            stop_names[st["stop_id"]] = with_letter((st.get("stop_name") or "").strip(), (letters or {}).get(st["stop_id"], ""))
         except (KeyError, ValueError):
             pass
     seqs = defaultdict(list)
@@ -509,6 +547,19 @@ def self_test():
                                             ["t6", "b", 2, "07:50:00"], ["t6", "c", 3, "08:05:00"],
                                             ["t1", "a", 1, "23:50:00"], ["t2", "a", 1, "25:10:00"], ["t9", "a", 1, "09:00:00"],
                                             ["t9", "z", 2, "09:10:00"]]))
+    # Stop letters from NaPTAN's Indicator: what is on the flag, not where it is.
+    for indicator, letter in [("Stop S", "S"), ("Stand b", "B"), ("KK", "KK"), ("Bay 12", "12"), ("Stop E", "E"), ("E1", "E1"),
+                              ("opp", ""), ("adj", ""), ("o/s", ""), ("E", ""), ("NW", ""), ("E-bound", ""), ("near", ""), ("", ""), (None, "")]:
+        assert stop_letter(indicator) == letter, (indicator, stop_letter(indicator))
+    assert with_letter("Balham Station", "A") == "Balham Station (Stop A)"
+    assert with_letter("Balham Station", "") == "Balham Station" and with_letter("Angel (Stop K)", "K") == "Angel (Stop K)"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "naptan.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("ATCOCode,CommonName,Indicator,StopType\na,Angel,Stop K,BCT\nb,Barnsbury,opp,BCT\nz,Zoo,Stand 2,BCS\n")
+        assert naptan_letters(path) == {"a": "K", "z": "2"}
+    lettered = {sid: name for sid, name, _, _ in build(zipfile.ZipFile(mem), None, {"a": "K"})[2]}
+    assert lettered == {"a": "Angel (Stop K)", "b": "Barnsbury", "c": "Canonbury"}, lettered
     routes, lines, stops = build(zipfile.ZipFile(mem))
     assert sorted(r[0] for r in routes) == ["38", "73", "X5"], routes
     by_number = {r[0]: r[2] for r in routes}
@@ -600,7 +651,14 @@ def main():
     if opts.get("--keep-gtfs") and "--gtfs" not in opts:
         # For tools/uk/bus-times.py: the timetable downloaded once a week.
         shutil.copyfile(z.filename, opts["--keep-gtfs"])
-    routes, lines, stops = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None)
+    letters = {}
+    if opts.get("--naptan"):
+        try:
+            letters = naptan_letters(opts["--naptan"])
+            print(f"stop letters from NaPTAN: {len(letters)}")
+        except OSError as e:
+            print(f"warning: no stop letters (NaPTAN not read: {e})")
+    routes, lines, stops = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None, letters)
     if not lines:
         sys.exit("bus lines: no lines in the timetable")
     print(write(out_dir, routes, lines, opts.get("--previous"), stops))

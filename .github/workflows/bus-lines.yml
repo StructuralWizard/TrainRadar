@@ -133,7 +133,12 @@ jobs:
           old=$(python3 -c 'import json; print(json.load(open("current.json")).get("previous") or "")')
           echo "old=$old" >> "$GITHUB_ENV"
           [ -n "$OSRM_URL" ] || echo "::warning::No road router: routes without a shape are straight between stops."
-          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} ${OSRM_URL:+--osrm "$OSRM_URL"} --keep-gtfs gtfs.zip 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          # The stops' letters ("Stop S"), from NaPTAN (DfT, OGL v3.0, as the
+          # UK's stations): without it the build goes on, with no letters.
+          curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors --max-time 600 -o naptan.csv \
+            "https://naptan.api.dft.gov.uk/v1/access-nodes?dataFormat=csv" \
+            || { rm -f naptan.csv; echo "::warning::NaPTAN not downloaded: no stop letters this week."; }
+          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} ${OSRM_URL:+--osrm "$OSRM_URL"} --keep-gtfs gtfs.zip $([ -f naptan.csv ] && echo --naptan naptan.csv) 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build the times
         id: times
         if: steps.gate.outputs.on == 'true'
