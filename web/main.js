@@ -480,6 +480,9 @@ function applyLang() {
   document.documentElement.lang = lang;
   // The page title names the country shown (Spain keeps its own, with Renfe).
   document.title = ES ? t(lang, "title") : t(lang, "titleCountry", { country: countryName(country) });
+  // The page's heading (for screen readers and crawlers) says the same, in
+  // the language in use: it stayed in Spanish, about Renfe, everywhere.
+  $("page-h1").textContent = document.title;
   const btn = $("lang");
   // The button shows the language in use and opens the list of languages.
   btn.textContent = lang.toUpperCase();

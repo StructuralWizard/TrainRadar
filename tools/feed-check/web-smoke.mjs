@@ -123,6 +123,9 @@ try {
   await page.click("#lang-en");
   await page.waitForFunction(() => /trains|timetable/.test(document.getElementById("stats").textContent + document.getElementById("live-chip").textContent));
   console.log("english:", await page.textContent("#stats"));
+  // The page's hidden heading follows the language too (it stayed in Spanish).
+  const h1 = await page.textContent("h1");
+  if (h1 !== (await page.title()) || /trenes|retrasos/.test(h1)) throw new Error(`the page heading in English: ${h1}`);
   if (errors.length) await fail(`page errors: ${errors.join("; ")}`);
   console.log("OK");
 } catch (e) {
