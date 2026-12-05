@@ -1186,3 +1186,16 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
   #search-q { font-size: 14px; }
   .panel-brand .mode-switch button { padding: 0 8px; }
 }
+
+/* The search in Buses mode: a route's number in the buses' red, a stop's
+   square, and a star at the row's end to save it. */
+.search-results .search-bus-row { display: flex; align-items: stretch; }
+.search-results .search-bus-row > .link { flex: 1; min-width: 0; }
+.search-results .search-star { flex: none; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--tr-muted); cursor: pointer; }
+.search-results .search-star[aria-pressed="true"] { color: #d97706; }
+.search-results .search-star[aria-pressed="true"] svg { fill: currentColor; }
+.search-results .search-note { padding: 10px; }
+.bus-pill { flex: none; min-width: 34px; padding: 2px 6px; border-radius: 6px; background: #dc2626; color: #fff; font-weight: 700; font-size: 13px; text-align: center; }
+.search-stop-mark { flex: none; width: 14px; height: 14px; margin: 0 10px; border: 2px solid #dc2626; border-radius: 3px; background: #fff; }
+.search-bus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-row .bus-pill { margin-right: 6px; }

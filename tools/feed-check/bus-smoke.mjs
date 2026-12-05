@@ -93,6 +93,15 @@ await page.route("**/bus-stub/v1/trip/**", (route) => {
 await page.route("**/bus-stub/v1/notices", (route) =>
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ at: Math.floor(Date.now() / 1000), r: { 73: [["diversion", "OXFORD STREET, W1: ROUTE 73 is on diversion via Wigmore Street due to works.", Math.floor(Date.now() / 1000) + 5 * 86400]] } }) }),
 );
+// The search: stops by name and routes by number (backend-bus/src/search.js).
+const searchAsked = [];
+await page.route("**/bus-stub/v1/search*", (route) => {
+  const u = new URL(route.request().url());
+  searchAsked.push(u.search);
+  const q = (u.searchParams.get("q") || "").toLowerCase();
+  const body = q.startsWith("traf") ? { q, s: [["490S1", "Trafalgar Square (Stop S)", -0.129, 51.5076]], r: [] } : q === "38" ? { q, s: [], r: [["38", "Arriva London", -0.128, 51.508], ["38", "Go North West", -2.24, 53.48]] } : { q, s: [], r: [] };
+  route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+});
 await page.route("**/bus-stub/v1/coverage", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, t: "1023/681:9 1024/681:4" }) }));
 
 // Spain: no switch.
@@ -329,6 +338,44 @@ await page.check("#sw-bus-notices");
 await page.click("#layers-panel-close");
 await page.waitForTimeout(300);
 
+// The search box in Buses mode finds bus stops and routes, not trains.
+check(/autobús/.test(await page.getAttribute("#search-q", "placeholder")), "the search box says it finds buses");
+await page.fill("#search-q", "a");
+check(/línea|parada/.test(await page.textContent("#search-results")) && !searchAsked.length, "one letter: a hint, nothing asked");
+await page.fill("#search-q", "traf");
+await page.waitForSelector("#search-results .search-busstop", { timeout: 5000 }).catch(() => fail("no stop found by name"));
+check(/q=traf&near=-0\.1,51\.5$/.test(searchAsked.at(-1)), `asked with the map's centre to a tenth of a degree: ${searchAsked.at(-1)}`);
+check(/Trafalgar Square \(Stop S\)/.test(await page.textContent("#search-results .search-busstop")), "the stop listed by name");
+check((await page.getAttribute("#search-results .search-star", "aria-pressed")) === "true", "a saved stop's star is on");
+await page.screenshot({ path: `${out}/bus-6-search.png` });
+await page.click("#search-results .search-busstop");
+await page.waitForSelector("#detail:not([hidden]) #bus-stop-save", { timeout: 5000 }).catch(() => fail("the found stop's card didn't open"));
+check((await page.inputValue("#search-q")) === "" && (await page.locator("#search-results").isHidden()), "the search put away");
+await page.evaluate(() => (document.getElementById("detail").hidden = true));
+await page.fill("#search-q", "38");
+await page.waitForSelector("#search-results .search-busroute", { timeout: 5000 }).catch(() => fail("no route found by number"));
+check((await page.locator("#search-results .search-busroute").count()) === 2 && /Arriva London/.test(await page.textContent("#search-results .search-busroute >> nth=0")), "the 38s listed, each with its operator");
+await page.click("#search-results .search-bus-row >> nth=0 >> .search-star");
+check(/"route":"38","operator":"Arriva London"/.test((await page.evaluate(() => localStorage.getItem("bus-route-favs"))) || ""), "the route saved from the search");
+await page.click("#search-results .search-busroute >> nth=0");
+await page.waitForTimeout(600);
+check((await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "38", "the found route: only its line on the map");
+// Saved: the stop and the route, after the trains.
+await page.click("#tab-favs");
+await page.waitForSelector("#favs-busstops li", { timeout: 5000 }).catch(() => fail("no saved bus stops in Saved"));
+check((await page.locator("#favs-busstops li").count()) === 1 && (await page.locator("#favs-busroutes li").count()) === 1, "Saved lists the stop and the route");
+await page.screenshot({ path: `${out}/bus-7-saved.png` });
+await page.click("#favs-busstops li .link");
+await page.waitForSelector("#detail:not([hidden]) #bus-stop-save", { timeout: 5000 }).catch(() => fail("the saved stop didn't open from Saved"));
+check(await page.locator("#favs").isHidden(), "Saved put away");
+await page.evaluate(() => (document.getElementById("detail").hidden = true));
+await page.click("#tab-favs");
+await page.click("#favs-busroutes li .pill");
+check((await page.locator("#favs-busroutes").count()) === 0 && (await page.evaluate(() => localStorage.getItem("bus-route-favs"))) === "[]", "the route removed from Saved");
+await page.click("#favs-close");
+await page.click("#bus-route-chips .bus-route-chip").catch(() => {});
+await page.waitForTimeout(300);
+
 // Kept on reload; Trains brings the trains back.
 // Kept, and on the page from its first moment: the data held back, the
 // page must already be in Buses mode (it opened on the trains' chips and
@@ -362,6 +409,11 @@ await page.waitForTimeout(300);
 check(/min/.test(await page.textContent("#legend")) && (await page.locator("#delayed-bus").isHidden()), "Trains again (desktop): the delays' key, no buses' panel");
 await page.setViewportSize({ width: 390, height: 780 });
 check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
+
+// A link to a saved stop (a home-screen shortcut, a widget): Buses mode, its card.
+await page.goto(`${url}?country=uk&busstop=${encodeURIComponent("490S1@-0.12900,51.50760")}`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("#detail:not([hidden]) #bus-stop-save", { timeout: 40000 }).catch(() => fail("the link to a bus stop didn't open its card"));
+check((await page.getAttribute("#mode-buses", "aria-pressed")) === "true" && /Trafalgar Square/.test(await page.textContent("#detail")), "a bus stop's link: Buses mode and the stop's card");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);
 await browser.close();

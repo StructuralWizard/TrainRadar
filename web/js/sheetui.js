@@ -1033,6 +1033,8 @@ export function busSheet(lang, bus, o = {}) {
       ),
     );
   }
+  // The route saved on this device (Saved, and the search in Buses mode).
+  if (bus.route && o.fav) chips.push(el("button", { class: "chip-btn fav-btn", id: "bus-route-save", type: "button", "aria-pressed": String(o.fav.on), onclick: o.fav.onToggle }, icon("star", 18), t(lang, o.fav.on ? "favOn" : "favAdd")));
   return el(
     "div",
     { class: "popup sheet-train sheet-bus" },

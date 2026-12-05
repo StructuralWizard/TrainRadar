@@ -953,9 +953,10 @@ export function claimBox(lang, text, url, onCopy) {
 
 /** The favourites sheet: each station, then `middle` (the usual commutes,
  * on Android), then each train with its live state. `shortcut(f)` (Android):
- * a button that puts the favourite on the home screen, or null. */
-export function favouritesPanel(lang, list, { trainInfo, onTrain, onStation, onRemove, onMove, limit, middle = [], shortcut = () => null }) {
-  if (!list.length) return [...middle, el("p", { class: "muted" }, t(lang, "favEmpty"))];
+ * a button that puts the favourite on the home screen, or null. `extra`:
+ * more groups after the trains (the saved bus stops and routes). */
+export function favouritesPanel(lang, list, { trainInfo, onTrain, onStation, onRemove, onMove, limit, middle = [], extra = [], shortcut = () => null }) {
+  if (!list.length) return [...middle, ...(extra.length ? extra : [el("p", { class: "muted" }, t(lang, "favEmpty"))])];
   const item = (f, i) => {
     const remove = el("button", { class: "pill small", type: "button", "aria-label": t(lang, "favRemove"), onclick: () => onRemove(f) }, "✕");
     const label = f.type === "station" ? f.name : f.label;
@@ -990,6 +991,7 @@ export function favouritesPanel(lang, list, { trainInfo, onTrain, onStation, onR
     ...group("station", t(lang, "favStations")),
     ...middle,
     ...group("train", t(lang, "favTrains")),
+    ...extra,
     el("p", { class: "small muted" }, Number.isFinite(limit) ? t(lang, "favNote", { n: limit }) : t(lang, "favNotePro")),
   ];
 }

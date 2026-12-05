@@ -16,7 +16,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -29,7 +29,7 @@ import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from ".
 import { FREE_DAYS, HistoryApi, HistoryCache, RANGES, dailySeries, rangeBefore, renfeOfficialUrl } from "./js/history.js";
 import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
 import { decodeView, encodeView } from "./js/lastview.js";
-import { appNative, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
+import { appNative, busLinkId, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
 import { backupName, makeBackup, mergeFavourites, mergeTrips, parseBackup } from "./js/backup.js";
 import { Billing, ENTITLEMENT_KEY } from "./js/billing.js";
 import { decide, parseCache } from "./js/entitlement.js";
@@ -518,7 +518,7 @@ function applyLang() {
   ]) {
     $(id).textContent = t(lang, k);
   }
-  $("search-q").placeholder = t(lang, "searchPlaceholderPhone");
+  applySearchPlaceholder();
   $("mode-switch").setAttribute("aria-label", t(lang, "modeLabel"));
   // Each mode with its icon (a train, a bus).
   $("mode-trains").replaceChildren(icon("train", 16), el("span", {}, t(lang, "modeTrains")));
@@ -1254,7 +1254,14 @@ function applyBusLayers() {
 /** The mode kept on the device, on the page before anything is drawn: with
  * Buses kept, the page opened on the trains' chips and delays and then
  * switched. (The map's layers follow in applyBusMode, once they exist.) */
+function applySearchPlaceholder() {
+  const text = t(lang, BUS_OFFERED && buses ? "busSearchPlaceholder" : "searchPlaceholderPhone");
+  $("search-q").placeholder = text;
+  $("search-q").setAttribute("aria-label", text);
+}
+
 function applyBusModeChrome() {
+  applySearchPlaceholder();
   $("mode-switch").hidden = !BUS_OFFERED;
   // The trains' counts and delays are hidden while the map shows buses (app.css).
   document.body.classList.toggle("bus-mode", BUS_OFFERED && buses);
@@ -1288,6 +1295,8 @@ function setBusMode(on) {
   store.set(MODE_KEY, on ? "buses" : "trains");
   store.set(TIP_KEY, "1");
   busRoutes = [];
+  $("search-q").value = "";
+  $("search-results").hidden = true;
   if (on) clearSelection();
   if (detailKind === "bus" || detailKind === "busstop" || (on && detailKind === "train")) $("detail").hidden = true;
   busSelected = null;
@@ -1461,10 +1470,7 @@ function renderBusPanel(why, zoomIn = false) {
                   {
                     class: "bus-coming",
                     type: "button",
-                    onclick: () => {
-                      map.jumpTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
-                      openBusStopWhenLoaded(stop);
-                    },
+                    onclick: () => goToBusStop(stop),
                   },
                   icon("star", 16),
                   el("span", { class: "bus-coming-op" }, stop.name || t(lang, "busStopTitle")),
@@ -1641,23 +1647,116 @@ function showBusStop(id, open) {
   }
 }
 
-// Bus stops saved on this device (the stop card's star), newest first.
+// Bus stops and routes saved on this device (the cards' star), newest
+// first. The app's widgets read them from its preferences (WidgetStore).
 const BUS_STOP_FAVS_KEY = "bus-stop-favs";
-let busStopFavs = (() => {
-  try {
-    const list = JSON.parse(store.get(BUS_STOP_FAVS_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((f) => f && typeof f.id === "string" && Number.isFinite(f.lon) && Number.isFinite(f.lat)).slice(0, 30) : [];
-  } catch {
-    return [];
-  }
-})();
+const BUS_ROUTE_FAVS_KEY = "bus-route-favs";
+let busStopFavs = parseBusStopFavs(store.get(BUS_STOP_FAVS_KEY));
+let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
+function saveBusFavs() {
+  store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
+  store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
+  if (CONFIG.platform === "android") prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
+  haptic?.();
+  renderBusChips(); // the panel's list of saved stops
+  renderFavourites();
+  if (!$("search-results").hidden && buses) renderBusSearch();
+}
 function toggleBusStopFav(stop) {
   const had = busStopFavs.some((f) => f.id === stop.id);
-  busStopFavs = had ? busStopFavs.filter((f) => f.id !== stop.id) : [{ id: stop.id, key: stop.key, name: stop.name, lon: stop.lon, lat: stop.lat }, ...busStopFavs].slice(0, 30);
-  store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
-  haptic?.();
+  busStopFavs = had ? busStopFavs.filter((f) => f.id !== stop.id) : [{ id: stop.id, key: stop.key, name: stop.name, lon: stop.lon, lat: stop.lat }, ...busStopFavs].slice(0, BUS_FAVS_MAX);
+  saveBusFavs();
   showBusStop(stop.id, false);
-  renderBusChips(); // the panel's list of saved stops
+}
+/** `r`: {route, operator, lon, lat} (the place the map goes to for it). */
+function toggleBusRouteFav(r) {
+  const had = busRouteFavs.some((f) => sameBusRoute(f, r));
+  busRouteFavs = had ? busRouteFavs.filter((f) => !sameBusRoute(f, r)) : [{ route: r.route, operator: r.operator || "", lon: r.lon, lat: r.lat }, ...busRouteFavs].slice(0, BUS_FAVS_MAX);
+  saveBusFavs();
+  if (busSelected) showBus(busSelected, false);
+}
+/** The map on a saved or found stop, its card open (Buses mode on). */
+function goToBusStop(stop) {
+  if (!BUS_OFFERED) return;
+  setBusMode(true);
+  map.jumpTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
+  openBusStopWhenLoaded(stop);
+}
+/** The map on a route, only that route shown. */
+function goToBusRoute(r) {
+  if (!BUS_OFFERED) return;
+  setBusMode(true);
+  map.jumpTo({ center: [r.lon, r.lat], zoom: Math.max(Math.min(map.getZoom(), 14), BUS_ZOOM) });
+  setBusRoutes([r.route]);
+  refreshBuses();
+}
+
+// The search in Buses mode: stops by name and routes by number, from the
+// buses' Worker (asked a moment after the last key).
+let busSearch = { q: "", state: "idle", stops: [], routes: [] };
+let busSearchTimer = 0;
+function renderBusSearch() {
+  const q = $("search-q").value.trim();
+  const ul = $("search-results");
+  if (!q) {
+    ul.hidden = true;
+    return;
+  }
+  ul.hidden = false;
+  const done = () => {
+    ul.hidden = true;
+    $("search-q").value = "";
+    $("search-q").blur();
+  };
+  if (!searchable(q)) return ul.replaceChildren(el("li", { class: "muted search-note" }, t(lang, "busSearchHint")));
+  if (busSearch.q !== q) {
+    busSearch = { q, state: "loading", stops: [], routes: [] };
+    clearTimeout(busSearchTimer);
+    busSearchTimer = setTimeout(() => {
+      const c = map?.getCenter();
+      fetch(searchUrl(CONFIG.busBase, q, c ? [c.lng, c.lat] : null))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((doc) => {
+          if (busSearch.q === q) busSearch = { q, state: "done", ...parseBusSearch(doc) };
+        })
+        .catch(() => {
+          if (busSearch.q === q) busSearch = { q, state: "error", stops: [], routes: [] };
+        })
+        .finally(() => {
+          if (busSearch.q === q && buses && $("search-q").value.trim() === q) renderBusSearch();
+        });
+    }, 300);
+  }
+  const star = (on, label, onToggle) =>
+    el("button", { class: "search-star", type: "button", "aria-pressed": String(on), "aria-label": `${t(lang, on ? "favOn" : "favAdd")}: ${label}`, title: t(lang, on ? "favOn" : "favAdd"), onclick: onToggle }, icon("star", 18));
+  const routeRows = busSearch.routes.map((r) =>
+    el(
+      "li",
+      { class: "search-bus-row" },
+      el(
+        "button",
+        { class: "link search-place search-busroute", type: "button", onclick: () => (done(), goToBusRoute(r)) },
+        el("span", { class: "bus-pill" }, r.route),
+        el("span", { class: "search-bus-name" }, r.operator || t(lang, "busRouteChip", { r: r.route })),
+      ),
+      star(busRouteFavs.some((f) => sameBusRoute(f, r)), r.route, () => toggleBusRouteFav(r)),
+    ),
+  );
+  const stopRows = busSearch.stops.map((s) =>
+    el(
+      "li",
+      { class: "search-bus-row" },
+      el(
+        "button",
+        { class: "link search-place search-busstop", type: "button", onclick: () => (done(), goToBusStop(s)) },
+        el("i", { class: "search-stop-mark", "aria-hidden": "true" }),
+        el("span", { class: "search-bus-name" }, ...marked(s.name || t(lang, "busStopTitle"), q)),
+      ),
+      star(busStopFavs.some((f) => f.id === s.id), s.name, () => toggleBusStopFav(s)),
+    ),
+  );
+  if (routeRows.length || stopRows.length) return ul.replaceChildren(...routeRows, ...stopRows);
+  ul.replaceChildren(el("li", { class: "muted search-note" }, t(lang, busSearch.state === "loading" ? "busSearchLoading" : busSearch.state === "error" ? "busSearchError" : "busSearchNone")));
 }
 
 /** The stop's departures, asked again after a minute (the card refreshes with the buses). */
@@ -1773,6 +1872,12 @@ function showBus(id, open) {
       also: busRoutes.some((x) => x !== bus.route),
       onToggle: () => toggleBusRoute(bus.route),
     },
+    fav: bus.route
+      ? {
+          on: busRouteFavs.some((f) => sameBusRoute(f, { route: bus.route, operator: bus.operator })),
+          onToggle: () => toggleBusRouteFav({ route: bus.route, operator: bus.operator, lon: bus.lon, lat: bus.lat }),
+        }
+      : null,
   });
   $("detail-body").replaceChildren(body);
   markBusSelection();
@@ -2653,7 +2758,7 @@ async function refreshEntitlement() {
 function writeWidgetConfig() {
   if (CONFIG.platform !== "android") return Promise.resolve();
   return prefs
-    .set("widget-config", JSON.stringify({ lang, apiBase: NATIVE_BASES.apiBase }))
+    .set("widget-config", JSON.stringify({ lang, apiBase: NATIVE_BASES.apiBase, busBase: /^https:\/\//.test(CONFIG.busBase) ? CONFIG.busBase : "" }))
     .then(() => appNative.refreshWidget())
     .catch(() => {});
 }
@@ -3248,8 +3353,47 @@ function renderFavourites() {
           onPro: () => (openSheet("settings"), renderSettings()),
           shortcut: (c, i) => shortcutButton({ kind: "commute", id: String(i), label: `${c.from.name} → ${c.to.name}` }),
         });
+  // Saved bus stops and routes (where there are buses), after the trains.
+  const busRow = (open, mark, name, shortcut, onRemove) =>
+    el("li", { class: "fav-row" }, el("button", { class: "link", type: "button", onclick: () => (($("favs").hidden = true), open()) }, mark, el("strong", {}, name)), " ", shortcut, el("button", { class: "pill small", type: "button", "aria-label": `${t(lang, "favRemove")}: ${name}`, onclick: onRemove }, "✕"));
+  const extra = !BUS_OFFERED
+    ? []
+    : [
+        ...(busStopFavs.length
+          ? [
+              el("h3", { class: "group-h", id: "favs-busstops-h" }, t(lang, "favBusStops")),
+              el(
+                "ul",
+                { class: "board fav-list", id: "favs-busstops" },
+                busStopFavs.map((s) => {
+                  const name = s.name || t(lang, "busStopTitle");
+                  return busRow(() => goToBusStop(s), "■ ", name, shortcutButton({ kind: "busstop", id: busLinkId(s.id, s.lon, s.lat), label: name }), () => toggleBusStopFav(s));
+                }),
+              ),
+            ]
+          : []),
+        ...(busRouteFavs.length
+          ? [
+              el("h3", { class: "group-h", id: "favs-busroutes-h" }, t(lang, "favBusRoutes")),
+              el(
+                "ul",
+                { class: "board fav-list", id: "favs-busroutes" },
+                busRouteFavs.map((r) =>
+                  busRow(
+                    () => goToBusRoute(r),
+                    el("span", { class: "bus-pill" }, r.route),
+                    r.operator || t(lang, "busRouteChip", { r: r.route }),
+                    shortcutButton({ kind: "busroute", id: busLinkId(r.route, r.lon, r.lat), label: t(lang, "busRouteChip", { r: r.route }) }),
+                    () => toggleBusRouteFav(r),
+                  ),
+                ),
+              ),
+            ]
+          : []),
+      ];
   $("favs-body").replaceChildren(
     ...favouritesPanel(lang, favs, {
+      extra,
       trainInfo: (f) => liveTrain(f.number),
       onTrain: (info) => {
         $("favs").hidden = true;
@@ -3278,13 +3422,17 @@ function openLink(link) {
     store.set(COUNTRY_KEY, link.country);
     leaving(`link to ${link.country}`);
     const u = new URL(location.href);
-    for (const k of ["train", "station", "commute"]) u.searchParams.delete(k);
+    for (const k of ["train", "station", "commute", "busstop", "busroute"]) u.searchParams.delete(k);
     u.searchParams.set("country", link.country);
-    if (link.type === "train") u.searchParams.set("train", link.number);
+    if (link.type === "busstop" || link.type === "busroute") u.searchParams.set(link.type, busLinkId(link.id, link.lon, link.lat));
+    else if (link.type === "train") u.searchParams.set("train", link.number);
     else if (link.type === "station") u.searchParams.set("station", link.id);
     else u.searchParams.set("commute", String(link.index));
     return location.replace(u.toString());
   }
+  // A saved bus stop or route: Buses mode, the map on it (no trains needed).
+  if (link.type === "busstop") return goToBusStop({ id: link.id, key: tileKeyOf(link.lon, link.lat), name: "", lon: link.lon, lat: link.lat });
+  if (link.type === "busroute") return goToBusRoute({ route: link.id, operator: "", lon: link.lon, lat: link.lat });
   if (!engine) return;
   if (link.type === "commute") {
     if (!CONFIG.pro || !commutes.list[link.index]) return;
@@ -3333,6 +3481,8 @@ function marked(name, q) {
 }
 
 function renderSearch() {
+  // In Buses mode the box finds bus stops and routes.
+  if (buses) return renderBusSearch();
   const q = $("search-q").value.trim();
   const ul = $("search-results");
   if (!q || !engine) {
@@ -5185,7 +5335,10 @@ async function main() {
       check();
     });
   const first = parseLink(location.href);
-  if (first) whenTrains().then(() => openLink(first));
+  // (A bus stop or route needs no trains: opened at once.)
+  const isBusLink = (l) => l?.type === "busstop" || l?.type === "busroute";
+  if (isBusLink(first)) openLink(first);
+  else if (first) whenTrains().then(() => openLink(first));
   // Commute mode (Pro): open on the next trains of the saved commute.
   else
     whenTrains().then(() => {
@@ -5209,7 +5362,10 @@ async function main() {
         renderFavourites();
       }
     });
-  onAppLink((url) => whenTrains().then(() => openLink(parseLink(url))));
+  onAppLink((url) => {
+    const link = parseLink(url);
+    return isBusLink(link) ? openLink(link) : whenTrains().then(() => openLink(link));
+  });
 }
 
 $("about-btn").addEventListener("click", () => {
@@ -5229,6 +5385,9 @@ $("favs-close").addEventListener("click", () => ($("favs").hidden = true));
 $("settings-close").addEventListener("click", () => ($("settings").hidden = true));
 startBilling();
 writeWidgetConfig();
+// The saved bus stops where the bus stop widget reads them (stops saved
+// before the widget existed).
+if (CONFIG.platform === "android" && busStopFavs.length) prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
 prefs
   .get(FAV_KEY)
   .then((v) => {
