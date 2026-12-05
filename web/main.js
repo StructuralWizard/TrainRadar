@@ -3765,6 +3765,11 @@ function renderLiveDown(last, age, now) {
   line.textContent = op ? t(lang, "liveDownOp", { op, since }) : t(lang, "liveDown", { since });
 }
 
+/** How many trains the app says there are, wherever it says it (the map's
+ * chip, the area picker): the live ones; in a country by timetable only,
+ * those by timetable. */
+const trainCount = (st) => (TIMETABLE_ONLY ? st.trains + st.scheduled : st.trains);
+
 /** Two chips: "498 trenes" with a dot (green live, orange stale, red
  * failing; pulsing while the first trains load) and "Mediana +2 min". */
 function renderLiveChip(st, now) {
@@ -3780,7 +3785,7 @@ function renderLiveChip(st, now) {
   if (TIMETABLE_ONLY) {
     renderLiveDown(0, 0, now);
     // A grey dot: by timetable, no live data to be stale or failing.
-    $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains + st.scheduled) });
+    $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, trainCount(st)) });
     $("live-chip").dataset.state = "timetable";
     $("live-chip").title = t(lang, "timetableOnly");
     median.hidden = true;
@@ -3792,7 +3797,7 @@ function renderLiveChip(st, now) {
   renderLiveDown(last, age, now);
   // Trains by timetable (Northern Ireland's, OUIGO's) are counted in the
   // delays sheet, not here: the chip stays one short line.
-  $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains) });
+  $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, trainCount(st)) });
   $("live-chip").dataset.state = state;
   $("live-chip").title = state === "bad" ? t(lang, ES ? "feedError" : "feedErrorOther") : last ? t(lang, "updated", { age: formatAgo(lang, age) }) : t(lang, "loading");
   median.textContent = formatMedian(lang, st.median_delay);
@@ -3841,7 +3846,9 @@ function networkMedians() {
     const s = [...a].sort((x, y) => x - y);
     return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
   };
-  return { nucleos, medians: new Map([...by].map(([k, v]) => [k, med(v)])), trains: rows.length };
+  // The same count as the map's chip (the picker counted the trains by
+  // timetable too, and the two disagreed).
+  return { nucleos, medians: new Map([...by].map(([k, v]) => [k, med(v)])), trains: engine ? trainCount(JSON.parse(engine.statsJson(Date.now()))) : 0 };
 }
 
 function renderNetworks(keepInput = false) {
