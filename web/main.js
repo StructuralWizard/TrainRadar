@@ -16,7 +16,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -380,6 +380,12 @@ const show = {
 // Trams), a cell each for its lines, stations and trains; the cells turned
 // off are kept on this device. The UK's old single Underground switch, if
 // it was off, starts TfL's rows off.
+// "Night lines only" (kept on this device): the railway lines with a train
+// between 01:00 and 04:30, and in Buses mode the routes that run then.
+/** TfL's colours for its two National Rail lines. */
+const UK_LINE_COLORS = { lo: "#ee7c0e", xr: "#6950a1" };
+const NIGHT_KEY = "night-lines";
+let nightOnly = store.get(NIGHT_KEY) === "1";
 const MX_KEY = `layer-matrix-${UK ? "uk" : "kind"}`;
 const mx = loadMatrix(store.get(MX_KEY), rowsFor(country, true), UK && store.get("tfl-layer") === "0");
 // UK buses' state (the Buses mode below, docs/plan-buses.md B1).
@@ -796,7 +802,12 @@ function refreshLines() {
   for (const f of data.features) {
     f.properties.notice = (f.properties.notice_kinds & mask) !== 0;
     const { line, region, color } = f.properties;
-    if (UK) f.properties.row = ukLineRow(region, line);
+    if (UK) {
+      f.properties.row = ukLineRow(region, line);
+      // The Overground and the Elizabeth line in their own colours
+      // (Network Rail's data gives operators none).
+      if (UK_LINE_COLORS[f.properties.row]) f.properties.color = UK_LINE_COLORS[f.properties.row];
+    }
     if (line && color) {
       lineColors.set(`${region}|${line}`, color);
       if (!lineColors.has(`|${line}`)) lineColors.set(`|${line}`, color);
@@ -1280,7 +1291,7 @@ function drawBusLines() {
   const keys = busRoutes.length ? [...busLineTiles.keys()] : busLineKeys;
   const shown = new Map(buses ? keys.filter((k) => busLineTiles.get(k)).map((k) => [k, busLineTiles.get(k)]) : []);
   busLinesHour = londonHour(Date.now());
-  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes, busLinesHour));
+  map?.getSource("bus-lines")?.setData(linesGeoJson(shown, busRoutes, nightOnly ? NIGHT : busLinesHour));
   map?.getSource("bus-stops")?.setData(stopsGeoJson(shown, busRoutes));
 }
 
@@ -3908,6 +3919,18 @@ function renderLayers() {
           title: "",
           items: [
             sw("f-scheduled", ES ? "showScheduled" : "kindTimetable", "scheduledHint"),
+            {
+              id: "night-lines",
+              label: t(lang, "nightLines"),
+              hint: t(lang, "nightLinesHint"),
+              on: nightOnly,
+              onChange: (on) => {
+                nightOnly = on;
+                store.set(NIGHT_KEY, on ? "1" : "0");
+                applyLayerVisibility();
+                drawBusLines();
+              },
+            },
             // Countries with cab-ride videos (all but a few): the filmed stretches.
             ridesNone ? null : sw("f-cab", "cabTitle", "cabLayerHint"),
           ].filter(Boolean),
@@ -3956,9 +3979,11 @@ function renderLayers() {
 /*
  * Origin → destination: how to get there in the next hours between two
  * stations or cities (any of a city's main stations), direct or with up to
- * two changes, from the timetables with live delays (engine.journeysJson).
+ * three changes, from the timetables with live delays (engine.journeysJson).
  */
 const ROUTE_HORIZON = 6 * 3600;
+/** At most this many changes in a journey (the engine's own limit). */
+const ROUTE_CHANGES = 3;
 const route = { from: null, to: null }; // {kind: "station" | "city", item}
 let routeWhen = null; // Cómo llegar from a chosen date and time (ms), or now
 let routeCache = { key: "", at: 0, journeys: [] }; // the last search
@@ -4009,7 +4034,7 @@ function renderRoute() {
         .ready([...a, ...b].map((x) => [x.lon, x.lat]))
         .then((e) => {
           if (routeCache.key !== key) return;
-          routeCache.journeys = JSON.parse(e.journeysJson(ids[0], ids[1], when, 2, 10, ROUTE_HORIZON));
+          routeCache.journeys = JSON.parse(e.journeysJson(ids[0], ids[1], when, ROUTE_CHANGES, 10, ROUTE_HORIZON));
           renderRoute();
         })
         .catch((e) => {
@@ -4021,7 +4046,7 @@ function renderRoute() {
   } else {
     const key = [...ids, ref?.loaded.size || 0].join("|");
     if (routeCache.key !== key || Date.now() - routeCache.at > 60_000) {
-      routeCache = { key, at: Date.now(), journeys: JSON.parse(engine.journeysJson(ids[0], ids[1], Date.now(), 2, 10, ROUTE_HORIZON)) };
+      routeCache = { key, at: Date.now(), journeys: JSON.parse(engine.journeysJson(ids[0], ids[1], Date.now(), ROUTE_CHANGES, 10, ROUTE_HORIZON)) };
     }
   }
   const journeys = routeCache.journeys;
@@ -5055,14 +5080,17 @@ function applyLayerVisibility() {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", !busOnly && want[key] ? "visible" : "none");
     }
   }
-  // The UK: only the lines of the rows whose "Lines" cell is on (each line
-  // has its row: refreshLines).
-  if (UK && map.getLayer("lines")) {
-    const all = rows.every((r) => mx[r].l);
-    const ofRows = ["in", ["get", "row"], ["literal", rows.filter((r) => mx[r].l)]];
+  // Which lines: in the UK those of the rows whose "Lines" cell is on (each
+  // line has its row: refreshLines); with "Night lines only", those with a
+  // train on the move in the small hours (the engine's `night`).
+  if (map.getLayer("lines")) {
+    const parts = [];
+    if (UK && !rows.every((r) => mx[r].l)) parts.push(["in", ["get", "row"], ["literal", rows.filter((r) => mx[r].l)]]);
+    if (nightOnly) parts.push(["==", ["get", "night"], true]);
     const notice = ["==", ["get", "notice"], true];
+    const all = (list) => (list.length > 1 ? ["all", ...list] : list[0] || null);
     for (const id of LAYER_IDS.lines) {
-      if (map.getLayer(id)) map.setFilter(id, id === "lines-notice" ? (all ? notice : ["all", notice, ofRows]) : all ? null : ofRows);
+      if (map.getLayer(id)) map.setFilter(id, all(id === "lines-notice" ? [notice, ...parts] : parts));
     }
   }
   // Cab-ride layer on: the rest of the network faded behind it.

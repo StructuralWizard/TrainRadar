@@ -157,6 +157,16 @@ if ((await page.evaluate(() => window.__trainradar.map.getLayoutProperty("statio
 if (await page.isChecked("#sw-mx-av-s")) await fail("the Stations column name didn't turn its cells off");
 await page.click("#sw-mx-col-s");
 if ((await stationCount()) !== allStations) await fail("stations not back with the column on");
+// "Night lines only": the lines are filtered to those with a train in the
+// small hours (the engine marks each line); kept on the device; off again.
+const nightMarked = await page.evaluate(async () => (await window.__trainradar.map.getSource("lines").getData()).features.every((f) => typeof f.properties.night === "boolean"));
+if (!nightMarked) await fail("lines without the night mark");
+await page.check("#sw-night-lines");
+const nightFilter = await page.evaluate(() => JSON.stringify(window.__trainradar.map.getFilter("lines")));
+if (!/night/.test(nightFilter || "")) await fail(`night lines: the filter is ${nightFilter}`);
+if ((await page.evaluate(() => localStorage.getItem("night-lines"))) !== "1") await fail("night lines choice not kept");
+await page.uncheck("#sw-night-lines");
+if (await page.evaluate(() => window.__trainradar.map.getFilter("lines"))) await fail("lines still filtered with night lines off");
 // Notice kinds: the demo's Pinto marker is a works notice.
 const markers = () => page.evaluate(() => window.__trainradar.map.getSource("incidents").serialize().data.features.length);
 if ((await markers()) < 1) await fail("no notice marker");
