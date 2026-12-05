@@ -302,9 +302,10 @@ details.small summary { cursor: pointer; }
 #layers .layer-matrix button { min-height: 24px; padding: 2px; }
 
 /* Loading: grey placeholders where the delays' cards and rows will be. */
-.skel { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--tr-line) 25%, color-mix(in srgb, var(--tr-line) 55%, var(--tr-surface)) 50%, var(--tr-line) 75%); background-size: 200% 100%; animation: skel 1.4s ease-in-out infinite; }
-@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+/* Still, not shimmering: an endless animation over the map's canvas made
+   the Android emulator's software graphics give out (the whole virtual
+   phone went), and a weak phone has better uses for its GPU. */
+.skel { display: block; border-radius: 6px; background: var(--tr-line); }
 .skel-card { background: var(--tr-ground); gap: 8px; }
 .skel-label { width: 55%; height: 10px; }
 .skel-n { width: 34%; height: 20px; }

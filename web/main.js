@@ -3730,6 +3730,7 @@ let summaryLang = "";
 // Until the first trains arrive, "Delays now" is a skeleton (grey cards and
 // rows), not zeros and "no trains late": those are only true once known.
 let dataLoaded = false;
+const loadingSince = Date.now();
 function renderLoadingSkeleton() {
   if (dataLoaded) return;
   summaryLang = ""; // the real summary is built over this when the data comes
@@ -4660,7 +4661,8 @@ function render(force = false) {
   if (!dataLoaded) {
     // Still loading: no trains yet and no answer from the feeds (a country
     // by timetable only, or feeds that fail, have nothing more to wait for).
-    const waiting = st.trains + st.scheduled === 0 && !(feeds?.lastUpdate() || 0) && !TIMETABLE_ONLY && !feeds?.failing();
+    // Nor for ever: after 20 s the panel says what there is.
+    const waiting = st.trains + st.scheduled === 0 && !(feeds?.lastUpdate() || 0) && !TIMETABLE_ONLY && !feeds?.failing() && now - loadingSince < 20_000;
     if (waiting) {
       renderLiveChip(st, now);
       return;
