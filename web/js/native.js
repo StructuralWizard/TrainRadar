@@ -187,6 +187,11 @@ export function parseLink(href) {
     if (kind === "train" && ok(id)) return { type: "train", number: id, ...where };
     if (kind === "station" && okStation(id)) return { type: "station", id, ...where };
     if (kind === "commute" && okIndex(id) !== null) return { type: "commute", index: okIndex(id), ...where };
+    // A saved bus stop or route: "<id>@<lon>,<lat>" (js/buses.js busLinkId).
+    if (kind === "busstop" || kind === "busroute") {
+      const at = parseBusLinkId(id, kind === "busstop" ? /^[A-Za-z0-9_-]{1,40}$/ : /^[A-Za-z0-9 ._-]{1,12}$/);
+      return at ? { type: kind, ...at, ...where } : null;
+    }
     return null;
   }
   const country = okCountry(u.searchParams.get("country"));
@@ -197,7 +202,21 @@ export function parseLink(href) {
   if (station) return { type: "station", id: station, ...where };
   const commute = okIndex(u.searchParams.get("commute"));
   if (commute !== null) return { type: "commute", index: commute, ...where };
+  for (const kind of ["busstop", "busroute"]) {
+    const at = parseBusLinkId(u.searchParams.get(kind), kind === "busstop" ? /^[A-Za-z0-9_-]{1,40}$/ : /^[A-Za-z0-9 ._-]{1,12}$/);
+    if (at) return { type: kind, ...at, ...where };
+  }
   return null;
+}
+
+/** A saved stop or route in a link (home-screen shortcuts, widgets):
+ * "<id>@<lon>,<lat>", the place to five decimals. */
+export const busLinkId = (id, lon, lat) => `${id}@${lon.toFixed(5)},${lat.toFixed(5)}`;
+export function parseBusLinkId(text, idPattern = /^[A-Za-z0-9 ._-]{1,40}$/) {
+  const m = /^([^@]+)@(-?\d{1,3}(?:\.\d{1,6})?),(-?\d{1,2}(?:\.\d{1,6})?)$/.exec(text || "");
+  if (!m || !idPattern.test(m[1])) return null;
+  const [lon, lat] = [Number(m[2]), Number(m[3])];
+  return Math.abs(lon) <= 180 && Math.abs(lat) <= 90 ? { id: m[1], lon, lat } : null;
 }
 
 /** The app link a home-screen shortcut opens: `trainradar://<kind>/<country>/<id>`. */

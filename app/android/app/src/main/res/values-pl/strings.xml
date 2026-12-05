@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Przyjazdy</string>
     <string name="widget_train_label">Pociąg</string>
     <string name="widget_notices_label">Komunikaty Renfe</string>
+    <string name="widget_bus_label">Przystanek autobusowy</string>
+    <string name="widget_bus_description">Najbliższe autobusy z przystanku w Anglii (TrainRadar Pro)</string>
     <string name="widget_refresh">Odśwież</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Aktualizacja gotowa</string>

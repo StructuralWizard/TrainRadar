@@ -75,7 +75,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_notices_info" />
         </receiver>
-        <!-- Chooses a new widget's station or train (from the favourites). -->
+        <receiver android:name=".BusStopWidget" android:exported="false" android:label="@string/widget_bus_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bus_info" />
+        </receiver>
+        <!-- Chooses a new widget's station, train or bus stop (from the favourites). -->
         <activity
             android:name=".WidgetConfigActivity"
             android:exported="true"

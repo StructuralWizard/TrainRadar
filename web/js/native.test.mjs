@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FREE_LIMIT, isFavourite, parseFavourites, toggleFavourite } from "./favourites.js";
-import { isNative, parseLink, prefs } from "./native.js";
+import { busLinkId, isNative, parseLink, prefs, shortcutLink } from "./native.js";
 
 test("app links and web links", () => {
   assert.deepEqual(parseLink("trainradar://train/03020"), { type: "train", number: "03020" });
@@ -50,4 +50,16 @@ test("outside the app: no native bridge, prefs fall back safely", async () => {
   assert.equal(isNative(), false);
   assert.equal(await prefs.get("x"), null, "no localStorage in node: null, no throw");
   await prefs.set("x", "1");
+});
+
+test("links to a saved bus stop or route", () => {
+  const id = busLinkId("490000235S", -0.12812, 51.50801);
+  assert.equal(id, "490000235S@-0.12812,51.50801");
+  const link = shortcutLink("busstop", "uk", id);
+  assert.deepEqual(parseLink(link), { type: "busstop", id: "490000235S", lon: -0.12812, lat: 51.50801, country: "uk" });
+  assert.deepEqual(parseLink(shortcutLink("busroute", "uk", busLinkId("N29", -0.1, 51.6))), { type: "busroute", id: "N29", lon: -0.1, lat: 51.6, country: "uk" });
+  assert.deepEqual(parseLink("https://mytrainradar.com/?country=uk&busstop=490X%40-0.1%2C51.5"), { type: "busstop", id: "490X", lon: -0.1, lat: 51.5, country: "uk" });
+  assert.equal(parseLink("trainradar://busstop/uk/490X"), null, "no place");
+  assert.equal(parseLink("trainradar://busstop/uk/" + encodeURIComponent("<x>@1,2")), null);
+  assert.equal(parseLink("trainradar://busroute/uk/" + encodeURIComponent("38@999,2")), null);
 });

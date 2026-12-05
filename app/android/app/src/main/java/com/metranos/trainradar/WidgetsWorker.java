@@ -21,7 +21,8 @@ import org.json.JSONObject;
 /**
  * Downloads what the list widgets show, once per station, train and for the
  * notices however many widgets share them, from TrainRadar's live API
- * (backend/src/widgets.js): every 15 minutes while a widget exists, or now
+ * (backend/src/widgets.js), and a bus stop's timetable from the buses'
+ * Worker (backend-bus): every 15 minutes while a widget exists, or now
  * with ↻ (at most once a minute). One GET per item of public data; nothing
  * is sent about the user. Only with TrainRadar Pro.
  */
@@ -72,6 +73,10 @@ public class WidgetsWorker extends Worker {
             return Result.success();
         }
         if (!api.endsWith("/")) api += "/";
+        // The buses' Worker (bus stop widgets); none: those keep what they had.
+        String bus = WidgetStore.appConfig(ctx).optString("busBase", "");
+        if (!bus.startsWith("https://")) bus = "";
+        else if (!bus.endsWith("/")) bus += "/";
         WidgetStore.prefs(ctx).edit().putLong("last-run", System.currentTimeMillis()).apply();
         // What the widgets on the home screen need, each item once.
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
@@ -84,11 +89,19 @@ public class WidgetsWorker extends Worker {
         }
         boolean failed = false;
         for (String key : keys) {
-            String path = key.equals("notices") ? "v1/live/notices"
-                    : key.startsWith("train:") ? "v1/live/train/" + Uri.encode(key.substring(6))
-                    : "v1/live/board/" + Uri.encode(key.substring(6));
+            String url;
+            if (key.startsWith("bus:")) {
+                // "<x>/<y>/<stop id>" (BusBoard.widgetId): the stop's board by its tile.
+                String[] at = key.substring(4).split("/", 3);
+                if (bus.isEmpty() || at.length != 3 || !at[0].matches("\\d{1,4}") || !at[1].matches("\\d{1,4}")) continue;
+                url = bus + "v1/stop/" + BusBoard.Z + "/" + at[0] + "/" + at[1] + "/" + Uri.encode(at[2]);
+            } else {
+                url = api + (key.equals("notices") ? "v1/live/notices"
+                        : key.startsWith("train:") ? "v1/live/train/" + Uri.encode(key.substring(6))
+                        : "v1/live/board/" + Uri.encode(key.substring(6)));
+            }
             try {
-                String body = AlertsWorker.get(api + path);
+                String body = AlertsWorker.get(url);
                 new JSONObject(body); // only well-formed JSON is kept
                 WidgetStore.putCached(ctx, key, body);
             } catch (Exception e) {

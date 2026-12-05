@@ -17,6 +17,7 @@ final class WidgetStore {
     static final String ARR = "arr";
     static final String TRAIN = "train";
     static final String NOTICES = "notices";
+    static final String BUS = "bus";
 
     private WidgetStore() {}
 
@@ -29,7 +30,8 @@ final class WidgetStore {
         return ctx.getSharedPreferences(AlertsWorker.PREFS, Context.MODE_PRIVATE);
     }
 
-    /** {kind, id, name}: a station (dep/arr) or train (id = number). */
+    /** {kind, id, name}: a station (dep/arr) or train (id = number); a bus
+     * stop's id is "<x>/<y>/<stop id>" (BusBoard.widgetId), with {link} too. */
     static JSONObject config(Context ctx, int widgetId) {
         try {
             return new JSONObject(prefs(ctx).getString("w:" + widgetId, "{}"));
@@ -39,9 +41,13 @@ final class WidgetStore {
     }
 
     static void setConfig(Context ctx, int widgetId, String kind, String id, String name) {
+        setConfig(ctx, widgetId, kind, id, name, "");
+    }
+
+    static void setConfig(Context ctx, int widgetId, String kind, String id, String name, String link) {
         JSONObject c = new JSONObject();
         try {
-            c.put("kind", kind).put("id", id).put("name", name);
+            c.put("kind", kind).put("id", id).put("name", name).put("link", link);
         } catch (Exception ignored) {
             // can't happen with strings
         }
@@ -70,7 +76,16 @@ final class WidgetStore {
         return AlertRules.isPro(app(ctx).getString("pro-entitlement", null), System.currentTimeMillis());
     }
 
-    /** {lang, apiBase} written by the app (web/main.js writeWidgetConfig). */
+    /** The bus stops saved in the app (web/main.js saveBusFavs), newest first. */
+    static JSONArray busStops(Context ctx) {
+        try {
+            return new JSONArray(app(ctx).getString("bus-stop-favs", "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** {lang, apiBase, busBase} written by the app (web/main.js writeWidgetConfig). */
     static JSONObject appConfig(Context ctx) {
         try {
             return new JSONObject(app(ctx).getString("widget-config", "{}"));

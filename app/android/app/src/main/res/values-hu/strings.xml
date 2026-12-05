@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Érkezések</string>
     <string name="widget_train_label">Vonat</string>
     <string name="widget_notices_label">Renfe-közlemények</string>
+    <string name="widget_bus_label">Buszmegálló</string>
+    <string name="widget_bus_description">A következő buszok egy angliai megállóból (TrainRadar Pro)</string>
     <string name="widget_refresh">Frissítés</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Frissítés kész</string>

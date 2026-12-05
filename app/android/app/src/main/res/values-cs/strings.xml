@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Příjezdy</string>
     <string name="widget_train_label">Vlak</string>
     <string name="widget_notices_label">Oznámení Renfe</string>
+    <string name="widget_bus_label">Autobusová zastávka</string>
+    <string name="widget_bus_description">Příští autobusy ze zastávky v Anglii (TrainRadar Pro)</string>
     <string name="widget_refresh">Obnovit</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Aktualizace je připravena</string>

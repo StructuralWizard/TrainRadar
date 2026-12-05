@@ -432,12 +432,61 @@ def tiles_of(routes, lines, stops=()):
     return docs
 
 
+def search_words(name):
+    """A name's words for the stop search: lower case, letters and digits
+    only. The Worker (backend-bus/src/search.js) splits a query the same way."""
+    return re.findall(r"[a-z0-9]+", (name or "").lower())
+
+
+def search_shards(stops):
+    """The stops by the first three characters of each word of their name
+    (a word of two by its two): {"tra": [[stop id, name, lon, lat]…]}, in
+    1e-5 degrees, each list by name then id. The search reads one list."""
+    shards = defaultdict(list)
+    for sid, name, (lon, lat), _ in stops:
+        row = [sid, name, round(lon * 1e5), round(lat * 1e5)]
+        for key in {w[:3] for w in search_words(name) if len(w) >= 2}:
+            shards[key].append(row)
+    for rows in shards.values():
+        rows.sort(key=lambda r: (r[1].lower(), r[0]))
+    return shards
+
+
+def route_shards(routes, lines):
+    """The routes by the first two characters of their number, for the
+    search: {"38": [[number, operator, lon, lat]…]} in 1e-5 degrees, the
+    point the middle of the route's first line (where the map goes)."""
+    mid = {}
+    for ri, pts in lines:
+        mid.setdefault(ri, pts[len(pts) // 2])
+    shards = defaultdict(list)
+    for ri, (lon, lat) in sorted(mid.items()):
+        number, operator = routes[ri][0], routes[ri][1]
+        key = "".join(search_words(number))[:2]
+        if key:
+            shards[key].append([number, operator, round(lon * 1e5), round(lat * 1e5)])
+    for rows in shards.values():
+        rows.sort(key=lambda r: (r[0].zfill(6), r[1], r[2], r[3]))
+    return shards
+
+
 def write(out_dir, routes, lines, previous=None, stops=()):
     docs = tiles_of(routes, lines, stops)
     blob = io.BytesIO()
     index = {}
     for k, body in docs.items():
         index[k] = [blob.tell(), len(body)]
+        blob.write(body)
+    # After the tiles, in the same file: the stops by name, for the search.
+    search = {}
+    for key, rows in sorted(search_shards(stops).items()):
+        body = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        search[key] = [blob.tell(), len(body)]
+        blob.write(body)
+    route_search = {}
+    for key, rows in sorted(route_shards(routes, lines).items()):
+        body = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        route_search[key] = [blob.tell(), len(body)]
         blob.write(body)
     data = blob.getvalue()
     name = f"lines-{hashlib.sha256(data).hexdigest()[:10]}.json"
@@ -453,6 +502,8 @@ def write(out_dir, routes, lines, previous=None, stops=()):
         "lines": len(lines),
         "stops": len(stops),
         "tiles": index,
+        "search": search,
+        "route_search": route_search,
     }
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, separators=(",", ":"))
@@ -588,6 +639,17 @@ def self_test():
         off, n = meta["tiles"]["1024/681"]
         assert json.loads(body[off:off + n]) == d
         assert meta["previous"] == "lines-old.json" and meta["routes"] == 3 and meta["stops"] == 3
+        # The stops by name, after the tiles: "ang" finds Angel, by a range read.
+        assert sorted(meta["search"]) == ["ang", "bar", "can"], meta["search"]
+        off, n = meta["search"]["ang"]
+        assert json.loads(body[off:off + n]) == [["a", "Angel", -10000, 5153000]], body[off:off + n]
+        assert sorted(meta["route_search"]) == ["38", "73", "x5"], meta["route_search"]
+        off, n = meta["route_search"]["x5"]
+        x5 = json.loads(body[off:off + n])
+        assert len(x5) == 1 and x5[0][0] == "X5" and len(x5[0]) == 4, x5
+        assert search_words("St. Paul's (Stop SK)") == ["st", "paul", "s", "stop", "sk"]
+        shards = search_shards([("x", "St Paul's Road (Stop K)", (-0.1, 51.5), [])])
+        assert sorted(shards) == ["pau", "roa", "st", "sto"], sorted(shards)
     road_test(zipfile.ZipFile(mem))
     print("bus lines: self-test ok")
 

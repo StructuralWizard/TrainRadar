@@ -9,6 +9,8 @@
     <string name="widget_arrivals_label">Mga darating</string>
     <string name="widget_train_label">Tren</string>
     <string name="widget_notices_label">Mga abiso ng Renfe</string>
+    <string name="widget_bus_label">Hintuan ng bus</string>
+    <string name="widget_bus_description">Mga susunod na bus mula sa isang hintuan sa England (TrainRadar Pro)</string>
     <string name="widget_refresh">I-refresh</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Handa na ang update</string>

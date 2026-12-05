@@ -453,3 +453,62 @@ export function coverageGeoJson(doc) {
   }
   return { type: "FeatureCollection", features };
 }
+
+/** The search (the Worker's /v1/search, backend-bus/src/search.js): stops by
+ * name and routes by number. `near` is the map's centre to a tenth of a
+ * degree (some 10 km): enough to put this town's "High Street" first. */
+export const SEARCH_MIN = 2;
+export const searchUrl = (base, q, near = null) =>
+  `${base}v1/search?q=${encodeURIComponent(q.trim().slice(0, 60))}${near ? `&near=${near[0].toFixed(1)},${near[1].toFixed(1)}` : ""}`;
+
+/** Whether a query is worth asking: a route's number ("38", "N29") or
+ * three letters of a stop's name. */
+export function searchable(q) {
+  const words = q.toLowerCase().match(/[a-z0-9]+/g) || [];
+  return words.some((w) => w.length >= 3) || (words.length === 1 && /\d/.test(words[0])) || (words.length === 1 && words[0].length === 2);
+}
+
+/** The search's answer → {stops: [{id, key, name, lon, lat}], routes:
+ * [{route, operator, lon, lat}]}, dropping anything malformed. */
+export function parseBusSearch(doc) {
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  const text = (v) => typeof v === "string" && v.length > 0 && v.length <= 120;
+  const stops = (Array.isArray(doc?.s) ? doc.s : [])
+    .filter((r) => Array.isArray(r) && text(r[0]) && typeof r[1] === "string" && num(r[2]) && num(r[3]))
+    .map((r) => ({ id: r[0], key: tileKeyOf(r[2], r[3]), name: r[1].slice(0, 120), lon: r[2], lat: r[3] }));
+  const routes = (Array.isArray(doc?.r) ? doc.r : [])
+    .filter((r) => Array.isArray(r) && text(r[0]) && typeof r[1] === "string" && num(r[2]) && num(r[3]))
+    .map((r) => ({ route: r[0], operator: r[1].slice(0, 80), lon: r[2], lat: r[3] }));
+  return { stops, routes };
+}
+
+// Saved bus stops and routes (the stop card's and the route's star), newest
+// first, kept on the device.
+export const BUS_FAVS_MAX = 30;
+export function parseBusStopFavs(json) {
+  try {
+    const list = JSON.parse(json || "[]");
+    return Array.isArray(list)
+      ? list
+          .filter((f) => f && typeof f.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(f.id) && Number.isFinite(f.lon) && Number.isFinite(f.lat))
+          .map((f) => ({ id: f.id, key: tileKeyOf(f.lon, f.lat), name: String(f.name || "").slice(0, 120), lon: f.lon, lat: f.lat }))
+          .slice(0, BUS_FAVS_MAX)
+      : [];
+  } catch {
+    return [];
+  }
+}
+export function parseBusRouteFavs(json) {
+  try {
+    const list = JSON.parse(json || "[]");
+    return Array.isArray(list)
+      ? list
+          .filter((f) => f && typeof f.route === "string" && /^[A-Za-z0-9 ._-]{1,12}$/.test(f.route) && Number.isFinite(f.lon) && Number.isFinite(f.lat))
+          .map((f) => ({ route: f.route, operator: String(f.operator || "").slice(0, 80), lon: f.lon, lat: f.lat }))
+          .slice(0, BUS_FAVS_MAX)
+      : [];
+  } catch {
+    return [];
+  }
+}
+export const sameBusRoute = (a, b) => a.route === b.route && (a.operator || "") === (b.operator || "");

@@ -60,6 +60,9 @@ await nudge(page);
 if (!(await page.isVisible("#app-banner"))) await fail("no app banner on visit 3");
 // A strip the width of the screen, above the tab bar; the map's buttons and
 // the credits moved up, none under it.
+// (They move over 0.28 s once the banner shows, 0.6 s after the key: let
+// that finish before measuring. nudge's 0.9 s left 20 ms to spare.)
+await page.waitForTimeout(500);
 const strip = await page.evaluate(() => {
   const b = document.getElementById("app-banner").getBoundingClientRect();
   const under = ["fab-locate", "fab-layers"].filter((id) => {

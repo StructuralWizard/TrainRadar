@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Saabumised</string>
     <string name="widget_train_label">Rong</string>
     <string name="widget_notices_label">Renfe teated</string>
+    <string name="widget_bus_label">Bussipeatus</string>
+    <string name="widget_bus_description">Järgmised bussid Inglismaa peatusest (TrainRadar Pro)</string>
     <string name="widget_refresh">Värskenda</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Uuendus on valmis</string>

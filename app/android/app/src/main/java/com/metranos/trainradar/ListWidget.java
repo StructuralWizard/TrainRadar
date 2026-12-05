@@ -34,10 +34,10 @@ import org.json.JSONObject;
 public abstract class ListWidget extends AppWidgetProvider {
     static final String ACTION_REFRESH = "com.metranos.trainradar.WIDGET_REFRESH";
     static final int[] ROWS = {R.id.w_row0, R.id.w_row1, R.id.w_row2, R.id.w_row3, R.id.w_row4, R.id.w_row5};
-    static final Class<?>[] KINDS = {DeparturesWidget.class, ArrivalsWidget.class, TrainWidget.class, NoticesWidget.class};
+    static final Class<?>[] KINDS = {DeparturesWidget.class, ArrivalsWidget.class, TrainWidget.class, NoticesWidget.class, BusStopWidget.class};
     static final int INK = Color.rgb(17, 24, 39);
 
-    /** WidgetStore.DEP, ARR, TRAIN or NOTICES. */
+    /** WidgetStore.DEP, ARR, TRAIN, NOTICES or BUS. */
     abstract String kind();
 
     @Override
@@ -66,7 +66,7 @@ public abstract class ListWidget extends AppWidgetProvider {
         super.onReceive(ctx, intent);
     }
 
-    /** Every list widget on the home screen, of all four kinds. */
+    /** Every list widget on the home screen, of every kind. */
     static List<Integer> allIds(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         List<Integer> out = new ArrayList<>();
@@ -83,6 +83,7 @@ public abstract class ListWidget extends AppWidgetProvider {
         if (c.endsWith(".ArrivalsWidget")) return WidgetStore.ARR;
         if (c.endsWith(".TrainWidget")) return WidgetStore.TRAIN;
         if (c.endsWith(".NoticesWidget")) return WidgetStore.NOTICES;
+        if (c.endsWith(".BusStopWidget")) return WidgetStore.BUS;
         return "";
     }
 
@@ -95,6 +96,7 @@ public abstract class ListWidget extends AppWidgetProvider {
     static String dataKey(String kind, JSONObject cfg) {
         if (WidgetStore.NOTICES.equals(kind)) return "notices";
         if (WidgetStore.TRAIN.equals(kind)) return "train:" + cfg.optString("id");
+        if (WidgetStore.BUS.equals(kind)) return "bus:" + cfg.optString("id");
         return "board:" + cfg.optString("id");
     }
 
@@ -117,6 +119,9 @@ public abstract class ListWidget extends AppWidgetProvider {
             case WidgetStore.ARR:
                 title = Tr.pick(lang, "Llegadas · ", "Arrivals · ", "Chegadas · ", "到着 · ") + name;
                 break;
+            case WidgetStore.BUS:
+                title = name.isEmpty() ? Tr.pick(lang, "Parada de autobús", "Bus stop", "Paragem de autocarro", "バス停") : name;
+                break;
             case WidgetStore.TRAIN:
                 title = name.isEmpty() ? Tr.pick(lang, "Tren", "Train", "Comboio", "列車") : name;
                 break;
@@ -136,7 +141,9 @@ public abstract class ListWidget extends AppWidgetProvider {
             return;
         }
         if (!WidgetStore.NOTICES.equals(kind) && cfg.optString("id").isEmpty()) {
-            line(v, 0, Tr.pick(lang, "Toca para elegir una estación o un tren.", "Tap to choose a station or train.", "Toque para escolher uma estação ou um comboio.", "タップして駅または列車を選択"), Widget.GREY);
+            line(v, 0, WidgetStore.BUS.equals(kind)
+                    ? Tr.pick(lang, "Toca para elegir una parada de autobús.", "Tap to choose a bus stop.", "Toque para escolher uma paragem de autocarro.", "タップしてバス停を選択")
+                    : Tr.pick(lang, "Toca para elegir una estación o un tren.", "Tap to choose a station or train.", "Toque para escolher uma estação ou um comboio.", "タップして駅または列車を選択"), Widget.GREY);
             mgr.updateAppWidget(id, v);
             return;
         }
@@ -145,12 +152,14 @@ public abstract class ListWidget extends AppWidgetProvider {
         long at = WidgetStore.cachedAt(ctx, key);
         v.setTextViewText(R.id.w_sub, at == 0
                 ? Tr.pick(lang, "Actualizando…", "Updating…", "A atualizar…", "更新中…")
-                : Tr.pick(lang, "Actualizado ", "Updated ", "Atualizado ", "更新 ") + clock(at / 1000));
+                : Tr.pick(lang, "Actualizado ", "Updated ", "Atualizado ", "更新 ") + (WidgetStore.BUS.equals(kind) ? clockLondon(at / 1000) : clock(at / 1000)));
         try {
             if (json == null) {
                 // nothing yet: the worker is on its way
             } else if (WidgetStore.NOTICES.equals(kind)) {
                 notices(v, new JSONObject(json), lang);
+            } else if (WidgetStore.BUS.equals(kind)) {
+                buses(v, new JSONObject(json), System.currentTimeMillis() / 1000, lang);
             } else if (WidgetStore.TRAIN.equals(kind)) {
                 train(v, new JSONObject(json), lang);
             } else {
@@ -166,7 +175,10 @@ public abstract class ListWidget extends AppWidgetProvider {
     static PendingIntent openApp(Context ctx, int id, String kind, JSONObject cfg) {
         Intent i;
         String item = cfg.optString("id");
-        if (WidgetStore.NOTICES.equals(kind) || item.isEmpty()) {
+        if (WidgetStore.BUS.equals(kind) && !cfg.optString("link").isEmpty()) {
+            // The stop's card, in Buses mode (web/js/native.js parseLink).
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse("trainradar://busstop/uk/" + Uri.encode(cfg.optString("link"))), ctx, MainActivity.class);
+        } else if (WidgetStore.NOTICES.equals(kind) || item.isEmpty()) {
             i = new Intent(ctx, MainActivity.class);
         } else {
             String host = WidgetStore.TRAIN.equals(kind) ? "train" : "station";
@@ -192,6 +204,24 @@ public abstract class ListWidget extends AppWidgetProvider {
             s.append(route.isEmpty() ? "" : route + " ").append(AlertRules.number(r.optString("number")));
             s.append(arrow).append(r.optString("place"));
             status(s, r.optBoolean("canceled"), r.isNull("delay") ? null : r.optInt("delay") / 60, lang, false);
+            v.setTextViewText(ROWS[i], s);
+        }
+    }
+
+    /** A bus stop's next buses by the timetable: "14:05  38 → Victoria". */
+    static void buses(RemoteViews v, JSONObject board, long nowS, String lang) {
+        List<BusBoard.Row> rows = BusBoard.rows(board, nowS, ROWS.length);
+        if (rows.isEmpty()) {
+            line(v, 0, Tr.pick(lang, "Sin autobuses en las próximas 3 horas.", "No buses in the next 3 hours.", "Sem autocarros nas próximas 3 horas.", "今後3時間にバスはありません。"), Widget.GREY);
+            return;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            BusBoard.Row r = rows.get(i);
+            SpannableStringBuilder s = new SpannableStringBuilder();
+            bold(s, clockLondon(r.at));
+            s.append("  ");
+            bold(s, r.route);
+            if (!r.head.isEmpty()) s.append(" → ").append(r.head);
             v.setTextViewText(ROWS[i], s);
         }
     }
@@ -271,6 +301,13 @@ public abstract class ListWidget extends AppWidgetProvider {
     static void line(RemoteViews v, int row, String text, int color) {
         v.setTextViewText(ROWS[row], text);
         v.setTextColor(ROWS[row], color);
+    }
+
+    /** HH:mm in London (the buses are England's). */
+    static String clockLondon(long unixSecs) {
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.ROOT);
+        f.setTimeZone(TimeZone.getTimeZone("Europe/London"));
+        return f.format(new Date(unixSecs * 1000));
     }
 
     /** HH:mm in Madrid (the widgets follow Spain's trains, in either country). */

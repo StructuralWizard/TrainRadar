@@ -239,3 +239,17 @@ test("the routes of some buses in order, and the stops nearest a place", async (
   assert.equal(near[0].key, "1023/681");
   assert.ok(near[0].m < 5 && near[1].m > 5);
 });
+
+test("the search: what is asked, and its answer", async () => {
+  const { searchUrl, searchable, parseBusSearch, parseBusStopFavs, parseBusRouteFavs } = await import("./buses.js");
+  assert.equal(searchUrl("https://b/", " Trafalgar Sq ", [-0.1281, 51.508]), "https://b/v1/search?q=Trafalgar%20Sq&near=-0.1,51.5");
+  assert.equal(searchUrl("https://b/", "38"), "https://b/v1/search?q=38");
+  assert.deepEqual(["38", "n2", "tra", "st pauls", "a", "ab cd", "5"].map(searchable), [true, true, true, true, false, false, true]);
+  const got = parseBusSearch({ s: [["490S", "Trafalgar Square (Stop S)", -0.1281, 51.508], ["bad"], [1, "x", 0, 0]], r: [["38", "Arriva", -0.1, 51.53], ["", "x", 0, 0]] });
+  assert.deepEqual(got.stops, [{ id: "490S", key: "1023/681", name: "Trafalgar Square (Stop S)", lon: -0.1281, lat: 51.508 }]);
+  assert.deepEqual(got.routes, [{ route: "38", operator: "Arriva", lon: -0.1, lat: 51.53 }]);
+  assert.deepEqual(parseBusSearch(null), { stops: [], routes: [] });
+  assert.equal(parseBusStopFavs('[{"id":"a","name":"A","lon":-0.1281,"lat":51.508},{"id":"<b>","lon":0,"lat":0},{"id":"c"}]').length, 1);
+  assert.deepEqual(parseBusRouteFavs('[{"route":"38","operator":"Arriva","lon":-0.1,"lat":51.5},{"route":"","lon":0,"lat":0}]'), [{ route: "38", operator: "Arriva", lon: -0.1, lat: 51.5 }]);
+  assert.deepEqual(parseBusRouteFavs("nope"), []);
+});

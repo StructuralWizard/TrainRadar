@@ -13,6 +13,8 @@
     <string name="widget_arrivals_label">Ankomster</string>
     <string name="widget_train_label">Tog</string>
     <string name="widget_notices_label">Renfes driftsinfo</string>
+    <string name="widget_bus_label">Busstoppested</string>
+    <string name="widget_bus_description">Næste busser fra et stoppested i England (TrainRadar Pro)</string>
     <string name="widget_refresh">Opdater</string>
     <!-- In-app updates (InAppUpdates.java) -->
     <string name="update_ready_title">Opdatering klar</string>
