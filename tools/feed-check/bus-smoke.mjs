@@ -45,6 +45,8 @@ await page.route("**/bus-stub/v1/tile/**", (route) => {
       ? [
           ["V1", "38", -0.1281, 51.508, 90, NOW_S() - 20, "VJ1", "R38", "Arriva London"],
           ["V2", "73", -0.1275, 51.5083, 180, NOW_S() - 40, "VJ2", "R73", "Stagecoach"],
+          // In the same tile but two kilometres off, out of the view: not counted as on the map.
+          ["V3", "25", -0.1, 51.5, 0, NOW_S() - 30, "", "R25", "Stagecoach"],
         ]
       : [];
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ at: NOW_S(), z: 11, x, y, b }) });
@@ -147,6 +149,8 @@ await page.waitForTimeout(500);
 check(await page.locator("#delayed-bus").isVisible(), "desktop: the buses' panel shown");
 check(await page.locator("#delayed-list").isHidden(), "desktop: the delays' list hidden");
 const panel = await page.textContent("#delayed-bus");
+// Only the buses in view are counted (the tile holds a third, two kilometres away).
+check(/\b2\b/.test(await page.textContent("#delayed-bus .bus-panel-count")), `the panel counts the buses on screen: ${await page.textContent("#delayed-bus .bus-panel-count")}`);
 check(/\d+ (autobuses|buses)/i.test(panel), `desktop: buses counted (${panel.slice(0, 60)})`);
 const key = await page.textContent("#legend");
 check(/autobús|bus/i.test(key) && !/min/.test(key), `desktop: the buses' key, no delays (${key.slice(0, 80)})`);

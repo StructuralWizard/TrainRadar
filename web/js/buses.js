@@ -146,6 +146,23 @@ export function busesGeoJson(tiles, routes = []) {
   return { type: "FeatureCollection", features };
 }
 
+/** The buses inside a view ([west, south, east, north]; null: every bus),
+ * each once: the tiles loaded reach well past the screen. */
+export function busesInView(tiles, bounds) {
+  const out = [];
+  const seen = new Set();
+  for (const tile of tiles.values()) {
+    for (const row of tile?.b || []) {
+      const bus = busFromRow(row);
+      if (seen.has(bus.id) || !Number.isFinite(bus.lon) || !Number.isFinite(bus.lat)) continue;
+      if (bounds && (bus.lat < bounds[1] || bus.lat > bounds[3] || bus.lon < bounds[0] || bus.lon > bounds[2])) continue;
+      seen.add(bus.id);
+      out.push(bus);
+    }
+  }
+  return out;
+}
+
 /** A bus by id across the tiles, or null. */
 export function findBus(tiles, id) {
   for (const tile of tiles.values()) for (const row of tile?.b || []) if (row[0] === id) return busFromRow(row);

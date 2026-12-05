@@ -214,3 +214,15 @@ test("the coverage as points at the tiles' centres, for a soft shade", async () 
   assert.deepEqual(fc.features[0].geometry.coordinates, [(w + e) / 2, (s + n) / 2]);
   assert.equal(fc.features[0].properties.w, 9);
 });
+
+test("the buses inside the view, each once", async () => {
+  const { busesInView } = await import("./buses.js");
+  const row = (id, lon, lat) => [id, "38", lon, lat, 0, 0, "", "", ""];
+  const tiles = new Map([
+    ["a", { b: [row("V1", -0.128, 51.508), row("V2", -0.2, 51.6), row("V3", NaN, 51.5)] }],
+    ["b", { b: [row("V1", -0.128, 51.508), row("V4", -0.12, 51.51)] }],
+  ]);
+  const view = [-0.14, 51.5, -0.11, 51.52];
+  assert.deepEqual(busesInView(tiles, view).map((b) => b.id), ["V1", "V4"]);
+  assert.deepEqual(busesInView(tiles, null).map((b) => b.id), ["V1", "V2", "V4"], "no view: every bus");
+});
