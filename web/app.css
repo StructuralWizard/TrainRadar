@@ -113,7 +113,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 4px 12px calc(12px + var(--safe-bottom));
 }
 .sheet[hidden] { display: none; }
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   .sheet { left: auto; right: 8px; bottom: auto; top: 64px; width: 380px; max-height: calc(100vh - 140px); border-radius: var(--tr-radius); }
 }
 .sheet-head { position: sticky; top: 0; background: var(--tr-surface); display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
@@ -275,7 +275,7 @@ details.small summary { cursor: pointer; }
 /* "Capas" can be long: scroll inside it instead of running under the buttons. */
 #layers[open] { max-height: calc(100vh - 260px - var(--safe-top) - var(--safe-bottom)); overflow: auto; }
 /* Desktop side panels start below the zoom buttons. */
-@media (min-width: 900px) { .sheet { top: 84px; } }
+@media (min-width: 768px) { .sheet { top: 84px; } }
 /* Search results: even rows. */
 .search-results li { padding: 0; }
 .search-results button { display: block; padding: 8px 10px; line-height: 1.3; }
@@ -323,14 +323,14 @@ details.small summary { cursor: pointer; }
 #app-banner-badge { height: 48px; width: auto; flex: none; }
 .play-badge { display: inline-block; }
 .play-badge img { display: block; height: 60px; width: auto; }
-@media (min-width: 900px) { .app-banner { left: auto; width: 380px; } }
+@media (min-width: 768px) { .app-banner { left: auto; width: 380px; } }
 /* "Get the app": a full-width strip above the tab bar and the sheet, on
    phone and tablet widths only; the map's buttons and credits sit above it
    (--banner-h, main.js). Never on desktop widths. */
 :root { --banner-h: 0px; }
 #app-banner { left: 0; right: 0; border-radius: 0; box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.12); padding: 6px 12px; z-index: 5; }
 #app-banner #app-banner-badge { height: 40px; }
-@media (min-width: 900px) { #app-banner { display: none !important; } }
+@media (min-width: 768px) { #app-banner { display: none !important; } }
 .app-link { display: inline-block; margin-top: 4px; }
 .commute-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -349,7 +349,7 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
 /* Buses mode (UK): the trains' counts and delays aren't about the buses on the map. */
 body.bus-mode #stats, body.bus-mode #live-chip, body.bus-mode #median-chip, body.bus-mode #legend-chip,
 body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !important; }
-/* The buses' panel in the delays' place: the side panel from 900 px, the
+/* The buses' panel in the delays' place: the side panel from 768 px, the
    home sheet (peek, half, full) on a phone or tablet. */
 .bus-panel { display: none; }
 body.bus-mode #delayed > :not(#delayed-bus):not(.sheet-handle) { display: none !important; }
@@ -358,14 +358,14 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .bus-panel-count { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
 .bus-panel-head { padding-bottom: 2px; }
 .bus-panel-routes { flex-wrap: wrap; }
-@media (min-width: 900px) { body.bus-mode #delayed-bus { padding-top: 16px; } }
-@media (min-width: 900px) { .replay-bar { left: auto; width: 420px; } }
+@media (min-width: 768px) { body.bus-mode #delayed-bus { padding-top: 16px; } }
+@media (min-width: 768px) { .replay-bar { left: auto; width: 420px; } }
 
 /* ------------------------------------------------------------------ */
 /* The app's layout, at every width (docs/design/ui-redesign/PLAN.md, step
  * 3): a search bar with the country button, two status chips, the tab bar
- * and the sheets. Under 900 px (phones, tablets, the Android app) the tab
- * bar sits at the bottom and the sheets snap (js/sheet.js); from 900 px the
+ * and the sheets. Under 768 px (phones, tablets, the Android app) the tab
+ * bar sits at the bottom and the sheets snap (js/sheet.js); from 768 px the
  * block at the end of this file turns them into a left side panel. The old
  * header, legend, "Ir a…" box and Capas box stay in the page, hidden. */
 .panel-bg, .panel-brand { display: none; }
@@ -1024,11 +1024,14 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .ts-card-v { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ */
-/* From 900 px: the same components in a left side panel (logo and
+/* From 768 px: the same components in a left side panel (logo and
  * language, search with the country button, the five tabs as a segmented
  * control, then the open sheet); the map fills the rest. */
-@media (min-width: 900px) {
-  :root { --panel-w: 392px; --panel-top: 200px; --tab-h: 0px; }
+@media (min-width: 768px) {
+  /* The side panel from tablet width (768 px): narrower there, so the map
+     keeps most of the screen (the phone layout stretched to 768 px made a
+     very wide sheet and cards). */
+  :root { --panel-w: 340px; --panel-top: 200px; --tab-h: 0px; }
   #map { left: var(--panel-w); }
   .panel-bg {
     display: block; position: fixed; z-index: 5; left: 0; top: 0; bottom: 0; width: var(--panel-w);
@@ -1111,7 +1114,7 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 }
 .mode-switch button .icon { flex: none; }
 .mode-switch button[aria-pressed="true"] { background: var(--tr-brand-fill, #166534); color: var(--tr-on-brand, #fff); }
-/* From 900 px: in the side panel's header, between the name and the language. */
+/* From 768 px: in the side panel's header, between the name and the language. */
 .panel-brand .mode-switch { display: inline-flex; align-items: center; height: 34px; border-radius: 17px; background: var(--tr-ground); box-shadow: none; font-size: 13px; }
 .panel-brand .mode-switch[hidden] { display: none; }
 /* There the mode not chosen is its icon alone (its name stays for screen
@@ -1169,7 +1172,16 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .bus-zoom-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0 2px; }
 .pill.bus-zoom-btn { padding: 0 16px; }
 .bus-hint.bus-hint-zoom { padding-top: 0; padding-bottom: 0; }
-@media (min-width: 900px) { .bus-hint.bus-hint-zoom { display: none; } }
+@media (min-width: 768px) { .bus-hint.bus-hint-zoom { display: none; } }
 /* A phone with the Trains / Buses switch (the UK): the median's chip made
    the row wrap into two, over the map. The median stays in "Delays now". */
 @media (max-width: 479px) { .chips:has(#mode-switch:not([hidden])) #median-chip { display: none; } }
+
+@media (min-width: 1100px) { :root { --panel-w: 392px; } }
+/* The narrower side panel (768 to 1099 px): the five tabs and the search
+   hint keep their room. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .tab { font-size: 12px; gap: 3px; padding: 0 4px; letter-spacing: -0.01em; }
+  #search-q { font-size: 14px; }
+  .panel-brand .mode-switch button { padding: 0 8px; }
+}

@@ -1,15 +1,15 @@
-// Bottom sheets on a phone or tablet (< 900 px): every `.sheet` section becomes a
+// Bottom sheets on a phone or tablet (< 768 px): every `.sheet` section becomes a
 // card that sits above the tab bar at one of three heights — peek
 // (≈ 160 px), half (≈ 55 %) or full (≈ 92 %) — and can be dragged between
 // them by its handle or title, or pulled down from the top of its content.
-// Dragging below peek (or pressing Back) closes it. From 900 px the sheets
+// Dragging below peek (or pressing Back) closes it. From 768 px the sheets
 // are the side panel's content (app.css): no heights or dragging, and the
 // home sheet shows whenever no other is open.
 //
 // The rest of the app still opens and closes sheets by toggling `hidden`;
 // this module watches that attribute, so nothing else has to change.
 
-export const PHONE_QUERY = "(max-width: 899px)";
+export const PHONE_QUERY = "(max-width: 767px)";
 const mq = typeof matchMedia === "function" ? matchMedia(PHONE_QUERY) : { matches: false, addEventListener() {} };
 export const isPhone = () => mq.matches;
 
@@ -188,7 +188,7 @@ export class Sheets {
     this.onChange({ id: top, snap: shown?.snap || null });
   }
 
-  /** From 900 px: the side panel shows the open sheet, else the home one. */
+  /** From 768 px: the side panel shows the open sheet, else the home one. */
   layout() {
     if (this.phone) return this.apply();
     for (const o of this.opts.values()) {

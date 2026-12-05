@@ -1521,7 +1521,7 @@ function renderBusChips() {
     else if (busTiles.size && !n) text = t(lang, "busesNone");
   } else if (!store.get(TIP_KEY)) {
     store.set(TIP_KEY, "1"); // once
-    if (matchMedia("(min-width: 900px)").matches) {
+    if (matchMedia("(min-width: 768px)").matches) {
       // A wide screen: the tip in the side panel, under the switch it is
       // about, not over the trains' labels on the map.
       const tip = $("bus-tip-panel");
@@ -3863,7 +3863,7 @@ function updateNetChip() {
   }
 }
 
-/** Desktop (≥ 900 px): the map key as a small card at the map's bottom
+/** Desktop (≥ 768 px): the map key as a small card at the map's bottom
  * left, folded or open as the user left it (on a phone it's in Capas). */
 const LEGEND_KEY = "legend-open";
 /** The map key's third item: the lines drawn in their own colours here
@@ -4513,7 +4513,7 @@ function setupAppBanner() {
   // Phone and tablet widths only (an Android banner makes little sense on
   // a desktop: there, a link in "More"); at most once a session, and only
   // after the first tap or key, so it never greets a first look at the map.
-  const narrow = matchMedia("(max-width: 899.98px)");
+  const narrow = matchMedia("(max-width: 767.98px)");
   let session;
   try {
     session = window.sessionStorage;
@@ -4583,7 +4583,7 @@ function renderDelayedList() {
   }
   // Enough rows to fill the place they are in (the side panel is tall, a
   // phone's sheet short), and "Show all" for the rest.
-  const first = matchMedia("(min-width: 900px)").matches ? 14 : 8;
+  const first = matchMedia("(min-width: 768px)").matches ? 14 : 8;
   const shown = delayedAll ? list : list.slice(0, first);
   ul.replaceChildren(
     ...shown.map((info) =>
@@ -4930,14 +4930,14 @@ function loadVisibleRegions() {
   }
 }
 
-/** From 900 px the Trains / Buses switch sits in the side panel's header
+/** From 768 px the Trains / Buses switch sits in the side panel's header
  * (it floated over the map's labels); below, with the map's chips. */
 function placeModeSwitch() {
   const sw = $("mode-switch");
-  if (matchMedia("(min-width: 900px)").matches) $("panel-brand").insertBefore(sw, $("lang"));
+  if (matchMedia("(min-width: 768px)").matches) $("panel-brand").insertBefore(sw, $("lang"));
   else $("chips").insertBefore(sw, $("bus-route-chips"));
 }
-matchMedia("(min-width: 900px)").addEventListener?.("change", () => {
+matchMedia("(min-width: 768px)").addEventListener?.("change", () => {
   placeModeSwitch();
   renderBusChips();
 });
@@ -5345,7 +5345,7 @@ $("fab-locate").addEventListener("click", () => {
     renderNear(true);
   }
 });
-matchMedia("(max-width: 899px)").addEventListener?.("change", () => applyLang());
+matchMedia("(max-width: 767px)").addEventListener?.("change", () => applyLang());
 $("jump").addEventListener("change", (e) => {
   const v = e.target.value;
   e.target.value = "";
