@@ -3541,6 +3541,14 @@ function renderMore() {
         openSheet("about");
         renderAbout();
       }, "more-about"),
+      // The website: the Android app, a link to Google Play.
+      APP_URL && CONFIG.platform !== "android"
+        ? el(
+            "li",
+            {},
+            el("a", { class: "menu-row", id: "more-app", href: APP_URL, target: "_blank", rel: "noopener" }, icon("play"), el("span", { class: "menu-label" }, t(lang, "appBannerFree")), icon("arrowUpRight", 18)),
+          )
+        : null,
       // A link, so the phone opens it in the browser (GitHub).
       el(
         "li",
@@ -4332,13 +4340,42 @@ function setupAppBanner() {
   }
   const visit = countVisit(storage);
   if (!showAppBanner(storage, visit, CONFIG, DEVICE)) return;
-  $("app-banner-link").href = APP_URL;
-  $("app-banner").hidden = false;
+  // Phone and tablet widths only (an Android banner makes little sense on
+  // a desktop: there, a link in "More"); at most once a session, and only
+  // after the first tap or key, so it never greets a first look at the map.
+  const narrow = matchMedia("(max-width: 899.98px)");
+  let session;
+  try {
+    session = window.sessionStorage;
+  } catch {
+    session = undefined;
+  }
+  if (!narrow.matches || session?.getItem(BANNER_SESSION_KEY)) return;
+  const height = (px) => document.documentElement.style.setProperty("--banner-h", `${px}px`);
+  const hide = () => {
+    $("app-banner").hidden = true;
+    height(0);
+  };
+  const show = () => {
+    if (!narrow.matches || !$("app-banner").hidden) return;
+    try {
+      session?.setItem(BANNER_SESSION_KEY, "1");
+    } catch {
+      /* private mode: shown again next time */
+    }
+    $("app-banner-link").href = APP_URL;
+    $("app-banner").hidden = false;
+    // A strip above the tab bar and sheet: the map's buttons and credits move up by its height.
+    height(Math.round($("app-banner").getBoundingClientRect().height));
+  };
+  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => setTimeout(show, 600), { once: true, passive: true });
+  narrow.addEventListener?.("change", () => !narrow.matches && hide());
   $("app-banner-close").addEventListener("click", () => {
     dismissAppBanner(storage);
-    $("app-banner").hidden = true;
+    hide();
   });
 }
+const BANNER_SESSION_KEY = "app-banner-shown";
 
 /** The Delays list's filter (Pro): "" = all trains, else a saved commute
  * as "fromId>toId". Remembered on this device. */
