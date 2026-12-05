@@ -1042,15 +1042,20 @@ export function busSheet(lang, bus, o = {}) {
       el(
         "div",
         { class: "ts-main" },
-        el("h2", { class: "ts-title popup-title" }, bus.route ? lineBadge(bus.route) : null, el("span", { class: "ts-number" }, t(lang, "busTitle"))),
-        sub.length ? el("p", { class: "ts-meta" }, sub.join(" · ")) : null,
+        // Its route's number; when the operator's feed gives none, say so
+        // (a bare "Bus" read as if something had failed to load).
+        el("h2", { class: "ts-title popup-title", id: "bus-title" }, bus.route ? lineBadge(bus.route) : null, el("span", { class: "ts-number" }, t(lang, bus.route ? "busTitle" : "busNoRoute"))),
+        sub.length ? el("p", { class: "ts-meta", id: "bus-meta" }, sub.join(" · ")) : null,
       ),
       busPill(lang, o.live),
       closeButton(lang, o.onClose),
     ),
-    o.live?.headsign ? el("p", { class: "ts-meta bus-headsign" }, `→ ${o.live.headsign}`) : null,
+    o.live?.headsign ? el("p", { class: "ts-meta bus-headsign", id: "bus-towards" }, t(lang, "busTowards", { dest: o.live.headsign })) : null,
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
     busNoticeList(lang, o.notices),
+    // The trip isn't known (the feed doesn't say, or it isn't in this
+    // week's timetable): no stops to show, and why.
+    bus.route && !o.live ? el("p", { class: "small muted", id: "bus-no-trip" }, t(lang, "busNoTrip")) : null,
     o.live?.next.length
       ? [
           el("h3", { class: "sheet-h3" }, t(lang, "busNextStops")),

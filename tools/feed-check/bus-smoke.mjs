@@ -166,6 +166,38 @@ check(/^\+[345]$/.test(pill), `the bus is about 4 minutes late: ${pill}`);
 check(nextStops.length === 2 && nextStops[0].includes("Trafalgar Square (Stop S)") && nextStops[1].includes("Pall Mall"), `its next stops: ${nextStops.join(" | ")}`);
 check((await page.textContent("#detail .sheet-bus")).includes("Victoria"), "its destination");
 check(tripAsked.includes("VJ1"), `the trip asked: ${tripAsked}`);
+// The card's fields: the route's badge, the operator, "towards …", and the
+// bus marked on the map and clear of the sheet.
+const fields = await page.evaluate(() => {
+  const { map } = window.__trainradar;
+  const sheet = document.getElementById("detail").getBoundingClientRect();
+  const p = map.project([-0.1281, 51.508]);
+  const canvas = map.getCanvas().getBoundingClientRect();
+  return {
+    badge: document.querySelector("#bus-title .line-badge, #bus-title [class*=badge]")?.textContent.trim(),
+    meta: document.getElementById("bus-meta")?.textContent,
+    towards: document.getElementById("bus-towards")?.textContent,
+    halo: JSON.stringify(map.getFilter("bus-halo")),
+    busY: Math.round(canvas.top + p.y),
+    sheetTop: Math.round(sheet.top),
+  };
+});
+check(fields.badge === "38" && /Arriva London/.test(fields.meta || ""), `the card's route badge and operator: ${JSON.stringify(fields)}`);
+check(/Victoria/.test(fields.towards || ""), `the card says where it is going: ${fields.towards}`);
+check(/"V1"/.test(fields.halo), `the selected bus has its halo: ${fields.halo}`);
+await page.waitForTimeout(1200); // the map settles with the bus above the sheet
+const clear = await page.evaluate(() => {
+  const { map } = window.__trainradar;
+  const p = map.project([-0.1281, 51.508]);
+  return map.getCanvas().getBoundingClientRect().top + p.y < document.getElementById("detail").getBoundingClientRect().top;
+});
+check(clear, "the selected bus stays visible above the sheet");
+// A bus whose feed gives no route says so, not a bare "Bus".
+const bare = await page.evaluate(async () => {
+  const { busSheet } = await import("/js/sheetui.js");
+  return busSheet("en", { id: "X", route: "", operator: "", lon: 0, lat: 0, bearing: null, seen: 0 }, {}).querySelector("#bus-title").textContent;
+});
+check(bare === "Route not given by the operator", `a bus without a route: ${bare}`);
 await page.screenshot({ path: `${out}/bus-3-card.png` });
 await page.click("#bus-route-btn");
 await page.waitForTimeout(300);

@@ -1597,6 +1597,12 @@ function busLive(bus, max = 6) {
   return p && { delayS: p.delayS, headsign: p.trip.h || "", next: p.next.slice(0, max).map((x) => ({ ...x, name: busStopName(x) })) };
 }
 
+/** The halo on the map around the bus or the stop whose card is open. */
+function markBusSelection() {
+  if (map?.getLayer("bus-halo")) map.setFilter("bus-halo", ["==", ["get", "id"], busSelected || ""]);
+  if (map?.getLayer("bus-stop-halo")) map.setFilter("bus-stop-halo", ["==", ["get", "id"], busStopSelected || ""]);
+}
+
 /** A bus's card in the detail sheet; `open` false only refreshes an open one. */
 function showBus(id, open) {
   const sheet = $("detail");
@@ -1630,12 +1636,15 @@ function showBus(id, open) {
     },
   });
   $("detail-body").replaceChildren(body);
+  markBusSelection();
   if (open) {
     detailKind = "bus";
     stationView = null;
     if (sheet.hidden) openSheet("detail");
     sheets.setSnap("detail", "half");
     sheet.scrollTop = 0;
+    // The bus stays in the part of the map the card leaves visible.
+    flyToVisible(bus.lon, bus.lat, map.getZoom());
   }
 }
 
@@ -3394,6 +3403,11 @@ for (const id of SHEETS) {
 new MutationObserver(() => {
   if (!$("detail").hidden) return;
   if (detailKind === "train") clearSelection();
+  if (detailKind === "bus" || detailKind === "busstop") {
+    busSelected = null;
+    busStopSelected = null;
+    markBusSelection();
+  }
   $("detail-body").replaceChildren();
   detailKind = null;
   stationView = null;

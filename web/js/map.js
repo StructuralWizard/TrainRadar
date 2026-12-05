@@ -735,7 +735,9 @@ export { empty as emptyGeoJson, maplibregl };
 // London's bus red by default (the maintainer's choice): buses, their lines,
 // the stops' plates and the shade where they run.
 export const BUS_LINE_COLOR = "#dc2626";
-export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "buses", "bus-heading", "bus-labels"];
+export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "bus-stop-halo", "bus-halo", "buses", "bus-heading", "bus-labels"];
+/** The halo around what is selected: the brand's blue. */
+const BRAND_HALO = "#1d4ed8";
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 
 /**
@@ -928,6 +930,24 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
       "text-optional": true,
     },
     paint: { "text-color": "#1e293b", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+  });
+  // The stop and the bus whose card is open: a halo around it (main.js
+  // markBusSelection sets which).
+  map.addLayer({
+    id: "bus-stop-halo",
+    type: "circle",
+    source: "bus-stops",
+    filter: ["==", ["get", "id"], ""],
+    layout: { visibility: "none" },
+    paint: { "circle-radius": 17, "circle-color": BRAND_HALO, "circle-opacity": 0.22, "circle-stroke-color": BRAND_HALO, "circle-stroke-width": 2, "circle-stroke-opacity": 0.9 },
+  });
+  map.addLayer({
+    id: "bus-halo",
+    type: "circle",
+    source: "buses",
+    filter: ["==", ["get", "id"], ""],
+    layout: { visibility: "none" },
+    paint: { "circle-radius": 22, "circle-color": BRAND_HALO, "circle-opacity": 0.22, "circle-stroke-color": BRAND_HALO, "circle-stroke-width": 2.5, "circle-stroke-opacity": 0.9 },
   });
   // The bus itself: a dot (the tap target at every zoom), under its chip.
   map.addLayer({
