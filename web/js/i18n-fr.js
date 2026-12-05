@@ -129,6 +129,7 @@ export const FR = {
   stoppedCluster: "⚠ {n} trains à l’arrêt entre {a} et {b} : incident possible (estimation).",
   otherSources: "Autres sources officielles (nous ne pouvons pas afficher leurs données)",
   about: "À propos de TrainRadar",
+  creditsMore: "Sources",
   aboutBy: "TrainRadar {v} · un projet de Metranos Ltd",
   aboutText: "Carte en direct des trains Renfe, colorés selon leur retard. Open source ; fonctionne dans votre navigateur, sans compte, sans cookies et sans publicité.",
   getApp: "Télécharger l’appli Android",

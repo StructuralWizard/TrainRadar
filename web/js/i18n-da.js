@@ -129,6 +129,7 @@ export const DA = {
   stoppedCluster: "⚠ {n} tog holder stille mellem {a} og {b}: muligt problem (skøn).",
   otherSources: "Andre officielle kilder (vi kan ikke vise deres data)",
   about: "Om TrainRadar",
+  creditsMore: "Kilder",
   aboutBy: "TrainRadar {v} · et projekt fra Metranos Ltd",
   aboutText: "Livekort over Renfes tog, farvet efter forsinkelse. Open source; kører i din browser, uden konti, uden cookies og uden reklamer.",
   getApp: "Hent Android-appen",

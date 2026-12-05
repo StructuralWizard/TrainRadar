@@ -129,6 +129,7 @@ export const SK = {
   stoppedCluster: "⚠ Medzi {a} a {b} stoja vlaky ({n}): možný problém (odhad).",
   otherSources: "Ďalšie oficiálne zdroje (ich údaje nemôžeme zobraziť)",
   about: "O aplikácii TrainRadar",
+  creditsMore: "Zdroje",
   aboutBy: "TrainRadar {v} · projekt spoločnosti Metranos Ltd",
   aboutText: "Živá mapa vlakov Renfe, zafarbených podľa meškania. Otvorený zdrojový kód; beží vo vašom prehliadači, bez účtov, bez cookies a bez reklám.",
   getApp: "Stiahnuť aplikáciu pre Android",

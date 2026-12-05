@@ -129,6 +129,7 @@ export const NL = {
   stoppedCluster: "⚠ {n} treinen staan stil tussen {a} en {b}: mogelijk een storing (schatting).",
   otherSources: "Andere officiële bronnen (hun gegevens kunnen we niet tonen)",
   about: "Over TrainRadar",
+  creditsMore: "Bronnen",
   aboutBy: "TrainRadar {v} · een project van Metranos Ltd",
   aboutText: "Live kaart van Renfe-treinen, gekleurd naar vertraging. Open source; draait in je browser, zonder accounts, cookies of advertenties.",
   getApp: "Download de Android-app",

@@ -127,6 +127,7 @@ export const PT = {
   stoppedCluster: "⚠ {n} comboios parados entre {a} e {b}: possível problema (estimativa).",
   otherSources: "Outras fontes oficiais (não podemos mostrar os seus dados)",
   about: "Sobre o TrainRadar",
+  creditsMore: "Fontes",
   aboutBy: "TrainRadar {v} · um projeto da Metranos Ltd",
   aboutText: "Mapa em direto dos comboios da Renfe, coloridos pelo atraso. Código aberto; funciona no seu navegador, sem contas, sem cookies e sem anúncios.",
   getApp: "Obter a app Android",

@@ -127,6 +127,7 @@ export const JA = {
   stoppedCluster: "⚠ {a}と{b}の間で{n}本が停車中：トラブルの可能性（推定）。",
   otherSources: "その他の公式情報源（データは表示できません）",
   about: "TrainRadarについて",
+  creditsMore: "出典",
   aboutBy: "TrainRadar {v} · Metranos Ltdのプロジェクト",
   aboutText: "Renfeの列車を遅延ごとに色分けしたリアルタイム地図。オープンソースで、ブラウザ上で動作し、アカウント・Cookie・広告は一切ありません。",
   getApp: "Androidアプリを入手",

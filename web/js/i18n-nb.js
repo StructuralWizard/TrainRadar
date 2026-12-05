@@ -129,6 +129,7 @@ export const NB = {
   stoppedCluster: "⚠ {n} tog stoppet mellom {a} og {b}: mulig problem (anslag).",
   otherSources: "Andre offisielle kilder (vi kan ikke vise dataene deres)",
   about: "Om TrainRadar",
+  creditsMore: "Kilder",
   aboutBy: "TrainRadar {v} · et prosjekt fra Metranos Ltd",
   aboutText: "Kart over Renfe-tog i sanntid, farget etter forsinkelse. Åpen kildekode; kjører i nettleseren din, uten kontoer, uten informasjonskapsler og uten reklame.",
   getApp: "Last ned Android-appen",

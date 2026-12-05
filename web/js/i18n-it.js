@@ -129,6 +129,7 @@ export const IT = {
   stoppedCluster: "⚠ {n} treni fermi tra {a} e {b}: possibile problema (stima).",
   otherSources: "Altre fonti ufficiali (non possiamo mostrarne i dati)",
   about: "Informazioni su TrainRadar",
+  creditsMore: "Fonti",
   aboutBy: "TrainRadar {v} · un progetto di Metranos Ltd",
   aboutText: "Mappa in tempo reale dei treni Renfe, colorati in base al ritardo. Open source; funziona nel tuo browser, senza account, senza cookie e senza pubblicità.",
   getApp: "Scarica l'app Android",

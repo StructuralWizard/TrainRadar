@@ -129,6 +129,7 @@ export const SV = {
   stoppedCluster: "⚠ {n} tåg står still mellan {a} och {b}: möjligt problem (uppskattning).",
   otherSources: "Andra officiella källor (vi kan inte visa deras data)",
   about: "Om TrainRadar",
+  creditsMore: "Källor",
   aboutBy: "TrainRadar {v} · ett projekt från Metranos Ltd",
   aboutText: "Karta över Renfes tåg i realtid, färgade efter försening. Öppen källkod; körs i din webbläsare, utan konton, kakor eller annonser.",
   getApp: "Hämta Android-appen",

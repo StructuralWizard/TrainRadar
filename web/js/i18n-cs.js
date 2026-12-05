@@ -129,6 +129,7 @@ export const CS = {
   stoppedCluster: "⚠ Mezi {a} a {b} stojí vlaky ({n}): možná mimořádnost (odhad).",
   otherSources: "Další oficiální zdroje (jejich data nemůžeme zobrazit)",
   about: "O aplikaci TrainRadar",
+  creditsMore: "Zdroje",
   aboutBy: "TrainRadar {v} · projekt Metranos Ltd",
   aboutText: "Živá mapa vlaků Renfe obarvených podle zpoždění. Otevřený zdrojový kód; běží ve vašem prohlížeči, bez účtů, bez cookies a bez reklam.",
   getApp: "Stáhnout aplikaci pro Android",

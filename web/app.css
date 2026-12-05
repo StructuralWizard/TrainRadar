@@ -137,8 +137,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .maplibregl-popup-content { border-radius: var(--tr-radius-sm); padding: 10px 12px; }
 .maplibregl-popup-close-button { font-size: 20px; width: 32px; height: 32px; }
 .maplibregl-ctrl-top-right { top: var(--safe-top); }
-/* Attribution sits above the legend and Delays button, never over them. */
-.maplibregl-ctrl-bottom-right { bottom: calc(52px + var(--safe-bottom)); }
+/* The credits: always open (the data's licences ask for it), as one compact
+   strip along the map's bottom edge. One line that scrolls sideways; on a
+   phone, up to two lines that scroll. "Sources" at its end opens them in
+   full. --credits-h is its height (main.js), for what sits above it. */
+:root { --credits-h: 22px; }
+.maplibregl-ctrl-bottom-right { left: 0; right: 0; bottom: var(--safe-bottom); z-index: 3; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-ctrl {
+  float: none; margin: 0; padding: 3px 10px; border-radius: 0; box-sizing: border-box; width: 100%; max-width: none;
+  font-size: 11.5px; line-height: 1.4; color: var(--tr-ink);
+  white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+}
+.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner { display: inline; }
+.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { display: none; }
+.maplibregl-ctrl-attrib .credits-more { font-weight: 700; }
 
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .pill[aria-pressed="true"] { background: var(--tr-brand-fill); color: var(--tr-on-brand); border-color: var(--tr-brand-fill); }
@@ -216,7 +228,7 @@ details.small summary { cursor: pointer; }
 
 /* Map credits (ⓘ): opaque white when open, so they're readable over the map. */
 .maplibregl-ctrl-attrib.maplibregl-compact-show,
-.maplibregl-ctrl-attrib:not(.maplibregl-compact) { background: var(--tr-surface); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.maplibregl-ctrl-attrib:not(.maplibregl-compact) { background: color-mix(in srgb, var(--tr-surface) 92%, transparent); box-shadow: 0 -1px 4px rgba(0,0,0,.12); }
 
 /* Train search. */
 .search { position: relative; }
@@ -635,12 +647,11 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   /* Map buttons on the right, above the sheet. */
   .fabs {
     display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 4; right: 16px;
-    bottom: calc(var(--tab-h) + var(--sheet-h) + 12px); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    bottom: calc(var(--tab-h) + var(--sheet-h) + var(--credits-h) + 12px); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   body[data-sheet="full"] .fabs, body.replaying .fabs { display: none; }
   /* Left-handed mode: map buttons left, credits right, ✕ buttons left. */
   body.lefty .fabs { right: auto; left: 16px; }
-  body.lefty .maplibregl-ctrl-bottom-right { left: auto; right: 0; }
   body.lefty .sheet-head { justify-content: flex-start; gap: 10px; }
   body.lefty .sheet-head > button[id$="-close"] { order: -1; }
   body.lefty .route-form { flex-direction: row-reverse; }
@@ -653,11 +664,8 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   #fab-locate[aria-pressed="true"] { background: var(--tr-brand-fill); color: #fff; }
 
   /* Map credits, banner and Replay sit above the tab bar and sheet. */
-  .maplibregl-ctrl-bottom-right { right: auto; left: 0; }
-  /* Open credits stop short of the round map buttons, so their ⓘ (which
-   * closes them) stays tappable. */
-  .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: calc(100vw - 104px); box-sizing: border-box; }
-  .maplibregl-ctrl-bottom-right { bottom: calc(var(--tab-h) + var(--sheet-h) + 8px); }
+  .maplibregl-ctrl-bottom-right { bottom: calc(var(--tab-h) + var(--sheet-h)); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-ctrl { white-space: normal; max-height: calc(2 * 1.4em + 6px); overflow-x: hidden; overflow-y: auto; }
   .app-banner { bottom: calc(var(--tab-h) + var(--sheet-h) + 8px); }
   body.replaying .tabbar, body.replaying #delayed { display: none; }
 }
@@ -922,7 +930,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 
 /* "Seguir C10 75172" on launch (step 9): a dark chip over the map. */
 .follow-chip {
-  position: fixed; z-index: 4; left: 52px; bottom: calc(var(--tab-h, 0px) + var(--sheet-h, 0px) + 16px); /* clear of the credits ⓘ */
+  position: fixed; z-index: 4; left: 16px; bottom: calc(var(--tab-h, 0px) + var(--sheet-h, 0px) + var(--credits-h) + 12px); /* above the credits strip */
   display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 10px;
   border: 0; border-radius: 24px; background: #0f172a; color: #fff; font: inherit; font-size: 15px; font-weight: 700;
   box-shadow: var(--tr-shadow);
@@ -1029,8 +1037,8 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   .delayed-summary { padding-top: 16px; }
   /* Map buttons and credits on the map's own edge. */
   .maplibregl-ctrl-top-right { display: block; }
-  .maplibregl-ctrl-bottom-right { left: auto; right: 0; bottom: 0; }
-  .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: calc(100vw - var(--panel-w) - 24px); }
+  .maplibregl-ctrl-bottom-right { left: 0; right: 0; bottom: 0; }
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-ctrl { white-space: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; }
   /* Zoom, layers and locate stacked at the map's top right (step 5). */
   .maplibregl-ctrl-top-right { top: 12px; right: 12px; }
   .maplibregl-ctrl-group { border-radius: 12px; box-shadow: var(--tr-shadow); overflow: hidden; background: var(--tr-surface); }
@@ -1041,7 +1049,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   body.lefty .maplibregl-ctrl-top-right { right: auto; left: calc(var(--panel-w) + 12px); }
   /* The key: a small card at the map's bottom left, foldable. */
   .legend {
-    display: block; position: fixed; z-index: 3; top: auto; left: calc(var(--panel-w) + 20px); bottom: 20px;
+    display: block; position: fixed; z-index: 3; top: auto; left: calc(var(--panel-w) + 20px); bottom: calc(var(--credits-h) + 14px);
     max-width: 360px; padding: 4px 6px; border-radius: var(--tr-radius); background: var(--tr-surface); box-shadow: var(--tr-shadow); font-size: 13px;
   }
   body.lefty .legend { left: auto; right: 64px; }

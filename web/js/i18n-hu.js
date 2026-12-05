@@ -129,6 +129,7 @@ export const HU = {
   stoppedCluster: "⚠ {n} vonat áll {a} és {b} között: lehetséges forgalmi zavar (becslés).",
   otherSources: "Egyéb hivatalos források (adataikat nem jeleníthetjük meg)",
   about: "A TrainRadarról",
+  creditsMore: "Források",
   aboutBy: "TrainRadar {v} · a Metranos Ltd projektje",
   aboutText: "A Renfe vonatainak élő térképe, késés szerint színezve. Nyílt forráskódú; a böngésződben fut, fiók, sütik és hirdetések nélkül.",
   getApp: "Töltsd le az Android-alkalmazást",

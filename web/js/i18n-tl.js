@@ -134,6 +134,7 @@ export const TL = {
   stoppedCluster: "⚠ {n} tren ang nakahinto sa pagitan ng {a} at {b}: posibleng may problema (tantya).",
   otherSources: "Iba pang opisyal na source (hindi namin maipakita ang datos nila)",
   about: "Tungkol sa TrainRadar",
+  creditsMore: "Mga pinagmulan",
   aboutBy: "TrainRadar {v} · isang proyekto ng Metranos Ltd",
   aboutText: "Live na mapa ng mga tren ng Renfe, kinulayan ayon sa pagkaantala. Open source; tumatakbo sa iyong browser, walang account, walang cookie at walang ad.",
   titleCountry: "TrainRadar · {country}: mga live na tren",

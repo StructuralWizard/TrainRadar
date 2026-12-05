@@ -130,6 +130,7 @@ export const ZH = {
   stoppedCluster: "⚠ {n} 趟列车停在 {a} 与 {b} 之间：可能出现问题（估算）。",
   otherSources: "其他官方来源（我们无法显示其数据）",
   about: "关于 TrainRadar",
+  creditsMore: "数据来源",
   aboutBy: "TrainRadar {v} · Metranos Ltd 项目",
   aboutText: "Renfe 列车实时地图，按误点着色。开源；在您的浏览器中运行，无需账户，无 cookie，无广告。",
   getApp: "下载 Android 应用",

@@ -129,6 +129,7 @@ export const FI = {
   stoppedCluster: "⚠ {n} junaa pysähtyneenä välillä {a}–{b}: mahdollinen ongelma (arvio).",
   otherSources: "Muut viralliset lähteet (emme voi näyttää niiden tietoja)",
   about: "Tietoa TrainRadarista",
+  creditsMore: "Lähteet",
   aboutBy: "TrainRadar {v} · Metranos Ltd:n projekti",
   aboutText: "Renfen junien reaaliaikainen kartta, väritetty myöhästymisen mukaan. Avointa lähdekoodia; toimii selaimessasi ilman tilejä, evästeitä ja mainoksia.",
   getApp: "Hanki Android-sovellus",

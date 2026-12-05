@@ -232,6 +232,10 @@ function restoreDetail(d) {
   return !!st;
 }
 const attribution = () => t(lang, COUNTRY_TEXT[country].credit);
+/** The map's credits strip: the country's credits, word for word (several
+ * licences give the exact statement), and "Sources", which opens them in
+ * full in the About sheet. Our own text, not a feed's. */
+const creditsStrip = () => `${attribution()} · <a href="#about" class="credits-more">${t(lang, "creditsMore")}</a>`;
 
 /** The website's world view: data/world.json (each country's stations,
  * lines, trains by half hour and coarse network, from the deploy) and the
@@ -567,7 +571,7 @@ function applyLang() {
   updateLocButton();
   renderNear(true);
   if (attr) {
-    attr.options.customAttribution = attribution();
+    attr.options.customAttribution = creditsStrip();
     attr._updateAttributions?.();
   }
   if (map?.isStyleLoaded()) setMapLanguage(map, lang);
@@ -575,12 +579,6 @@ function applyLang() {
 }
 
 /** Fly to a point, keeping it clear of the bottom sheet if one is open. */
-/** Fold the map credits into their ⓘ button (still one tap away), so they
- * don't cover a popup or, on a phone, the bottom of the map. */
-function foldCredits() {
-  document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
-}
-
 /** If a point is low on the screen, pan it up so the popup that opens below
  * it fits above the bottom buttons. */
 function makeRoomBelow(lon, lat) {
@@ -1738,7 +1736,6 @@ function showPopup(open = false) {
   );
   body.append(...cabTrain(lang, trainVideo(info, now)));
   if (!popup) {
-    foldCredits();
     if (!map.isMoving()) makeRoomBelow(info.lon, info.lat);
     dragOffset = [0, 0];
     popup = new maplibregl.Popup({ closeButton: true, maxWidth: "300px", offset: 12, focusAfterOpen: false })
@@ -2326,7 +2323,6 @@ function showStation(f, { refresh = false } = {}) {
   body.append(...stationVideos(f));
   if (stationPop?.isOpen()) return stationPop.setLngLat([lon, lat]).setDOMContent(body);
   clearSelection();
-  foldCredits();
   makeRoomBelow(lon, lat);
   let off = [0, 0];
   stationPop = new maplibregl.Popup({ closeButton: true, maxWidth: "300px", offset: 10, focusAfterOpen: false })
@@ -4665,7 +4661,7 @@ async function main() {
   ({ map, attr } = createMap(
     "map",
     { ...CONFIG, ...(lastView ? { center: lastView.center, zoom: lastView.zoom } : {}), minZoom: MULTI_COUNTRY ? 1 : 4 },
-    attribution(),
+    creditsStrip(),
   ));
   map.on("moveend", saveView);
   // "Delays now" follows the map.
@@ -4679,16 +4675,20 @@ async function main() {
   });
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveView());
   window.addEventListener("pagehide", saveView);
-  // The credits start folded into their ⓘ (MapLibre opens compact credits
-  // when the map loads): a tap opens them.
-  map.once("load", foldCredits);
-  map.once("idle", foldCredits);
-  // Open credits close with a tap on the map or on their text (not a link).
-  map.on("click", foldCredits);
+  // The credits stay open, as the data's licences ask: a compact strip
+  // along the map's bottom edge (app.css). "Sources" opens them in full;
+  // the strip's height is known to the styles, so the key and the map
+  // buttons sit above it.
   map.getContainer().addEventListener("click", (e) => {
-    const box = e.target.closest?.(".maplibregl-ctrl-attrib.maplibregl-compact-show");
-    if (box && !e.target.closest("a, summary, .maplibregl-ctrl-attrib-button")) foldCredits();
+    if (!e.target.closest?.(".credits-more")) return;
+    e.preventDefault();
+    openSheet("about");
+    renderAbout();
   });
+  const strip = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+  if (strip && window.ResizeObserver) {
+    new ResizeObserver(() => document.documentElement.style.setProperty("--credits-h", `${Math.round(strip.getBoundingClientRect().height)}px`)).observe(strip);
+  }
   const mapReady = new Promise((r) => map.on("load", r));
 
   await init();
@@ -4764,7 +4764,6 @@ async function main() {
     setInterval(() => map.getZoom() < OVERVIEW_ZOOM && refreshOverview(), 60_000);
     if (map.getZoom() < OVERVIEW_ZOOM) refreshOverview();
   }
-  map.once("idle", foldCredits);
   if (store.get("basemap") === "satellite") {
     setBasemap(map, "satellite");
     document.querySelector('input[name="basemap"][value="satellite"]').checked = true;

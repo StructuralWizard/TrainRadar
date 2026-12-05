@@ -129,6 +129,41 @@ try {
   await fail(e.message);
 }
 
+// The layout at every size (docs/design/ui-redesign, round 2): the credits
+// are open on load as a strip along the map's bottom edge, at most two
+// lines, with nothing on top of them (the data's licences ask for them).
+for (const [w, h] of [[375, 812], [768, 1024], [1024, 768], [1440, 900]]) {
+  const p = await browser.newPage({ locale: "es-ES", viewport: { width: w, height: h } });
+  try {
+    await p.goto(url);
+    await p.waitForFunction(() => window.__trainradar?.engine?.positions(Date.now()).length > 0, null, { timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const c = await p.evaluate(() => {
+      const strip = document.querySelector(".maplibregl-ctrl-attrib");
+      if (!strip) return { missing: true };
+      const r = strip.getBoundingClientRect();
+      // What is drawn at points along the strip: the strip itself, or something over it.
+      const over = [];
+      for (const f of [0.05, 0.3, 0.6, 0.95]) {
+        const top = document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2);
+        if (top && !strip.contains(top)) over.push(top.id || top.className || top.tagName);
+      }
+      return { text: strip.textContent, h: Math.round(r.height), bottom: Math.round(r.bottom), over, more: !!strip.querySelector(".credits-more"), compact: strip.classList.contains("maplibregl-compact") };
+    });
+    if (c.missing || c.compact) throw new Error("the credits aren't open on load");
+    if (!/Renfe/.test(c.text) || !/OpenStreetMap/.test(c.text)) throw new Error(`credits text: ${c.text.slice(0, 160)}`);
+    if (!c.more) throw new Error("no Sources link in the credits");
+    if (c.h < 14 || c.h > 44) throw new Error(`the credits strip is ${c.h} px high`);
+    if (c.bottom > h + 1) throw new Error(`the credits end below the screen (${c.bottom} of ${h})`);
+    if (c.over.length) throw new Error(`the credits are covered by ${c.over.join(", ")}`);
+    console.log(`layout ${w}×${h}: credits ${c.h} px, uncovered`);
+  } catch (e) {
+    await p.screenshot({ path: `${out}/layout-${w}-failure.png` }).catch(() => {});
+    await fail(`layout ${w}×${h}: ${e.message}`);
+  }
+  await p.close();
+}
+
 // The other countries deployed (COUNTRIES="uk ie fr …", from the site's
 // data/ folders): each must open from its link with its own data. Reported,
 // not failed: countries still being built never stop Spain's deploy.

@@ -129,6 +129,7 @@ export const ET = {
   stoppedCluster: "⚠ {n} rongi seisab {a} ja {b} vahel: võimalik probleem (hinnang).",
   otherSources: "Muud ametlikud allikad (nende andmeid me näidata ei saa)",
   about: "TrainRadarist",
+  creditsMore: "Allikad",
   aboutBy: "TrainRadar {v} · Metranos Ltd projekt",
   aboutText: "Renfe rongide reaalajas kaart, värvitud hilinemise järgi. Avatud lähtekoodiga; töötab sinu brauseris, ilma kontode, küpsiste ja reklaamideta.",
   getApp: "Laadi Androidi rakendus",

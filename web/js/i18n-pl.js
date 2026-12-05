@@ -129,6 +129,7 @@ export const PL = {
   stoppedCluster: "⚠ Pociągi zatrzymane na odcinku {a} – {b}: {n}. Możliwe utrudnienia (szacunek).",
   otherSources: "Inne oficjalne źródła (nie możemy pokazać ich danych)",
   about: "O TrainRadar",
+  creditsMore: "Źródła",
   aboutBy: "TrainRadar {v} · projekt Metranos Ltd",
   aboutText: "Mapa pociągów Renfe na żywo, w kolorach opóźnienia. Otwarte źródło; działa w Twojej przeglądarce, bez kont, bez ciasteczek i bez reklam.",
   getApp: "Pobierz aplikację na Androida",

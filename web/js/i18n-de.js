@@ -129,6 +129,7 @@ export const DE = {
   stoppedCluster: "⚠ {n} Züge stehen zwischen {a} und {b}: mögliche Störung (Schätzung).",
   otherSources: "Weitere offizielle Quellen (deren Daten wir nicht anzeigen können)",
   about: "Über TrainRadar",
+  creditsMore: "Quellen",
   aboutBy: "TrainRadar {v} · ein Projekt von Metranos Ltd",
   aboutText: "Live-Karte der Renfe-Züge, nach Verspätung eingefärbt. Open Source; läuft im Browser, ohne Konto, ohne Cookies und ohne Werbung.",
   getApp: "Android-App holen",

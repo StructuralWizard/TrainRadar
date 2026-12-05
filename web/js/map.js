@@ -75,7 +75,7 @@ export function createMap(container, config, attribution) {
   // A style request that neither loads nor fails (a weak mobile connection)
   // must not hold the trains back: they need no base map.
   setTimeout(() => fallBack("too slow"), STYLE_TIMEOUT_MS);
-  const attr = new maplibregl.AttributionControl({ compact: true, customAttribution: attribution });
+  const attr = new maplibregl.AttributionControl({ compact: false, customAttribution: attribution });
   map.addControl(attr, "bottom-right");
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   return { map, attr };
