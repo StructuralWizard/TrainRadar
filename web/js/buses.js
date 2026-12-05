@@ -70,7 +70,7 @@ export const linesUrl = (base, key) => `${base}v1/lines/${TILE_Z}/${key}`;
 /** Chosen routes (up to MAX_ROUTES), each in its own colour on the map and
  * in its chip (none chosen: every line blue): pink, teal, violet, orange. */
 // Away from the buses' own red: blue, teal, violet, brown.
-export const ROUTE_COLORS = ["#1d4ed8", "#0f766e", "#7c3aed", "#92400e"];
+export const ROUTE_COLORS = ["#7c3aed", "#0f766e", "#be185d", "#92400e"]; // not the buses' blue, nor the delays' red and amber
 export const MAX_ROUTES = ROUTE_COLORS.length;
 const routeColor = (routes, r) => ROUTE_COLORS[routes.indexOf(r)];
 

@@ -54,8 +54,9 @@ export function legend(lang) {
 export function busLegend(lang, lineColor) {
   return [
     el("span", { class: "legend-item" }, el("i", { style: `background:${lineColor}` }), t(lang, "legendBus")),
-    el("span", { class: "legend-item" }, el("i", { class: "legend-line", style: `background:${lineColor}` }), t(lang, "legendBusRoute")),
-    el("span", { class: "legend-item" }, el("i", { class: "legend-stop", style: `background:${lineColor}` }), t(lang, "legendBusStop")),
+    el("span", { class: "legend-item" }, el("i", { class: "legend-line", style: `background:${lineColor};opacity:0.45` }), t(lang, "legendBusRoute")),
+    // A stop: a white square with a border in the buses' colour, as on the map.
+    el("span", { class: "legend-item" }, el("i", { class: "legend-stop", style: `background:#fff;border-color:${lineColor}` }), t(lang, "legendBusStop")),
   ];
 }
 
