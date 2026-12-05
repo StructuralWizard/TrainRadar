@@ -1242,34 +1242,34 @@ export function stationPopup(lang, station, board, approaching, onTrain, { fav =
 }
 
 /** One row of the delayed-arrivals list. */
-export function delayedItem(lang, info, onSelect) {
+export function delayedItem(lang, info, onSelect, color = null) {
+  // How late (a pill in the delay's tone), the line (a badge in the line's
+  // colour, as on the map), the train and where it goes; below, its next
+  // stop and when. What the feed doesn't give is left out.
+  const route = info.route || info.line || "";
+  const tone = info.delay < 900 ? "minor" : "major";
+  const badge = route ? el("span", { class: "line-badge", style: /^#[0-9a-f]{6}$/i.test(color || "") ? `background:${color};color:${badgeText(color)}` : null }, route) : null;
   return el(
     "li",
     {},
     el(
       "button",
       { class: "delayed-item", onclick: () => onSelect(info) },
-      el(
-        "span",
-        { class: "delayed-delay", style: `color:${COLORS[info.delay < 900 ? 1 : 2]}` },
-        formatDelay(lang, info.delay),
-      ),
+      el("span", { class: `delay-pill delayed-delay tone-${tone}` }, formatDelay(lang, info.delay)),
       el(
         "span",
         { class: "delayed-main" },
-        el("strong", {}, trainTitle(info)),
-        " ",
-        info.destination ? `→ ${info.destination}` : "",
-        info.next_stop
-          ? el(
-              "span",
-              { class: "muted" },
-              ` · ${info.next_stop}${info.next_arrival ? ` ${formatClock(info.next_arrival)}` : ""}`,
-            )
-          : "",
+        el("span", { class: "delayed-top" }, badge, el("strong", {}, info.number || (route ? "" : info.trip_id) || ""), info.destination ? el("span", { class: "delayed-dest" }, `→ ${info.destination}`) : null),
+        info.next_stop ? el("span", { class: "delayed-sub muted" }, `${info.next_stop}${info.next_arrival ? ` · ${formatClock(info.next_arrival)}` : ""}`) : null,
       ),
     ),
   );
+}
+/** Black or white, whichever reads on a badge of this colour. */
+function badgeText(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? "#111827" : "#ffffff";
 }
 
 /** The notices panel body: feed age, optional filter, list, Adif link. */

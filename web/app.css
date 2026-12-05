@@ -123,8 +123,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; min-height: 44px;
 }
-.delayed-delay { font-weight: 700; min-width: 64px; }
-.delayed-main { flex: 1; min-width: 0; }
+.delayed-item { align-items: center; }
+.delayed-delay { flex: none; min-width: 62px; text-align: center; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.delayed-delay.tone-minor { background: var(--tr-minor-soft, #ffedd5); color: #9a3412; }
+.delayed-delay.tone-major { background: var(--tr-major-soft, #fee2e2); color: #991b1b; }
+.delayed-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.delayed-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.delayed-top .line-badge { flex: none; font-size: 12px; padding: 1px 6px; border-radius: 5px; }
+.delayed-dest { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delayed-sub { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delayed-more { padding: 12px 0; text-align: center; list-style: none; }
 
 .popup { font-size: 13px; min-width: 210px; }
 .popup-title { font-weight: 700; font-size: 16px; margin-bottom: 2px; padding-right: 18px; }

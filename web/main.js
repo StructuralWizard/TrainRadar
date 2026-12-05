@@ -4581,15 +4581,47 @@ function renderDelayedList() {
     ul.replaceChildren(el("li", { class: "muted" }, only ? t(lang, "noDelaysCommute", { from: only.from.name, to: only.to.name }) : t(lang, "noDelaysView")));
     return;
   }
+  // Enough rows to fill the place they are in (the side panel is tall, a
+  // phone's sheet short), and "Show all" for the rest.
+  const first = matchMedia("(min-width: 900px)").matches ? 14 : 8;
+  const shown = delayedAll ? list : list.slice(0, first);
   ul.replaceChildren(
-    ...list.map((info) =>
-      delayedItem(lang, info, (i) => {
-        $("delayed").hidden = true;
-        selectTrain(i, { fly: true });
-      }),
+    ...shown.map((info) =>
+      delayedItem(
+        lang,
+        info,
+        (i) => {
+          $("delayed").hidden = true;
+          selectTrain(i, { fly: true });
+        },
+        // The line's colour, as on the map (Cercanías, the Underground…).
+        lineColors.get(`|${info.route || info.line || ""}`) || null,
+      ),
     ),
+    ...(list.length > shown.length
+      ? [
+          el(
+            "li",
+            { class: "delayed-more" },
+            el(
+              "button",
+              {
+                type: "button",
+                class: "pill",
+                id: "delayed-all",
+                onclick: () => {
+                  delayedAll = true;
+                  renderDelayedList();
+                },
+              },
+              `${t(lang, "showAll")} (${formatCount(lang, list.length)})`,
+            ),
+          ),
+        ]
+      : []),
   );
 }
+let delayedAll = false; // "Show all" was pressed
 
 /** Each train's Cercanías line colour and "C5 +12" label, for the map
  * zoomed in (rows of replayFrameJson are in the same order as positions).
