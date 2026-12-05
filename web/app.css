@@ -1135,6 +1135,12 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-hint { border-left-color: var(--tr-brand, #166534); cursor: pointer; }
 .sheet-bus .line-badge { min-width: 2.2em; text-align: center; }
 .mode-switch[hidden], .bus-route-chips[hidden], .bus-hint[hidden] { display: none; }
+/* "Zoom in to see buses": a button (the chip itself on a phone; in the
+   panel on a wide screen, where the chip isn't shown as well). */
+.bus-zoom-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0 2px; }
+.pill.bus-zoom-btn { padding: 0 16px; }
+.bus-hint.bus-hint-zoom { padding-top: 0; padding-bottom: 0; }
+@media (min-width: 900px) { .bus-hint.bus-hint-zoom { display: none; } }
 /* A phone with the Trains / Buses switch (the UK): the median's chip made
    the row wrap into two, over the map. The median stays in "Delays now". */
 @media (max-width: 479px) { .chips:has(#mode-switch:not([hidden])) #median-chip { display: none; } }

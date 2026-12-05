@@ -124,6 +124,15 @@ check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${a
 check(asked.length === 0, "zoomed out: no tiles asked");
 await page.waitForFunction(() => window.__trainradar.map.querySourceFeatures("bus-coverage").length > 0, null, { timeout: 10000 }).catch(() => fail("no shade where the buses are"));
 check((await vis("bus-coverage")) === "visible", "zoomed out: a shade where the buses are");
+// "Zoom in to see buses" is a button: it zooms to where they show, on the
+// map's centre (the message used to appear twice, with nothing to press).
+const before = await page.evaluate(() => { const { map } = window.__trainradar; const c = map.getCenter(); return { zoom: map.getZoom(), lon: c.lng, lat: c.lat }; });
+await page.click("#bus-zoom-chip");
+await page.waitForFunction(() => window.__trainradar.map.getZoom() >= 12 && !window.__trainradar.map.isMoving(), null, { timeout: 8000 }).catch(() => fail("the zoom-in button didn't zoom to the buses"));
+const after = await page.evaluate(() => { const { map } = window.__trainradar; const c = map.getCenter(); return { zoom: map.getZoom(), lon: c.lng, lat: c.lat }; });
+check(before.zoom < 12 && Math.abs(after.lon - before.lon) < 0.01 && Math.abs(after.lat - before.lat) < 0.01, `zoomed in on the map's centre: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+await page.waitForTimeout(500);
+asked.length = 0;
 
 // Zoomed in on Trafalgar Square: tiles asked, buses drawn.
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.1278, 51.5081], zoom: 16 }));

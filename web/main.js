@@ -16,7 +16,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1332,7 +1332,7 @@ function loadBusCoverage() {
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((j) => {
       busCoverage = "done";
-      map.getSource("bus-coverage")?.setData(coverageGeoJson(j));
+      map.getSource("bus-coverage")?.setData(coveragePoints(j));
     })
     .catch(() => (busCoverage = null)); // asked again on the next refresh
 }
@@ -1400,11 +1400,16 @@ function loadBusesNearStop(onScreen, run) {
 
 /** Desktop, Buses mode: the side panel, in place of "Delays now" (app.css):
  * how many buses are on screen, or why none, and how to use them. */
-function renderBusPanel(why) {
+/** Zoom in to where the buses show, on the map's centre. */
+const zoomToBuses = () => map.easeTo({ zoom: busMinZoom() + 0.2, duration: 600 });
+
+function renderBusPanel(why, zoomIn = false) {
   const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
   $("delayed-bus").replaceChildren(
     el("h2", {}, t(lang, "busPanelTitle")),
-    el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
+    zoomIn
+      ? el("p", {}, el("button", { type: "button", class: "pill pill-strong bus-zoom-btn", id: "bus-zoom-btn", onclick: zoomToBuses }, icon("plus", 16), why))
+      : el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
     el("p", {}, t(lang, "busPanelHelp")),
     el("p", { class: "small muted" }, t(lang, "busSource")),
   );
@@ -1426,9 +1431,14 @@ function renderBusChips() {
     store.set(TIP_KEY, "1"); // once
     setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
   }
-  hint.textContent = text;
+  // "Zoom in to see buses" is a button: it zooms to where they show, on the
+  // map's centre. On a wide screen the panel has it, so the chip isn't
+  // shown too (app.css).
+  const zoomIn = buses && text === t(lang, "busZoomHint");
+  hint.classList.toggle("bus-hint-zoom", zoomIn);
+  hint.replaceChildren(zoomIn ? el("button", { type: "button", class: "bus-zoom-btn", id: "bus-zoom-chip", onclick: zoomToBuses }, icon("plus", 14), text) : text);
   hint.hidden = !text;
-  if (buses) renderBusPanel(text);
+  if (buses) renderBusPanel(text, zoomIn);
   // One chip per chosen route, in its colour; tapping one drops it.
   const chips = $("bus-route-chips");
   chips.hidden = !(buses && busRoutes.length);

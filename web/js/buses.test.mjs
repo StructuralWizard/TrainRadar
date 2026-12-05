@@ -205,3 +205,12 @@ test("a stop's letter from its name", async () => {
   assert.equal(stopLetter("Bus Stop Lane"), "");
   assert.equal(stopLetter(""), "");
 });
+
+test("the coverage as points at the tiles' centres, for a soft shade", async () => {
+  const { coveragePoints, tileBounds } = await import("./buses.js");
+  const fc = coveragePoints({ z: 11, t: "1023/681:9 junk" });
+  const [w, s, e, n] = tileBounds(1023, 681, 11);
+  assert.equal(fc.features.length, 1);
+  assert.deepEqual(fc.features[0].geometry.coordinates, [(w + e) / 2, (s + n) / 2]);
+  assert.equal(fc.features[0].properties.w, 9);
+});

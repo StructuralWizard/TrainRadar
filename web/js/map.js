@@ -872,15 +872,19 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
   map.addSource("bus-coverage", { type: "geojson", data: empty() });
   map.addLayer({
     id: "bus-coverage",
-    type: "fill",
+    // A soft, light blue shade (points blurred into each other): where
+    // zooming in will find buses, without the look of a warning.
+    type: "heatmap",
     source: "bus-coverage",
     maxzoom: busZoom,
     layout: { visibility: "none" },
     paint: {
-      "fill-color": BUS_LINE_COLOR,
-      // Faint over the countryside, clearly darker over towns and cities.
-      "fill-opacity": ["interpolate", ["linear"], ["get", "w"], 1, 0.03, 5, 0.13, 7, 0.28, 9, 0.5],
-      "fill-antialias": false,
+      "heatmap-weight": ["interpolate", ["linear"], ["get", "w"], 1, 0.15, 5, 0.5, 9, 1],
+      // About a zoom-11 tile across at each zoom, so neighbours blend.
+      "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], 4, 3, 6, 10, 8, 38, 10, 150, 12, 600],
+      "heatmap-intensity": 0.9,
+      "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(29,78,216,0)", 0.15, "rgba(29,78,216,0.10)", 0.5, "rgba(29,78,216,0.22)", 1, "rgba(29,78,216,0.36)"],
+      "heatmap-opacity": 0.9,
     },
   });
   map.addSource("bus-lines", { type: "geojson", data: empty() });

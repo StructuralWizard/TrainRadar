@@ -389,6 +389,16 @@ export function tileBounds(x, y, z = TILE_Z) {
   return [(x / n) * 360 - 180, lat(y + 1), ((x + 1) / n) * 360 - 180, lat(y)];
 }
 
+/** The same tiles as points at their centres (`w` 1-9), for a soft shade:
+ * tiles as squares had hard edges and read as a warning. */
+export function coveragePoints(doc) {
+  const features = coverageGeoJson(doc).features.map((f) => {
+    const [[w, s], , [e, n]] = f.geometry.coordinates[0];
+    return { type: "Feature", geometry: { type: "Point", coordinates: [(w + e) / 2, (s + n) / 2] }, properties: f.properties };
+  });
+  return { type: "FeatureCollection", features };
+}
+
 /** The coverage as squares to shade, each with its weight `w`. */
 export function coverageGeoJson(doc) {
   const features = [];
