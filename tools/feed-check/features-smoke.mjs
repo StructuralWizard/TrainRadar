@@ -194,6 +194,10 @@ await page.click("#net-chip");
 await page.waitForSelector("#networks:not([hidden]) .net-row", { timeout: 5000 }).catch(() => fail("network picker didn't open"));
 console.log("networks:", (await page.textContent("#networks-body")).replace(/\s+/g, " ").slice(0, 160));
 await page.screenshot({ path: `${out}/networks-sheet.png` });
+// The picker's train count is the map chip's (they disagreed: the picker
+// counted the trains by timetable too).
+const counts = await page.evaluate(() => ({ chip: document.getElementById("live-text").textContent.match(/\d[\d.,\s]*/)?.[0].trim(), picker: document.querySelector("#net-spain .net-card-k")?.textContent.match(/\d[\d.,\s]*/)?.[0].trim() }));
+if (!counts.chip || counts.chip !== counts.picker) await fail(`train counts: chip ${counts.chip}, picker ${counts.picker}`);
 await page.fill("#net-q", "madr");
 const netRows = await page.$$eval("#networks .net-row", (r) => r.map((x) => x.dataset.code));
 // The Cercanías network first, then its community and province.

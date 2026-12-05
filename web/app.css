@@ -113,7 +113,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 4px 12px calc(12px + var(--safe-bottom));
 }
 .sheet[hidden] { display: none; }
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   .sheet { left: auto; right: 8px; bottom: auto; top: 64px; width: 380px; max-height: calc(100vh - 140px); border-radius: var(--tr-radius); }
 }
 .sheet-head { position: sticky; top: 0; background: var(--tr-surface); display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
@@ -123,8 +123,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; min-height: 44px;
 }
-.delayed-delay { font-weight: 700; min-width: 64px; }
-.delayed-main { flex: 1; min-width: 0; }
+.delayed-item { align-items: center; }
+.delayed-delay { flex: none; min-width: 62px; text-align: center; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.delayed-delay.tone-minor { background: var(--tr-minor-soft, #ffedd5); color: #9a3412; }
+.delayed-delay.tone-major { background: var(--tr-major-soft, #fee2e2); color: #991b1b; }
+.delayed-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.delayed-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.delayed-top .line-badge { flex: none; font-size: 12px; padding: 1px 6px; border-radius: 5px; }
+.delayed-dest { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delayed-sub { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delayed-more { padding: 12px 0; text-align: center; list-style: none; }
 
 .popup { font-size: 13px; min-width: 210px; }
 .popup-title { font-weight: 700; font-size: 16px; margin-bottom: 2px; padding-right: 18px; }
@@ -137,8 +145,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .maplibregl-popup-content { border-radius: var(--tr-radius-sm); padding: 10px 12px; }
 .maplibregl-popup-close-button { font-size: 20px; width: 32px; height: 32px; }
 .maplibregl-ctrl-top-right { top: var(--safe-top); }
-/* Attribution sits above the legend and Delays button, never over them. */
-.maplibregl-ctrl-bottom-right { bottom: calc(52px + var(--safe-bottom)); }
+/* The credits: always open (the data's licences ask for it), as one compact
+   strip along the map's bottom edge. One line that scrolls sideways; on a
+   phone, up to two lines that scroll. "Sources" at its end opens them in
+   full. --credits-h is its height (main.js), for what sits above it. */
+:root { --credits-h: 22px; }
+.maplibregl-ctrl-bottom-right { left: 0; right: 0; bottom: var(--safe-bottom); z-index: 3; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-ctrl {
+  float: none; margin: 0; padding: 3px 10px; border-radius: 0; box-sizing: border-box; width: 100%; max-width: none;
+  font-size: 11.5px; line-height: 1.4; color: var(--tr-ink);
+  white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+}
+.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner { display: inline; }
+.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { display: none; }
+.maplibregl-ctrl-attrib .credits-more { font-weight: 700; }
 
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .pill[aria-pressed="true"] { background: var(--tr-brand-fill); color: var(--tr-on-brand); border-color: var(--tr-brand-fill); }
@@ -216,7 +236,7 @@ details.small summary { cursor: pointer; }
 
 /* Map credits (ⓘ): opaque white when open, so they're readable over the map. */
 .maplibregl-ctrl-attrib.maplibregl-compact-show,
-.maplibregl-ctrl-attrib:not(.maplibregl-compact) { background: var(--tr-surface); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.maplibregl-ctrl-attrib:not(.maplibregl-compact) { background: color-mix(in srgb, var(--tr-surface) 92%, transparent); box-shadow: 0 -1px 4px rgba(0,0,0,.12); }
 
 /* Train search. */
 .search { position: relative; }
@@ -255,7 +275,7 @@ details.small summary { cursor: pointer; }
 /* "Capas" can be long: scroll inside it instead of running under the buttons. */
 #layers[open] { max-height: calc(100vh - 260px - var(--safe-top) - var(--safe-bottom)); overflow: auto; }
 /* Desktop side panels start below the zoom buttons. */
-@media (min-width: 900px) { .sheet { top: 84px; } }
+@media (min-width: 768px) { .sheet { top: 84px; } }
 /* Search results: even rows. */
 .search-results li { padding: 0; }
 .search-results button { display: block; padding: 8px 10px; line-height: 1.3; }
@@ -281,6 +301,20 @@ details.small summary { cursor: pointer; }
 #layers .layer-matrix th, #layers .layer-matrix td { padding: 2px; }
 #layers .layer-matrix button { min-height: 24px; padding: 2px; }
 
+/* Loading: grey placeholders where the delays' cards and rows will be. */
+/* Still, not shimmering: an endless animation over the map's canvas made
+   the Android emulator's software graphics give out (the whole virtual
+   phone went), and a weak phone has better uses for its GPU. */
+.skel { display: block; border-radius: 6px; background: var(--tr-line); }
+.skel-card { background: var(--tr-ground); gap: 8px; }
+.skel-label { width: 55%; height: 10px; }
+.skel-n { width: 34%; height: 20px; }
+.skel-row { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.skel-pill { width: 58px; height: 22px; border-radius: 11px; flex: none; }
+.skel-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.skel-line { height: 11px; width: 88%; }
+.skel-short { width: 52%; }
+
 /* One-time "get the Android app" banner (only once a Play listing exists). */
 .app-banner { position: absolute; z-index: 4; left: 8px; right: 8px; bottom: calc(64px + var(--safe-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--tr-surface); border-radius: var(--tr-radius-sm); box-shadow: var(--shadow); padding: 8px 10px; font-size: 14px; }
 .app-banner[hidden] { display: none; }
@@ -290,7 +324,14 @@ details.small summary { cursor: pointer; }
 #app-banner-badge { height: 48px; width: auto; flex: none; }
 .play-badge { display: inline-block; }
 .play-badge img { display: block; height: 60px; width: auto; }
-@media (min-width: 900px) { .app-banner { left: auto; width: 380px; } }
+@media (min-width: 768px) { .app-banner { left: auto; width: 380px; } }
+/* "Get the app": a full-width strip above the tab bar and the sheet, on
+   phone and tablet widths only; the map's buttons and credits sit above it
+   (--banner-h, main.js). Never on desktop widths. */
+:root { --banner-h: 0px; }
+#app-banner { left: 0; right: 0; border-radius: 0; box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.12); padding: 6px 12px; z-index: 5; }
+#app-banner #app-banner-badge { height: 40px; }
+@media (min-width: 768px) { #app-banner { display: none !important; } }
 .app-link { display: inline-block; margin-top: 4px; }
 .commute-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -309,22 +350,23 @@ body.replaying .bottom, body.replaying #app-banner, body.replaying #country-note
 /* Buses mode (UK): the trains' counts and delays aren't about the buses on the map. */
 body.bus-mode #stats, body.bus-mode #live-chip, body.bus-mode #median-chip, body.bus-mode #legend-chip,
 body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !important; }
-/* The delays' panel: on a phone hidden; from 900 px, the buses' panel in its place. */
+/* The buses' panel in the delays' place: the side panel from 768 px, the
+   home sheet (peek, half, full) on a phone or tablet. */
 .bus-panel { display: none; }
-@media (max-width: 899.98px) { body.bus-mode #delayed { display: none !important; } }
-@media (min-width: 900px) {
-  body.bus-mode #delayed > :not(#delayed-bus) { display: none !important; }
-  body.bus-mode #delayed-bus { display: block; padding-top: 16px; }
-  .bus-panel h2 { margin: 0 0 8px; font-size: 17px; }
-  .bus-panel-count { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
-}
-@media (min-width: 900px) { .replay-bar { left: auto; width: 420px; } }
+body.bus-mode #delayed > :not(#delayed-bus):not(.sheet-handle) { display: none !important; }
+body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
+.bus-panel h2 { margin: 0 0 6px; font-size: 17px; }
+.bus-panel-count { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
+.bus-panel-head { padding-bottom: 2px; }
+.bus-panel-routes { flex-wrap: wrap; }
+@media (min-width: 768px) { body.bus-mode #delayed-bus { padding-top: 16px; } }
+@media (min-width: 768px) { .replay-bar { left: auto; width: 420px; } }
 
 /* ------------------------------------------------------------------ */
 /* The app's layout, at every width (docs/design/ui-redesign/PLAN.md, step
  * 3): a search bar with the country button, two status chips, the tab bar
- * and the sheets. Under 900 px (phones, tablets, the Android app) the tab
- * bar sits at the bottom and the sheets snap (js/sheet.js); from 900 px the
+ * and the sheets. Under 768 px (phones, tablets, the Android app) the tab
+ * bar sits at the bottom and the sheets snap (js/sheet.js); from 768 px the
  * block at the end of this file turns them into a left side panel. The old
  * header, legend, "Ir a…" box and Capas box stay in the page, hidden. */
 .panel-bg, .panel-brand { display: none; }
@@ -536,7 +578,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   #search-q::-webkit-search-cancel-button { display: none; }
   .search:has(#search-q:focus) { box-shadow: 0 0 0 3px var(--tr-focus), 0 4px 16px rgba(17, 24, 39, 0.14); }
   .net-chip {
-    display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 48%; height: 40px; padding: 0 10px 0 14px;
+    display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 38%; height: 40px; padding: 0 10px 0 14px;
     border: 0; border-radius: 20px; background: #eef2ff; color: var(--tr-brand); font-weight: 600; font-size: 14px;
   }
   .net-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -635,12 +677,11 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   /* Map buttons on the right, above the sheet. */
   .fabs {
     display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 4; right: 16px;
-    bottom: calc(var(--tab-h) + var(--sheet-h) + 12px); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    bottom: calc(var(--tab-h) + var(--sheet-h) + var(--banner-h) + var(--credits-h) + 12px); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   body[data-sheet="full"] .fabs, body.replaying .fabs { display: none; }
   /* Left-handed mode: map buttons left, credits right, ✕ buttons left. */
   body.lefty .fabs { right: auto; left: 16px; }
-  body.lefty .maplibregl-ctrl-bottom-right { left: auto; right: 0; }
   body.lefty .sheet-head { justify-content: flex-start; gap: 10px; }
   body.lefty .sheet-head > button[id$="-close"] { order: -1; }
   body.lefty .route-form { flex-direction: row-reverse; }
@@ -653,12 +694,10 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   #fab-locate[aria-pressed="true"] { background: var(--tr-brand-fill); color: #fff; }
 
   /* Map credits, banner and Replay sit above the tab bar and sheet. */
-  .maplibregl-ctrl-bottom-right { right: auto; left: 0; }
-  /* Open credits stop short of the round map buttons, so their ⓘ (which
-   * closes them) stays tappable. */
-  .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: calc(100vw - 104px); box-sizing: border-box; }
-  .maplibregl-ctrl-bottom-right { bottom: calc(var(--tab-h) + var(--sheet-h) + 8px); }
-  .app-banner { bottom: calc(var(--tab-h) + var(--sheet-h) + 8px); }
+  .maplibregl-ctrl-bottom-right { bottom: calc(var(--tab-h) + var(--sheet-h) + var(--banner-h)); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-ctrl { white-space: normal; max-height: calc(2 * 1.4em + 6px); overflow-x: hidden; overflow-y: auto; }
+  .app-banner { bottom: calc(var(--tab-h) + var(--sheet-h) + var(--credits-h) + 8px); }
+  #app-banner { bottom: calc(var(--tab-h) + var(--sheet-h)); transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
   body.replaying .tabbar, body.replaying #delayed { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -823,7 +862,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .legend-sep { width: 1px; align-self: stretch; background: rgba(0, 0, 0, 0.15); margin: 0 2px; }
 .legend-head { font-weight: 600; white-space: nowrap; }
 /* A bus stop in the key: a small plate in the buses' colour (set inline), as on the map. */
-.legend-item i.legend-stop { border: 1.5px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); box-sizing: border-box; }
+.legend-item i.legend-stop { border: 2px solid #fff; border-radius: 3px; box-shadow: none; box-sizing: border-box; }
 .legend-item i.legend-line { width: 18px; height: 5px; border-radius: 3px; border: 0; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(0, 0, 0, 0.15); }
 .legend-line-cer { background: linear-gradient(90deg, #e2001a 0 25%, #f59e0b 25% 50%, #2563eb 50% 75%, #16a34a 75%); }
 .map-key .legend-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 6px 0; font-size: 13px; }
@@ -922,7 +961,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 
 /* "Seguir C10 75172" on launch (step 9): a dark chip over the map. */
 .follow-chip {
-  position: fixed; z-index: 4; left: 52px; bottom: calc(var(--tab-h, 0px) + var(--sheet-h, 0px) + 16px); /* clear of the credits ⓘ */
+  position: fixed; z-index: 4; left: 16px; bottom: calc(var(--tab-h, 0px) + var(--sheet-h, 0px) + var(--banner-h) + var(--credits-h) + 12px); /* above the credits strip */
   display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 10px;
   border: 0; border-radius: 24px; background: #0f172a; color: #fff; font: inherit; font-size: 15px; font-weight: 700;
   box-shadow: var(--tr-shadow);
@@ -986,11 +1025,14 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .ts-card-v { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ */
-/* From 900 px: the same components in a left side panel (logo and
+/* From 768 px: the same components in a left side panel (logo and
  * language, search with the country button, the five tabs as a segmented
  * control, then the open sheet); the map fills the rest. */
-@media (min-width: 900px) {
-  :root { --panel-w: 392px; --panel-top: 200px; --tab-h: 0px; }
+@media (min-width: 768px) {
+  /* The side panel from tablet width (768 px): narrower there, so the map
+     keeps most of the screen (the phone layout stretched to 768 px made a
+     very wide sheet and cards). */
+  :root { --panel-w: 340px; --panel-top: 200px; --tab-h: 0px; }
   #map { left: var(--panel-w); }
   .panel-bg {
     display: block; position: fixed; z-index: 5; left: 0; top: 0; bottom: 0; width: var(--panel-w);
@@ -1029,8 +1071,8 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   .delayed-summary { padding-top: 16px; }
   /* Map buttons and credits on the map's own edge. */
   .maplibregl-ctrl-top-right { display: block; }
-  .maplibregl-ctrl-bottom-right { left: auto; right: 0; bottom: 0; }
-  .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: calc(100vw - var(--panel-w) - 24px); }
+  .maplibregl-ctrl-bottom-right { left: 0; right: 0; bottom: 0; }
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-ctrl { white-space: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; }
   /* Zoom, layers and locate stacked at the map's top right (step 5). */
   .maplibregl-ctrl-top-right { top: 12px; right: 12px; }
   .maplibregl-ctrl-group { border-radius: 12px; box-shadow: var(--tr-shadow); overflow: hidden; background: var(--tr-surface); }
@@ -1041,7 +1083,7 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
   body.lefty .maplibregl-ctrl-top-right { right: auto; left: calc(var(--panel-w) + 12px); }
   /* The key: a small card at the map's bottom left, foldable. */
   .legend {
-    display: block; position: fixed; z-index: 3; top: auto; left: calc(var(--panel-w) + 20px); bottom: 20px;
+    display: block; position: fixed; z-index: 3; top: auto; left: calc(var(--panel-w) + 20px); bottom: calc(var(--credits-h) + 14px);
     max-width: 360px; padding: 4px 6px; border-radius: var(--tr-radius); background: var(--tr-surface); box-shadow: var(--tr-shadow); font-size: 13px;
   }
   body.lefty .legend { left: auto; right: 64px; }
@@ -1066,16 +1108,36 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 /* UK buses (docs/plan-buses.md B1): the Trains / Buses switch in the chips
  * row, the "Route 38 ✕" chip and the hint under them. */
 .mode-switch { flex: none; gap: 0; padding: 2px; }
+/* Each mode: its icon and name; the switch as tall as the chips beside it. */
 .mode-switch button {
-  height: 30px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 15px; background: none;
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 15px; background: none;
   color: inherit; font: inherit; font-weight: 600; cursor: pointer;
 }
+.mode-switch button .icon { flex: none; }
 .mode-switch button[aria-pressed="true"] { background: var(--tr-brand-fill, #166534); color: var(--tr-on-brand, #fff); }
+/* From 768 px: in the side panel's header, between the name and the language. */
+.panel-brand .mode-switch { display: inline-flex; align-items: center; height: 34px; border-radius: 17px; background: var(--tr-ground); box-shadow: none; font-size: 13px; }
+.panel-brand .mode-switch[hidden] { display: none; }
+/* There the mode not chosen is its icon alone (its name stays for screen
+   readers), so "TrainRadar" keeps its room beside the switch. */
+.panel-brand .mode-switch button[aria-pressed="false"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.panel-brand .mode-switch button[aria-pressed="false"] { min-width: 36px; justify-content: center; padding: 0 8px; }
+.bus-tip-panel { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 8px 12px; border-radius: var(--tr-radius-sm); background: var(--tr-ground); font-size: 13px; }
+.bus-tip-panel[hidden] { display: none; }
+.bus-tip-panel span { flex: 1; }
 .mode-switch button:focus-visible { outline: 3px solid var(--tr-focus, #2563eb); outline-offset: 1px; }
 .bus-route-chips { display: contents; }
 .bus-route-chip { flex: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .bus-route-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.bus-stop-route { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+/* A stop's routes: chips that look pressable at every width (a tap shows
+   only that route, on the map and in the departures below). */
+.bus-stop-route {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1.5px solid var(--tr-brand); border-radius: 20px;
+  background: var(--tr-surface); color: var(--tr-brand); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.bus-stop-route[aria-pressed="true"] { background: var(--tr-brand-fill, #1d4ed8); color: #fff; border-color: var(--tr-brand-fill, #1d4ed8); }
+.bus-stop-route:focus-visible { outline: 3px solid var(--tr-focus); outline-offset: 2px; }
+.bus-stop-routes, .bus-panel-routes { display: flex; flex-wrap: wrap; gap: 8px; }
 .bus-coming-list { list-style: none; margin: 0; padding: 0; }
 .bus-notice-list { list-style: none; margin: 0; padding: 0; }
 .bus-notice { padding: 8px 10px; margin: 0 0 8px; border-radius: 10px; border-inline-start: 4px solid #6b7280; background: rgba(107, 114, 128, 0.1); }
@@ -1087,7 +1149,8 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-dep-list { list-style: none; margin: 0; padding: 0; }
 .bus-dep { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--tr-line); }
 .bus-dep-time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3em; }
-.bus-dep-head { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The destination on up to two lines ("Uni Pk, Halls of R…" was cut short). */
+.bus-dep-head { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; }
 .bus-dep-in { color: var(--tr-muted, inherit); font-size: 0.9em; white-space: nowrap; }
 /* A departure with a live bus: the row opens the bus; "+4" or "Live". */
 .bus-dep-btn { width: 100%; border-width: 0 0 1px; border-style: solid; border-color: var(--tr-line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
@@ -1095,7 +1158,6 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-dep-btn > svg { flex: none; }
 .bus-dep-plain { color: var(--tr-muted, #6b7280); }
 .bus-dep-plain .bus-dep-time { font-weight: 500; }
-.bus-dep-hint { margin: 0 0 2px; }
 .bus-dep-live { flex: none; padding: 1px 7px; border-radius: 999px; font-size: 0.8em; font-weight: 600; background: var(--tr-ontime-soft, #dcfce7); color: #166534; }
 .bus-dep-live.tone-minor { background: #ffedd5; color: #9a3412; }
 .bus-dep-live.tone-major { background: #fee2e2; color: #991b1b; }
@@ -1106,6 +1168,21 @@ body.bus-mode #delayed-show, body.bus-mode #delayed-btn { display: none !importa
 .bus-hint { border-left-color: var(--tr-brand, #166534); cursor: pointer; }
 .sheet-bus .line-badge { min-width: 2.2em; text-align: center; }
 .mode-switch[hidden], .bus-route-chips[hidden], .bus-hint[hidden] { display: none; }
+/* "Zoom in to see buses": a button (the chip itself on a phone; in the
+   panel on a wide screen, where the chip isn't shown as well). */
+.bus-zoom-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0 2px; }
+.pill.bus-zoom-btn { padding: 0 16px; }
+.bus-hint.bus-hint-zoom { padding-top: 0; padding-bottom: 0; }
+@media (min-width: 768px) { .bus-hint.bus-hint-zoom { display: none; } }
 /* A phone with the Trains / Buses switch (the UK): the median's chip made
    the row wrap into two, over the map. The median stays in "Delays now". */
 @media (max-width: 479px) { .chips:has(#mode-switch:not([hidden])) #median-chip { display: none; } }
+
+@media (min-width: 1100px) { :root { --panel-w: 392px; } }
+/* The narrower side panel (768 to 1099 px): the five tabs and the search
+   hint keep their room. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+  .tab { font-size: 12px; gap: 3px; padding: 0 4px; letter-spacing: -0.01em; }
+  #search-q { font-size: 14px; }
+  .panel-brand .mode-switch button { padding: 0 8px; }
+}

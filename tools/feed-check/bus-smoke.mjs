@@ -45,6 +45,8 @@ await page.route("**/bus-stub/v1/tile/**", (route) => {
       ? [
           ["V1", "38", -0.1281, 51.508, 90, NOW_S() - 20, "VJ1", "R38", "Arriva London"],
           ["V2", "73", -0.1275, 51.5083, 180, NOW_S() - 40, "VJ2", "R73", "Stagecoach"],
+          // In the same tile but two kilometres off, out of the view: not counted as on the map.
+          ["V3", "25", -0.1, 51.5, 0, NOW_S() - 30, "", "R25", "Stagecoach"],
         ]
       : [];
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ at: NOW_S(), z: 11, x, y, b }) });
@@ -117,13 +119,22 @@ check((await vis("trains")) === "none" && (await vis("buses")) === "visible", "t
 const RAIL = ["stations", "station-labels", "lines", "track-md", "incidents"];
 const railHidden = async () => (await Promise.all(RAIL.map(vis))).every((v) => v === "none");
 check(await railHidden(), "Buses only: railway lines, stations and notices hidden");
-const COUNTS = ["#stats", "#live-chip", "#median-chip", "#delayed", "#delayed-show", "#delayed-btn"];
+const COUNTS = ["#stats", "#live-chip", "#median-chip", "#delayed-list", "#delayed-summary", "#delayed-show", "#delayed-btn"];
 const countsHidden = async () => (await Promise.all(COUNTS.map((c) => page.locator(c).isHidden()))).every(Boolean);
 check(await countsHidden(), "Buses only: the trains' counts and delays hidden");
 check(/zoom|acerca/i.test(await page.textContent("#bus-hint")), `zoomed out: ${await page.textContent("#bus-hint")}`);
 check(asked.length === 0, "zoomed out: no tiles asked");
 await page.waitForFunction(() => window.__trainradar.map.querySourceFeatures("bus-coverage").length > 0, null, { timeout: 10000 }).catch(() => fail("no shade where the buses are"));
 check((await vis("bus-coverage")) === "visible", "zoomed out: a shade where the buses are");
+// "Zoom in to see buses" is a button: it zooms to where they show, on the
+// map's centre (the message used to appear twice, with nothing to press).
+const before = await page.evaluate(() => { const { map } = window.__trainradar; const c = map.getCenter(); return { zoom: map.getZoom(), lon: c.lng, lat: c.lat }; });
+await page.click("#bus-zoom-chip");
+await page.waitForFunction(() => window.__trainradar.map.getZoom() >= 12 && !window.__trainradar.map.isMoving(), null, { timeout: 8000 }).catch(() => fail("the zoom-in button didn't zoom to the buses"));
+const after = await page.evaluate(() => { const { map } = window.__trainradar; const c = map.getCenter(); return { zoom: map.getZoom(), lon: c.lng, lat: c.lat }; });
+check(before.zoom < 12 && Math.abs(after.lon - before.lon) < 0.01 && Math.abs(after.lat - before.lat) < 0.01, `zoomed in on the map's centre: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+await page.waitForTimeout(500);
+asked.length = 0;
 
 // Zoomed in on Trafalgar Square: tiles asked, buses drawn.
 await page.evaluate(() => window.__trainradar.map.jumpTo({ center: [-0.1278, 51.5081], zoom: 16 }));
@@ -132,12 +143,27 @@ check(asked.includes("1023/681"), `the tile around the view asked (${[...new Set
 await page.waitForFunction(() => (window.__trainradar.map.querySourceFeatures("bus-lines") || []).length >= 2, null, { timeout: 15000 }).catch(() => fail("no bus lines drawn"));
 check((await vis("bus-lines")) === "visible", "the routes' lines drawn under the buses");
 check(await page.locator("#bus-hint").isHidden(), "zoomed in: no hint");
+// Phone: the home sheet holds the buses' panel (there was none): how many
+// buses are on screen, and the routes on screen as chips.
+check(await page.locator("#delayed-bus").isVisible(), "phone: a sheet for Buses mode");
+await page.waitForFunction(() => document.querySelectorAll("#bus-panel-routes button").length === 2, null, { timeout: 8000 }).catch(async () => fail(`phone: no route chips in the buses' sheet: ${(await page.textContent("#delayed-bus")).slice(0, 200)}`));
+const phonePanel = await page.evaluate(() => ({ count: document.querySelector("#delayed-bus .bus-panel-count")?.textContent, routes: [...document.querySelectorAll("#bus-panel-routes button")].map((b) => b.textContent) }));
+check(/\b2\b/.test(phonePanel.count || "") && phonePanel.routes.join() === "38,73", `phone: the buses' sheet (${JSON.stringify(phonePanel)})`);
+// A route's chip shows only that route; again, every route.
+await page.click("#bus-panel-routes button >> nth=1");
+await page.waitForTimeout(400);
+check((await page.getAttribute("#bus-panel-routes button >> nth=1", "aria-pressed")) === "true" && (await page.locator("#bus-route-chips .bus-route-chip").count()) === 1, "phone: a route's chip in the sheet chooses that route");
+await page.click("#bus-panel-routes button >> nth=1");
+await page.waitForTimeout(400);
+check((await page.locator("#bus-route-chips .bus-route-chip").count()) === 0, "phone: the chip again drops the route");
 // Desktop: the buses' panel in place of the delays, and the buses' key.
 await page.setViewportSize({ width: 1100, height: 800 });
 await page.waitForTimeout(500);
 check(await page.locator("#delayed-bus").isVisible(), "desktop: the buses' panel shown");
 check(await page.locator("#delayed-list").isHidden(), "desktop: the delays' list hidden");
 const panel = await page.textContent("#delayed-bus");
+// Only the buses in view are counted (the tile holds a third, two kilometres away).
+check(/\b2\b/.test(await page.textContent("#delayed-bus .bus-panel-count")), `the panel counts the buses on screen: ${await page.textContent("#delayed-bus .bus-panel-count")}`);
 check(/\d+ (autobuses|buses)/i.test(panel), `desktop: buses counted (${panel.slice(0, 60)})`);
 const key = await page.textContent("#legend");
 check(/autobús|bus/i.test(key) && !/min/.test(key), `desktop: the buses' key, no delays (${key.slice(0, 80)})`);
@@ -166,6 +192,38 @@ check(/^\+[345]$/.test(pill), `the bus is about 4 minutes late: ${pill}`);
 check(nextStops.length === 2 && nextStops[0].includes("Trafalgar Square (Stop S)") && nextStops[1].includes("Pall Mall"), `its next stops: ${nextStops.join(" | ")}`);
 check((await page.textContent("#detail .sheet-bus")).includes("Victoria"), "its destination");
 check(tripAsked.includes("VJ1"), `the trip asked: ${tripAsked}`);
+// The card's fields: the route's badge, the operator, "towards …", and the
+// bus marked on the map and clear of the sheet.
+const fields = await page.evaluate(() => {
+  const { map } = window.__trainradar;
+  const sheet = document.getElementById("detail").getBoundingClientRect();
+  const p = map.project([-0.1281, 51.508]);
+  const canvas = map.getCanvas().getBoundingClientRect();
+  return {
+    badge: document.querySelector("#bus-title .line-badge, #bus-title [class*=badge]")?.textContent.trim(),
+    meta: document.getElementById("bus-meta")?.textContent,
+    towards: document.getElementById("bus-towards")?.textContent,
+    halo: JSON.stringify(map.getFilter("bus-halo")),
+    busY: Math.round(canvas.top + p.y),
+    sheetTop: Math.round(sheet.top),
+  };
+});
+check(fields.badge === "38" && /Arriva London/.test(fields.meta || ""), `the card's route badge and operator: ${JSON.stringify(fields)}`);
+check(/Victoria/.test(fields.towards || ""), `the card says where it is going: ${fields.towards}`);
+check(/"V1"/.test(fields.halo), `the selected bus has its halo: ${fields.halo}`);
+await page.waitForTimeout(1200); // the map settles with the bus above the sheet
+const clear = await page.evaluate(() => {
+  const { map } = window.__trainradar;
+  const p = map.project([-0.1281, 51.508]);
+  return map.getCanvas().getBoundingClientRect().top + p.y < document.getElementById("detail").getBoundingClientRect().top;
+});
+check(clear, "the selected bus stays visible above the sheet");
+// A bus whose feed gives no route says so, not a bare "Bus".
+const bare = await page.evaluate(async () => {
+  const { busSheet } = await import("/js/sheetui.js");
+  return busSheet("en", { id: "X", route: "", operator: "", lon: 0, lat: 0, bearing: null, seen: 0 }, {}).querySelector("#bus-title").textContent;
+});
+check(bare === "Route not given by the operator", `a bus without a route: ${bare}`);
 await page.screenshot({ path: `${out}/bus-3-card.png` });
 await page.click("#bus-route-btn");
 await page.waitForTimeout(300);
@@ -232,9 +290,27 @@ const liveTag = await page.textContent("#detail .bus-dep-btn .bus-dep-live").cat
 check(/^\+[345]$/.test((liveTag || "").trim()), `the 38's departure is live, about 4 minutes late: ${liveTag}`);
 check((await page.$$("#detail .bus-dep-btn")).length === 1, "only the departure with a bus opens one");
 check(stopAsked.some((p) => p.endsWith("/v1/stop/11/1023/681/490S1")), `the stop asked by its tile: ${stopAsked}`);
+// The sentence about blue and grey rows is gone: a row with a tracked bus has its pill.
+check(!/Azul|Blue:/.test(await page.textContent("#detail .sheet-bus-stop")), "no colour legend sentence on the stop card");
+// The stop is marked on the map and sits above the sheet.
+await page.waitForTimeout(1200);
+const stopSeen = await page.evaluate(() => {
+  const { map } = window.__trainradar;
+  const s = map.querySourceFeatures("bus-stops").find((f) => f.properties.id === "490S1");
+  const p = map.project(s.geometry.coordinates);
+  return { above: map.getCanvas().getBoundingClientRect().top + p.y < document.getElementById("detail").getBoundingClientRect().top, halo: JSON.stringify(map.getFilter("bus-stop-halo")) };
+});
+check(stopSeen.above && /490S1/.test(stopSeen.halo), `the open stop is marked and above the sheet: ${JSON.stringify(stopSeen)}`);
+// Save: the stop is kept on the device and listed in the buses' panel.
+await page.click("#bus-stop-save");
+check((await page.getAttribute("#bus-stop-save", "aria-pressed")) === "true" && /490S1/.test((await page.evaluate(() => localStorage.getItem("bus-stop-favs"))) || ""), "the stop saved");
+check((await page.locator("#bus-panel-saved button").count()) === 1, "the saved stop listed in the buses' panel");
 await page.screenshot({ path: `${out}/bus-5-stop.png` });
 await page.click("#detail .bus-stop-route >> nth=1"); // the 73
 await page.waitForTimeout(300);
+// The chip filters the departures too: only the 73's.
+const only73 = await page.$$eval("#detail .bus-dep", (b) => b.map((x) => x.textContent));
+check(only73.length === 1 && only73[0].includes("Oxford Circus"), `the 73's chip: only its departures (${only73.join(" | ")})`);
 check((await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "73", "the 73 from the stop: only its line");
 const stopsNow = await page.evaluate(() => [...new Set(window.__trainradar.map.querySourceFeatures("bus-stops").map((f) => f.properties.id))]);
 check(stopsNow.join() === "490S1", `only the 73's stops: ${stopsNow}`);
@@ -254,7 +330,26 @@ await page.click("#layers-panel-close");
 await page.waitForTimeout(300);
 
 // Kept on reload; Trains brings the trains back.
-await page.reload();
+// Kept, and on the page from its first moment: the data held back, the
+// page must already be in Buses mode (it opened on the trains' chips and
+// delays, then switched).
+let letData;
+const dataHeld = new Promise((r) => (letData = r));
+const holdData = async (route) => {
+  await dataHeld;
+  route.continue();
+};
+await page.route(/\/data\//, holdData);
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForSelector("#mode-switch:not([hidden])", { timeout: 10000 }).catch(() => fail("no mode switch before the data"));
+const early = await page.evaluate(() => ({
+  mode: document.body.classList.contains("bus-mode"),
+  pressed: document.getElementById("mode-buses").getAttribute("aria-pressed"),
+  trainsChip: !!document.getElementById("live-chip").getClientRects().length,
+}));
+check(early.mode && early.pressed === "true" && !early.trainsChip, `Buses kept: on the page before the data, no trains' chip (${JSON.stringify(early)})`);
+letData();
+await page.unroute(/\/data\//, holdData);
 await page.waitForFunction(() => document.getElementById("mode-buses")?.getAttribute("aria-pressed") === "true", null, { timeout: 30000 }).catch(() => fail("Buses not kept"));
 await page.waitForFunction(() => window.__trainradar?.map?.getLayer("buses"), null, { timeout: 30000 });
 await page.click("#mode-trains");

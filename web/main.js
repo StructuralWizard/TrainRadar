@@ -16,7 +16,7 @@ import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesOffered, londonHour, coverageGeoJson, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -232,6 +232,10 @@ function restoreDetail(d) {
   return !!st;
 }
 const attribution = () => t(lang, COUNTRY_TEXT[country].credit);
+/** The map's credits strip: the country's credits, word for word (several
+ * licences give the exact statement), and "Sources", which opens them in
+ * full in the About sheet. Our own text, not a feed's. */
+const creditsStrip = () => `${attribution()} · <a href="#about" class="credits-more">${t(lang, "creditsMore")}</a>`;
 
 /** The website's world view: data/world.json (each country's stations,
  * lines, trains by half hour and coarse network, from the deploy) and the
@@ -476,6 +480,9 @@ function applyLang() {
   document.documentElement.lang = lang;
   // The page title names the country shown (Spain keeps its own, with Renfe).
   document.title = ES ? t(lang, "title") : t(lang, "titleCountry", { country: countryName(country) });
+  // The page's heading (for screen readers and crawlers) says the same, in
+  // the language in use: it stayed in Spanish, about Renfe, everywhere.
+  $("page-h1").textContent = document.title;
   const btn = $("lang");
   // The button shows the language in use and opens the list of languages.
   btn.textContent = lang.toUpperCase();
@@ -506,8 +513,6 @@ function applyLang() {
     ["f-k-other-l", "kind_other"],
     ["f-stopped-l", "showStopped"],
     ["f-cab-l", "cabTitle"],
-    ["mode-trains", "modeTrains"],
-    ["mode-buses", "modeBuses"],
     ["b-standard-l", "baseStandard"],
     ["b-satellite-l", "baseSatellite"],
   ]) {
@@ -515,6 +520,11 @@ function applyLang() {
   }
   $("search-q").placeholder = t(lang, "searchPlaceholderPhone");
   $("mode-switch").setAttribute("aria-label", t(lang, "modeLabel"));
+  // Each mode with its icon (a train, a bus).
+  $("mode-trains").replaceChildren(icon("train", 16), el("span", {}, t(lang, "modeTrains")));
+  $("mode-buses").replaceChildren(icon("bus", 16), el("span", {}, t(lang, "modeBuses")));
+  $("mode-trains").title = t(lang, "modeTrains");
+  $("mode-buses").title = t(lang, "modeBuses");
   phoneChrome();
   // "Cargando trenes…" from the first frame, until the engine has positions.
   if (!engine) renderLiveChip({ trains: 0, scheduled: 0, median_delay: null }, Date.now());
@@ -567,7 +577,7 @@ function applyLang() {
   updateLocButton();
   renderNear(true);
   if (attr) {
-    attr.options.customAttribution = attribution();
+    attr.options.customAttribution = creditsStrip();
     attr._updateAttributions?.();
   }
   if (map?.isStyleLoaded()) setMapLanguage(map, lang);
@@ -575,12 +585,6 @@ function applyLang() {
 }
 
 /** Fly to a point, keeping it clear of the bottom sheet if one is open. */
-/** Fold the map credits into their ⓘ button (still one tap away), so they
- * don't cover a popup or, on a phone, the bottom of the map. */
-function foldCredits() {
-  document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
-}
-
 /** If a point is low on the screen, pan it up so the popup that opens below
  * it fits above the bottom buttons. */
 function makeRoomBelow(lon, lat) {
@@ -1247,16 +1251,27 @@ function applyBusLayers() {
   for (const id of BUS_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", buses ? "visible" : "none");
 }
 
-function applyBusMode() {
+/** The mode kept on the device, on the page before anything is drawn: with
+ * Buses kept, the page opened on the trains' chips and delays and then
+ * switched. (The map's layers follow in applyBusMode, once they exist.) */
+function applyBusModeChrome() {
   $("mode-switch").hidden = !BUS_OFFERED;
   // The trains' counts and delays are hidden while the map shows buses (app.css).
   document.body.classList.toggle("bus-mode", BUS_OFFERED && buses);
-  if ($("legend")) renderLegend();
   if (!BUS_OFFERED) return;
   $("mode-trains").setAttribute("aria-pressed", String(!buses));
   $("mode-buses").setAttribute("aria-pressed", String(buses));
+}
+
+function applyBusMode() {
+  applyBusModeChrome();
+  if ($("legend")) renderLegend();
+  if (!BUS_OFFERED) return;
   applyLayerVisibility();
   applyBusLayers();
+  // The home sheet holds the buses' panel: brought back if it was put away
+  // (its "Delays now" button isn't shown in Buses mode).
+  if (buses) sheets.hideHome(false);
   if (buses) refreshBuses();
   else {
     clearTimeout(busTimer);
@@ -1323,7 +1338,7 @@ function loadBusCoverage() {
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((j) => {
       busCoverage = "done";
-      map.getSource("bus-coverage")?.setData(coverageGeoJson(j));
+      map.getSource("bus-coverage")?.setData(coveragePoints(j));
     })
     .catch(() => (busCoverage = null)); // asked again on the next refresh
 }
@@ -1391,14 +1406,106 @@ function loadBusesNearStop(onScreen, run) {
 
 /** Desktop, Buses mode: the side panel, in place of "Delays now" (app.css):
  * how many buses are on screen, or why none, and how to use them. */
-function renderBusPanel(why) {
-  const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
-  $("delayed-bus").replaceChildren(
-    el("h2", {}, t(lang, "busPanelTitle")),
-    el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
+/** Zoom in to where the buses show, on the map's centre. */
+const zoomToBuses = () => map.easeTo({ zoom: busMinZoom() + 0.2, duration: 600 });
+
+function renderBusPanel(why, zoomIn = false) {
+  // The buses on screen (the tiles loaded hold many more: "81 buses on the
+  // map" with two in sight).
+  const inView = busesInView(busTiles, viewBounds());
+  const n = inView.length;
+  // The routes on screen: a chip each; a tap shows only that route (the
+  // routes' filter), another tap drops it.
+  const routes = routesOf(inView).slice(0, 30);
+  // With the location on: the stops nearest you, each opening its card.
+  const near = userFix ? nearestStops(busLineTiles, userFix.lon, userFix.lat) : [];
+  const parts = [
+    el(
+      "div",
+      { class: "bus-panel-head sheet-grip" },
+      el("h2", {}, t(lang, "busPanelTitle")),
+      zoomIn
+        ? el("p", {}, el("button", { type: "button", class: "pill pill-strong bus-zoom-btn", id: "bus-zoom-btn", onclick: zoomToBuses }, icon("plus", 16), why))
+        : el("p", { class: "bus-panel-count" }, why || t(lang, n === 1 ? "busesOnMapOne" : "busesOnMap", { n: formatCount(lang, n) })),
+    ),
+    routes.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busRoutesOnScreen")),
+          el(
+            "div",
+            { class: "chip-row bus-panel-routes", id: "bus-panel-routes" },
+            routes.map((r) => {
+              const i = busRoutes.indexOf(r);
+              return el(
+                "button",
+                { class: "chip-btn bus-stop-route", type: "button", "aria-pressed": String(i >= 0), onclick: () => toggleBusRoute(r) },
+                i >= 0 ? el("i", { class: "bus-route-dot", style: `background:${ROUTE_COLORS[i]}`, "aria-hidden": "true" }) : null,
+                r,
+              );
+            }),
+          ),
+        ]
+      : null,
+    busStopFavs.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busSavedStops")),
+          el(
+            "ul",
+            { class: "bus-coming-list", id: "bus-panel-saved" },
+            busStopFavs.map((stop) =>
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  {
+                    class: "bus-coming",
+                    type: "button",
+                    onclick: () => {
+                      map.jumpTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
+                      openBusStopWhenLoaded(stop);
+                    },
+                  },
+                  icon("star", 16),
+                  el("span", { class: "bus-coming-op" }, stop.name || t(lang, "busStopTitle")),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : null,
+    near.length
+      ? [
+          el("h3", { class: "sheet-h3" }, t(lang, "busNearestStops")),
+          el(
+            "ul",
+            { class: "bus-coming-list", id: "bus-panel-stops" },
+            near.map((stop) =>
+              el(
+                "li",
+                {},
+                el(
+                  "button",
+                  {
+                    class: "bus-coming",
+                    type: "button",
+                    onclick: () => {
+                      map.easeTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM + 1) });
+                      openBusStopWhenLoaded(stop);
+                    },
+                  },
+                  el("span", { class: "bus-coming-op" }, stop.name || t(lang, "busStopTitle")),
+                  el("span", { class: "bus-coming-m" }, formatDistance(lang, stop.m)),
+                ),
+              ),
+            ),
+          ),
+        ]
+      : null,
     el("p", {}, t(lang, "busPanelHelp")),
     el("p", { class: "small muted" }, t(lang, "busSource")),
-  );
+  ];
+  $("delayed-bus").replaceChildren(...parts.flat().filter(Boolean));
 }
 
 /** The line under the chips (zoom in; none here; not arriving; the one-time
@@ -1408,18 +1515,33 @@ function renderBusChips() {
   const hint = $("bus-hint");
   let text = "";
   if (buses) {
-    const n = [...busTiles.values()].reduce((sum, tile) => sum + (tile?.b?.length || 0), 0);
+    const n = busesInView(busTiles, viewBounds()).length;
     if (map && map.getZoom() < busMinZoom()) text = t(lang, "busZoomHint");
     else if (busError) text = t(lang, "busesError");
     else if (busTiles.size && !n) text = t(lang, "busesNone");
   } else if (!store.get(TIP_KEY)) {
-    text = t(lang, "busTip");
     store.set(TIP_KEY, "1"); // once
-    setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
+    if (matchMedia("(min-width: 768px)").matches) {
+      // A wide screen: the tip in the side panel, under the switch it is
+      // about, not over the trains' labels on the map.
+      const tip = $("bus-tip-panel");
+      tip.replaceChildren(el("span", {}, t(lang, "busTip")), el("button", { type: "button", class: "pill small", onclick: () => setBusMode(true) }, t(lang, "modeBuses")));
+      tip.hidden = false;
+      setTimeout(() => (tip.hidden = true), 20_000);
+    } else {
+      text = t(lang, "busTip");
+      setTimeout(() => !buses && ($("bus-hint").hidden = true), 10_000);
+    }
   }
-  hint.textContent = text;
+  if (buses) $("bus-tip-panel").hidden = true;
+  // "Zoom in to see buses" is a button: it zooms to where they show, on the
+  // map's centre. On a wide screen the panel has it, so the chip isn't
+  // shown too (app.css).
+  const zoomIn = buses && text === t(lang, "busZoomHint");
+  hint.classList.toggle("bus-hint-zoom", zoomIn);
+  hint.replaceChildren(zoomIn ? el("button", { type: "button", class: "bus-zoom-btn", id: "bus-zoom-chip", onclick: zoomToBuses }, icon("plus", 14), text) : text);
   hint.hidden = !text;
-  if (buses) renderBusPanel(text);
+  if (buses) renderBusPanel(text, zoomIn);
   // One chip per chosen route, in its colour; tapping one drops it.
   const chips = $("bus-route-chips");
   chips.hidden = !(buses && busRoutes.length);
@@ -1483,6 +1605,7 @@ function showBusStop(id, open) {
   if (open) clearSelection();
   busStopSelected = id;
   busSelected = null;
+  const only = busRoutes.filter((r) => stop.routes.some((x) => x[0] === r));
   $("detail-body").replaceChildren(
     busStopSheet(lang, stop, {
       onClose: () => {
@@ -1492,6 +1615,8 @@ function showBusStop(id, open) {
       chosen: busRoutes,
       colors: ROUTE_COLORS,
       onRoute: toggleBusRoute,
+      // Saved on this device, to find it again in the buses' panel.
+      fav: { on: busStopFavs.some((f) => f.id === stop.id), onToggle: () => toggleBusStopFav(stop) },
       notices: busNoticesFor(stop.routes.map((r) => r[0]), stop.lon, stop.lat),
       coming: busesComing(busTiles, stop),
       onBus: (busId) => {
@@ -1499,9 +1624,11 @@ function showBusStop(id, open) {
         if (b) map.easeTo({ center: [b.lon, b.lat], zoom: Math.max(map.getZoom(), LABEL_ZOOM) });
         showBus(busId, true);
       },
-      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000), id) } : null,
+      // With routes of this stop chosen (its chips), only their departures.
+      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000, 30), id).filter((d) => !only.length || only.includes(d.route)).slice(0, 12) } : null,
     }),
   );
+  markBusSelection();
   loadBusBoard(stop);
   if (open) {
     detailKind = "busstop";
@@ -1509,7 +1636,28 @@ function showBusStop(id, open) {
     if (sheet.hidden) openSheet("detail");
     sheets.setSnap("detail", "half");
     sheet.scrollTop = 0;
+    // The stop stays in the part of the map the card leaves visible.
+    flyToVisible(stop.lon, stop.lat, map.getZoom());
   }
+}
+
+// Bus stops saved on this device (the stop card's star), newest first.
+const BUS_STOP_FAVS_KEY = "bus-stop-favs";
+let busStopFavs = (() => {
+  try {
+    const list = JSON.parse(store.get(BUS_STOP_FAVS_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((f) => f && typeof f.id === "string" && Number.isFinite(f.lon) && Number.isFinite(f.lat)).slice(0, 30) : [];
+  } catch {
+    return [];
+  }
+})();
+function toggleBusStopFav(stop) {
+  const had = busStopFavs.some((f) => f.id === stop.id);
+  busStopFavs = had ? busStopFavs.filter((f) => f.id !== stop.id) : [{ id: stop.id, key: stop.key, name: stop.name, lon: stop.lon, lat: stop.lat }, ...busStopFavs].slice(0, 30);
+  store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
+  haptic?.();
+  showBusStop(stop.id, false);
+  renderBusChips(); // the panel's list of saved stops
 }
 
 /** The stop's departures, asked again after a minute (the card refreshes with the buses). */
@@ -1588,6 +1736,12 @@ function busLive(bus, max = 6) {
   return p && { delayS: p.delayS, headsign: p.trip.h || "", next: p.next.slice(0, max).map((x) => ({ ...x, name: busStopName(x) })) };
 }
 
+/** The halo on the map around the bus or the stop whose card is open. */
+function markBusSelection() {
+  if (map?.getLayer("bus-halo")) map.setFilter("bus-halo", ["==", ["get", "id"], busSelected || ""]);
+  if (map?.getLayer("bus-stop-halo")) map.setFilter("bus-stop-halo", ["==", ["get", "id"], busStopSelected || ""]);
+}
+
 /** A bus's card in the detail sheet; `open` false only refreshes an open one. */
 function showBus(id, open) {
   const sheet = $("detail");
@@ -1621,12 +1775,15 @@ function showBus(id, open) {
     },
   });
   $("detail-body").replaceChildren(body);
+  markBusSelection();
   if (open) {
     detailKind = "bus";
     stationView = null;
     if (sheet.hidden) openSheet("detail");
     sheets.setSnap("detail", "half");
     sheet.scrollTop = 0;
+    // The bus stays in the part of the map the card leaves visible.
+    flyToVisible(bus.lon, bus.lat, map.getZoom());
   }
 }
 
@@ -1738,7 +1895,6 @@ function showPopup(open = false) {
   );
   body.append(...cabTrain(lang, trainVideo(info, now)));
   if (!popup) {
-    foldCredits();
     if (!map.isMoving()) makeRoomBelow(info.lon, info.lat);
     dragOffset = [0, 0];
     popup = new maplibregl.Popup({ closeButton: true, maxWidth: "300px", offset: 12, focusAfterOpen: false })
@@ -2326,7 +2482,6 @@ function showStation(f, { refresh = false } = {}) {
   body.append(...stationVideos(f));
   if (stationPop?.isOpen()) return stationPop.setLngLat([lon, lat]).setDOMContent(body);
   clearSelection();
-  foldCredits();
   makeRoomBelow(lon, lat);
   let off = [0, 0];
   stationPop = new maplibregl.Popup({ closeButton: true, maxWidth: "300px", offset: 10, focusAfterOpen: false })
@@ -3387,6 +3542,11 @@ for (const id of SHEETS) {
 new MutationObserver(() => {
   if (!$("detail").hidden) return;
   if (detailKind === "train") clearSelection();
+  if (detailKind === "bus" || detailKind === "busstop") {
+    busSelected = null;
+    busStopSelected = null;
+    markBusSelection();
+  }
   $("detail-body").replaceChildren();
   detailKind = null;
   stationView = null;
@@ -3537,6 +3697,14 @@ function renderMore() {
         openSheet("about");
         renderAbout();
       }, "more-about"),
+      // The website: the Android app, a link to Google Play.
+      APP_URL && CONFIG.platform !== "android"
+        ? el(
+            "li",
+            {},
+            el("a", { class: "menu-row", id: "more-app", href: APP_URL, target: "_blank", rel: "noopener" }, icon("play"), el("span", { class: "menu-label" }, t(lang, "appBannerFree")), icon("arrowUpRight", 18)),
+          )
+        : null,
       // A link, so the phone opens it in the browser (GitHub).
       el(
         "li",
@@ -3559,6 +3727,23 @@ function renderMore() {
  * Built once (and per language); afterwards only the numbers change, so a
  * tap never lands on a box being replaced. */
 let summaryLang = "";
+// Until the first trains arrive, "Delays now" is a skeleton (grey cards and
+// rows), not zeros and "no trains late": those are only true once known.
+let dataLoaded = false;
+const loadingSince = Date.now();
+function renderLoadingSkeleton() {
+  if (dataLoaded) return;
+  summaryLang = ""; // the real summary is built over this when the data comes
+  const bar = (cls) => el("span", { class: `skel ${cls}`, "aria-hidden": "true" });
+  $("delayed-summary").replaceChildren(
+    el("div", { class: "summary-head" }, el("h2", {}, t(lang, "delayedNow")), el("span", { class: "muted", id: "summary-of" }, t(lang, "loadingTrains"))),
+    el("div", { class: "buckets", id: "delayed-skeleton" }, ...[0, 1, 2].map(() => el("div", { class: "bucket skel-card" }, bar("skel-label"), bar("skel-n")))),
+  );
+  $("delayed-list").replaceChildren(...[0, 1, 2, 3, 4].map(() => el("li", { class: "delayed-item skel-row" }, bar("skel-pill"), el("span", { class: "skel-lines" }, bar("skel-line"), bar("skel-line skel-short")))));
+  $("delayed").setAttribute("aria-busy", "true");
+  $("live-text").textContent = t(lang, "loadingTrains");
+  $("live-chip").dataset.state = "loading";
+}
 /** The map's view as [west, south, east, north], for "Delays now". */
 function viewBounds() {
   const b = map?.getBounds();
@@ -3620,8 +3805,9 @@ function phoneChrome() {
   for (const b of document.querySelectorAll('.sheet-head button[id$="-close"], #app-banner-close, #country-note-close')) b.replaceChildren(icon("close", 18));
   $("route-swap").replaceChildren(icon("swap", 20));
   $("search-icon").replaceChildren(icon("search", 20));
-  $("net-chip").replaceChildren(el("span", { id: "net-chip-l" }, netName()), icon("chevronDown", 16));
+  $("net-chip").replaceChildren(el("span", { id: "net-chip-l" }, netChipText()), icon("chevronDown", 16));
   $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name: netName() }));
+  $("net-chip").title = netName();
   const dot = (c, label) => el("span", {}, el("i", { style: `background:${c}` }), label);
   $("legend-chip").replaceChildren(dot("#16a34a", "<5"), dot("#ea8a0c", "5–14"), dot("#dc2626", "15+"));
   $("legend-chip").setAttribute("aria-label", t(lang, "legendChipLabel"));
@@ -3648,6 +3834,11 @@ const netName = () => {
   if (n) return n.code && ref?.region(n.code) ? areaName(n.name) : n.name;
   return ES ? t(lang, "netSpain") : countryName(country);
 };
+/** The pill in the search bar: an area's name, or for the whole country its
+ * short code ("UK", "ES"), so the search box keeps its room ("United
+ * Kingdom" left "Find a train, statio…"). The picker and the pill's label
+ * for screen readers have the full name. */
+const netChipText = () => (currentNetwork() ? netName() : country.toUpperCase());
 /** This country's areas (country.js), for the drop-downs: its timetable's,
  * and where that has fewer than two, the regions of areas.json that have
  * stations (the UK's regions, Sweden's counties…). */
@@ -3665,14 +3856,15 @@ const placeArea = (code) => (String(code).startsWith("adm:") ? countryAreas().fi
 function updateNetChip() {
   const l = $("net-chip-l");
   if (!l) return;
-  const name = netName();
-  if (l.textContent !== name) {
-    l.textContent = name;
-    $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name }));
+  const text = netChipText();
+  if (l.textContent !== text) {
+    l.textContent = text;
+    $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name: netName() }));
+    $("net-chip").title = netName();
   }
 }
 
-/** Desktop (≥ 900 px): the map key as a small card at the map's bottom
+/** Desktop (≥ 768 px): the map key as a small card at the map's bottom
  * left, folded or open as the user left it (on a phone it's in Capas). */
 const LEGEND_KEY = "legend-open";
 /** The map key's third item: the lines drawn in their own colours here
@@ -3730,6 +3922,11 @@ function renderLiveDown(last, age, now) {
   line.textContent = op ? t(lang, "liveDownOp", { op, since }) : t(lang, "liveDown", { since });
 }
 
+/** How many trains the app says there are, wherever it says it (the map's
+ * chip, the area picker): the live ones; in a country by timetable only,
+ * those by timetable. */
+const trainCount = (st) => (TIMETABLE_ONLY ? st.trains + st.scheduled : st.trains);
+
 /** Two chips: "498 trenes" with a dot (green live, orange stale, red
  * failing; pulsing while the first trains load) and "Mediana +2 min". */
 function renderLiveChip(st, now) {
@@ -3745,7 +3942,7 @@ function renderLiveChip(st, now) {
   if (TIMETABLE_ONLY) {
     renderLiveDown(0, 0, now);
     // A grey dot: by timetable, no live data to be stale or failing.
-    $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains + st.scheduled) });
+    $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, trainCount(st)) });
     $("live-chip").dataset.state = "timetable";
     $("live-chip").title = t(lang, "timetableOnly");
     median.hidden = true;
@@ -3757,7 +3954,7 @@ function renderLiveChip(st, now) {
   renderLiveDown(last, age, now);
   // Trains by timetable (Northern Ireland's, OUIGO's) are counted in the
   // delays sheet, not here: the chip stays one short line.
-  $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, st.trains) });
+  $("live-text").textContent = t(lang, "trains", { n: formatCount(lang, trainCount(st)) });
   $("live-chip").dataset.state = state;
   $("live-chip").title = state === "bad" ? t(lang, ES ? "feedError" : "feedErrorOther") : last ? t(lang, "updated", { age: formatAgo(lang, age) }) : t(lang, "loading");
   median.textContent = formatMedian(lang, st.median_delay);
@@ -3806,7 +4003,9 @@ function networkMedians() {
     const s = [...a].sort((x, y) => x - y);
     return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
   };
-  return { nucleos, medians: new Map([...by].map(([k, v]) => [k, med(v)])), trains: rows.length };
+  // The same count as the map's chip (the picker counted the trains by
+  // timetable too, and the two disagreed).
+  return { nucleos, medians: new Map([...by].map(([k, v]) => [k, med(v)])), trains: engine ? trainCount(JSON.parse(engine.statsJson(Date.now()))) : 0 };
 }
 
 function renderNetworks(keepInput = false) {
@@ -4312,19 +4511,49 @@ function setupAppBanner() {
   }
   const visit = countVisit(storage);
   if (!showAppBanner(storage, visit, CONFIG, DEVICE)) return;
-  $("app-banner-link").href = APP_URL;
-  $("app-banner").hidden = false;
+  // Phone and tablet widths only (an Android banner makes little sense on
+  // a desktop: there, a link in "More"); at most once a session, and only
+  // after the first tap or key, so it never greets a first look at the map.
+  const narrow = matchMedia("(max-width: 767.98px)");
+  let session;
+  try {
+    session = window.sessionStorage;
+  } catch {
+    session = undefined;
+  }
+  if (!narrow.matches || session?.getItem(BANNER_SESSION_KEY)) return;
+  const height = (px) => document.documentElement.style.setProperty("--banner-h", `${px}px`);
+  const hide = () => {
+    $("app-banner").hidden = true;
+    height(0);
+  };
+  const show = () => {
+    if (!narrow.matches || !$("app-banner").hidden) return;
+    try {
+      session?.setItem(BANNER_SESSION_KEY, "1");
+    } catch {
+      /* private mode: shown again next time */
+    }
+    $("app-banner-link").href = APP_URL;
+    $("app-banner").hidden = false;
+    // A strip above the tab bar and sheet: the map's buttons and credits move up by its height.
+    height(Math.round($("app-banner").getBoundingClientRect().height));
+  };
+  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => setTimeout(show, 600), { once: true, passive: true });
+  narrow.addEventListener?.("change", () => !narrow.matches && hide());
   $("app-banner-close").addEventListener("click", () => {
     dismissAppBanner(storage);
-    $("app-banner").hidden = true;
+    hide();
   });
 }
+const BANNER_SESSION_KEY = "app-banner-shown";
 
 /** The Delays list's filter (Pro): "" = all trains, else a saved commute
  * as "fromId>toId". Remembered on this device. */
 const DELAYED_FILTER_KEY = "delayed-filter";
 
 function renderDelayedList() {
+  if (!dataLoaded) return; // the skeleton stays until the first trains
   // Pro with saved commutes: "All" or one commute's trains only.
   const choices = CONFIG.pro ? commutes.list : [];
   let filter = store.get(DELAYED_FILTER_KEY) || "";
@@ -4353,15 +4582,47 @@ function renderDelayedList() {
     ul.replaceChildren(el("li", { class: "muted" }, only ? t(lang, "noDelaysCommute", { from: only.from.name, to: only.to.name }) : t(lang, "noDelaysView")));
     return;
   }
+  // Enough rows to fill the place they are in (the side panel is tall, a
+  // phone's sheet short), and "Show all" for the rest.
+  const first = matchMedia("(min-width: 768px)").matches ? 14 : 8;
+  const shown = delayedAll ? list : list.slice(0, first);
   ul.replaceChildren(
-    ...list.map((info) =>
-      delayedItem(lang, info, (i) => {
-        $("delayed").hidden = true;
-        selectTrain(i, { fly: true });
-      }),
+    ...shown.map((info) =>
+      delayedItem(
+        lang,
+        info,
+        (i) => {
+          $("delayed").hidden = true;
+          selectTrain(i, { fly: true });
+        },
+        // The line's colour, as on the map (Cercanías, the Underground…).
+        lineColors.get(`|${info.route || info.line || ""}`) || null,
+      ),
     ),
+    ...(list.length > shown.length
+      ? [
+          el(
+            "li",
+            { class: "delayed-more" },
+            el(
+              "button",
+              {
+                type: "button",
+                class: "pill",
+                id: "delayed-all",
+                onclick: () => {
+                  delayedAll = true;
+                  renderDelayedList();
+                },
+              },
+              `${t(lang, "showAll")} (${formatCount(lang, list.length)})`,
+            ),
+          ),
+        ]
+      : []),
   );
 }
+let delayedAll = false; // "Show all" was pressed
 
 /** Each train's Cercanías line colour and "C5 +12" label, for the map
  * zoomed in (rows of replayFrameJson are in the same order as positions).
@@ -4397,6 +4658,19 @@ function render(force = false) {
   const pos = engine.positions(now);
   map.getSource("trains")?.setData(trainsGeoJson(pos, highlight, trainFilter(pos, now), trainMeta(pos, now)));
   const st = JSON.parse(engine.statsJson(now));
+  if (!dataLoaded) {
+    // Still loading: no trains yet and no answer from the feeds (a country
+    // by timetable only, or feeds that fail, have nothing more to wait for).
+    // Nor for ever: after 20 s the panel says what there is.
+    const waiting = st.trains + st.scheduled === 0 && !(feeds?.lastUpdate() || 0) && !TIMETABLE_ONLY && !feeds?.failing() && now - loadingSince < 20_000;
+    if (waiting) {
+      renderLiveChip(st, now);
+      return;
+    }
+    dataLoaded = true;
+    $("delayed").removeAttribute("aria-busy");
+    force = true; // the list too, in place of its skeleton
+  }
   renderHomeSummary(st, pos);
   renderLiveChip(st, now);
   const scheduled = st.scheduled ? t(lang, COUNTRY_TEXT[country].scheduled, { n: st.scheduled }) : "";
@@ -4658,14 +4932,29 @@ function loadVisibleRegions() {
   }
 }
 
+/** From 768 px the Trains / Buses switch sits in the side panel's header
+ * (it floated over the map's labels); below, with the map's chips. */
+function placeModeSwitch() {
+  const sw = $("mode-switch");
+  if (matchMedia("(min-width: 768px)").matches) $("panel-brand").insertBefore(sw, $("lang"));
+  else $("chips").insertBefore(sw, $("bus-route-chips"));
+}
+matchMedia("(min-width: 768px)").addEventListener?.("change", () => {
+  placeModeSwitch();
+  renderBusChips();
+});
+
 async function main() {
+  placeModeSwitch();
+  applyBusModeChrome();
   applyLang();
+  renderLoadingSkeleton();
   sheets.apply(); // phone: the home sheet peeks from the start
   // Where the app was left, else the country's default view.
   ({ map, attr } = createMap(
     "map",
     { ...CONFIG, ...(lastView ? { center: lastView.center, zoom: lastView.zoom } : {}), minZoom: MULTI_COUNTRY ? 1 : 4 },
-    attribution(),
+    creditsStrip(),
   ));
   map.on("moveend", saveView);
   // "Delays now" follows the map.
@@ -4679,16 +4968,20 @@ async function main() {
   });
   document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveView());
   window.addEventListener("pagehide", saveView);
-  // The credits start folded into their ⓘ (MapLibre opens compact credits
-  // when the map loads): a tap opens them.
-  map.once("load", foldCredits);
-  map.once("idle", foldCredits);
-  // Open credits close with a tap on the map or on their text (not a link).
-  map.on("click", foldCredits);
+  // The credits stay open, as the data's licences ask: a compact strip
+  // along the map's bottom edge (app.css). "Sources" opens them in full;
+  // the strip's height is known to the styles, so the key and the map
+  // buttons sit above it.
   map.getContainer().addEventListener("click", (e) => {
-    const box = e.target.closest?.(".maplibregl-ctrl-attrib.maplibregl-compact-show");
-    if (box && !e.target.closest("a, summary, .maplibregl-ctrl-attrib-button")) foldCredits();
+    if (!e.target.closest?.(".credits-more")) return;
+    e.preventDefault();
+    openSheet("about");
+    renderAbout();
   });
+  const strip = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+  if (strip && window.ResizeObserver) {
+    new ResizeObserver(() => document.documentElement.style.setProperty("--credits-h", `${Math.round(strip.getBoundingClientRect().height)}px`)).observe(strip);
+  }
   const mapReady = new Promise((r) => map.on("load", r));
 
   await init();
@@ -4764,7 +5057,6 @@ async function main() {
     setInterval(() => map.getZoom() < OVERVIEW_ZOOM && refreshOverview(), 60_000);
     if (map.getZoom() < OVERVIEW_ZOOM) refreshOverview();
   }
-  map.once("idle", foldCredits);
   if (store.get("basemap") === "satellite") {
     setBasemap(map, "satellite");
     document.querySelector('input[name="basemap"][value="satellite"]').checked = true;
@@ -5055,7 +5347,7 @@ $("fab-locate").addEventListener("click", () => {
     renderNear(true);
   }
 });
-matchMedia("(max-width: 899px)").addEventListener?.("change", () => applyLang());
+matchMedia("(max-width: 767px)").addEventListener?.("change", () => applyLang());
 $("jump").addEventListener("change", (e) => {
   const v = e.target.value;
   e.target.value = "";

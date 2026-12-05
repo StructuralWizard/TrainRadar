@@ -205,3 +205,37 @@ test("a stop's letter from its name", async () => {
   assert.equal(stopLetter("Bus Stop Lane"), "");
   assert.equal(stopLetter(""), "");
 });
+
+test("the coverage as points at the tiles' centres, for a soft shade", async () => {
+  const { coveragePoints, tileBounds } = await import("./buses.js");
+  const fc = coveragePoints({ z: 11, t: "1023/681:9 junk" });
+  const [w, s, e, n] = tileBounds(1023, 681, 11);
+  assert.equal(fc.features.length, 1);
+  assert.deepEqual(fc.features[0].geometry.coordinates, [(w + e) / 2, (s + n) / 2]);
+  assert.equal(fc.features[0].properties.w, 9);
+});
+
+test("the buses inside the view, each once", async () => {
+  const { busesInView } = await import("./buses.js");
+  const row = (id, lon, lat) => [id, "38", lon, lat, 0, 0, "", "", ""];
+  const tiles = new Map([
+    ["a", { b: [row("V1", -0.128, 51.508), row("V2", -0.2, 51.6), row("V3", NaN, 51.5)] }],
+    ["b", { b: [row("V1", -0.128, 51.508), row("V4", -0.12, 51.51)] }],
+  ]);
+  const view = [-0.14, 51.5, -0.11, 51.52];
+  assert.deepEqual(busesInView(tiles, view).map((b) => b.id), ["V1", "V4"]);
+  assert.deepEqual(busesInView(tiles, null).map((b) => b.id), ["V1", "V2", "V4"], "no view: every bus");
+});
+
+test("the routes of some buses in order, and the stops nearest a place", async () => {
+  const { routesOf, nearestStops } = await import("./buses.js");
+  assert.deepEqual(routesOf([{ route: "73" }, { route: "N9" }, { route: "9" }, { route: "" }, { route: "73" }, { route: "X5" }, { route: "10" }]), ["9", "10", "73", "N9", "X5"]);
+  const tiles = new Map([
+    ["1023/681", { s: [["a", "Near", -12810, 5150800], ["b", "Far", -10000, 5150000], ["c", "Nearer", -12800, 5150810]] }],
+    ["1023/680", { s: [["a", "Near", -12810, 5150800]] }],
+  ]);
+  const near = nearestStops(tiles, -0.128, 51.5081, 3, 500);
+  assert.deepEqual(near.map((s) => s.id), ["c", "a"], "nearest first, each once, none past the limit");
+  assert.equal(near[0].key, "1023/681");
+  assert.ok(near[0].m < 5 && near[1].m > 5);
+});

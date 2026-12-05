@@ -1,4 +1,4 @@
-// Train and station details for the phone's bottom sheet (< 900 px) and the desktop side panel. The
+// Train and station details for the phone's bottom sheet (< 768 px) and the desktop side panel. The
 // desktop keeps the map popups (ui.js trainPopup / stationPopup). Feed text
 // (names, lines, notices) only ever goes into textContent.
 import { t } from "./i18n.js";
@@ -1042,15 +1042,20 @@ export function busSheet(lang, bus, o = {}) {
       el(
         "div",
         { class: "ts-main" },
-        el("h2", { class: "ts-title popup-title" }, bus.route ? lineBadge(bus.route) : null, el("span", { class: "ts-number" }, t(lang, "busTitle"))),
-        sub.length ? el("p", { class: "ts-meta" }, sub.join(" · ")) : null,
+        // Its route's number; when the operator's feed gives none, say so
+        // (a bare "Bus" read as if something had failed to load).
+        el("h2", { class: "ts-title popup-title", id: "bus-title" }, bus.route ? lineBadge(bus.route) : null, el("span", { class: "ts-number" }, t(lang, bus.route ? "busTitle" : "busNoRoute"))),
+        sub.length ? el("p", { class: "ts-meta", id: "bus-meta" }, sub.join(" · ")) : null,
       ),
       busPill(lang, o.live),
       closeButton(lang, o.onClose),
     ),
-    o.live?.headsign ? el("p", { class: "ts-meta bus-headsign" }, `→ ${o.live.headsign}`) : null,
+    o.live?.headsign ? el("p", { class: "ts-meta bus-headsign", id: "bus-towards" }, t(lang, "busTowards", { dest: o.live.headsign })) : null,
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
     busNoticeList(lang, o.notices),
+    // The trip isn't known (the feed doesn't say, or it isn't in this
+    // week's timetable): no stops to show, and why.
+    bus.route && !o.live ? el("p", { class: "small muted", id: "bus-no-trip" }, t(lang, "busNoTrip")) : null,
     o.live?.next.length
       ? [
           el("h3", { class: "sheet-h3" }, t(lang, "busNextStops")),
@@ -1104,7 +1109,8 @@ function departureList(lang, d, onBus) {
         lineBadge(x.route),
         el("span", { class: "bus-dep-head" }, x.head),
         x.live ? el("span", { class: `bus-dep-live tone-${mins > 0 ? delayTone(x.live.delayS) : "ok"}`, title: t(lang, "busDepLive") }, mins > 0 ? `+${formatCount(lang, mins)}` : t(lang, "busDepLive")) : null,
-        el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)),
+        // "in 12 min" up to an hour ahead; further off, the clock time says it.
+        at - Date.now() / 1000 <= 3600 ? el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)) : null,
         x.live ? icon("chevronRight", 16) : null,
       ];
       // In the link colour with an arrow: opens its bus. Grey: by the
@@ -1177,11 +1183,11 @@ export function busStopSheet(lang, stop, o = {}) {
       ),
       closeButton(lang, o.onClose),
     ),
+    o.fav ? el("div", { class: "chip-row" }, el("button", { class: "chip-btn fav-btn", id: "bus-stop-save", type: "button", "aria-pressed": String(o.fav.on), onclick: o.fav.onToggle }, icon("star", 18), t(lang, o.fav.on ? "favOn" : "favAdd"))) : null,
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
-    el("div", { class: "chip-row" }, routeChips),
+    el("div", { class: "chip-row bus-stop-routes" }, routeChips),
     busNoticeList(lang, o.notices),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopDepartures")),
-    o.departures?.state === "ok" && o.departures.list.length ? el("p", { class: "small muted bus-dep-hint" }, t(lang, "busDepHint")) : null,
     departureList(lang, o.departures, o.onBus),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),

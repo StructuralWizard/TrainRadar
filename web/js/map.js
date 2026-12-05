@@ -75,7 +75,7 @@ export function createMap(container, config, attribution) {
   // A style request that neither loads nor fails (a weak mobile connection)
   // must not hold the trains back: they need no base map.
   setTimeout(() => fallBack("too slow"), STYLE_TIMEOUT_MS);
-  const attr = new maplibregl.AttributionControl({ compact: true, customAttribution: attribution });
+  const attr = new maplibregl.AttributionControl({ compact: false, customAttribution: attribution });
   map.addControl(attr, "bottom-right");
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   return { map, attr };
@@ -618,8 +618,10 @@ export function addLayers(map) {
     source: "trains",
     layout: {
       "icon-image": "tr-dot",
+      // Every train is drawn, and each keeps its place: a label never
+      // sits on another train's marker.
       "icon-allow-overlap": true,
-      "icon-ignore-placement": true,
+      "icon-ignore-placement": false,
       "icon-size": size,
       "symbol-sort-key": ["get", "c"],
     },
@@ -669,7 +671,14 @@ export function addLayers(map) {
       "text-size": 11.5,
       "text-anchor": "left",
       "text-offset": [2.3, 0],
+      // Labels give way to each other and to the trains' markers (at city
+      // zoom they piled up): where two would overlap, the later train's
+      // shows and the other waits for room.
+      "text-allow-overlap": false,
+      "icon-allow-overlap": false,
       "text-optional": true,
+      "text-padding": 3,
+      "icon-padding": 3,
       "icon-image": "tr-label",
       "icon-text-fit": "both",
       "icon-text-fit-padding": [3, 7, 3, 7],
@@ -734,8 +743,14 @@ export { empty as emptyGeoJson, maplibregl };
 /** The bus routes' lines and their numbers. */
 // London's bus red by default (the maintainer's choice): buses, their lines,
 // the stops' plates and the shade where they run.
+// The buses' colour: red, the maintainer's rule for buses. What keeps them
+// apart from a train 15+ min late (also red) and from each other is the
+// shape: a bus is a filled badge with its route number, a stop a white
+// square with a red border, a route a thin, light line.
 export const BUS_LINE_COLOR = "#dc2626";
-export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "buses", "bus-heading", "bus-labels"];
+export const BUS_LAYERS = ["bus-coverage", "bus-lines", "bus-line-labels", "bus-stops", "bus-stop-labels", "bus-stop-halo", "bus-halo", "buses", "bus-heading", "bus-labels"];
+/** The halo around what is selected: the brand's blue. */
+const BRAND_HALO = "#1d4ed8";
 export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-ring", "selected-ring"];
 
 /**
@@ -744,7 +759,7 @@ export const TRAIN_LAYERS = ["trains", "trains-ring", "train-labels", "stopped-r
  * until buses are matched to their trips, B3), with the route number in a
  * dark chip from zoom 15. Hidden until Buses mode.
  */
-/** From here a bus is its route number on a chip (below: a dot). */
+/** From here a bus's badge also has a small bus on it (below: its number only). */
 export const BUS_CHIP_ZOOM = 14;
 /** From here the stops' names show. */
 export const STOP_NAME_ZOOM = 16;
@@ -806,15 +821,34 @@ function addBusImages(map, colors) {
     // Only the part right of the bus stretches, to fit the number.
     map.addImage(id, { width: c.width, height: c.height, data }, { pixelRatio: 2, stretchX: [[40, 56]], stretchY: [[16, 24]], content: [32, 6, 62, 34] });
   }
+  // The same badge without the bus, for the zooms before it: the number only.
+  for (const color of colors) {
+    const id = `bus-badge-${color}`;
+    if (map.hasImage(id)) continue;
+    map.addImage(
+      id,
+      busImage(20, (g, n) => {
+        g.fillStyle = "#ffffff";
+        roundRect(g, 0, 0, n, n, 7);
+        g.fill();
+        g.fillStyle = color;
+        roundRect(g, 1.5, 1.5, n - 3, n - 3, 5.5);
+        g.fill();
+      }),
+      { pixelRatio: 2, stretchX: [[16, 24]], stretchY: [[16, 24]], content: [10, 6, 30, 34] },
+    );
+  }
+  // A stop: a small white square with a border in the buses' colour (a bus
+  // is a filled badge: the two differ in greyscale too).
   if (!map.hasImage("bus-stop")) {
     map.addImage(
       "bus-stop",
       busImage(16, (g, n) => {
-        g.fillStyle = "#ffffff";
+        g.fillStyle = BUS_LINE_COLOR;
         roundRect(g, 0, 0, n, n, 3.5);
         g.fill();
-        g.fillStyle = BUS_LINE_COLOR;
-        roundRect(g, 1.4, 1.4, n - 2.8, n - 2.8, 2.4);
+        g.fillStyle = "#ffffff";
+        roundRect(g, 2.2, 2.2, n - 4.4, n - 4.4, 1.8);
         g.fill();
       }),
       { pixelRatio: 2 },
@@ -849,15 +883,19 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
   map.addSource("bus-coverage", { type: "geojson", data: empty() });
   map.addLayer({
     id: "bus-coverage",
-    type: "fill",
+    // A soft, light blue shade (points blurred into each other): where
+    // zooming in will find buses, without the look of a warning.
+    type: "heatmap",
     source: "bus-coverage",
     maxzoom: busZoom,
     layout: { visibility: "none" },
     paint: {
-      "fill-color": BUS_LINE_COLOR,
-      // Faint over the countryside, clearly darker over towns and cities.
-      "fill-opacity": ["interpolate", ["linear"], ["get", "w"], 1, 0.03, 5, 0.13, 7, 0.28, 9, 0.5],
-      "fill-antialias": false,
+      "heatmap-weight": ["interpolate", ["linear"], ["get", "w"], 1, 0.15, 5, 0.5, 9, 1],
+      // About a zoom-11 tile across at each zoom, so neighbours blend.
+      "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], 4, 3, 6, 10, 8, 38, 10, 150, 12, 600],
+      "heatmap-intensity": 0.9,
+      "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(29,78,216,0)", 0.15, "rgba(29,78,216,0.10)", 0.5, "rgba(29,78,216,0.22)", 1, "rgba(29,78,216,0.36)"],
+      "heatmap-opacity": 0.9,
     },
   });
   map.addSource("bus-lines", { type: "geojson", data: empty() });
@@ -870,11 +908,13 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
     layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": lineColor,
-      "line-width": ["interpolate", ["linear"], ["zoom"], routesZoom, ["case", chosen, 2, 1], busZoom, ["case", chosen, 2.5, 1], labelZoom, ["case", chosen, 4, 2.2], 18, ["case", chosen, 6, 4]],
+      // Thin and light (about 40%), so the buses stand out on them; a
+      // chosen route's bolder.
+      "line-width": ["interpolate", ["linear"], ["zoom"], routesZoom, ["case", chosen, 2, 0.8], busZoom, ["case", chosen, 2.5, 0.8], labelZoom, ["case", chosen, 4, 1.6], 18, ["case", chosen, 6, 3]],
       // Every route's line overlaps others on the main roads: fainter at
       // city zoom, where they added up to a solid web, and as before from
       // the zoom where their numbers show.
-      "line-opacity": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 0.85, 0.2], labelZoom, ["case", chosen, 0.85, 0.45]],
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], busZoom, ["case", chosen, 0.85, 0.2], labelZoom, ["case", chosen, 0.85, 0.4]],
     },
   });
   map.addLayer({
@@ -911,7 +951,7 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
       "text-allow-overlap": true,
       "text-ignore-placement": true,
     },
-    paint: { "text-color": "#ffffff" },
+    paint: { "text-color": BUS_LINE_COLOR },
   });
   map.addLayer({
     id: "bus-stop-labels",
@@ -928,6 +968,24 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
       "text-optional": true,
     },
     paint: { "text-color": "#1e293b", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+  });
+  // The stop and the bus whose card is open: a halo around it (main.js
+  // markBusSelection sets which).
+  map.addLayer({
+    id: "bus-stop-halo",
+    type: "circle",
+    source: "bus-stops",
+    filter: ["==", ["get", "id"], ""],
+    layout: { visibility: "none" },
+    paint: { "circle-radius": 17, "circle-color": BRAND_HALO, "circle-opacity": 0.22, "circle-stroke-color": BRAND_HALO, "circle-stroke-width": 2, "circle-stroke-opacity": 0.9 },
+  });
+  map.addLayer({
+    id: "bus-halo",
+    type: "circle",
+    source: "buses",
+    filter: ["==", ["get", "id"], ""],
+    layout: { visibility: "none" },
+    paint: { "circle-radius": 22, "circle-color": BRAND_HALO, "circle-opacity": 0.22, "circle-stroke-color": BRAND_HALO, "circle-stroke-width": 2.5, "circle-stroke-opacity": 0.9 },
   });
   // The bus itself: a dot (the tap target at every zoom), under its chip.
   map.addLayer({
@@ -952,12 +1010,12 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
     id: "bus-heading",
     type: "symbol",
     source: "buses",
-    minzoom: BUS_CHIP_ZOOM,
+    minzoom: busZoom,
     filter: ["all", ["has", "b"], ["!", ["has", "dim"]]],
     layout: {
       visibility: "none",
       "icon-image": "tr-arrow",
-      "icon-size": 0.42,
+      "icon-size": ["interpolate", ["linear"], ["zoom"], busZoom, 0.3, BUS_CHIP_ZOOM, 0.42],
       "icon-rotate": ["get", "b"],
       "icon-rotation-alignment": "map",
       "icon-offset": [0, -42],
@@ -971,14 +1029,16 @@ export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, rout
     id: "bus-labels",
     type: "symbol",
     source: "buses",
-    minzoom: BUS_CHIP_ZOOM,
+    // The route number on a badge from the buses' own zoom (where two
+    // would overlap, one keeps its badge and the other its dot).
+    minzoom: busZoom,
     filter: ["all", ["!=", ["get", "r"], ""], ["!", ["has", "dim"]]],
     layout: {
       visibility: "none",
       "text-field": ["get", "r"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], BUS_CHIP_ZOOM, 10.5, 17, 12.5],
+      "text-size": ["interpolate", ["linear"], ["zoom"], busZoom, 9.5, BUS_CHIP_ZOOM, 10.5, 17, 12.5],
       "text-allow-overlap": false,
-      "icon-image": ["concat", "bus-chip-", lineColor],
+      "icon-image": ["step", ["zoom"], ["concat", "bus-badge-", lineColor], BUS_CHIP_ZOOM, ["concat", "bus-chip-", lineColor]],
       "icon-text-fit": "both",
       "icon-text-fit-padding": [2, 4, 2, 4],
       "symbol-sort-key": ["case", chosen, 0, 1],

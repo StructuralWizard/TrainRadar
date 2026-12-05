@@ -222,7 +222,7 @@ public class AppSmokeTest {
                     + "  if (t.operator === 'NI Railways') { if (t.timetable_only) ni++; } else { gb++; if (t.delay != null) gbLive++; } }"
                     + "return gb + ' GB (' + gbLive + ' with a delay), ' + ni + ' NI; chip ' + document.getElementById('net-chip').textContent.trim()"
                     + " + '; saved ' + localStorage.getItem('country');");
-            assertTrue("UK trains: " + trains, trains.matches("[1-9]\\d* GB \\([1-9]\\d* with a delay\\), [1-9]\\d* NI; chip (Reino Unido|United Kingdom); saved uk"));
+            assertTrue("UK trains: " + trains, trains.matches("[1-9]\\d* GB \\([1-9]\\d* with a delay\\), [1-9]\\d* NI; chip UK; saved uk"));
         } finally {
             try {
                 eval("localStorage.setItem('country', 'es'); return true;");

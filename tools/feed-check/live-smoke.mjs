@@ -5,7 +5,10 @@
 // - the About panel (legal pages, guides, data source; no coffee link without a URL);
 // - the guide pages without JavaScript, and robots.txt, sitemap.xml, llms.txt;
 // - the "get the app" banner: on a computer from the 3rd visit, on an Android
-//   phone from the 2nd, closed for 30 days; never on an iPhone (no app links).
+//   phone from the 2nd, closed for 30 days; never on an iPhone (no app links);
+//   only after the first tap or key, at most once a session, a strip above
+//   the tab bar that covers no map button, and never at desktop widths
+//   (there, a link in "More").
 //   Needs the dev server started with TEST_PLAY_URL set.
 //
 //   TEST_PLAY_URL=https://play.example/app DATA=… FIXTURES=… node tools/dev-server.mjs &
@@ -27,10 +30,16 @@ const fail = async (msg) => {
   process.exit(1);
 };
 
+// The first tap or key of a visit (the banner waits for it).
+const nudge = async (p) => {
+  await p.keyboard.press("Shift");
+  await p.waitForTimeout(900);
+};
 // Visits 1 and 2: no banner.
 for (const visit of [1, 2]) {
   await page.goto(url);
   await page.waitForFunction(() => window.__trainradar?.engine, null, { timeout: 30000 });
+  await nudge(page);
   if (await page.isVisible("#app-banner")) await fail(`banner on visit ${visit}`);
 }
 
@@ -46,7 +55,22 @@ if (count("/rt/vehicle_positions.pb") !== 1) await fail("an unchanged feed was d
 const mode = await page.evaluate(() => window.__trainradar.feeds.mode());
 if (mode !== "live") await fail(`feed mode ${mode}, expected live`);
 
+if (await page.isVisible("#app-banner")) await fail("the banner before any tap or key");
+await nudge(page);
 if (!(await page.isVisible("#app-banner"))) await fail("no app banner on visit 3");
+// A strip the width of the screen, above the tab bar; the map's buttons and
+// the credits moved up, none under it.
+const strip = await page.evaluate(() => {
+  const b = document.getElementById("app-banner").getBoundingClientRect();
+  const under = ["fab-locate", "fab-layers"].filter((id) => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return r.bottom > b.top && r.top < b.bottom;
+  });
+  const credits = document.querySelector(".maplibregl-ctrl-attrib").getBoundingClientRect();
+  return { left: Math.round(b.left), width: Math.round(b.width), screen: innerWidth, under, creditsUnder: credits.bottom > b.top + 1 && credits.top < b.bottom };
+});
+if (strip.left !== 0 || strip.width !== strip.screen) await fail(`the banner isn't a full-width strip: ${JSON.stringify(strip)}`);
+if (strip.under.length || strip.creditsUnder) await fail(`the banner covers ${strip.under.join(", ")}${strip.creditsUnder ? " the credits" : ""}`);
 const href = await page.getAttribute("#app-banner-link", "href");
 if (!href?.startsWith("https://play.example")) await fail(`banner links to ${href}`);
 await page.click("#app-banner-close");
@@ -69,9 +93,11 @@ for (const [kind, userAgent] of Object.entries(UA)) {
   for (let v = 1; v <= 3; v++) {
     await p.goto(url);
     await p.waitForFunction(() => window.__trainradar?.engine, null, { timeout: 30000 });
+    await nudge(p);
     seen.push(await p.isVisible("#app-banner"));
   }
-  const want = kind === "android" ? [false, true, true] : [false, false, false];
+  // At most once a session: shown on the 2nd visit, not again on the 3rd in the same tab.
+  const want = kind === "android" ? [false, true, false] : [false, false, false];
   if (seen.join() !== want.join()) await fail(`${kind} banner on visits 1-3: ${seen}`);
   await p.click("#tab-more");
   await p.click("#more-about");
@@ -79,6 +105,25 @@ for (const [kind, userAgent] of Object.entries(UA)) {
   const hasApp = (await p.$$("#about-body a[href^='https://play.example']")).length > 0;
   if (hasApp !== (kind === "android")) await fail(`${kind}: app link in About = ${hasApp}`);
   await ctx.close();
+}
+
+// Desktop widths: never the banner (4th visit, a new session); a link in "More".
+{
+  const wide = await context.newPage();
+  await wide.setViewportSize({ width: 1280, height: 800 });
+  await wide.goto(url);
+  await wide.waitForFunction(() => window.__trainradar?.engine, null, { timeout: 30000 });
+  await wide.evaluate(() => {
+    for (const k of ["appBannerDismissedAt", "appBannerDismissals"]) localStorage.removeItem(k);
+  });
+  await wide.reload();
+  await wide.waitForFunction(() => window.__trainradar?.engine, null, { timeout: 30000 });
+  await nudge(wide);
+  if (await wide.isVisible("#app-banner")) await fail("the banner at a desktop width");
+  await wide.click("#tab-more");
+  const link = await wide.getAttribute("#more-app", "href").catch(() => null);
+  if (!link?.startsWith("https://play.example")) await fail(`no app link in More on desktop: ${link}`);
+  await wide.close();
 }
 
 // About panel.

@@ -87,7 +87,7 @@
   </script>
 </head>
 <body>
-  <h1 class="sr-only">TrainRadar: trenes de Renfe en directo y sus retrasos</h1>
+  <h1 id="page-h1" class="sr-only">TrainRadar: trenes de Renfe en directo y sus retrasos</h1>
   <div id="map" role="application" aria-label="Mapa de trenes"></div>
 
   <header class="bar">
@@ -100,7 +100,7 @@
     <button id="about-btn" class="pill" type="button">ⓘ</button>
   </header>
 
-  <!-- From 900 px: the side panel's background and its top row (logo, language). -->
+  <!-- From 768 px: the side panel's background and its top row (logo, language). -->
   <!-- Phone launch: "Seguir C10 75172", the train followed last time. -->
   <button id="follow-chip" class="follow-chip" type="button" hidden></button>
 
@@ -314,6 +314,8 @@
 
   <section id="delayed" class="sheet" hidden>
     <!-- Phone home sheet: "Delays now" at a glance (hidden on desktop). -->
+    <!-- From 768 px, once: "New: buses in England" (main.js renderBusChips). -->
+    <p id="bus-tip-panel" class="bus-tip-panel" hidden></p>
     <div id="delayed-summary" class="delayed-summary sheet-grip"></div>
     <div class="sheet-head">
       <h2 id="delayed-title"></h2>

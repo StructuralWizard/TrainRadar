@@ -70,7 +70,7 @@ export const linesUrl = (base, key) => `${base}v1/lines/${TILE_Z}/${key}`;
 /** Chosen routes (up to MAX_ROUTES), each in its own colour on the map and
  * in its chip (none chosen: every line blue): pink, teal, violet, orange. */
 // Away from the buses' own red: blue, teal, violet, brown.
-export const ROUTE_COLORS = ["#1d4ed8", "#0f766e", "#7c3aed", "#92400e"];
+export const ROUTE_COLORS = ["#1d4ed8", "#0f766e", "#7c3aed", "#92400e"]; // not the buses' red, nor the delays' amber
 export const MAX_ROUTES = ROUTE_COLORS.length;
 const routeColor = (routes, r) => ROUTE_COLORS[routes.indexOf(r)];
 
@@ -144,6 +144,49 @@ export function busesGeoJson(tiles, routes = []) {
     }
   }
   return { type: "FeatureCollection", features };
+}
+
+/** The buses inside a view ([west, south, east, north]; null: every bus),
+ * each once: the tiles loaded reach well past the screen. */
+export function busesInView(tiles, bounds) {
+  const out = [];
+  const seen = new Set();
+  for (const tile of tiles.values()) {
+    for (const row of tile?.b || []) {
+      const bus = busFromRow(row);
+      if (seen.has(bus.id) || !Number.isFinite(bus.lon) || !Number.isFinite(bus.lat)) continue;
+      if (bounds && (bus.lat < bounds[1] || bus.lat > bounds[3] || bus.lon < bounds[0] || bus.lon > bounds[2])) continue;
+      seen.add(bus.id);
+      out.push(bus);
+    }
+  }
+  return out;
+}
+
+/** The stops nearest a place in the line tiles loaded: up to `n` within
+ * `maxM` metres, nearest first, as {id, key, name, lon, lat, m}. */
+export function nearestStops(tiles, lon, lat, n = 3, maxM = 1000) {
+  const out = [];
+  const seen = new Set();
+  for (const [key, tile] of tiles) {
+    for (const s of tile?.s || []) {
+      if (s.length < 4 || seen.has(s[0])) continue;
+      seen.add(s[0]);
+      const m = metres(lon, lat, s[2] / 1e5, s[3] / 1e5);
+      if (m <= maxM) out.push({ id: s[0], key, name: s[1], lon: s[2] / 1e5, lat: s[3] / 1e5, m });
+    }
+  }
+  return out.sort((a, b) => a.m - b.m).slice(0, n);
+}
+
+/** The route numbers of some buses, in order ("9" before "10", "N9" after
+ * the numbers), each once. */
+export function routesOf(busList) {
+  const key = (r) => [/^\d/.test(r) ? 0 : 1, Number.parseInt(r, 10) || 0, r];
+  return [...new Set(busList.map((b) => b.route).filter(Boolean))].sort((a, b) => {
+    const [ka, kb] = [key(a), key(b)];
+    return ka[0] - kb[0] || ka[1] - kb[1] || (ka[2] < kb[2] ? -1 : ka[2] > kb[2] ? 1 : 0);
+  });
 }
 
 /** A bus by id across the tiles, or null. */
@@ -387,6 +430,16 @@ export function tileBounds(x, y, z = TILE_Z) {
   const n = 2 ** z;
   const lat = (ty) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI;
   return [(x / n) * 360 - 180, lat(y + 1), ((x + 1) / n) * 360 - 180, lat(y)];
+}
+
+/** The same tiles as points at their centres (`w` 1-9), for a soft shade:
+ * tiles as squares had hard edges and read as a warning. */
+export function coveragePoints(doc) {
+  const features = coverageGeoJson(doc).features.map((f) => {
+    const [[w, s], , [e, n]] = f.geometry.coordinates[0];
+    return { type: "Feature", geometry: { type: "Point", coordinates: [(w + e) / 2, (s + n) / 2] }, properties: f.properties };
+  });
+  return { type: "FeatureCollection", features };
 }
 
 /** The coverage as squares to shade, each with its weight `w`. */
