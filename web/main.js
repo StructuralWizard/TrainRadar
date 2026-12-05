@@ -14,8 +14,9 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busJourneyResults, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
+import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
@@ -348,7 +349,7 @@ let locMessage = null; // i18n key of the current location problem
 let lastNear = 0;
 let incidents = [];
 let incFilter = null; // { label, test }
-const SHEETS = ["delayed", "near", "incidents", "about", "langs", "favs", "settings", "trips", "history", "commute", "more", "detail", "networks", "layers-panel", "route"];
+const SHEETS = ["delayed", "near", "incidents", "about", "langs", "favs", "settings", "trips", "history", "commute", "more", "detail", "networks", "layers-panel", "route", "busj"];
 const histApi = new HistoryApi(CONFIG.apiBase);
 let historyView = null; // {kind: "train"|"station", ...} shown in the history sheet
 let commutes = emptyCommutes(); // commute mode (Pro): saved commutes, one active
@@ -551,6 +552,12 @@ function applyLang() {
   $("route-to-l").textContent = t(lang, "routeTo");
   $("route-from").placeholder = t(lang, "routeFromPh");
   $("route-to").placeholder = t(lang, "routeToPh");
+  $("busj-title").textContent = t(lang, "busJourneyTitle");
+  $("busj-from-l").textContent = t(lang, "routeFrom");
+  $("busj-to-l").textContent = t(lang, "routeTo");
+  $("busj-swap").setAttribute("aria-label", t(lang, "routeSwap"));
+  $("busj-swap").title = t(lang, "routeSwap");
+  $("busj-from").placeholder = $("busj-to").placeholder = t(lang, "busStopTitle");
   $("route-swap").setAttribute("aria-label", t(lang, "routeSwap"));
   $("route-swap").title = t(lang, "routeSwap");
   $("networks-close").setAttribute("aria-label", t(lang, "close"));
@@ -1508,6 +1515,7 @@ function renderBusPanel(why, zoomIn = false) {
           ),
         ]
       : null,
+    el("p", {}, el("button", { type: "button", class: "pill", id: "bus-journey-btn", onclick: () => openBusJourney() }, icon("arrowRight", 16), t(lang, "busJourneyOpen"))),
     el("p", {}, t(lang, "busPanelHelp")),
     el("p", { class: "small muted" }, t(lang, "busSource")),
   ];
@@ -1623,6 +1631,11 @@ function showBusStop(id, open) {
       onRoute: toggleBusRoute,
       // Saved on this device, to find it again in the buses' panel.
       fav: { on: busStopFavs.some((f) => f.id === stop.id), onToggle: () => toggleBusStopFav(stop) },
+      onJourney: (end) => {
+        const here = { id: stop.id, key: stop.key, name: stop.name, lon: stop.lon, lat: stop.lat };
+        sheet.hidden = true;
+        openBusJourney(end === "from" ? here : busJ.from, end === "to" ? here : busJ.to);
+      },
       notices: busNoticesFor(stop.routes.map((r) => r[0]), stop.lon, stop.lat),
       coming: busesComing(busTiles, stop),
       onBus: (busId) => {
@@ -3473,6 +3486,164 @@ function goBack() {
   return false;
 }
 
+// Bus journeys from one stop to another (js/busjourney.js), planned on the
+// device from the line tiles between the two stops and the Worker's stop
+// boards and trips.
+let busJ = { from: null, to: null, key: "", state: "idle", journeys: [], round: 0 };
+let busJSuggTimer = 0;
+function openBusJourney(from = busJ.from, to = busJ.to) {
+  if (!BUS_OFFERED) return;
+  setBusMode(true);
+  busJ.from = from;
+  busJ.to = to;
+  openSheet("busj");
+  $("busj-from").value = from?.name || "";
+  $("busj-to").value = to?.name || "";
+  $("busj-sugg").hidden = true;
+  renderBusJourney();
+  if (!from) $("busj-from").focus();
+  else if (!to) $("busj-to").focus();
+}
+
+/** A field's choices: with nothing typed, the saved stops and those
+ * nearest the map's centre; else the stops the search finds. */
+function busJourneySuggest(field) {
+  const input = $(`busj-${field}`);
+  const ul = $("busj-sugg");
+  const q = input.value.trim();
+  busJ[field] = null;
+  const pick = (stop) => {
+    busJ[field] = { id: stop.id, key: stop.key, name: stop.name, lon: stop.lon, lat: stop.lat };
+    input.value = stop.name || t(lang, "busStopTitle");
+    ul.hidden = true;
+    renderBusJourney();
+    const other = field === "from" ? "to" : "from";
+    if (!busJ[other]) $(`busj-${other}`).focus();
+    else input.blur();
+  };
+  const rows = (stops, mark) =>
+    stops.map((stop) =>
+      el("li", {}, el("button", { class: "route-sugg-row", type: "button", onclick: () => pick(stop) }, mark ? icon(mark, 16) : el("i", { class: "search-stop-mark", "aria-hidden": "true" }), el("span", { class: "search-bus-name" }, stop.name || t(lang, "busStopTitle")))),
+    );
+  const show = (list) => {
+    ul.hidden = !list.length;
+    ul.replaceChildren(...list);
+  };
+  clearTimeout(busJSuggTimer);
+  if (!searchable(q)) {
+    const c = map.getCenter();
+    const saved = busStopFavs.filter((f) => !q || f.name.toLowerCase().includes(q.toLowerCase()));
+    const near = q ? [] : nearestStops(busLineTiles, userFix?.lon ?? c.lng, userFix?.lat ?? c.lat, 4, 600).filter((n) => !saved.some((f) => f.id === n.id));
+    renderBusJourney();
+    return show([...rows(saved.slice(0, 6), "star"), ...rows(near, null)]);
+  }
+  // (What was offered for the last text isn't for this one.)
+  show([]);
+  busJSuggTimer = setTimeout(() => {
+    const c = map.getCenter();
+    fetch(searchUrl(CONFIG.busBase, q, [c.lng, c.lat]))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((doc) => {
+        if (input.value.trim() !== q) return;
+        const { stops } = parseBusSearch(doc);
+        show(stops.length ? rows(stops.slice(0, 8), null) : [el("li", { class: "muted search-note" }, t(lang, "busSearchNone"))]);
+      })
+      .catch(() => input.value.trim() === q && show([el("li", { class: "muted search-note" }, t(lang, "busSearchError"))]));
+  }, 300);
+  renderBusJourney();
+}
+
+/** A line tile for the planner: the one on the map, else fetched (kept). */
+async function busJourneyTile(k) {
+  const had = busLineTiles.get(k);
+  if (had) return had;
+  const doc = await fetch(linesUrl(CONFIG.busBase, k))
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  if (doc && !busLineTiles.get(k)) busLineTiles.set(k, doc);
+  return doc;
+}
+
+const busJCache = new Map(); // url → the Worker's answer, for this search and the next
+function busJourneyGet(url) {
+  if (!busJCache.has(url)) {
+    if (busJCache.size > 400) busJCache.clear();
+    busJCache.set(
+      url,
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    );
+  }
+  return busJCache.get(url);
+}
+
+async function planBusJourney(from, to, key) {
+  const keys = journeyTiles(from.key, to.key);
+  if (!keys) return { state: "far", journeys: [] };
+  const docs = await Promise.all(keys.map(busJourneyTile));
+  const graph = busGraph(new Map(keys.map((k, i) => [k, docs[i]]).filter(([, d]) => d)));
+  if (!graph.stops.has(from.id) || !graph.stops.has(to.id)) return { state: "error", journeys: [] };
+  const journeys = await planBusJourneys({
+    graph,
+    from: from.id,
+    to: to.id,
+    nowS: Math.round(Date.now() / 1000),
+    maxChanges: 3,
+    io: {
+      board: (stop) => busJourneyGet(stopUrl(CONFIG.busBase, stop)),
+      trip: (id) => busJourneyGet(tripUrl(CONFIG.busBase, id)),
+    },
+    onRound: (n) => {
+      if (busJ.key !== key) return;
+      busJ.round = n;
+      renderBusJourney();
+    },
+  });
+  return { state: "done", journeys };
+}
+
+function renderBusJourney() {
+  if ($("busj").hidden) return;
+  const { from, to } = busJ;
+  const body = $("busj-body");
+  if (!from || !to) {
+    busJ.key = "";
+    return body.replaceChildren(el("p", { class: "small muted", id: "busj-help" }, t(lang, "busJourneyHelp")));
+  }
+  if (from.id === to.id) return body.replaceChildren(el("p", { class: "muted" }, t(lang, "busJourneyHelp")));
+  const key = `${from.id}>${to.id}`;
+  if (busJ.key !== key) {
+    Object.assign(busJ, { key, state: "loading", journeys: [], round: 0 });
+    planBusJourney(from, to, key)
+      .catch(() => ({ state: "error", journeys: [] }))
+      .then((res) => {
+        if (busJ.key !== key) return;
+        Object.assign(busJ, res);
+        renderBusJourney();
+      });
+  }
+  if (busJ.state === "loading") return body.replaceChildren(el("p", { class: "muted", id: "busj-loading", role: "status" }, t(lang, "busJourneyLooking"), busJ.round > 1 ? ` (${busJ.round})` : ""));
+  if (busJ.state === "far") return body.replaceChildren(el("p", { class: "muted", id: "busj-none" }, t(lang, "busJourneyFar")));
+  if (busJ.state === "error") return body.replaceChildren(el("p", { class: "muted", id: "busj-none" }, t(lang, "busSearchError")));
+  if (!busJ.journeys.length) return body.replaceChildren(el("p", { class: "muted", id: "busj-none" }, t(lang, "busJourneyNone")));
+  body.replaceChildren(busJourneyResults(lang, busJ.journeys, { onShow: showBusJourney }), el("p", { class: "small muted" }, t(lang, "busJourneyNote")));
+}
+
+/** A journey on the map: only its routes, the map on its stops. */
+function showBusJourney(j) {
+  const rides = j.legs.filter((l) => !l.walk);
+  const pts = j.legs.flatMap((l) => [l.from, l.to]).filter((p) => Number.isFinite(p.lon) && Number.isFinite(p.lat));
+  $("busj").hidden = true;
+  setBusRoutes([...new Set(rides.map((r) => r.route).filter(Boolean))]);
+  if (pts.length) {
+    const lons = pts.map((p) => p.lon);
+    const lats = pts.map((p) => p.lat);
+    map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 60, maxZoom: 15, duration: 0 });
+  }
+  refreshBuses();
+}
+
 /** A name with the part the search matched marked (nothing marked when it
  * was found by forgiving a typo). */
 function marked(name, q) {
@@ -3658,7 +3829,7 @@ const sheets = new Sheets({
   onSnap: () => haptic(),
 });
 for (const id of SHEETS) {
-  const tall = id === "networks" || id === "layers-panel" || id === "route";
+  const tall = id === "networks" || id === "layers-panel" || id === "route" || id === "busj";
   sheets.add($(id), id === "delayed" ? { initial: "peek", closable: false } : tall ? { initial: "full", snaps: ["half", "full"] } : { initial: "half" });
 }
 // Phone: swipe the detail sheet sideways for the next or previous favourite.
@@ -3954,6 +4125,7 @@ function phoneChrome() {
   // Close buttons: an SVG cross instead of the ✕ character (labelled).
   for (const b of document.querySelectorAll('.sheet-head button[id$="-close"], #app-banner-close, #country-note-close')) b.replaceChildren(icon("close", 18));
   $("route-swap").replaceChildren(icon("swap", 20));
+  $("busj-swap").replaceChildren(icon("swap", 20));
   $("search-icon").replaceChildren(icon("search", 20));
   $("net-chip").replaceChildren(el("span", { id: "net-chip-l" }, netChipText()), icon("chevronDown", 16));
   $("net-chip").setAttribute("aria-label", t(lang, "netChipLabel", { name: netName() }));
@@ -5482,6 +5654,22 @@ $("pro-chip").addEventListener("click", () => (openSheet("settings"), renderSett
 $("fab-layers").addEventListener("click", () => ($("layers-panel").hidden ? openLayers() : ($("layers-panel").hidden = true)));
 $("networks-close").addEventListener("click", () => ($("networks").hidden = true));
 $("route-close").addEventListener("click", () => ($("route").hidden = true));
+$("busj-close").addEventListener("click", () => ($("busj").hidden = true));
+for (const field of ["from", "to"]) {
+  const input = $(`busj-${field}`);
+  input.addEventListener("input", () => busJourneySuggest(field));
+  input.addEventListener("focus", () => (input.select(), busJ[field] || busJourneySuggest(field)));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("busj-sugg").querySelector("button")?.click();
+    if (e.key === "Escape") $("busj-sugg").hidden = true;
+  });
+}
+$("busj-swap").addEventListener("click", () => {
+  [busJ.from, busJ.to] = [busJ.to, busJ.from];
+  [$("busj-from").value, $("busj-to").value] = [$("busj-to").value, $("busj-from").value];
+  $("busj-sugg").hidden = true;
+  renderBusJourney();
+});
 for (const field of ["from", "to"]) {
   const input = $(`route-${field}`);
   input.addEventListener("input", () => routeSuggest(field));

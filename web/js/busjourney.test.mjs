@@ -106,3 +106,15 @@ test("the tiles a journey may need, or too far", () => {
   assert.equal(journeyTiles("1023/681", "1024/682").length, 16);
   assert.equal(journeyTiles("1023/681", "1040/690"), null);
 });
+
+test("across the road from each other: on foot, nothing asked", async () => {
+  const { graph, io, asked } = town();
+  // B3 and C1 are 100 m apart.
+  const got = await planBusJourneys({ graph, from: "B3", to: "C1", nowS: NOW, io });
+  assert.equal(got.length, 1);
+  assert.equal(got[0].legs.length, 1);
+  assert.ok(got[0].legs[0].walk && got[0].legs[0].to.id === "C1");
+  assert.equal(got[0].dep, NOW);
+  assert.ok(got[0].arr > NOW && got[0].arr < NOW + 180);
+  assert.deepEqual(asked, { board: 0, trip: 0 });
+});

@@ -134,6 +134,11 @@ export async function planBusJourneys({ graph, from, to, nowS, io, maxChanges = 
   // The destination: the stop itself or one across the road, then on foot.
   const destWalk = new Map(graph.near(dest.lon, dest.lat, SAME_PLACE_M).map(({ stop, m }) => [stop.id, m]));
   destWalk.set(dest.id, 0);
+  // Across the road from each other: on foot, no bus.
+  if (destWalk.has(origin.id)) {
+    const m = destWalk.get(origin.id);
+    return [{ dep: nowS, arr: nowS + walkS(m), changes: 0, legs: [{ walk: true, from: place(origin), to: place(dest), secs: walkS(m), m: Math.round(m) }] }];
+  }
   const maxRides = maxChanges + 1;
   const hops = routeHops(graph, [...destWalk.keys()], maxChanges);
   const found = [];

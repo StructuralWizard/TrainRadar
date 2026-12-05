@@ -1185,7 +1185,16 @@ export function busStopSheet(lang, stop, o = {}) {
       ),
       closeButton(lang, o.onClose),
     ),
-    o.fav ? el("div", { class: "chip-row" }, el("button", { class: "chip-btn fav-btn", id: "bus-stop-save", type: "button", "aria-pressed": String(o.fav.on), onclick: o.fav.onToggle }, icon("star", 18), t(lang, o.fav.on ? "favOn" : "favAdd"))) : null,
+    o.fav || o.onJourney
+      ? el(
+          "div",
+          { class: "chip-row" },
+          o.fav ? el("button", { class: "chip-btn fav-btn", id: "bus-stop-save", type: "button", "aria-pressed": String(o.fav.on), onclick: o.fav.onToggle }, icon("star", 18), t(lang, o.fav.on ? "favOn" : "favAdd")) : null,
+          // A bus journey from or to this stop (the planner on the device).
+          o.onJourney ? el("button", { class: "chip-btn", id: "bus-stop-from", type: "button", onclick: () => o.onJourney("from") }, icon("arrowUpRight", 18), t(lang, "busJourneyFrom")) : null,
+          o.onJourney ? el("button", { class: "chip-btn", id: "bus-stop-to", type: "button", onclick: () => o.onJourney("to") }, icon("pin", 18), t(lang, "busJourneyTo")) : null,
+        )
+      : null,
     el("h3", { class: "sheet-h3" }, t(lang, "busStopRoutes")),
     el("div", { class: "chip-row bus-stop-routes" }, routeChips),
     busNoticeList(lang, o.notices),
@@ -1194,5 +1203,60 @@ export function busStopSheet(lang, stop, o = {}) {
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),
     el("p", { class: "small muted" }, t(lang, "busStopSource")),
+  );
+}
+
+/**
+ * The bus journeys found (js/busjourney.js planBusJourneys), soonest
+ * arrival first: each a row (times, how long, changes, its routes) that
+ * opens its rides and walks. `o.onShow(journey)` puts it on the map.
+ */
+export function busJourneyResults(lang, journeys, o = {}) {
+  const pill = (r) => el("span", { class: "bus-pill" }, r || "?");
+  return el(
+    "ul",
+    { class: "route-list journey-list", id: "busj-list" },
+    journeys.map((j, i) => {
+      const rides = j.legs.filter((l) => !l.walk);
+      const summary = el(
+        "summary",
+        { class: "route-row journey-row", "data-changes": String(j.changes) },
+        el(
+          "span",
+          { class: "route-main" },
+          el(
+            "span",
+            { class: "route-times" },
+            el("strong", {}, `${formatClock(j.dep)} → ${formatClock(j.arr)}`),
+            " ",
+            // (On foot only, across the road: just how long.)
+            el("span", { class: "muted" }, rides.length ? `${durationText(lang, j.arr - j.dep)} · ${j.changes ? t(lang, j.changes === 1 ? "routeChange1" : "routeChanges", { n: j.changes }) : t(lang, "routeDirect")}` : durationText(lang, j.arr - j.dep)),
+          ),
+          el("span", { class: "route-train busj-pills" }, rides.length ? rides.map((r) => pill(r.route)) : icon("walk", 16)),
+        ),
+      );
+      const legs = j.legs.map((l) =>
+        l.walk
+          ? el("li", { class: "journey-walk small muted" }, icon("walk", 14), t(lang, "routeWalk", { to: l.to.name || t(lang, "busStopTitle"), min: Math.max(1, Math.round(l.secs / 60)) }))
+          : el(
+              "li",
+              { class: "busj-leg" },
+              el("div", {}, pill(l.route), l.head ? el("span", { class: "muted" }, ` ${t(lang, "busTowards", { dest: l.head })}`) : null),
+              el("div", { class: "small" }, el("strong", {}, formatClock(l.dep)), ` ${l.from.name || t(lang, "busStopTitle")}`),
+              el("div", { class: "small" }, el("strong", {}, formatClock(l.arr)), ` ${l.to.name || t(lang, "busStopTitle")}`),
+            ),
+      );
+      return el(
+        "li",
+        {},
+        el(
+          "details",
+          { class: "journey", open: i === 0 ? "" : null },
+          summary,
+          el("ul", { class: "journey-legs" }, legs),
+          o.onShow ? el("button", { class: "pill small busj-show", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+        ),
+      );
+    }),
   );
 }

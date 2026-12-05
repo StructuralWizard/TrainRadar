@@ -57,7 +57,7 @@ await page.route("**/bus-stub/v1/lines/**", (route) => {
   const [x, y] = new URL(route.request().url()).pathname.split("/").slice(-2).map(Number);
   const l = x === 1023 && y === 681 ? [[0, -12900, 5150800, 200, 0, 200, 10], [1, -12750, 5150700, 0, 200, 0, 200]] : [];
   // A stop both routes call at, west of the buses; one only the 38's.
-  const st = x === 1023 && y === 681 ? [["490S1", "Trafalgar Square (Stop S)", -12900, 5150760, 0, 1], ["490S2", "Pall Mall", -12950, 5150650, 0]] : [];
+  const st = x === 1023 && y === 681 ? [["490S1", "Trafalgar Square (Stop S)", -12900, 5150760, 0, 1], ["490S2", "Pall Mall", -12950, 5150650, 0], ["490S3", "Victoria Street", -13600, 5150350, 0]] : [];
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, x, y, r: [["38", "Arriva London"], ["73", "Stagecoach"]], l, s: st }) });
 });
 
@@ -84,7 +84,7 @@ await page.route("**/bus-stub/v1/trip/**", (route) => {
   const offset = (Date.parse(new Date(noon).toLocaleString("sv-SE", { timeZone: "Europe/London" }).replace(" ", "T") + "Z") - noon) / 1000;
   const midnight = noon / 1000 - offset - 12 * 3600;
   const t0 = NOW_S() - 20 - 240 - 84 - midnight; // V1's fix, less its 4 minutes, less 70 % of the first 2 minutes
-  const s = [["490S0", t0, -12600, 5150800], ["490S1", t0 + 120, -12900, 5150760], ["490S2", t0 + 240, -12950, 5150650]];
+  const s = [["490S0", t0, -12600, 5150800], ["490S1", t0 + 120, -12900, 5150760], ["490S2", t0 + 240, -12950, 5150650], ["490S3", t0 + 480, -13600, 5150350]];
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ id, r: ["38", "Arriva London"], h: "Victoria", m: 1, base: today, s }) });
 });
 
@@ -99,7 +99,7 @@ await page.route("**/bus-stub/v1/search*", (route) => {
   const u = new URL(route.request().url());
   searchAsked.push(u.search);
   const q = (u.searchParams.get("q") || "").toLowerCase();
-  const body = q.startsWith("traf") ? { q, s: [["490S1", "Trafalgar Square (Stop S)", -0.129, 51.5076]], r: [] } : q === "38" ? { q, s: [], r: [["38", "Arriva London", -0.128, 51.508], ["38", "Go North West", -2.24, 53.48]] } : { q, s: [], r: [] };
+  const body = q.startsWith("traf") ? { q, s: [["490S1", "Trafalgar Square (Stop S)", -0.129, 51.5076]], r: [] } : q.startsWith("vict") ? { q, s: [["490S3", "Victoria Street", -0.136, 51.5035]], r: [] } : q === "38" ? { q, s: [], r: [["38", "Arriva London", -0.128, 51.508], ["38", "Go North West", -2.24, 53.48]] } : { q, s: [], r: [] };
   route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
 });
 await page.route("**/bus-stub/v1/coverage", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ z: 11, t: "1023/681:9 1024/681:4" }) }));
@@ -198,7 +198,7 @@ await page.waitForFunction(() => /Trafalgar Square/.test(document.querySelector(
 const pill = (await page.textContent("#detail .sheet-bus .ts-pill")).trim();
 const nextStops = await page.$$eval("#detail .sheet-bus .bus-next-list .bus-dep", (r) => r.map((x) => x.textContent));
 check(/^\+[345]$/.test(pill), `the bus is about 4 minutes late: ${pill}`);
-check(nextStops.length === 2 && nextStops[0].includes("Trafalgar Square (Stop S)") && nextStops[1].includes("Pall Mall"), `its next stops: ${nextStops.join(" | ")}`);
+check(nextStops.length === 3 && nextStops[2].includes("Victoria Street") && nextStops[0].includes("Trafalgar Square (Stop S)") && nextStops[1].includes("Pall Mall"), `its next stops: ${nextStops.join(" | ")}`);
 check((await page.textContent("#detail .sheet-bus")).includes("Victoria"), "its destination");
 check(tripAsked.includes("VJ1"), `the trip asked: ${tripAsked}`);
 // The card's fields: the route's badge, the operator, "towards …", and the
@@ -414,6 +414,29 @@ check(await page.locator("#bus-hint").isHidden(), "the tip isn't shown again");
 await page.goto(`${url}?country=uk&busstop=${encodeURIComponent("490S1@-0.12900,51.50760")}`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("#detail:not([hidden]) #bus-stop-save", { timeout: 40000 }).catch(() => fail("the link to a bus stop didn't open its card"));
 check((await page.getAttribute("#mode-buses", "aria-pressed")) === "true" && /Trafalgar Square/.test(await page.textContent("#detail")), "a bus stop's link: Buses mode and the stop's card");
+
+// A bus journey from this stop to another, planned on the device: the
+// 38 (trip VJ1) goes on from Trafalgar Square to Victoria Street.
+await page.click("#bus-stop-from");
+await page.waitForSelector("#busj:not([hidden]) #busj-help", { timeout: 5000 }).catch(() => fail("the bus journey sheet didn't open from the stop"));
+check(/Trafalgar Square/.test(await page.inputValue("#busj-from")), "the journey starts at the stop it was asked from");
+await page.fill("#busj-to", "vict");
+await page.waitForSelector("#busj-sugg:not([hidden]) .route-sugg-row", { timeout: 5000 }).catch(() => fail("no stop offered for the journey's end"));
+await page.click("#busj-sugg .route-sugg-row");
+await page.waitForSelector("#busj-list li", { timeout: 15000 }).catch(() => fail("no bus journey found"));
+const jr = await page.textContent("#busj-list li");
+check((await page.locator("#busj-list > li").count()) >= 1 && /38/.test(jr) && /Victoria Street/.test(jr) && /hacia Victoria/.test(jr), `the journey: the 38 towards Victoria to Victoria Street (${jr.slice(0, 160)})`);
+await page.screenshot({ path: `${out}/bus-8-journey.png` });
+await page.click("#busj-list .busj-show");
+await page.waitForTimeout(800);
+check((await page.locator("#busj").isHidden()) && (await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "38", "the journey on the map: only its route");
+// The buses' panel opens it again with the same ends.
+await page.click("#bus-journey-btn").catch(() => fail("no journey button in the buses' panel"));
+await page.waitForSelector("#busj-list li", { timeout: 15000 }).catch(() => fail("the journey not kept"));
+await page.click("#busj-swap");
+await page.waitForTimeout(500);
+check(/Victoria Street/.test(await page.inputValue("#busj-from")) && /Trafalgar/.test(await page.inputValue("#busj-to")), "the ends swapped");
+await page.click("#busj-close");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);
 await browser.close();

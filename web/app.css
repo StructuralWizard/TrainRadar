@@ -1199,3 +1199,10 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .search-stop-mark { flex: none; width: 14px; height: 14px; margin: 0 10px; border: 2px solid #dc2626; border-radius: 3px; background: #fff; }
 .search-bus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fav-row .bus-pill { margin-right: 6px; }
+
+/* Bus journeys (#busj): the rides' route numbers, each ride's two stops. */
+.busj-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.busj-leg { padding: 4px 0; }
+.busj-show { margin: 0 0 10px; }
+#busj .route-sugg .search-stop-mark { margin: 0 3px 0 1px; }
+.busj-show { display: inline-flex; align-items: center; gap: 6px; }
