@@ -630,3 +630,19 @@ export function bikesGeoJson(doc) {
   }
   return { type: "FeatureCollection", features };
 }
+
+/** The places saved for journeys (kept on the device) → [{kind, id, key,
+ * name, lon, lat}], malformed ones dropped, twelve at most. */
+export function parseJourneyPlaces(json) {
+  try {
+    const list = JSON.parse(json || "[]");
+    return Array.isArray(list)
+      ? list
+          .filter((p) => p && typeof p.name === "string" && p.name && Number.isFinite(p.lon) && Number.isFinite(p.lat) && Math.abs(p.lon) <= 180 && Math.abs(p.lat) <= 90)
+          .map((p) => ({ kind: ["station", "stop", "place"].includes(p.kind) ? p.kind : "place", id: typeof p.id === "string" ? p.id.slice(0, 60) : null, key: typeof p.key === "string" && /^\d+\/\d+$/.test(p.key) ? p.key : null, name: p.name.slice(0, 100), lon: p.lon, lat: p.lat }))
+          .slice(0, 12)
+      : [];
+  } catch {
+    return [];
+  }
+}

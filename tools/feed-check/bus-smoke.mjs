@@ -456,8 +456,19 @@ check(/Victoria Street/.test(await page.inputValue("#busj-from")) && /Trafalgar/
 // A postcode as an end: its point, a walk to the stops around it, then the bus.
 await page.fill("#busj-from", "sw1e 5");
 await page.waitForSelector('#busj-sugg .route-sugg-row[data-kind="place"]', { timeout: 5000 }).catch(() => fail("no postcode offered"));
+// Its star keeps the place on the device, for next time.
+await page.click('#busj-sugg .journey-sugg:has(.route-sugg-row[data-kind="place"]) .search-star');
+check(/SW1E 5/.test((await page.evaluate(() => localStorage.getItem("journey-places"))) || ""), "the postcode saved for journeys");
 await page.click('#busj-sugg .route-sugg-row[data-kind="place"]');
 await page.waitForSelector("#busj-list li, #busj-none", { timeout: 20000 }).catch(() => fail("no answer for a journey from a postcode"));
+// Nothing typed: the saved place is offered first, after the map's middle.
+await page.fill("#busj-to", "");
+await page.waitForSelector("#busj-sugg:not([hidden]) .route-sugg-row", { timeout: 5000 }).catch(() => fail("nothing offered for an empty end"));
+check(/SW1E 5/.test(await page.textContent("#busj-sugg")), "the saved place offered when nothing is typed");
+await page.fill("#busj-to", "traf");
+await page.waitForSelector('#busj-sugg .route-sugg-row[data-kind="stop"]', { timeout: 5000 }).catch(() => fail("no stop offered again"));
+await page.click('#busj-sugg .route-sugg-row[data-kind="stop"]');
+await page.waitForSelector("#busj-list li, #busj-none", { timeout: 20000 }).catch(() => fail("no answer after choosing the end again"));
 check(/SW1E 5/.test(await page.inputValue("#busj-from")), "the postcode kept as the journey's start");
 check(/OpenStreetMap/.test(await page.textContent("#busj-credits")) && /OS data/.test(await page.textContent("#busj-credits")), "the places' credits shown");
 await page.screenshot({ path: `${out}/bus-9-journey-postcode.png` });

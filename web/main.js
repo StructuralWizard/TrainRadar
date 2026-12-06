@@ -18,7 +18,7 @@ import { PLACE_ICON, busJourneyResults, busSheet, busStopSheet, cabTrain, cabVid
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, planMixed, rankJourneys } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -3630,6 +3630,17 @@ function goBack() {
 // ever asked about).
 let busJ = { from: null, to: null, key: "", state: "idle", journeys: [], stage: "", option: "fastest" };
 let busJSuggTimer = 0;
+// Places saved for journeys (Home, Work, a friend's postcode…): on this
+// device only, newest first.
+const JOURNEY_PLACES_KEY = "journey-places";
+let journeyPlaces = parseJourneyPlaces(store.get(JOURNEY_PLACES_KEY));
+const samePlace = (a, b) => a.name === b.name && Math.abs(a.lon - b.lon) < 1e-5 && Math.abs(a.lat - b.lat) < 1e-5;
+function toggleJourneyPlace(end) {
+  const had = journeyPlaces.some((p) => samePlace(p, end));
+  journeyPlaces = had ? journeyPlaces.filter((p) => !samePlace(p, end)) : [{ kind: end.kind || "place", id: end.id ?? null, key: end.key ?? null, name: end.name, lon: end.lon, lat: end.lat }, ...journeyPlaces].slice(0, 12);
+  store.set(JOURNEY_PLACES_KEY, JSON.stringify(journeyPlaces));
+  haptic?.();
+}
 function openBusJourney(from = busJ.from, to = busJ.to) {
   if (!BUS_OFFERED) return;
   busJ.from = from;
@@ -3665,10 +3676,13 @@ function busJourneySuggest(field) {
     if (!busJ[other]) $(`busj-${other}`).focus();
     else input.blur();
   };
-  const row = (end, mark, sub = "") =>
-    el(
+  // A row to choose an end; with `save`, a star at its end keeps the place
+  // for next time (the phone's own position and the map's middle aren't kept).
+  const row = (end, mark, sub = "", save = true) => {
+    const on = save && journeyPlaces.some((p) => samePlace(p, end));
+    return el(
       "li",
-      {},
+      { class: "journey-sugg" },
       el(
         "button",
         { class: "route-sugg-row", type: "button", "data-kind": end.kind || "place", onclick: () => pick(end) },
@@ -3676,7 +3690,26 @@ function busJourneySuggest(field) {
         el("span", { class: "search-bus-name" }, end.name),
         sub ? el("span", { class: "small muted journey-sugg-sub" }, sub) : null,
       ),
+      save
+        ? el(
+            "button",
+            {
+              class: "search-star",
+              type: "button",
+              "aria-pressed": String(on),
+              "aria-label": `${t(lang, on ? "favOn" : "favAdd")}: ${end.name}`,
+              title: t(lang, on ? "favOn" : "favAdd"),
+              onclick: (e) => {
+                toggleJourneyPlace(end);
+                const now = journeyPlaces.some((p) => samePlace(p, end));
+                e.currentTarget.setAttribute("aria-pressed", String(now));
+              },
+            },
+            icon("star", 18),
+          )
+        : null,
     );
+  };
   const stopMark = () => el("i", { class: "search-stop-mark", "aria-hidden": "true" });
   const stopEnd = (s) => ({ kind: "stop", id: s.id, key: s.key, name: s.name || t(lang, "busStopTitle"), lon: s.lon, lat: s.lat });
   const show = (list) => {
@@ -3687,11 +3720,14 @@ function busJourneySuggest(field) {
   const c = map.getCenter();
   if (q.length < 2) {
     const fixed = [];
-    if (userFix) fixed.push(row({ kind: "place", name: t(lang, "useLocation"), lon: userFix.lon, lat: userFix.lat }, "locate"));
-    fixed.push(row({ kind: "place", name: t(lang, "journeyMapCentre"), lon: c.lng, lat: c.lat }, "map"));
+    if (userFix) fixed.push(row({ kind: "place", name: t(lang, "useLocation"), lon: userFix.lon, lat: userFix.lat }, "locate", "", false));
+    fixed.push(row({ kind: "place", name: t(lang, "journeyMapCentre"), lon: c.lng, lat: c.lat }, "map", "", false));
+    // The places saved for journeys, before the saved and the nearest stops.
+    fixed.push(...journeyPlaces.slice(0, 6).map((p) => row(p, "star")));
     const near = nearestStops(busLineTiles, userFix?.lon ?? c.lng, userFix?.lat ?? c.lat, 3, 600).filter((n) => !busStopFavs.some((f) => f.id === n.id));
     renderBusJourney();
-    return show([...fixed, ...busStopFavs.slice(0, 5).map((s) => row(stopEnd(s), "star")), ...near.map((s) => row(stopEnd(s), stopMark()))]);
+    const savedStops = busStopFavs.filter((s) => !journeyPlaces.some((p) => p.id === s.id)).slice(0, 4);
+    return show([...fixed, ...savedStops.map((s) => row(stopEnd(s), stopMark())), ...near.map((s) => row(stopEnd(s), stopMark()))]);
   }
   // Stations: from the timetables on the device, at once.
   const stations = searchPlaces(q, stationList(), 4, ["station"]).map((h) => row({ kind: "station", id: h.item.id, name: h.item.name, lon: h.item.lon, lat: h.item.lat }, "train"));

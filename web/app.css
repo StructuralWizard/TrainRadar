@@ -1213,3 +1213,8 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .station-lift { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; padding: 8px 10px; border-radius: var(--tr-radius-sm); background: #fef3c7; color: #78350f; }
 .station-lift .icon { flex: none; margin-top: 2px; }
 @media (prefers-color-scheme: dark) { .station-lift { background: #451a03; color: #fde68a; } }
+#busj .journey-sugg { display: flex; align-items: stretch; }
+#busj .journey-sugg > .route-sugg-row { flex: 1; min-width: 0; }
+#busj .journey-sugg .search-star { flex: none; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--tr-muted); cursor: pointer; }
+#busj .journey-sugg .search-star[aria-pressed="true"] { color: #d97706; }
+#busj .journey-sugg .search-star[aria-pressed="true"] svg { fill: currentColor; }
