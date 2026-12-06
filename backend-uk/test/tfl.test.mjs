@@ -121,3 +121,31 @@ test("London's cycle hire docks: small rows, closed ones left out; asked every t
   assert.equal(bad.ok, false);
   assert.match(bad.error, /HTTP 500/);
 });
+
+test("lifts out of service: TfL's message by station; asked every five minutes", async () => {
+  const { liftNotices, refreshLifts, LIFTS_KEY, LIFTS_EVERY_MS } = await import("../src/lifts.js");
+  const list = [
+    { stationUniqueId: "940GZZLUKBN", disruptedLiftUniqueIds: ["940GZZLUKBN-Lift-1"], message: "Kilburn: No Step Free Access -  Step free access is not available due to a faulty lift." },
+    { stationUniqueId: "940GZZLUKBN", message: "Kilburn: lift 2 is also out of service." },
+    { stationUniqueId: "HUBCYP", message: "Crystal Palace: no step free access to platforms 5 and 6." },
+    { stationUniqueId: "bad id!", message: "x" },
+    { stationUniqueId: "940GZZLUXXX", message: "" },
+  ];
+  const s = liftNotices(list);
+  assert.deepEqual(Object.keys(s), ["940GZZLUKBN", "HUBCYP"]);
+  assert.equal(s["940GZZLUKBN"], "Kilburn: No Step Free Access - Step free access is not available due to a faulty lift. Kilburn: lift 2 is also out of service.");
+  const objects = new Map();
+  const env = { LIVE: { put: async (k, v) => objects.set(k, v) }, UK_TFL_APP_KEY: "k1" };
+  const state = {};
+  let asked = 0;
+  const fetchFn = async (url) => ((asked += 1), assert.equal(url, "https://api.tfl.gov.uk/Disruptions/Lifts/v2/"), new Response(JSON.stringify(list)));
+  const t0 = Date.parse("2026-12-06T10:00:00Z");
+  const l = await refreshLifts({ state, env, fetchFn, now: t0 });
+  assert.deepEqual([l.ok, l.stations], [true, 2]);
+  assert.deepEqual(Object.keys(JSON.parse(objects.get(LIFTS_KEY)).s), ["940GZZLUKBN", "HUBCYP"]);
+  await refreshLifts({ state, env, fetchFn, now: t0 + 60_000 });
+  assert.equal(asked, 1);
+  // None out of service is an answer too (an empty file, not an error).
+  const none = await refreshLifts({ state, env, fetchFn: async () => new Response("[]"), now: t0 + LIFTS_EVERY_MS });
+  assert.deepEqual([none.ok, none.stations], [true, 0]);
+});

@@ -406,6 +406,21 @@ const busTilesKnown = () => (busNearTiles.size ? new Map([...busNearTiles, ...bu
 // London's bus notices (diversions, closures) by route, from TfL through
 // the Worker; asked every five minutes in Buses mode unless switched off
 // in the layers sheet (kept on this device).
+// Lifts out of service at London's stations (TfL; the UK Worker's
+// uk/rt/lifts.json: { s: { station id: message } }), for the stations' sheets.
+let liftNotices = { at: 0, s: {} };
+function loadLifts() {
+  if (!BUS_OFFERED || Date.now() - liftNotices.at < 5 * 60_000) return;
+  liftNotices.at = Date.now();
+  fetch(`${CONFIG.liveBase}lifts.json?t=${Math.floor(Date.now() / 120_000)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((doc) => {
+      if (doc?.s && typeof doc.s === "object") liftNotices = { at: Date.now(), s: doc.s };
+    })
+    .catch(() => {});
+}
+const liftNoticeFor = (stationId) => (typeof liftNotices.s[stationId] === "string" ? liftNotices.s[stationId].slice(0, 600) : "");
+
 // London's cycle hire docks (TfL; the UK Worker's uk/rt/bikes.json): a layer
 // switched on in the layers sheet, asked for every two minutes while on.
 let showBikes = store.get(BIKES_KEY) === "1";
@@ -2830,7 +2845,9 @@ function showStationSheet(f, regions, refresh) {
     onShare: canShare()
       ? () => share({ title: name, text: t(lang, "shareStation", { station: name }), url: `${CONFIG.siteUrl}?station=${encodeURIComponent(id)}` })
       : null,
-    onRoute: () => openRoute({ kind: "station", item: { id, name, lon, lat } }, null),
+    // In the UK: the planner of every mode, from this station.
+    onRoute: () => (BUS_OFFERED ? openBusJourney({ kind: "station", id, name, lon, lat }, null) : openRoute({ kind: "station", item: { id, name, lon, lat } }, null)),
+    lift: liftNoticeFor(id),
   });
   body.append(...stationVideos(f));
   const scroll = sheet.scrollTop;
@@ -5583,6 +5600,8 @@ async function main() {
   addLayers(map);
   if (BUS_OFFERED) {
     addBusLayers(map, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
+    loadLifts();
+    setInterval(loadLifts, 60_000);
     addBikeLayers(map, BIKES_ZOOM);
     applyBikes();
     setInterval(loadBikes, 30_000);

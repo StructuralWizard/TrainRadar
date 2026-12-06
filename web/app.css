@@ -1210,3 +1210,6 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 #busj .route-sugg-row .search-bus-name { flex: 1; }
 #busj-options { margin: 0 0 8px; }
 .bike-pop p { margin: 2px 0; }
+.station-lift { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; padding: 8px 10px; border-radius: var(--tr-radius-sm); background: #fef3c7; color: #78350f; }
+.station-lift .icon { flex: none; margin-top: 2px; }
+@media (prefers-color-scheme: dark) { .station-lift { background: #451a03; color: #fde68a; } }

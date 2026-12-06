@@ -521,6 +521,8 @@ export function stationSheet(lang, station, o = {}) {
       closeButton(lang, o.onClose),
     ),
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
+    // A lift out of service here (TfL's own words, in English).
+    o.lift ? el("p", { class: "station-lift small", id: "station-lift", lang: "en" }, icon("accessible", 16), el("span", {}, o.lift), el("span", { class: "muted" }, ` ${t(lang, "bikeDocksSource")}`)) : null,
     o.fav?.full ? el("p", { class: "small muted fav-full" }, t(lang, "favFull", { n: o.fav.limit })) : null,
     o.when || null,
     el("div", { class: "seg", role: "tablist", "aria-label": t(lang, "boardLabel") }, seg("dep", t(lang, "tabDepartures")), seg("arr", t(lang, o.planned ? "tabArrivals" : "tabArriving"))),
