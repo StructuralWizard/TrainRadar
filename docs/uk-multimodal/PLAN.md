@@ -1,6 +1,6 @@
 # Plan: UK multimodal journeys (rail, Underground, bus, on foot), on the device
 
-Status: **agreed 2026-12-06**, nothing of it built yet. It revises a draft written outside the
+Status: **agreed 2026-12-06**; M1 built and the first parts of M2 and M3 (see "Progress"). It revises a draft written outside the
 repository (a "Citymapper-parity" plan) to fit what TrainRadar is and already has.
 
 ## The maintainer's decisions
@@ -179,6 +179,19 @@ On top of "I'm on this train" (`web/js/trips.js`) and the journey chosen in M1.
 
 - From travellers' reports (`backend-reports`): "which carriage for the exit at this station",
   shown only where enough reports agree; moderated and rate-limited as the reports are now.
+
+## Progress
+
+| Phase | State (7 December 2026, v3.8.21) |
+|---|---|
+| M1 planner | **Built.** `web/js/mixed.js` joins the engine's journeys between stations and the bus search between stops: a walk at each end, a bus to and from the railway where no station is near, a bus all the way, or the walk. Options: fastest, fewest changes, least walking, bus only, rail only. *Differs from the text above:* the engine wasn't changed to take bus rides, so a journey that needs a bus **between two trains** isn't found; that needs the engine work described in M1. |
+| M1 places | **Built.** `tools/uk/places.py`, workflow "Places", `/v1/places`: 1.75 million postcodes and 974,000 names (101 MB of lists; the biggest list 614 kB). Saved places on the device. |
+| M2 bike docks | **Built** (`backend-uk/src/bikes.js`, a layer and a switch). |
+| M2 lifts | **Built** as notices on stations (`backend-uk/src/lifts.js`). |
+| M2 step-free routing | **Not built.** TfL's per-station "access via lift" flag misses stations that are step-free by ramp or level access; a filter from it would wrongly leave those out. Needs a better source (TfL's step-free tube guide data) or the maintainer's decision. |
+| M2 river bus, cable car | Not started. |
+| M3 on the way | **In the page only**: "Start" shows the step in hand by the clock. The notification before the stop to get off at (a foreground service) is native work, to be tried on a phone. |
+| M4 to M8 | Not started. M4 and the rest of M3 are native Android (they need a phone to try); M6 needs a tile build in CI and storage for a few GB of tiles. |
 
 ## Not planned
 
