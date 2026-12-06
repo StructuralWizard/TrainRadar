@@ -865,6 +865,34 @@ function addBusImages(map, colors) {
  * STOP_NAME_ZOOM. With routes chosen (`c` on their features), their lines
  * and buses show from `routesZoom` already, to follow a route across town.
  */
+/** London's cycle hire docks: a green disc with the bikes to take (grey
+ * when there are none), from `minZoom`; hidden until switched on. */
+export function addBikeLayers(map, minZoom) {
+  if (map.getSource("bike-docks")) return;
+  map.addSource("bike-docks", { type: "geojson", data: empty() });
+  map.addLayer({
+    id: "bike-docks",
+    type: "circle",
+    source: "bike-docks",
+    minzoom: minZoom,
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], minZoom, 3, 15, 10],
+      "circle-color": ["case", [">", ["get", "bikes"], 0], "#15803d", "#6b7280"],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.5,
+    },
+  });
+  map.addLayer({
+    id: "bike-docks-n",
+    type: "symbol",
+    source: "bike-docks",
+    minzoom: 14.5,
+    layout: { visibility: "none", "text-field": ["get", "n"], "text-size": 11, "text-allow-overlap": true },
+    paint: { "text-color": "#ffffff" },
+  });
+}
+
 export function addBusLayers(map, busZoom, labelZoom, routesZoom = busZoom, routeColors = []) {
   if (map.getSource("buses")) return;
   addBusImages(map, [BUS_LINE_COLOR, ...routeColors]);

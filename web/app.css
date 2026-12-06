@@ -1209,3 +1209,4 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .journey-sugg-sub { margin-left: auto; flex: none; }
 #busj .route-sugg-row .search-bus-name { flex: 1; }
 #busj-options { margin: 0 0 8px; }
+.bike-pop p { margin: 2px 0; }

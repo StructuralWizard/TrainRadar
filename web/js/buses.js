@@ -614,3 +614,19 @@ export function parsePlaces(doc) {
     .filter((r) => Array.isArray(r) && typeof r[0] === "string" && r[0] && num(r[3]) && num(r[4]) && Math.abs(r[3]) <= 180 && Math.abs(r[4]) <= 90)
     .map((r) => ({ name: r[0].slice(0, 100), kind: Number(r[1]) || 0, town: typeof r[2] === "string" ? r[2].slice(0, 80) : "", lon: r[3], lat: r[4] }));
 }
+
+// ── London's cycle hire docks (TfL, Santander Cycles) ───────────────────
+export const BIKES_KEY = "bike-docks";
+export const BIKES_EVERY_MS = 2 * 60_000;
+export const BIKES_ZOOM = 12;
+/** The UK Worker's uk/rt/bikes.json → GeoJSON points {id, name, bikes,
+ * ebikes, spaces, n: the number drawn (bikes to take)}. */
+export function bikesGeoJson(doc) {
+  const features = [];
+  for (const r of Array.isArray(doc?.d) ? doc.d : []) {
+    if (!Array.isArray(r) || r.length < 7 || !Number.isFinite(r[2]) || !Number.isFinite(r[3])) continue;
+    const [bikes, ebikes, spaces] = [r[4], r[5], r[6]].map((v) => Math.max(0, Number(v) || 0));
+    features.push({ type: "Feature", geometry: { type: "Point", coordinates: [r[2] / 1e5, r[3] / 1e5] }, properties: { id: String(r[0]), name: String(r[1] || "").slice(0, 80), bikes, ebikes, spaces, n: String(bikes) } });
+  }
+  return { type: "FeatureCollection", features };
+}

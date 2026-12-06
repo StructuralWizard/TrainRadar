@@ -310,3 +310,12 @@ test("England's notices hold near where they are, for the routes and the stop th
   assert.deepEqual(routeNotices(doc, ["31"], -2.24, 53.48), []);
   assert.deepEqual(routeNotices(null, ["1"], -1.48, 53.39), []);
 });
+
+test("London's cycle hire docks as points", async () => {
+  const { bikesGeoJson } = await import("./buses.js");
+  const fc = bikesGeoJson({ at: 1, d: [["1", "River Street, Clerkenwell", -10997, 5152916, 3, 1, 12], ["bad"], ["2", "Empty", -10000, 5150000, 0, 0, 20]] });
+  assert.equal(fc.features.length, 2);
+  assert.deepEqual(fc.features[0].properties, { id: "1", name: "River Street, Clerkenwell", bikes: 3, ebikes: 1, spaces: 12, n: "3" });
+  assert.deepEqual(fc.features[0].geometry.coordinates, [-0.10997, 51.52916]);
+  assert.deepEqual(bikesGeoJson(null).features, []);
+});

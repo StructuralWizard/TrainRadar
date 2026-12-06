@@ -8,6 +8,7 @@ import { encodeTripUpdates } from "./gtfsrt.js";
 import { refreshIncidents } from "./kb.js";
 import { refreshTfl } from "./tfl.js";
 import { captureTsr } from "./tsr.js";
+import { refreshBikes } from "./bikes.js";
 
 export const CYCLE_MS = 60_000;
 export const CACHE = "public, max-age=30";
@@ -89,6 +90,8 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
   // London Underground, DLR and Trams: TfL's arrivals matched to the
   // timetable (tfl.js), with the key; independent of TRUST.
   const tfl = env.UK_TFL_APP_KEY ? await refreshTfl({ env, fetchFn, now, encode: encodeTripUpdates }) : null;
+  // London's cycle hire docks, every few minutes (with the same key).
+  const bikes = env.UK_TFL_APP_KEY ? await refreshBikes({ state, env, fetchFn, now }).catch(() => state.bikes || null) : null;
   // When TfL's file was last written: the app downloads a feed only when
   // this stamp changes (web/js/source.js changedFeeds), so without it the
   // Underground, DLR and Trams never got their delays.
@@ -115,6 +118,7 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
     // The speed restrictions' capture: when it last looked, what it got, its files.
     tsr: tsr ? { at: tsr.at || null, ok: tsr.ok ?? null, error: tsr.error || null, messages: tsr.messages ?? 0, bytes: tsr.bytes ?? 0, total: tsr.total || 0, files: tsr.files || [], ended: tsr.ended || null } : null,
     tfl,
+    bikes: bikes ? { at: bikes.at || null, ok: bikes.ok ?? null, error: bikes.error || null, docks: bikes.docks || 0 } : null,
     // The same shape as Spain's poller status (backend/src/poller.js), so
     // the app's live mode reads the UK feed with the same code.
     feeds: {

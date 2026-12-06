@@ -87,3 +87,37 @@ test("the minute's work: the key only in a header, the feed written, status coun
   assert.equal(down.ok, false);
   assert.match(down.error, /HTTP 503/);
 });
+
+test("London's cycle hire docks: small rows, closed ones left out; asked every three minutes", async () => {
+  const { bikeRows, refreshBikes, BIKES_EVERY_MS, BIKES_KEY } = await import("../src/bikes.js");
+  const point = (id, name, lat, lon, props) => ({ id, commonName: name, lat, lon, additionalProperties: Object.entries(props).map(([key, value]) => ({ key, value: String(value) })) });
+  const points = [
+    point("BikePoints_1", "River Street , Clerkenwell", 51.529163, -0.10997, { Installed: true, Locked: false, NbBikes: 3, NbEBikes: 1, NbEmptyDocks: 12, NbDocks: 19 }),
+    point("BikePoints_2", "Locked Dock", 51.5, -0.1, { Installed: true, Locked: true, NbBikes: 5, NbEBikes: 0, NbEmptyDocks: 5 }),
+    point("BikePoints_3", "Not There", 51.5, -0.1, { Installed: false, Locked: false, NbBikes: 0, NbEmptyDocks: 0 }),
+    point("BikePoints_4", "Abbey Orchard Street, Westminster", 51.49812, -0.13233, { Installed: true, Locked: false, NbBikes: "x", NbEmptyDocks: 20 }),
+    { id: "BikePoints_5", commonName: "No place", lat: 0, lon: 0, additionalProperties: [] },
+  ];
+  assert.deepEqual(bikeRows(points), [
+    ["4", "Abbey Orchard Street, Westminster", -13233, 5149812, 0, 0, 20],
+    ["1", "River Street, Clerkenwell", -10997, 5152916, 3, 1, 12],
+  ]);
+  assert.deepEqual(bikeRows(null), []);
+  const objects = new Map();
+  const env = { LIVE: { put: async (k, v, o) => objects.set(k, { v, o }) }, UK_TFL_APP_KEY: "k1" };
+  const state = {};
+  const asked = [];
+  const fetchFn = async (url, init) => (asked.push([url, init.headers.app_key]), new Response(JSON.stringify(points)));
+  const t0 = Date.parse("2026-12-06T10:00:00Z");
+  const b = await refreshBikes({ state, env, fetchFn, now: t0 });
+  assert.deepEqual([b.ok, b.docks], [true, 2]);
+  assert.deepEqual(asked, [["https://api.tfl.gov.uk/BikePoint", "k1"]], "the key in the header, never the URL");
+  const doc = JSON.parse(objects.get(BIKES_KEY).v);
+  assert.equal(doc.d.length, 2);
+  assert.equal(doc.at, t0 / 1000);
+  await refreshBikes({ state, env, fetchFn, now: t0 + 60_000 });
+  assert.equal(asked.length, 1, "not again within three minutes");
+  const bad = await refreshBikes({ state, env, fetchFn: async () => new Response("no", { status: 500 }), now: t0 + BIKES_EVERY_MS });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /HTTP 500/);
+});

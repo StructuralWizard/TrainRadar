@@ -194,6 +194,13 @@ local buses and coaches ([plan-buses.md](plan-buses.md)). Account Metranos Ltd, 
   the Open Government Licence v3.0, except where otherwise stated"). Attribution: "Contains Bus
   Open Data Service data, Department for Transport, OGL v3.0".
 
+## London's cycle hire docks (TfL /BikePoint, added 2026-12-06, plan M2)
+
+`backend-uk/src/bikes.js` asks TfL's Unified API `/BikePoint` every three minutes with the
+same key and writes `uk/rt/bikes.json` (each dock's bikes, e-bikes and free spaces). A layer
+switched on in the layers sheet. Licence: TfL's open data terms, as the rest ("Powered by TfL
+Open Data"); only the docks' counts are used.
+
 ## Places by name: postcodes and OpenStreetMap's names (added 2026-12-06, plan M1)
 
 For the journey planner's "from" and "to" (docs/uk-multimodal/PLAN.md). Approved by the

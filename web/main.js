@@ -18,13 +18,13 @@ import { PLACE_ICON, busJourneyResults, busSheet, busStopSheet, cabTrain, cabVid
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, planMixed, rankJourneys } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { addBikeLayers, ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
@@ -406,6 +406,42 @@ const busTilesKnown = () => (busNearTiles.size ? new Map([...busNearTiles, ...bu
 // London's bus notices (diversions, closures) by route, from TfL through
 // the Worker; asked every five minutes in Buses mode unless switched off
 // in the layers sheet (kept on this device).
+// London's cycle hire docks (TfL; the UK Worker's uk/rt/bikes.json): a layer
+// switched on in the layers sheet, asked for every two minutes while on.
+let showBikes = store.get(BIKES_KEY) === "1";
+let bikesAt = 0;
+let bikePop = null;
+function loadBikes(force = false) {
+  if (!BUS_OFFERED || !showBikes || !map?.getSource("bike-docks")) return;
+  const now = Date.now();
+  if (!force && now - bikesAt < BIKES_EVERY_MS) return;
+  bikesAt = now;
+  fetch(`${CONFIG.liveBase}bikes.json?t=${Math.floor(now / 60_000)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((doc) => doc && map.getSource("bike-docks")?.setData(bikesGeoJson(doc)))
+    .catch(() => {});
+}
+function applyBikes() {
+  if (!map?.getLayer("bike-docks")) return;
+  for (const id of ["bike-docks", "bike-docks-n"]) map.setLayoutProperty(id, "visibility", BUS_OFFERED && showBikes ? "visible" : "none");
+  if (!showBikes) bikePop?.remove();
+  loadBikes(true);
+}
+/** A dock's bikes and free spaces, where it was tapped. */
+function showBikeDock(f) {
+  bikePop?.remove();
+  const p = f.properties;
+  const body = el(
+    "div",
+    { class: "bike-pop" },
+    el("strong", {}, p.name),
+    el("p", {}, t(lang, "bikeDockBikes", { n: p.bikes, e: p.ebikes })),
+    el("p", {}, t(lang, "bikeDockSpaces", { n: p.spaces })),
+    el("p", { class: "small muted" }, t(lang, "bikeDocksSource")),
+  );
+  bikePop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 8, focusAfterOpen: false }).setLngLat(f.geometry.coordinates).setDOMContent(body).addTo(map);
+}
+
 let busNotices = { at: 0, pending: false, doc: null };
 let showBusNotices = store.get(NOTICES_KEY) !== "0";
 /** A place's notices for some routes, when they are switched on. */
@@ -4629,6 +4665,27 @@ function renderLayers() {
             ES ? sw("f-stopped", "showStopped") : null,
           ].filter(Boolean),
         },
+        // London's cycle hire docks (where the UK's extras are offered).
+        ...(BUS_OFFERED
+          ? [
+              {
+                title: t(lang, "bikeDocksGroup"),
+                items: [
+                  {
+                    id: "bike-docks",
+                    label: t(lang, "bikeDocksSwitch"),
+                    hint: t(lang, "bikeDocksSource"),
+                    on: showBikes,
+                    onChange: (on) => {
+                      showBikes = on;
+                      store.set(BIKES_KEY, on ? "1" : "0");
+                      applyBikes();
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
         // Buses mode: London's diversions and notices on the cards.
         ...(BUS_OFFERED && buses
           ? [
@@ -5526,6 +5583,9 @@ async function main() {
   addLayers(map);
   if (BUS_OFFERED) {
     addBusLayers(map, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
+    addBikeLayers(map, BIKES_ZOOM);
+    applyBikes();
+    setInterval(loadBikes, 30_000);
     map.on("moveend", () => buses && refreshBuses());
     document.addEventListener("visibilitychange", () => buses && document.visibilityState === "visible" && refreshBuses());
     applyBusMode();
@@ -5579,6 +5639,16 @@ async function main() {
       const c = map.queryRenderedFeatures(e.point, { layers: ["countries-all"] })[0]?.properties.code;
       if (c && c !== country && COUNTRY_LIST.includes(c)) return switchCountry(c);
       if (c === country) return map.flyTo({ center: CONFIG.center, zoom: CONFIG.zoom });
+    }
+    if (showBikes && map.getLayer("bike-docks")) {
+      const dock = map.queryRenderedFeatures(
+        [
+          [e.point.x - pad, e.point.y - pad],
+          [e.point.x + pad, e.point.y + pad],
+        ],
+        { layers: ["bike-docks"] },
+      )[0];
+      if (dock) return showBikeDock(dock);
     }
     if (buses) {
       const bus = map.queryRenderedFeatures(

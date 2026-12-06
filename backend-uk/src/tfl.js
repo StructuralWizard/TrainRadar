@@ -133,7 +133,7 @@ export function matchPredictions(lookup, preds, now) {
 }
 
 /** GET a Unified API path as JSON with the key in the header. */
-async function tflGet(path, env, fetchFn) {
+export async function tflGet(path, env, fetchFn) {
   const headers = { "User-Agent": UA, Accept: "application/json" };
   // Trimmed: a key saved with a trailing newline is an invalid header value.
   const key = String(env.UK_TFL_APP_KEY || "").trim();
