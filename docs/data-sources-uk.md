@@ -194,6 +194,22 @@ local buses and coaches ([plan-buses.md](plan-buses.md)). Account Metranos Ltd, 
   the Open Government Licence v3.0, except where otherwise stated"). Attribution: "Contains Bus
   Open Data Service data, Department for Transport, OGL v3.0".
 
+## Places by name: postcodes and OpenStreetMap's names (added 2026-12-06, plan M1)
+
+For the journey planner's "from" and "to" (docs/uk-multimodal/PLAN.md). Approved by the
+maintainer on 2026-12-06. Built weekly by `tools/uk/places.py` (workflow "Places") into lists
+in the live bucket (`bus/places/`), read by the buses Worker's `/v1/places`. A search sends the
+words typed; nothing is stored and the position is never sent.
+
+- **Code-Point Open** (Ordnance Survey, `api.os.uk/downloads`, OGL v3.0, no key): every
+  postcode unit's place on the National Grid, turned to WGS84 in the build. Credit: "Contains
+  OS data © Crown copyright and database right; contains Royal Mail data © Royal Mail copyright
+  and database right; contains National Statistics data © Crown copyright and database right."
+- **OpenStreetMap** (Geofabrik's Great Britain extract, ODbL): named settlements, streets and
+  points of interest, each with the town it is in. The index is a database derived from
+  OpenStreetMap: it is published as it is built (the bucket's files), under ODbL.
+- No house numbers (OpenStreetMap has few in Britain): a postcode gets within a street.
+
 ## Licence
 
 Network Rail open data: Open Government Licence v3.0. Attribution: "Contains information of

@@ -1,0 +1,96 @@
+# Great Britain's places by name, for the journey planner's ends
+# (docs/uk-multimodal/PLAN.md, M1): postcodes (Code-Point Open, Ordnance
+# Survey, OGL) and the names of towns, streets and points of interest
+# (OpenStreetMap, Geofabrik's extract, ODbL), built by tools/uk/places.py
+# into one file of lists and its index. On main (weekly, or Run workflow)
+# both go to the live bucket under bus/places/, where the buses Worker
+# reads one list at a time (/v1/places); the index goes last and last
+# week's file is then deleted. On a pull request that touches the build it
+# is a dry run: built from the real data and measured, nothing published
+# (no secrets are used).
+name: Places
+
+on:
+  schedule:
+    # Monday 03:41 UTC, after Sunday night's bus lines.
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/uk/places.py
+      - tools/uk/places-build.sh
+      - .github/workflows/places.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: places-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WRANGLER: wrangler@4.151.1
+  BUCKET: trainradar-live
+
+jobs:
+  dry-run:
+    name: build and measure (nothing published)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I tools/uk/places.py --self-test
+      - run: tools/uk/places-build.sh places-work places-out 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: A few lists, to read
+        run: |
+          python3 -I - <<'PY'
+          import json
+          idx = json.load(open("places-out/index.json"))
+          body = open("places-out/" + idx["file"], "rb").read()
+          def rows(section, key):
+              at = idx[section].get(key)
+              return json.loads(body[at[0]:at[0] + at[1]]) if at else []
+          print("SW1A:", rows("postcodes", "SW1A")[:3])
+          print("M1:", len(rows("postcodes", "M1")), "units")
+          for key, want in (("mea", "Meadow Street"), ("tra", "Trafalgar Square"), ("pic", "Piccadilly"), ("hig", "High Street"), ("ave", "The Avenue")):
+              lst = rows("names", key)
+              print(key, len(lst), "rows;", want, "×", sum(1 for r in lst if r[0] == want), [r for r in lst if r[0] == want][:2])
+          sizes = sorted((v[1] for v in idx["names"].values()), reverse=True)
+          print("name lists:", len(sizes), "biggest (kB):", [s // 1000 for s in sizes[:8]], "median:", sizes[len(sizes) // 2] // 1000)
+          PY
+
+  publish:
+    name: build and publish the places
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I tools/uk/places.py --self-test
+      - run: tools/uk/places-build.sh places-work places-out 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish to the live bucket
+        run: |
+          file=$(python3 -I -c "import json; print(json.load(open('places-out/index.json'))['file'])")
+          [[ "$file" =~ ^places-[0-9a-f]{10}\.json$ ]] || { echo "unexpected file name"; exit 1; }
+          # Last week's file, to delete once the new index is in place.
+          old=""
+          if npx --yes "$WRANGLER" r2 object get "$BUCKET/bus/places/index.json" --file old-index.json --remote 2>/dev/null; then
+            old=$(python3 -I -c "import json; print(json.load(open('old-index.json')).get('file',''))" 2>/dev/null || true)
+          fi
+          npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/places/$file" --file "places-out/$file" --remote \
+            --content-type application/json --cache-control "public, max-age=604800, immutable"
+          npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/places/index.json" --file places-out/index.json --remote \
+            --content-type application/json --cache-control "no-store"
+          if [[ "$old" =~ ^places-[0-9a-f]{10}\.json$ ]] && [ "$old" != "$file" ]; then
+            npx --yes "$WRANGLER" r2 object delete "$BUCKET/bus/places/$old" --remote || true
+          fi
+          echo "Published $file." | tee -a "$GITHUB_STEP_SUMMARY"
