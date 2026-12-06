@@ -1206,3 +1206,6 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .busj-show { margin: 0 0 10px; }
 #busj .route-sugg .search-stop-mark { margin: 0 3px 0 1px; }
 .busj-show { display: inline-flex; align-items: center; gap: 6px; }
+.journey-sugg-sub { margin-left: auto; flex: none; }
+#busj .route-sugg-row .search-bus-name { flex: 1; }
+#busj-options { margin: 0 0 8px; }

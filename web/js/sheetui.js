@@ -1234,43 +1234,42 @@ export function busStopSheet(lang, stop, o = {}) {
 }
 
 /**
- * The bus journeys found (js/busjourney.js planBusJourneys), soonest
- * arrival first: each a row (times, how long, changes, its routes) that
- * opens its rides and walks. `o.onShow(journey)` puts it on the map.
+ * The journeys found (js/mixed.js planMixed: rail, Underground, bus and
+ * walks), in the order asked: each a row (times, how long, changes, its
+ * rides) that opens its rides and walks. `o.onShow(journey)` puts it on
+ * the map.
  */
 export function busJourneyResults(lang, journeys, o = {}) {
-  const pill = (r) => el("span", { class: "bus-pill" }, r || "?");
+  const pill = (l) => (l.mode === "rail" ? lineBadge(l.route || l.number || "?") : el("span", { class: "bus-pill" }, l.route || "?"));
+  const nameOf = (p) => p.name || t(lang, "busStopTitle");
   return el(
     "ul",
     { class: "route-list journey-list", id: "busj-list" },
     journeys.map((j, i) => {
       const rides = j.legs.filter((l) => !l.walk);
+      const walkMin = Math.round((j.walkS ?? j.legs.reduce((a, l) => a + (l.walk ? l.secs : 0), 0)) / 60);
+      const bits = [durationText(lang, j.arr - j.dep)];
+      if (rides.length) bits.push(j.changes ? t(lang, j.changes === 1 ? "routeChange1" : "routeChanges", { n: j.changes }) : t(lang, "routeDirect"));
+      if (rides.length && walkMin >= 2) bits.push(t(lang, "journeyOnFoot", { min: walkMin }));
       const summary = el(
         "summary",
-        { class: "route-row journey-row", "data-changes": String(j.changes) },
+        { class: "route-row journey-row", "data-changes": String(j.changes), "data-modes": (j.modes || []).join(" ") },
         el(
           "span",
           { class: "route-main" },
-          el(
-            "span",
-            { class: "route-times" },
-            el("strong", {}, `${formatClock(j.dep)} → ${formatClock(j.arr)}`),
-            " ",
-            // (On foot only, across the road: just how long.)
-            el("span", { class: "muted" }, rides.length ? `${durationText(lang, j.arr - j.dep)} · ${j.changes ? t(lang, j.changes === 1 ? "routeChange1" : "routeChanges", { n: j.changes }) : t(lang, "routeDirect")}` : durationText(lang, j.arr - j.dep)),
-          ),
-          el("span", { class: "route-train busj-pills" }, rides.length ? rides.map((r) => pill(r.route)) : icon("walk", 16)),
+          el("span", { class: "route-times" }, el("strong", {}, `${formatClock(j.dep)} → ${formatClock(j.arr)}`), " ", el("span", { class: "muted" }, bits.join(" · "))),
+          el("span", { class: "route-train busj-pills" }, rides.length ? rides.map((r) => pill(r)) : icon("walk", 16)),
         ),
       );
       const legs = j.legs.map((l) =>
         l.walk
-          ? el("li", { class: "journey-walk small muted" }, icon("walk", 14), t(lang, "routeWalk", { to: l.to.name || t(lang, "busStopTitle"), min: Math.max(1, Math.round(l.secs / 60)) }))
+          ? el("li", { class: "journey-walk small muted" }, icon("walk", 14), t(lang, "routeWalk", { to: nameOf(l.to), min: Math.max(1, Math.round(l.secs / 60)) }))
           : el(
               "li",
-              { class: "busj-leg" },
-              el("div", {}, pill(l.route), l.head ? el("span", { class: "muted" }, ` ${t(lang, "busTowards", { dest: l.head })}`) : null),
-              el("div", { class: "small" }, el("strong", {}, formatClock(l.dep)), ` ${l.from.name || t(lang, "busStopTitle")}`),
-              el("div", { class: "small" }, el("strong", {}, formatClock(l.arr)), ` ${l.to.name || t(lang, "busStopTitle")}`),
+              { class: "busj-leg", "data-mode": l.mode || "bus" },
+              el("div", {}, pill(l), l.mode === "rail" && l.number ? el("span", { class: "small" }, ` ${l.number}`) : null, l.head ? el("span", { class: "muted" }, ` ${t(lang, "busTowards", { dest: l.head })}`) : null),
+              el("div", { class: "small" }, el("strong", {}, formatClock(l.dep)), ` ${nameOf(l.from)}`),
+              el("div", { class: "small" }, el("strong", {}, formatClock(l.arr)), ` ${nameOf(l.to)}`),
             ),
       );
       return el(

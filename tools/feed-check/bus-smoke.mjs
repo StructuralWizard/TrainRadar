@@ -88,6 +88,15 @@ await page.route("**/bus-stub/v1/trip/**", (route) => {
   route.fulfill({ contentType: "application/json", body: JSON.stringify({ id, r: ["38", "Arriva London"], h: "Victoria", m: 1, base: today, s }) });
 });
 
+// Places by name (backend-bus/src/places.js): a postcode and a street.
+const placesAsked = [];
+await page.route("**/bus-stub/v1/places*", (route) => {
+  const u = new URL(route.request().url());
+  placesAsked.push(u.search);
+  const q = (u.searchParams.get("q") || "").toLowerCase();
+  const p = q.startsWith("sw1e") ? [["SW1E 5", 4, "", -0.136, 51.5035]] : q.startsWith("vict") ? [["Victoria Street", 3, "London", -0.1362, 51.5034]] : [];
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ q, p }) });
+});
 // Where the routes are, for the map zoomed out: London's tile, busy.
 // London's notices: the 73 is on diversion (TfL's words stay in English).
 await page.route("**/bus-stub/v1/notices", (route) =>
@@ -421,13 +430,21 @@ await page.click("#bus-stop-from");
 await page.waitForSelector("#busj:not([hidden]) #busj-help", { timeout: 5000 }).catch(() => fail("the bus journey sheet didn't open from the stop"));
 check(/Trafalgar Square/.test(await page.inputValue("#busj-from")), "the journey starts at the stop it was asked from");
 await page.fill("#busj-to", "vict");
-await page.waitForSelector("#busj-sugg:not([hidden]) .route-sugg-row", { timeout: 5000 }).catch(() => fail("no stop offered for the journey's end"));
-await page.click("#busj-sugg .route-sugg-row");
+await page.waitForSelector('#busj-sugg:not([hidden]) .route-sugg-row[data-kind="stop"]', { timeout: 5000 }).catch(() => fail("no stop offered for the journey's end"));
+// The street of that name is offered too (a place by name, with its town).
+await page.waitForSelector('#busj-sugg .route-sugg-row[data-kind="place"]', { timeout: 5000 }).catch(() => fail("no place by name offered"));
+check(/Victoria Street, London/.test(await page.textContent('#busj-sugg .route-sugg-row[data-kind="place"]')), "a street offered with its town");
+check(/q=vict&near=-0\.1,51\.5$/.test(placesAsked.at(-1)), `places asked by the words typed and the map's middle, coarse: ${placesAsked.at(-1)}`);
+await page.click('#busj-sugg .route-sugg-row[data-kind="stop"]');
 await page.waitForSelector("#busj-list li", { timeout: 15000 }).catch(() => fail("no bus journey found"));
-const jr = await page.textContent("#busj-list li");
-check((await page.locator("#busj-list > li").count()) >= 1 && /38/.test(jr) && /Victoria Street/.test(jr) && /hacia Victoria/.test(jr), `the journey: the 38 towards Victoria to Victoria Street (${jr.slice(0, 160)})`);
+const jr = await page.textContent("#busj-list");
+check((await page.locator("#busj-list > li").count()) >= 1 && /38/.test(jr) && /Victoria Street/.test(jr) && /hacia Victoria/.test(jr), `the journey: the 38 towards Victoria to Victoria Street (${jr.slice(0, 200)})`);
+// The ways of ordering: fewest changes, least walking; bus only where a bus journey is.
+check((await page.locator("#busj-options .chip-btn").count()) >= 4 && (await page.getAttribute('#busj-options [data-option="fastest"]', "aria-pressed")) === "true", "the options, the fastest first");
+await page.click('#busj-options [data-option="bus"]');
+check((await page.locator("#busj-list > li").count()) >= 1 && (await page.locator('#busj-list .journey-row[data-modes="bus"]').count()) === (await page.locator("#busj-list > li").count()), "bus only: bus journeys alone");
 await page.screenshot({ path: `${out}/bus-8-journey.png` });
-await page.click("#busj-list .busj-show");
+await page.click("#busj-list .busj-show >> nth=0");
 await page.waitForTimeout(800);
 check((await page.locator("#busj").isHidden()) && (await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "38", "the journey on the map: only its route");
 // The buses' panel opens it again with the same ends.
@@ -436,6 +453,14 @@ await page.waitForSelector("#busj-list li", { timeout: 15000 }).catch(() => fail
 await page.click("#busj-swap");
 await page.waitForTimeout(500);
 check(/Victoria Street/.test(await page.inputValue("#busj-from")) && /Trafalgar/.test(await page.inputValue("#busj-to")), "the ends swapped");
+// A postcode as an end: its point, a walk to the stops around it, then the bus.
+await page.fill("#busj-from", "sw1e 5");
+await page.waitForSelector('#busj-sugg .route-sugg-row[data-kind="place"]', { timeout: 5000 }).catch(() => fail("no postcode offered"));
+await page.click('#busj-sugg .route-sugg-row[data-kind="place"]');
+await page.waitForSelector("#busj-list li, #busj-none", { timeout: 20000 }).catch(() => fail("no answer for a journey from a postcode"));
+check(/SW1E 5/.test(await page.inputValue("#busj-from")), "the postcode kept as the journey's start");
+check(/OpenStreetMap/.test(await page.textContent("#busj-credits")) && /OS data/.test(await page.textContent("#busj-credits")), "the places' credits shown");
+await page.screenshot({ path: `${out}/bus-9-journey-postcode.png` });
 await page.click("#busj-close");
 
 if (errors.length) await fail(`page errors: ${errors.join(" | ")}`);
