@@ -6,6 +6,7 @@ import { FrameReader, encodeFrame } from "../src/stomp.js";
 import { HEARTBEAT_MS, OLD_SUBSCRIPTIONS, SUBSCRIPTION, TOPIC, drain } from "../src/drain.js";
 import { backoffMs, runCycle } from "../src/cycle.js";
 import { resetIndex } from "../src/tfl.js";
+import { TSR_EVERY_MS, TSR_SUBSCRIPTION, TSR_TOPIC, captureTsr } from "../src/tsr.js";
 import { changedFeeds } from "../../web/js/source.js";
 
 const T0 = Date.parse("2026-11-12T17:47:00Z");
@@ -249,4 +250,65 @@ test("cycle: TfL's file is stamped in status, so the app downloads it (and keeps
   const st2 = await runCycle({ state, env, open: fakeBroker([]).open, fetchFn, now: T0 + 60_000 });
   assert.equal(st2.feeds["tfl_updates.pb"].ok, false);
   assert.equal(st2.feeds["tfl_updates.pb"].renfeLastModified, new Date(T0).toUTCString(), "the last written file's stamp");
+});
+
+test("tsr: its own durable subscription, looked at every six hours; what comes is kept as it came", async () => {
+  const bucket = fakeBucket();
+  const env = { LIVE: bucket, NETWORK_RAIL_USERNAME: "me", NETWORK_RAIL_PASSWORD: "pw", UK_TSR_CAPTURE: "true" };
+  const state = emptyState();
+  const batch = { TSRBatchMsgV1: { TSRBatchMsg: { routeGroup: "Anglia", tsr: [{ TSRID: 1, RouteCode: "LTN1", FromLocation: "Ilford", MileageFrom: 7 }] } } };
+  const b = fakeBroker([batch]);
+  const until = T0 + 30 * 86_400_000;
+  const quick = { firstMs: 300, idleMs: 200 };
+  const t = await captureTsr({ state, env, open: b.open, now: T0, until, ...quick });
+  assert.equal(t.ok, true);
+  assert.equal(t.messages, 1);
+  const connect = b.seen.find((f) => f.command === "CONNECT");
+  assert.equal(connect.headers["client-id"], TSR_SUBSCRIPTION);
+  const sub = b.seen.find((f) => f.command === "SUBSCRIBE");
+  assert.equal(sub.headers.destination, TSR_TOPIC);
+  assert.equal(sub.headers["durable-subscription-name"], TSR_SUBSCRIPTION);
+  assert.equal(t.files.length, 1);
+  assert.match(t.files[0].key, /^uk\/tsr\/capture-2026-11-12T17-47-00-000Z\.json$/);
+  const kept = JSON.parse(bucket.objects.get(t.files[0].key).v);
+  assert.deepEqual(kept.batches, [[batch]]);
+  assert.ok(!JSON.stringify(kept).includes("pw"));
+  // Within six hours: no second login. After: again.
+  await captureTsr({ state, env, open: b.open, now: T0 + 3_600_000, until, ...quick });
+  assert.equal(b.seen.filter((f) => f.command === "CONNECT").length, 1);
+  await captureTsr({ state, env, open: b.open, now: T0 + TSR_EVERY_MS, until, ...quick });
+  assert.equal(b.seen.filter((f) => f.command === "CONNECT").length, 2);
+  assert.equal(state.tsr.total, 2);
+  // A refused login is said, and doesn't throw.
+  const bad = await captureTsr({ state, env, open: fakeBroker([], { badLogin: true }).open, now: T0 + 2 * TSR_EVERY_MS, until, ...quick });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /bad login/);
+  // Its end date passed: the subscription is removed, once, and nothing more is asked.
+  const end = fakeBroker([]);
+  const over = await captureTsr({ state, env, open: end.open, now: until + TSR_EVERY_MS, until, ...quick });
+  assert.ok(over.ended);
+  const unsub = end.seen.filter((f) => f.command === "UNSUBSCRIBE");
+  assert.equal(unsub.length, 1);
+  assert.equal(unsub[0].headers["durable-subscription-name"], TSR_SUBSCRIPTION);
+  await captureTsr({ state, env, open: end.open, now: until + 5 * TSR_EVERY_MS, until, ...quick });
+  assert.equal(end.seen.filter((f) => f.command === "CONNECT").length, 1, "ended: never again");
+});
+
+test("tsr: off without its variable; in the cycle's status when on", async () => {
+  const bucket = fakeBucket();
+  const off = { LIVE: bucket, NETWORK_RAIL_USERNAME: "me", NETWORK_RAIL_PASSWORD: "pw" };
+  const b = fakeBroker([]);
+  const st = await runCycle({ state: emptyState(), env: off, open: b.open, now: T0 });
+  assert.equal(st.tsr, null);
+  assert.ok(!b.seen.some((f) => f.headers?.["client-id"] === TSR_SUBSCRIPTION));
+  // On, and not due yet (looked at an hour ago): its last state is in the status.
+  const state = emptyState();
+  state.tsr = { triedAt: T0 - 3_600_000, at: "2026-11-12T16:47:00.000Z", ok: true, messages: 3, bytes: 900, total: 3, files: [{ key: "uk/tsr/capture-x.json" }] };
+  const st2 = await runCycle({ state, env: { ...off, UK_TSR_CAPTURE: "true" }, open: fakeBroker([]).open, now: T0 });
+  assert.equal(st2.tsr.total, 3);
+  assert.equal(st2.tsr.files.length, 1);
+  // A failed TRUST login: the capture isn't tried (the broker may be blocking us).
+  const b3 = fakeBroker([], { badLogin: true });
+  await runCycle({ state: emptyState(), env: { ...off, UK_TSR_CAPTURE: "true" }, open: b3.open, now: T0 });
+  assert.ok(!b3.seen.some((f) => f.headers?.["client-id"] === TSR_SUBSCRIPTION));
 });

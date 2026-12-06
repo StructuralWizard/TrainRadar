@@ -1,0 +1,36 @@
+# A look at the Bus Open Data Service's disruptions feed (SIRI-SX) before
+# anything is built on it (tools/uk/bods-sx-probe.py): size, how many
+# situations, who publishes them, what they say about lines and stops.
+# Manual only: it uses the secret UK_BODS_API_KEY, so it never runs on pull
+# requests or another branch's code. The report (open data only: counts and
+# a few situations' texts) goes to the log and the run's summary; the key is
+# never printed.
+name: BODS disruptions probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bods-sx-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    # Secrets only on main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I tools/uk/bods-sx-probe.py --self-test
+      - name: Probe the feed
+        env:
+          UK_BODS_API_KEY: ${{ secrets.UK_BODS_API_KEY }}
+        run: python3 -I tools/uk/bods-sx-probe.py --out report.md
+      - if: always()
+        run: '[ -f report.md ] && cat report.md >> "$GITHUB_STEP_SUMMARY" || true'

@@ -26,3 +26,6 @@ bucket_name = "trainradar-live"
 [vars]
 # Kill switch: anything but "true" stops all connections to Network Rail.
 UK_ENABLED = "false"
+# The speed restrictions' capture (src/tsr.js): its own durable subscription,
+# looked at every six hours until its end date. "false" turns it off.
+UK_TSR_CAPTURE = "true"
