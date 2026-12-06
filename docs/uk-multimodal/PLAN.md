@@ -9,7 +9,8 @@ repository (a "Citymapper-parity" plan) to fit what TrainRadar is and already ha
    and in the Android app. No second renderer, no Google tiles.
 2. **No planning server.** Journeys are planned on the device. **The user's location, and the
    places they plan between, never leave the phone** (AGENTS.md, unchanged). So no MOTIS and
-   no address search on a server (Photon): places are stations, stops and saved places.
+   no geocoding server (Photon). Places can still be searched by address: what is typed is
+   looked up in an index of names we publish ourselves (below); the position is not sent.
 3. **No Google-free build flavour.** The app stays one build on Google Play (billing, Play
    Integrity, in-app updates need it).
 4. **No Firebase.** Disruption alerts come by the background check the app already runs
@@ -59,9 +60,14 @@ The base map is OpenFreeMap's vector tiles (OpenStreetMap), not ours.
   few dozen small cached answers per journey. Those requests name stops, not the user: they
   are the same a stop's card makes. Rail and TfL timetables are small and already on the
   device.
-- **No address search.** Without a server, a place is a station, a bus stop, a saved place
-  (Home, Work: a point kept on the device) or a point picked on the map. A journey from a
-  point starts with a walk to the stops around it, worked out on the device.
+- **Address search without a geocoding server.** Searching for an address sends the words
+  typed, not where the phone is. So it can be done the way bus stops are searched today
+  (`backend-bus/src/search.js`): an index of names built weekly, kept as lists in R2 and read
+  by the Worker one list at a time. In it: postcodes (Ordnance Survey's Code-Point Open, OGL),
+  and street, place and point-of-interest names with their town (OpenStreetMap). No house
+  numbers: OpenStreetMap has few in Britain; a postcode gets within a street. The answer is a
+  point; the journey from it (the walk to the stops around, the rest) is worked out on the
+  device. The words typed are not stored, and the search is not tied to the user.
 
 ## Phases
 
@@ -82,8 +88,15 @@ The two planners become one search, on the device.
 - **Walks**: between any stop and station within 400 m (straight line × 1.3 at the walking
   speed, plus a margin), from the line tiles' stops and the engine's stations. From a point
   (the map, a saved place, "my location" used only on the device): the stops within 600 m.
+- **Places** (`tools/uk/places.py`, new; the bus Worker's `/v1/search` or one beside it): the
+  index of postcodes, streets, places and points of interest described above, built in CI.
+  New sources to approve: Code-Point Open (OGL v3.0; credit "Contains OS data © Crown
+  copyright and database right"; Royal Mail's and ONS's notices as its licence asks), and
+  OpenStreetMap names (ODbL: the index is a derived database, so it is published as it is
+  built, which serving it does).
 - **The sheet**: one "Journey" sheet in both modes (today `#route` for trains and `#busj` for
-  buses), ends chosen among stations, stops, saved places and a point on the map; each
+  buses), ends chosen among stations, stops, addresses and postcodes, saved places and a
+  point on the map; each
   journey with its rides in their colours, walks, times, changes; "Show on the map".
 - **Options**, ranked on the device from the journeys found: fastest, fewest changes, least
   walking, bus only, rail only. (Step-free comes with M2; cheapest needs a fares source and
@@ -169,7 +182,7 @@ On top of "I'm on this train" (`web/js/trips.js`) and the journey chosen in M1.
 
 ## Not planned
 
-- Google Maps in any form; a planning or geocoding server; address search; Firebase; a
+- Google Maps in any form; a planning or geocoding server; house-number addresses; Firebase; a
   Google-free build; fares and "cheapest"; an automatic weather trigger; a copy of TfL's Tube
   map (a diagram of our own could come with M6's rail style).
 
@@ -179,4 +192,5 @@ On top of "I'm on this train" (`web/js/trips.js`) and the journey chosen in M1.
   yet used are within the key and licence already recorded).
 - What is free and what is Pro in M3, M4 and M5 (offline maps are Pro: decided).
 - A phone for M3's get-off alert and for anything native.
-- Anything that would publish a dataset derived from OpenStreetMap beyond map tiles (ODbL).
+- Approving Code-Point Open and the OpenStreetMap names index for M1's place search (the
+  index is a dataset derived from OpenStreetMap: ODbL's share-alike applies to it).
