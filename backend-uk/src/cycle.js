@@ -7,6 +7,7 @@ import { applyMessage, expire, tripUpdates } from "./trust.js";
 import { encodeTripUpdates } from "./gtfsrt.js";
 import { refreshIncidents } from "./kb.js";
 import { refreshTfl } from "./tfl.js";
+import { captureTsr } from "./tsr.js";
 
 export const CYCLE_MS = 60_000;
 export const CACHE = "public, max-age=30";
@@ -80,6 +81,9 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
       // still held: next time
     }
   }
+  // The speed restrictions' capture (tsr.js): every six hours, and only
+  // after a good TRUST drain (never while the broker is refusing logins).
+  const tsr = cycle.ok ? await captureTsr({ state, env, open, now }).catch(() => state.tsr || null) : state.tsr || null;
   // National Rail incidents, every few minutes (never stops the TRUST work).
   await refreshIncidents({ state, env, fetchFn, now }).catch(() => {});
   // London Underground, DLR and Trams: TfL's arrivals matched to the
@@ -108,6 +112,8 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
     totals: state.counts,
     incidents: state.kb || null,
     oldSubscriptionsRemoved: state.removed,
+    // The speed restrictions' capture: when it last looked, what it got, its files.
+    tsr: tsr ? { at: tsr.at || null, ok: tsr.ok ?? null, error: tsr.error || null, messages: tsr.messages ?? 0, bytes: tsr.bytes ?? 0, total: tsr.total || 0, files: tsr.files || [], ended: tsr.ended || null } : null,
     tfl,
     // The same shape as Spain's poller status (backend/src/poller.js), so
     // the app's live mode reads the UK feed with the same code.

@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * frame's JSON array. Stops when no frame arrived for `idleMs` (after the
  * first one, or `firstMs` if none comes), or after `maxMs`.
  */
-export async function drain({ open, login, passcode, onMessages, maxMs = 25_000, idleMs = 2_500, firstMs = 6_000, name = SUBSCRIPTION, now = () => Date.now() }) {
+export async function drain({ open, login, passcode, onMessages, maxMs = 25_000, idleMs = 2_500, firstMs = 6_000, name = SUBSCRIPTION, topic = TOPIC, now = () => Date.now() }) {
   const t0 = now();
   const sock = await open();
   let frames = 0;
@@ -79,7 +79,7 @@ export async function drain({ open, login, passcode, onMessages, maxMs = 25_000,
         throw new Error("STOMP login timed out");
       }),
     ]);
-    session.subscribe(TOPIC, { "durable-subscription-name": name, "activemq.subscriptionName": name });
+    session.subscribe(topic, { "durable-subscription-name": name, "activemq.subscriptionName": name });
     for (;;) {
       await sleep(250);
       const t = now();
@@ -101,7 +101,7 @@ export async function drain({ open, login, passcode, onMessages, maxMs = 25_000,
  * and unsubscribe with its name (Artemis then deletes it), disconnect.
  * Throws if the broker refuses (its client-id may still be held).
  */
-export async function removeSubscription({ open, login, passcode, name }) {
+export async function removeSubscription({ open, login, passcode, name, topic = TOPIC }) {
   const sock = await open();
   const session = new StompSession({ write: (b) => sock.write(b), close: () => sock.close() });
   const pump = (async () => {
@@ -119,7 +119,7 @@ export async function removeSubscription({ open, login, passcode, name }) {
       }),
     ]);
     const headers = { "durable-subscription-name": name, "activemq.subscriptionName": name };
-    const id = session.subscribe(TOPIC, headers);
+    const id = session.subscribe(topic, headers);
     session.unsubscribe(id, headers);
     await sleep(500);
   } finally {

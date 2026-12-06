@@ -199,3 +199,26 @@ local buses and coaches ([plan-buses.md](plan-buses.md)). Account Metranos Ltd, 
 Network Rail open data: Open Government Licence v3.0. Attribution: "Contains information of
 Network Rail Infrastructure Limited licensed under the Open Government Licence v3.0".
 NaPTAN (DfT): Open Government Licence v3.0.
+
+## Temporary speed restrictions (TSR): a capture, December 2026
+
+Network Rail publishes the temporary speed restrictions on the topic
+`TSR_ALL_ROUTE` of the same STOMP broker as TRUST: one batch a week (Fridays,
+about 06:00 UTC), each restriction placed by its route code and mileages,
+without coordinates. To see what really comes before building on it, the UK
+ingest Worker keeps a second durable subscription (`trainradar-uk-tsr`,
+`backend-uk/src/tsr.js`): every six hours, after a good TRUST drain, it logs in
+with that client-id, reads what the broker queued and keeps it as it came in
+the live bucket under `uk/tsr/capture-<time>.json`. `uk/rt/status.json` says
+when it last looked and what it got (`tsr`). The capture ends by itself on
+20 December 2026 (two Fridays), removing its subscription; the variable
+`UK_TSR_CAPTURE` turns it off sooner. The account needs the TSR feed chosen on
+Network Rail's portal ("My feeds"); otherwise the status shows the broker's
+refusal.
+
+## Bus disruptions (BODS SIRI-SX): a probe
+
+`tools/uk/bods-sx-probe.py` (the manual workflow "BODS disruptions probe")
+asks the Bus Open Data Service's disruptions feed once and reports its size,
+how many situations it holds, who publishes them and what they say about lines
+and stops. Nothing in the app uses the feed yet.
