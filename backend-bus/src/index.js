@@ -23,6 +23,9 @@
 //   /v1/search?q=…       bus stops by name, from the weekly lines file's
 //                        index of names (search.js); &near=lon,lat puts
 //                        the nearest first
+//   /v1/places?q=…       Great Britain's places by name: postcodes, towns,
+//                        streets, points of interest (places.js), for the
+//                        journey planner's ends
 //   /v1/notices          London's bus notices (diversions, closures) by
 //                        route, from TfL's open data (notices.js), cached
 //                        for five minutes
@@ -35,6 +38,7 @@ import { emptyState, nextDelayMs, poll, status } from "./live.js";
 import { inEngland, tileBody, Z } from "./tiles.js";
 import { notices } from "./notices.js";
 import { searchStops } from "./search.js";
+import { searchPlaces } from "./places.js";
 import { stopBoard, tripStops } from "./times.js";
 
 const TILE_S = 15;
@@ -144,6 +148,18 @@ async function loadLinesIndex(env, now) {
   return linesIndex.doc;
 }
 
+// The weekly places file (tools/uk/places.py), as the lines': its index kept
+// for a few minutes, its lists read by a byte range.
+const PLACES_DIR = "bus/places/";
+let placesIndex = { at: 0, doc: null };
+export const resetPlaces = () => (placesIndex = { at: 0, doc: null });
+async function loadPlacesIndex(env, now) {
+  if (placesIndex.doc && now - placesIndex.at < LINES_INDEX_MS) return placesIndex.doc;
+  const o = await env.LIVE.get(`${PLACES_DIR}index.json`);
+  placesIndex = o ? { at: now, doc: JSON.parse(await o.text()) } : { at: now - LINES_INDEX_MS + 60_000, doc: placesIndex.doc };
+  return placesIndex.doc;
+}
+
 /** One tile of bus lines: its bytes from the weekly file, or an empty tile. */
 async function linesTile(env, ctx, x, y) {
   const idx = await loadLinesIndex(env, Date.now());
@@ -207,6 +223,15 @@ export default {
       };
       return searchStops(idx, read, (url.searchParams.get("q") || "").slice(0, 80), url.searchParams.get("near") || "");
     }
+    if (url.pathname === "/v1/places") {
+      if (!enabled(env)) return json({ error: "off" }, 60, 503);
+      const idx = await loadPlacesIndex(env, Date.now());
+      const read = async (file, offset, length) => {
+        const o = await env.LIVE.get(PLACES_DIR + file, { range: { offset, length } });
+        return o ? o.text() : null;
+      };
+      return searchPlaces(idx, read, (url.searchParams.get("q") || "").slice(0, 80), url.searchParams.get("near") || "");
+    }
     if (url.pathname === "/v1/notices") return enabled(env) ? notices(env, ctx) : json({ error: "off" }, 60, 503);
     if (url.pathname === "/v1/coverage") return enabled(env) ? coverage(env, ctx) : json({ error: "off" }, 60, 503);
     const stop = url.pathname.match(/^\/v1\/stop\/(\d+)\/(\d+)\/(\d+)\/([^/]{1,64})$/);
@@ -220,7 +245,7 @@ export default {
       return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]), Date.now(), url.searchParams.get("past") === "1");
     }
     const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
-    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/search?q=, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
+    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/search?q=, /v1/places?q=, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
     const [z, x, y] = m.slice(2).map(Number);
     if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
     if (!enabled(env)) return json({ error: "off" }, 60, 503);
