@@ -14,10 +14,10 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, busJourneyResults, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busJourneyResults, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
-import { OPTIONS as JOURNEY_OPTIONS, planMixed, rankJourneys } from "./js/mixed.js";
+import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys } from "./js/mixed.js";
 import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
@@ -3824,10 +3824,28 @@ async function planJourney(from, to, key) {
   return { state: "done", journeys };
 }
 
+// A journey under way ("on the way", M3): its step in hand by the clock,
+// redrawn every fifteen seconds while the sheet is open. Kept in the page
+// only; nothing about it leaves the device.
+let goJourney = null;
+let goTimer = 0;
+function startGo(j) {
+  goJourney = j;
+  clearInterval(goTimer);
+  goTimer = setInterval(() => (goJourney && !$("busj").hidden ? renderBusJourney() : null), 15_000);
+  renderBusJourney();
+}
+function stopGo() {
+  goJourney = null;
+  clearInterval(goTimer);
+  renderBusJourney();
+}
+
 function renderBusJourney() {
   if ($("busj").hidden) return;
   const { from, to } = busJ;
   const body = $("busj-body");
+  if (goJourney) return body.replaceChildren(journeyGo(lang, goJourney, journeyStep(goJourney, Date.now() / 1000), { onStop: stopGo, onShow: showBusJourney }));
   const credits = el("p", { class: "small muted", id: "busj-credits" }, t(lang, "journeyCredits"));
   if (!from || !to) {
     busJ.key = "";
@@ -3870,7 +3888,7 @@ function renderBusJourney() {
       ),
     ),
   );
-  body.replaceChildren(chips, busJourneyResults(lang, list.length ? list : rankJourneys(busJ.journeys, "fastest"), { onShow: showBusJourney }), el("p", { class: "small muted" }, t(lang, "busJourneyNote")), credits);
+  body.replaceChildren(chips, busJourneyResults(lang, list.length ? list : rankJourneys(busJ.journeys, "fastest"), { onShow: showBusJourney, onStart: startGo }), el("p", { class: "small muted" }, t(lang, "busJourneyNote")), credits);
 }
 
 /** A journey on the map: the map on its stops; its bus routes alone, in

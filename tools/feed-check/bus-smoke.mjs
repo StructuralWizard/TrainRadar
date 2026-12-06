@@ -444,6 +444,14 @@ check((await page.locator("#busj-options .chip-btn").count()) >= 4 && (await pag
 await page.click('#busj-options [data-option="bus"]');
 check((await page.locator("#busj-list > li").count()) >= 1 && (await page.locator('#busj-list .journey-row[data-modes="bus"]').count()) === (await page.locator("#busj-list > li").count()), "bus only: bus journeys alone");
 await page.screenshot({ path: `${out}/bus-8-journey.png` });
+// "Start": the step in hand by the clock (wait for the 38, or walk to it), then back.
+await page.click("#busj-list .busj-start >> nth=0");
+await page.waitForSelector("#busj-go #go-now", { timeout: 5000 }).catch(() => fail("the journey didn't start"));
+const goNow = await page.textContent("#go-now");
+check(/38|Camina/.test(goNow) && (await page.locator("#busj-go .go-leg-now").count()) === 1, `on the way: what to do now, its step marked (${goNow})`);
+await page.screenshot({ path: `${out}/bus-10-go.png` });
+await page.click("#go-stop");
+await page.waitForSelector("#busj-list li", { timeout: 5000 }).catch(() => fail("the journeys didn't come back after stopping"));
 await page.click("#busj-list .busj-show >> nth=0");
 await page.waitForTimeout(800);
 check((await page.locator("#busj").isHidden()) && (await shown("bus-lines")).map((x) => x.split(":")[0]).join() === "38", "the journey on the map: only its route");

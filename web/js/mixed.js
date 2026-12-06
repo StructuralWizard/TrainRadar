@@ -181,3 +181,37 @@ export async function planMixed({ from, to, nowS, io, onStage = null }) {
   await Promise.all([busDirect, byRail]);
   return bestOf(found);
 }
+
+/**
+ * Where one is in a journey under way (M3, "on the way"), by the clock:
+ * { phase, leg, i, at } with phase
+ *   "walk": walking to `leg.to`, there at `at`;
+ *   "wait": at `leg.from`, the ride leaves at `at`;
+ *   "ride": on `leg`, off at `leg.to` at `at`;
+ *   "done": arrived.
+ * A walk's times come from the rides around it (it ends when the next ride
+ * leaves less nothing, or starts when the last one arrived).
+ */
+export function journeyStep(j, nowS) {
+  const legs = j?.legs || [];
+  // Each leg's start and end.
+  const span = legs.map((l) => (l.walk ? null : [l.dep, l.arr]));
+  for (let i = 0; i < legs.length; i++) {
+    if (span[i]) continue;
+    const prev = span.slice(0, i).reverse().find(Boolean);
+    const nextRide = legs.slice(i + 1).find((l) => !l.walk);
+    const start = prev ? prev[1] : nextRide ? nextRide.dep - legs.slice(i, legs.indexOf(nextRide)).reduce((a, l) => a + l.secs, 0) : j.dep;
+    span[i] = [start, start + legs[i].secs];
+  }
+  for (let i = 0; i < legs.length; i++) {
+    const l = legs[i];
+    const [start, end] = span[i];
+    if (l.walk) {
+      if (nowS < end) return { phase: "walk", leg: l, i, at: end };
+    } else {
+      if (nowS < start) return { phase: "wait", leg: l, i, at: start };
+      if (nowS < end) return { phase: "ride", leg: l, i, at: end };
+    }
+  }
+  return { phase: "done", leg: legs.at(-1) || null, i: legs.length, at: j?.arr ?? nowS };
+}

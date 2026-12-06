@@ -1,7 +1,7 @@
 // Run with: node --test web/js/mixed.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestOf, journeyOf, metres, planMixed, railLegs, rankJourneys, walkSecs } from "./mixed.js";
+import { bestOf, journeyOf, journeyStep, metres, planMixed, railLegs, rankJourneys, walkSecs } from "./mixed.js";
 
 const NOW = 1_800_000_000;
 // A town with a railway: stations West and East 20 km apart; a village 5 km
@@ -109,4 +109,26 @@ test("the best of several, and the ways of ordering them", () => {
   assert.deepEqual(rankJourneys(list, "walkless").map((j) => j.legs[0].trip), ["b", "a"]);
   assert.deepEqual(rankJourneys(list, "rail").map((j) => j.legs[0].trip), ["a"]);
   assert.deepEqual(rankJourneys(list, "bus").map((j) => j.legs[0].trip), ["b"]);
+});
+
+test("on the way: the step in hand by the clock", () => {
+  const A = { name: "Home" }, B = { name: "Stop B" }, C = { name: "West" }, D = { name: "East" }, E = { name: "Office" };
+  const legs = [
+    { walk: true, from: A, to: B, secs: 300 },
+    { mode: "bus", route: "7", from: B, to: C, dep: 1000, arr: 1600 },
+    { walk: true, from: C, to: C, secs: 120 },
+    { mode: "rail", route: "NT", from: C, to: D, dep: 2000, arr: 3200 },
+    { walk: true, from: D, to: E, secs: 240 },
+  ];
+  const j = journeyOf(legs, 0);
+  const at = (t) => { const s = journeyStep(j, t); return [s.phase, s.i, s.at]; };
+  assert.deepEqual(at(650), ["walk", 0, 1000], "before the first walk: it ends when the bus leaves");
+  assert.deepEqual(at(800), ["walk", 0, 1000]);
+  assert.deepEqual(at(1200), ["ride", 1, 1600]);
+  assert.deepEqual(at(1650), ["walk", 2, 1720], "the walk between: from the bus's arrival");
+  assert.deepEqual(at(1800), ["wait", 3, 2000]);
+  assert.deepEqual(at(2500), ["ride", 3, 3200]);
+  assert.deepEqual(at(3300), ["walk", 4, 3440]);
+  assert.deepEqual(at(3500)[0], "done");
+  assert.equal(journeyStep({ legs: [] }, 5).phase, "done");
 });

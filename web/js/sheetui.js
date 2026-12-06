@@ -1282,9 +1282,64 @@ export function busJourneyResults(lang, journeys, o = {}) {
           { class: "journey", open: i === 0 ? "" : null },
           summary,
           el("ul", { class: "journey-legs" }, legs),
-          o.onShow ? el("button", { class: "pill small busj-show", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+          el(
+            "div",
+            { class: "busj-actions" },
+            o.onStart && rides.length ? el("button", { class: "pill small pill-strong busj-start", type: "button", onclick: () => o.onStart(j) }, icon("play", 14), t(lang, "journeyStart")) : null,
+            o.onShow ? el("button", { class: "pill small busj-show", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+          ),
         ),
       );
     }),
+  );
+}
+
+/**
+ * A journey under way: what to do now (js/mixed.js journeyStep), in large,
+ * and every step with its times, the one in hand marked. Times are the
+ * timetable's with the delays known when it was planned.
+ */
+export function journeyGo(lang, j, step, o = {}) {
+  const nameOf = (p) => p?.name || t(lang, "busStopTitle");
+  const mins = Math.max(0, Math.round((step.at - Date.now() / 1000) / 60));
+  const when = mins <= 0 ? t(lang, "goNow") : t(lang, "goIn", { min: mins });
+  const l = step.leg;
+  const what =
+    step.phase === "done"
+      ? t(lang, "goArrived")
+      : step.phase === "walk"
+        ? t(lang, "goWalkTo", { to: nameOf(l.to) })
+        : step.phase === "wait"
+          ? t(lang, "goBoard", { route: l.route || l.number || "", from: nameOf(l.from) })
+          : t(lang, "goGetOff", { to: nameOf(l.to) });
+  return el(
+    "div",
+    { class: "journey-go", id: "busj-go" },
+    el("p", { class: "small muted" }, t(lang, "goTitle")),
+    el("p", { class: "go-now", id: "go-now", role: "status" }, el("strong", {}, what)),
+    step.phase === "done" ? null : el("p", { class: "go-when", id: "go-when" }, `${formatClock(step.at)} · ${when}`),
+    el(
+      "ol",
+      { class: "journey-legs go-legs" },
+      j.legs.map((leg, i) =>
+        el(
+          "li",
+          { class: `go-leg${i === step.i ? " go-leg-now" : i < step.i ? " go-leg-done" : ""}`, "aria-current": i === step.i ? "step" : null },
+          leg.walk
+            ? [icon("walk", 14), ` ${t(lang, "routeWalk", { to: nameOf(leg.to), min: Math.max(1, Math.round(leg.secs / 60)) })}`]
+            : [
+                leg.mode === "rail" ? lineBadge(leg.route || leg.number || "?") : el("span", { class: "bus-pill" }, leg.route || "?"),
+                ` ${formatClock(leg.dep)} ${nameOf(leg.from)} → ${formatClock(leg.arr)} ${nameOf(leg.to)}`,
+              ],
+        ),
+      ),
+    ),
+    el(
+      "div",
+      { class: "busj-actions" },
+      o.onShow ? el("button", { class: "pill small", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+      o.onStop ? el("button", { class: "pill small", type: "button", id: "go-stop", onclick: o.onStop }, t(lang, "journeyStop")) : null,
+    ),
+    el("p", { class: "small muted" }, t(lang, "busJourneyNote")),
   );
 }

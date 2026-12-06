@@ -1218,3 +1218,11 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 #busj .journey-sugg .search-star { flex: none; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--tr-muted); cursor: pointer; }
 #busj .journey-sugg .search-star[aria-pressed="true"] { color: #d97706; }
 #busj .journey-sugg .search-star[aria-pressed="true"] svg { fill: currentColor; }
+.busj-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.busj-actions .pill { display: inline-flex; align-items: center; gap: 6px; }
+.journey-go .go-now { font-size: 20px; margin: 4px 0 2px; }
+.journey-go .go-when { font-size: 16px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.go-legs { list-style: none; }
+.go-leg { padding: 4px 0; opacity: 0.85; }
+.go-leg-done { opacity: 0.45; }
+.go-leg-now { opacity: 1; font-weight: 600; }
