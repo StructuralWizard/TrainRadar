@@ -527,6 +527,7 @@ export const FI = {
   adifLink: "Adifin rataverkon tila (kaikki operaattorit) ↗",
   useLocation: "Sijaintini",
   useLocationLabel: "Käytä sijaintiani",
+  locationPhoneOff: "Sijainti on pois päältä puhelimessa. Ota se käyttöön nähdäksesi, missä olet.",
   locationOff: "Poista sijaintini käytöstä",
   centerOnMe: "Keskitä minuun",
   nearYou: "Lähelläsi",

@@ -527,6 +527,7 @@ export const DA = {
   adifLink: "Adifs netstatus (alle operatører) ↗",
   useLocation: "Min placering",
   useLocationLabel: "Brug min placering",
+  locationPhoneOff: "Placering er slået fra på telefonen. Slå den til for at se, hvor du er.",
   locationOff: "Slå min placering fra",
   centerOnMe: "Centrér på mig",
   nearYou: "I nærheden",

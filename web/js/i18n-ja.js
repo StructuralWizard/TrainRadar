@@ -525,6 +525,7 @@ export const JA = {
   adifLink: "Adif路線網の状況（全事業者）↗",
   useLocation: "現在地",
   useLocationLabel: "現在地を使用",
+  locationPhoneOff: "この端末の位置情報がオフになっています。現在地を表示するにはオンにしてください。",
   locationOff: "現在地をオフにする",
   centerOnMe: "現在地を中心に表示",
   nearYou: "現在地周辺",

@@ -527,6 +527,7 @@ export const NL = {
   adifLink: "Status van het Adif-spoornet (alle vervoerders) ↗",
   useLocation: "Mijn locatie",
   useLocationLabel: "Mijn locatie gebruiken",
+  locationPhoneOff: "Locatie staat uit op deze telefoon. Zet deze aan om te zien waar je bent.",
   locationOff: "Mijn locatie uitzetten",
   centerOnMe: "Centreren op mij",
   nearYou: "In de buurt",

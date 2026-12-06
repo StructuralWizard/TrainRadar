@@ -529,6 +529,7 @@ export const ZH_TW = {
   adifLink: "Adif 路網狀態（所有運營商）↗",
   useLocation: "我的位置",
   useLocationLabel: "使用我的位置",
+  locationPhoneOff: "此手機的定位功能已關閉。請開啟以查看您的位置。",
   locationOff: "關閉我的位置",
   centerOnMe: "以我為中心",
   nearYou: "您附近",

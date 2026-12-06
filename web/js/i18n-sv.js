@@ -527,6 +527,7 @@ export const SV = {
   adifLink: "Adifs nätstatus (alla operatörer) ↗",
   useLocation: "Min plats",
   useLocationLabel: "Använd min plats",
+  locationPhoneOff: "Plats är avstängd på telefonen. Slå på den för att se var du är.",
   locationOff: "Stäng av min plats",
   centerOnMe: "Centrera på mig",
   nearYou: "Nära dig",

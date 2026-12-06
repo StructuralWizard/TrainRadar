@@ -527,6 +527,7 @@ export const NB = {
   adifLink: "Status for Adif-nettet (alle operatører) ↗",
   useLocation: "Min posisjon",
   useLocationLabel: "Bruk posisjonen min",
+  locationPhoneOff: "Posisjon er slått av på telefonen. Slå den på for å se hvor du er.",
   locationOff: "Slå av posisjonen min",
   centerOnMe: "Sentrer på meg",
   nearYou: "I nærheten",
