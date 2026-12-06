@@ -221,4 +221,14 @@ refusal.
 `tools/uk/bods-sx-probe.py` (the manual workflow "BODS disruptions probe")
 asks the Bus Open Data Service's disruptions feed once and reports its size,
 how many situations it holds, who publishes them and what they say about lines
-and stops. Nothing in the app uses the feed yet.
+and stops.
+
+**In the app since December 2026** (`backend-bus/src/disruptions.js`): the bus
+Worker's `/v1/notices` adds these situations (`e`) to London's (TfL, `r`). Each is
+placed at the middle of the stops it names and holds within a few kilometres of
+there, for the lines it names and for those stops; situations that are over,
+more than a day ahead, left open for over 60 days with no end, or that name no
+stop are left out. On 6 December 2026 the feed held 385 situations from 12
+authorities (Greater Manchester, West of England, West and South Yorkshire,
+Merseyside, Devon, Cornwall, Hampshire and four more); London is not in it.
+Licence: OGL v3.0, as the rest of BODS.

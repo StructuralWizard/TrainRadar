@@ -408,7 +408,7 @@ const busTilesKnown = () => (busNearTiles.size ? new Map([...busNearTiles, ...bu
 let busNotices = { at: 0, pending: false, doc: null };
 let showBusNotices = store.get(NOTICES_KEY) !== "0";
 /** A place's notices for some routes, when they are switched on. */
-const busNoticesFor = (routes, lon, lat) => (showBusNotices ? routeNotices(busNotices.doc, routes, lon, lat) : []);
+const busNoticesFor = (routes, lon, lat, stopId = null) => (showBusNotices ? routeNotices(busNotices.doc, routes, lon, lat, stopId) : []);
 function loadBusNotices() {
   const now = Date.now();
   if (!showBusNotices || busNotices.pending || now - busNotices.at < NOTICES_EVERY_MS) return;
@@ -417,7 +417,7 @@ function loadBusNotices() {
   fetch(noticesUrl(CONFIG.busBase))
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
-      if (j?.r) busNotices.doc = j; // a failed answer keeps the last one
+      if (j?.r || j?.e) busNotices.doc = j; // a failed answer keeps the last one
     })
     .catch(() => {})
     .finally(() => {
@@ -1667,7 +1667,7 @@ function showBusStop(id, open) {
         sheet.hidden = true;
         openBusJourney(end === "from" ? here : busJ.from, end === "to" ? here : busJ.to);
       },
-      notices: busNoticesFor(stop.routes.map((r) => r[0]), stop.lon, stop.lat),
+      notices: busNoticesFor(stop.routes.map((r) => r[0]), stop.lon, stop.lat, stop.id),
       coming: busesComing(busTiles, stop),
       onBus: (busId) => {
         const b = findBus(busTilesKnown(), busId);

@@ -1161,12 +1161,14 @@ function busNoticeList(lang, notices) {
         el(
           "li",
           { class: `bus-notice bus-notice-${n.kind}` },
-          el("p", { class: "bus-notice-head" }, lineBadge(n.route), el("strong", {}, t(lang, label[n.kind] || "busNoticeOther")), n.until ? el("span", { class: "muted" }, t(lang, "busNoticeUntil", { date: formatDay(lang, n.until) })) : null),
+          el("p", { class: "bus-notice-head" }, n.route ? lineBadge(n.route) : null, el("strong", {}, t(lang, label[n.kind] || "busNoticeOther")), n.until ? el("span", { class: "muted" }, t(lang, "busNoticeUntil", { date: formatDay(lang, n.until) })) : null),
           el("p", { class: "bus-notice-text", lang: "en" }, n.text),
         ),
       ),
     ),
-    el("p", { class: "small muted" }, t(lang, "busNoticesSource")),
+    // Whose notices they are: TfL's (London), the authorities' (elsewhere).
+    notices.some((n) => n.src !== "bods") ? el("p", { class: "small muted" }, t(lang, "busNoticesSource")) : null,
+    notices.some((n) => n.src === "bods") ? el("p", { class: "small muted", id: "bus-notices-source-england" }, t(lang, "busNoticesSourceEngland")) : null,
   ];
 }
 

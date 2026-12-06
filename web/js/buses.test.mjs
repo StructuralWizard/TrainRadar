@@ -179,9 +179,9 @@ test("London's notices for routes at a place: diversions first, none outside Lon
   const doc = { at: 1, r: { 1: [["notice", "Delays.", 0], ["diversion", "On diversion.", 99]], N9: [["closure", "Stop closed.", 0]] } };
   assert.ok(inLondon(-0.12, 51.5) && !inLondon(-2.24, 53.48));
   assert.deepEqual(routeNotices(doc, ["1", "n9", "1", "38"], -0.12, 51.5), [
-    { route: "1", kind: "diversion", text: "On diversion.", until: 99 },
-    { route: "n9", kind: "closure", text: "Stop closed.", until: 0 },
-    { route: "1", kind: "notice", text: "Delays.", until: 0 },
+    { route: "1", kind: "diversion", text: "On diversion.", until: 99, src: "tfl" },
+    { route: "n9", kind: "closure", text: "Stop closed.", until: 0, src: "tfl" },
+    { route: "1", kind: "notice", text: "Delays.", until: 0, src: "tfl" },
   ]);
   assert.deepEqual(routeNotices(doc, ["1"], -2.24, 53.48), [], "Manchester's route 1 isn't TfL's");
   assert.deepEqual(routeNotices(null, ["1"], -0.12, 51.5), []);
@@ -284,4 +284,29 @@ test("a bus whose trip isn't known: the trip of its route that fits where it is"
   assert.deepEqual(routeStopsNear(tiles, bus).map((s) => s.id), ["B", "A", "C", "D"], "none of another route, none far");
   const board = { r: [["132", "G"], ["9", "X"]], d: [[now - 3000, 0, 0, "old"], [now - 600, 0, 0, "t1"], [now + 60, 0, 0, "t2"], [now + 120, 1, 0, "other"], [now + 3000, 0, 0, "later"]] };
   assert.deepEqual(tripsAboutNow(board, "132", now), ["t2", "t1"]);
+});
+
+test("England's notices hold near where they are, for the routes and the stop they name", async () => {
+  const { routeNotices } = await import("./buses.js");
+  const doc = {
+    r: { 1: [["diversion", "London's route 1 is diverted.", 0]] },
+    e: [
+      ["closure", "Meadow Street closed.", 1800000000, -1.485, 53.395, 4, ["31", "31A"], ["370010101"]],
+      ["diversion", "Route 1 diverted in Sheffield.", 0, -1.47, 53.38, 5, ["1"], []],
+      ["bogus", "An odd kind.", 0, -1.47, 53.38, 5, ["1"], []],
+      ["notice", "Malformed"],
+    ],
+  };
+  // In Sheffield: its own route 1 (not London's), the diversion first.
+  const sheff = routeNotices(doc, ["1", "31a"], -1.48, 53.39);
+  assert.deepEqual(sheff.map((n) => [n.route, n.kind, n.src]), [["1", "diversion", "bods"], ["31a", "closure", "bods"], ["1", "notice", "bods"]]);
+  assert.equal(sheff[1].until, 1800000000);
+  // In London: TfL's route 1 only; Sheffield's is far away.
+  assert.deepEqual(routeNotices(doc, ["1"], -0.12, 51.5).map((n) => [n.text, n.src]), [["London's route 1 is diverted.", "tfl"]]);
+  // A stop the notice names, whatever its routes; no route to show then.
+  assert.deepEqual(routeNotices(doc, ["99"], -1.49, 53.39, "370010101").map((n) => [n.route, n.kind]), [["", "closure"]]);
+  assert.deepEqual(routeNotices(doc, ["99"], -1.49, 53.39, "other"), []);
+  // Too far from the notice: nothing, even for the same number.
+  assert.deepEqual(routeNotices(doc, ["31"], -2.24, 53.48), []);
+  assert.deepEqual(routeNotices(null, ["1"], -1.48, 53.39), []);
 });

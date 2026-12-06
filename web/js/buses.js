@@ -464,9 +464,9 @@ export function stopName(tiles, id) {
 export const tileKeyOf = (lon, lat) => tileXY(lon, lat, TILE_Z).join("/");
 
 // ── Where the buses are, zoomed out ─────────────────────────────────────
-// ── London's bus notices (TfL) ───────────────────────────────────────────
-/** Diversions, closures and other notices by route (the Worker's
- * /v1/notices: { at, r: { route: [[kind, text, until]…] } }). */
+// ── Bus notices: London's (TfL) and the rest of England's (BODS) ─────────
+/** Diversions, closures and other notices (the Worker's /v1/notices:
+ * { at, r: { route: [[kind, text, until]…] }, e: […] }). */
 export const noticesUrl = (base) => `${base}v1/notices`;
 export const NOTICES_EVERY_MS = 5 * 60_000;
 export const NOTICES_KEY = "bus-notices";
@@ -475,14 +475,34 @@ export const NOTICES_KEY = "bus-notices";
 const LONDON = [-0.53, 51.26, 0.34, 51.71];
 export const inLondon = (lon, lat) => lon >= LONDON[0] && lon <= LONDON[2] && lat >= LONDON[1] && lat <= LONDON[3];
 
-/** The notices of routes at a place: [{route, kind, text, until}], the
- * diversions first, in the routes' order; none outside London. */
-export function routeNotices(doc, routes, lon, lat) {
-  if (!doc?.r || !inLondon(lon, lat)) return [];
+const kmBetween = (lon0, lat0, lon1, lat1) => {
+  const x = (lon1 - lon0) * Math.cos(((lat0 + lat1) / 2) * (Math.PI / 180));
+  return Math.hypot(x, lat1 - lat0) * 111.32;
+};
+
+/** The notices of routes at a place: [{route, kind, text, until, src}],
+ * the diversions first, in the routes' order. London's (`doc.r`, TfL, by
+ * route) hold inside London only; the rest of England's (`doc.e`, the Bus
+ * Open Data Service: [kind, text, until, lon, lat, km, lines, stops]) hold
+ * within their own distance of where they are, for the routes they name
+ * and, with `stopId`, for the stop they name (`route` "" then). */
+export function routeNotices(doc, routes, lon, lat, stopId = null) {
   const rank = { diversion: 0, closure: 1, notice: 2 };
   const out = [];
-  for (const route of [...new Set(routes)]) {
-    for (const [kind, text, until] of doc.r[String(route).toUpperCase()] || []) out.push({ route, kind, text, until });
+  const wanted = [...new Set(routes.map((r) => String(r)))];
+  if (doc?.r && inLondon(lon, lat)) {
+    for (const route of wanted) {
+      for (const [kind, text, until] of doc.r[route.toUpperCase()] || []) out.push({ route, kind, text, until, src: "tfl" });
+    }
+  }
+  for (const e of Array.isArray(doc?.e) ? doc.e : []) {
+    if (!Array.isArray(e) || typeof e[1] !== "string" || !Number.isFinite(e[3]) || !Number.isFinite(e[4])) continue;
+    if (kmBetween(lon, lat, e[3], e[4]) > (Number(e[5]) || 0)) continue;
+    const lines = Array.isArray(e[6]) ? e[6] : [];
+    const route = wanted.find((r) => lines.includes(r.toUpperCase()));
+    const atStop = !!stopId && Array.isArray(e[7]) && e[7].includes(stopId);
+    if (route === undefined && !atStop) continue;
+    out.push({ route: route ?? "", kind: rank[e[0]] === undefined ? "notice" : e[0], text: e[1], until: Number(e[2]) || 0, src: "bods" });
   }
   return out.sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
 }

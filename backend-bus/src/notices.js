@@ -1,12 +1,16 @@
 // London's bus notices (diversions, closures, stops not served): TfL's
 // status of every bus route (Unified API, Line/Mode/bus/Status; Powered by
 // TfL Open Data), made small and cached at the edge for five minutes:
-//   /v1/notices → { at, r: { "<route>": [[kind, text, until]…] } }
+//   /v1/notices → { at, r: { "<route>": [[kind, text, until]…] }, e: […] }
+// with, in `e`, the rest of England's from the Bus Open Data Service
+// (disruptions.js). Either source failing leaves the other's.
 // `kind`: "diversion", "closure" or "notice"; `until`: epoch seconds or 0.
 // TfL's key (the Worker secret UK_TFL_APP_KEY, the same as the UK Worker's)
 // goes only in the `app_key` request header, never in a URL; without it the
 // request is anonymous.
 // Only routes with something to say are listed.
+
+import { fetchDisruptions } from "./disruptions.js";
 
 const TFL_STATUS = "https://api.tfl.gov.uk/Line/Mode/bus/Status";
 const UA = "Metranos-TrainRadar bus (+https://mytrainradar.com)";
@@ -48,27 +52,36 @@ const json = (body, maxAge, code = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "Access-Control-Allow-Origin": "*" },
   });
 
-/** /v1/notices: one answer per five minutes per data centre; TfL failing
- * gives 503 for a minute (the app keeps what it had). */
+/** /v1/notices: one answer per five minutes per data centre. TfL or BODS
+ * failing leaves the other's notices (and says which failed, by status
+ * only); both failing gives 503 for a minute (the app keeps what it had). */
 export async function notices(env, ctx, now = Date.now(), fetcher = null) {
-  const key = new Request(`https://bus.mytrainradar.com/v1/notices?s=${Math.floor(now / (NOTICES_S * 1000))}`);
+  const key = new Request(`https://bus.mytrainradar.com/v1/notices?s=${Math.floor(now / (NOTICES_S * 1000))}&v=2`);
   const cache = caches.default;
   const hit = await cache.match(key);
   if (hit) return hit;
-  let res;
-  try {
+  const nowS = Math.floor(now / 1000);
+  const tfl = async () => {
     const headers = { "User-Agent": UA, Accept: "application/json" };
-    const key = String(env?.UK_TFL_APP_KEY || "").trim();
-    if (key) headers.app_key = key;
+    const appKey = String(env?.UK_TFL_APP_KEY || "").trim();
+    if (appKey) headers.app_key = appKey;
     // The global fetch called as itself: through another name a Worker
     // refuses it ("Illegal invocation").
     const r = await (fetcher ? fetcher(TFL_STATUS, { headers }) : fetch(TFL_STATUS, { headers }));
     if (!r.ok) throw new Error(`TfL ${r.status}`);
-    res = json({ at: Math.floor(now / 1000), r: noticesOf(await r.json(), Math.floor(now / 1000)) }, NOTICES_S);
-    ctx.waitUntil(cache.put(key, res.clone()));
-  } catch (e) {
-    // TfL's status code only (never the key), to tell a refusal from a fault.
-    res = json({ error: "TfL's bus notices aren't arriving", why: String(e?.message || e).slice(0, 40) }, 60, 503);
+    return noticesOf(await r.json(), nowS);
+  };
+  const why = (e) => String(e?.message || e).slice(0, 40);
+  const [london, england] = await Promise.allSettled([tfl(), fetchDisruptions(env, nowS, fetcher)]);
+  if (london.status === "rejected" && england.status === "rejected") {
+    // The sources' status codes only (never a key), to tell a refusal from a fault.
+    return json({ error: "The bus notices aren't arriving", why: `${why(london.reason)}; ${why(england.reason)}` }, 60, 503);
   }
+  const body = { at: nowS, r: london.status === "fulfilled" ? london.value : {}, e: england.status === "fulfilled" ? england.value : [] };
+  const failed = london.status === "rejected" ? why(london.reason) : england.status === "rejected" ? why(england.reason) : "";
+  if (failed) body.why = failed;
+  // With one source down, a shorter life: it is asked again in a minute.
+  const res = json(body, failed ? 60 : NOTICES_S);
+  if (!failed) ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
