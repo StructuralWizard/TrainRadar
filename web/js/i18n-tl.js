@@ -541,6 +541,7 @@ export const TL = {
   adifLink: "Status ng network ng Adif (lahat ng operator) ↗",
   useLocation: "Aking lokasyon",
   useLocationLabel: "Gamitin ang aking lokasyon",
+  locationPhoneOff: "Naka-off ang lokasyon sa teleponong ito. I-on ito para makita kung nasaan ka.",
   locationOff: "I-off ang aking lokasyon",
   centerOnMe: "I-center sa akin",
   nearYou: "Malapit sa iyo",

@@ -697,6 +697,23 @@ function startLocation() {
       renderNear(true);
     },
   });
+  // The phone's location off (the Android app): the system's dialog that
+  // turns it on with one tap; declined, the panel says why there's no position.
+  if (CONFIG.platform === "android" && appNative.available()) {
+    locMessage = "locating";
+    openSheet("near");
+    renderNear(true);
+    appNative.ensureLocation().then(({ on }) => {
+      if (on) return beginLocation();
+      locMessage = "locationPhoneOff";
+      renderNear(true);
+    });
+    return;
+  }
+  beginLocation();
+}
+
+function beginLocation() {
   locMessage = "locating";
   locator.start();
   openSheet("near");

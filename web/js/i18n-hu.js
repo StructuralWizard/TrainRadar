@@ -527,6 +527,7 @@ export const HU = {
   adifLink: "Adif hálózati állapot (minden vasúttársaság) ↗",
   useLocation: "Helyzetem",
   useLocationLabel: "Helyzetem használata",
+  locationPhoneOff: "A helymeghatározás ki van kapcsolva a telefonon. Kapcsolja be, hogy lássa, hol van.",
   locationOff: "Helymeghatározás kikapcsolása",
   centerOnMe: "Középre a helyzetemre",
   nearYou: "A közelben",

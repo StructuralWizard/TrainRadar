@@ -62,6 +62,11 @@ dependencies {
     // Google Play Integrity: travellers' reports prove they come from the
     // real app on a real phone (TrainRadarPlugin.integrityToken).
     implementation "com.google.android.play:integrity:1.4.0"
+    // Google Play services' location settings: the system's "turn on device
+    // location" dialog when "My location" is tapped with the phone's location
+    // off (TrainRadarPlugin.ensureLocation). Only the settings check is used:
+    // positions still come from the WebView, and stay on the device.
+    implementation "com.google.android.gms:play-services-location:21.3.0"
     testImplementation "junit:junit:$junitVersion"
     // The real org.json for JVM unit tests (Android's is a stub there).
     testImplementation "org.json:json:20250517"

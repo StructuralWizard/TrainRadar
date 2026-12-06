@@ -527,6 +527,7 @@ export const CS = {
   adifLink: "Stav sítě Adif (všichni dopravci) ↗",
   useLocation: "Moje poloha",
   useLocationLabel: "Použít moji polohu",
+  locationPhoneOff: "Poloha je v telefonu vypnutá. Zapněte ji, abyste viděli, kde jste.",
   locationOff: "Vypnout moji polohu",
   centerOnMe: "Vycentrovat na mě",
   nearYou: "V okolí",

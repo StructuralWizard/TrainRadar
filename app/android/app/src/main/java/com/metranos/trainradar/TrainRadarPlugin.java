@@ -1,14 +1,17 @@
 package com.metranos.trainradar;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.telephony.TelephonyManager;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
+import androidx.core.location.LocationManagerCompat;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.NetworkType;
@@ -23,6 +26,11 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.android.gms.common.api.ResolvableApiException;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.LocationSettingsRequest;
+import com.google.android.gms.location.Priority;
 import com.google.android.play.core.integrity.IntegrityManager;
 import com.google.android.play.core.integrity.IntegrityManagerFactory;
 import com.google.android.play.core.integrity.IntegrityTokenRequest;
@@ -41,6 +49,7 @@ import org.json.JSONObject;
  */
 @CapacitorPlugin(
         name = "TrainRadar",
+        requestCodes = {TrainRadarPlugin.LOCATION_SETTINGS},
         permissions = {@Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})})
 public class TrainRadarPlugin extends Plugin {
     static final String WORK = "delay-alerts";
@@ -83,6 +92,75 @@ public class TrainRadarPlugin extends Plugin {
             wm.cancelUniqueWork(WORK);
         }
         call.resolve();
+    }
+
+    /** The request code of the system's "turn on device location" dialog. */
+    static final int LOCATION_SETTINGS = 9471;
+    /** The call waiting for that dialog's answer. */
+    private PluginCall locationCall;
+
+    private boolean locationOn() {
+        LocationManager lm = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+        return lm != null && LocationManagerCompat.isLocationEnabled(lm);
+    }
+
+    private void resolveLocation(PluginCall call, boolean asked) {
+        JSObject r = new JSObject();
+        r.put("on", locationOn());
+        r.put("asked", asked);
+        call.resolve(r);
+    }
+
+    /**
+     * "My location" with the phone's location off: the system's dialog that
+     * turns it on with one tap (Google Play services), then {on, asked}.
+     * Already on, or no dialog to show (no Play services): {on} at once. The
+     * app can't switch the phone's location itself; only this dialog can, and
+     * only with the user's OK. No position is read here.
+     */
+    @PluginMethod
+    public void ensureLocation(PluginCall call) {
+        if (locationOn()) {
+            resolveLocation(call, false);
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity == null) {
+            resolveLocation(call, false);
+            return;
+        }
+        try {
+            LocationSettingsRequest request = new LocationSettingsRequest.Builder()
+                    .addLocationRequest(new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000).build())
+                    .build();
+            LocationServices.getSettingsClient(activity).checkLocationSettings(request)
+                    .addOnSuccessListener(x -> resolveLocation(call, false))
+                    .addOnFailureListener(e -> {
+                        if (!(e instanceof ResolvableApiException)) {
+                            resolveLocation(call, false);
+                            return;
+                        }
+                        try {
+                            locationCall = call;
+                            ((ResolvableApiException) e).startResolutionForResult(activity, LOCATION_SETTINGS);
+                        } catch (Exception sendFailed) {
+                            locationCall = null;
+                            resolveLocation(call, false);
+                        }
+                    });
+        } catch (Exception e) {
+            resolveLocation(call, false);
+        }
+    }
+
+    /** The dialog's answer: OK (location now on) or "No, thanks". */
+    @Override
+    protected void handleOnActivityResult(int requestCode, int resultCode, Intent data) {
+        super.handleOnActivityResult(requestCode, resultCode, data);
+        if (requestCode != LOCATION_SETTINGS || locationCall == null) return;
+        PluginCall call = locationCall;
+        locationCall = null;
+        resolveLocation(call, true);
     }
 
     /** Ask for permission to notify (Android 13+); resolves {granted}. */

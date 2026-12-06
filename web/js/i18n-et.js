@@ -527,6 +527,7 @@ export const ET = {
   adifLink: "Adifi võrgu olek (kõik vedajad) ↗",
   useLocation: "Minu asukoht",
   useLocationLabel: "Kasuta minu asukohta",
+  locationPhoneOff: "Asukoht on telefonis välja lülitatud. Lülita see sisse, et näha, kus sa oled.",
   locationOff: "Lülita minu asukoht välja",
   centerOnMe: "Keskenda minule",
   nearYou: "Sinu lähedal",

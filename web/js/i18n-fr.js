@@ -527,6 +527,7 @@ export const FR = {
   adifLink: "État du réseau Adif (tous les opérateurs) ↗",
   useLocation: "Ma position",
   useLocationLabel: "Utiliser ma position",
+  locationPhoneOff: "La localisation est désactivée sur ce téléphone. Activez-la pour voir où vous êtes.",
   locationOff: "Désactiver ma position",
   centerOnMe: "Centrer sur moi",
   nearYou: "Près de vous",

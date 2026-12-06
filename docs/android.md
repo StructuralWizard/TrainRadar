@@ -98,6 +98,11 @@ its own copy. The site serves `data/*` with `Access-Control-Allow-Origin: *`
   or now with ↻ (at most once a minute). Tapping a widget opens its station or train.
   Battery: drawing never downloads, and a periodic job is kept while a widget exists,
   so WorkManager never toggles its components (that loop drained the battery in 2.9.1).
+- **My location with the phone's location off:** the app can't switch it on, but
+  Android's own dialog can, with the user's OK: `TrainRadarPlugin.ensureLocation` asks
+  Google Play services' settings client and shows that dialog (`play-services-location`,
+  used for this check only; positions still come from the WebView and stay on the
+  device). Declined, "Near you" says the phone's location is off.
 - **Bus stop widget (Pro):** a saved bus stop's next buses by the weekly timetable
   (`BusStopWidget`, `BusBoard`), chosen from the stops saved in Buses mode (the app
   mirrors them to its preferences as `bus-stop-favs`). `WidgetsWorker` reads the stop's

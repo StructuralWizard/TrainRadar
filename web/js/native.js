@@ -240,6 +240,15 @@ export const appNative = {
     if (!p) return false;
     return !!(await p.requestNotifications()).granted;
   },
+  /** The phone's location switched on, asking with the system's dialog when
+   * it is off (Android): {on, asked}. On the web, or with an app that can't
+   * ask: {on: true} (the browser's own prompt does the rest). */
+  async ensureLocation() {
+    const p = plugin("TrainRadar");
+    if (!p?.ensureLocation) return { on: true, asked: false };
+    const r = await p.ensureLocation().catch(() => null);
+    return r ? { on: r.on !== false, asked: !!r.asked } : { on: true, asked: false };
+  },
   async notify(trainNo, title, body) {
     await plugin("TrainRadar")?.notify({ trainNo, title, body });
   },
