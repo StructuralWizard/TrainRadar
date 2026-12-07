@@ -205,9 +205,24 @@ Open Data"); only the docks' counts are used.
 
 `backend-uk/src/lifts.js` asks TfL's `/Disruptions/Lifts/v2/` every five minutes and writes
 `uk/rt/lifts.json` (TfL's message by station id); the station's sheet shows it, in TfL's
-words. Same key and licence as the rest of TfL's data. (Step-free routing isn't built on it:
-TfL's per-station "access via lift" flag misses stations that are step-free by ramp or level
-access, so a filter from it would wrongly leave those out.)
+words. Same key and licence as the rest of TfL's data.
+
+## Step-free stations in London (TfL /Line/<line>/StopPoints, added 2026-12-07, plan M2)
+
+`backend-uk/src/stepfree.js` asks TfL's `/Line/<line>/StopPoints` once a day for each
+Underground line, the DLR and the Trams and writes `uk/rt/stepfree.json` (1 or 0 by station
+id) from the "AccessViaLift" property, as it is (the maintainer's decision of 7 December
+2026); every DLR and tram stop counts as step-free. The flag knows lifts only, so a station
+step-free by ramp may read "no": travellers' reports are to correct that. The station's sheet
+shows it and the journeys' "Step-free" option uses it. Same key and licence.
+
+## Taxi links (added 2026-12-07, plan M7)
+
+Not a data source: under a journey's results, links to Uber, Bolt, FREENOW and Gett. Nothing
+is fetched from them and nothing is sent until the user taps one. Uber's link
+(`https://m.uber.com/ul/?action=setPickup…`) and, in the Android app, Gett's (`gett://order?…`)
+carry the journey's two points, as each documents; Bolt's and FREENOW's only open their site.
+The sheet says so.
 
 ## Places by name: postcodes and OpenStreetMap's names (added 2026-12-06, plan M1)
 

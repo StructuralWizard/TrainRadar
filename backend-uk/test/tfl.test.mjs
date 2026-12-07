@@ -149,3 +149,34 @@ test("lifts out of service: TfL's message by station; asked every five minutes",
   const none = await refreshLifts({ state, env, fetchFn: async () => new Response("[]"), now: t0 + LIFTS_EVERY_MS });
   assert.deepEqual([none.ok, none.stations], [true, 0]);
 });
+
+test("step-free stations: TfL's lift flag as it is; the DLR and trams whole; no flag, not known", async () => {
+  const { stepFreeOf, refreshStepFree, STEPFREE_KEY } = await import("../src/stepfree.js");
+  const sp = (id, lift, station) => ({ id, stationNaptan: station, additionalProperties: lift === undefined ? [] : [{ category: "Accessibility", key: "AccessViaLift", value: lift }] });
+  const tube = [sp("940GZZLUGPK", "Yes"), sp("940GZZLUFPK", "No"), sp("940GZZLUEUS"), sp("9400ZZLUKSX1", "Yes", "940GZZLUKSX"), sp("bad id!", "Yes")];
+  assert.deepEqual(stepFreeOf(tube), { "940GZZLUGPK": 1, "940GZZLUFPK": 0, "940GZZLUKSX": 1 });
+  assert.deepEqual(stepFreeOf([sp("940GZZDLABR", "No"), sp("940GZZDLBNK")], true), { "940GZZDLABR": 1, "940GZZDLBNK": 1 }, "every DLR stop");
+  const objects = new Map();
+  const env = { LIVE: { put: async (k, v) => objects.set(k, v) }, UK_TFL_APP_KEY: "k1" };
+  const state = {};
+  const asked = [];
+  const many = (prefix, lift) => Array.from({ length: 5 }, (_, i) => sp(`${prefix}${i}`, lift));
+  const fetchFn = async (url) => {
+    asked.push(url.replace("https://api.tfl.gov.uk", ""));
+    const line = url.split("/")[4];
+    const tag = line.replace(/[^a-z]/g, "").slice(0, 6).toUpperCase();
+    return new Response(JSON.stringify(line === "victoria" ? [...many("940GZZLUV", "Yes"), sp("940GZZLUFPK", "No")] : many(`940GZZ${tag}`, line === "dlr" ? "No" : "Yes")));
+  };
+  const t0 = Date.parse("2026-12-07T04:00:00Z");
+  const sf = await refreshStepFree({ state, env, fetchFn, now: t0 });
+  assert.equal(sf.ok, true, sf.error);
+  assert.equal(asked.length, 13, "eleven Underground lines, the DLR and the trams");
+  const doc = JSON.parse(objects.get(STEPFREE_KEY));
+  assert.equal(doc.s["940GZZLUFPK"], 0);
+  assert.equal(doc.s["940GZZDLR0"], 1, "a DLR stop is step-free whatever its flag");
+  await refreshStepFree({ state, env, fetchFn, now: t0 + 3600_000 });
+  assert.equal(asked.length, 13, "once a day");
+  const bad = await refreshStepFree({ state, env, fetchFn: async () => new Response("no", { status: 500 }), now: t0 + 24 * 3600_000 });
+  assert.equal(bad.ok, false);
+  assert.ok(objects.has(STEPFREE_KEY), "yesterday's file stays");
+});

@@ -1,7 +1,7 @@
 // Run with: node --test web/js/mixed.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestOf, journeyOf, journeyStep, tripForAlerts, metres, planMixed, railLegs, rankJourneys, walkSecs } from "./mixed.js";
+import { bestOf, isStepFree, taxiLinks, journeyOf, journeyStep, metres, planMixed, railLegs, rankJourneys, tripForAlerts, walkSecs } from "./mixed.js";
 
 const NOW = 1_800_000_000;
 // A town with a railway: stations West and East 20 km apart; a village 5 km
@@ -131,6 +131,34 @@ test("on the way: the step in hand by the clock", () => {
   assert.deepEqual(at(3300), ["walk", 4, 3440]);
   assert.deepEqual(at(3500)[0], "done");
   assert.equal(journeyStep({ legs: [] }, 5).phase, "done");
+});
+
+test("step-free: no station known to have no lift; something known, or no train at all", () => {
+  const flags = { GPK: 1, FPK: 0, KSX: 1 };
+  const sf = (id) => flags[id];
+  const rail = (from, to) => ({ mode: "rail", from: { id: from }, to: { id: to }, dep: 0, arr: 1 });
+  const j = (...legs) => ({ arr: 1, legs });
+  assert.equal(isStepFree(j(rail("GPK", "KSX")), sf), true);
+  assert.equal(isStepFree(j(rail("GPK", "FPK")), sf), false, "Finsbury Park has no lift");
+  assert.equal(isStepFree(j(rail("GPK", "LEEDS")), sf), true, "a station not known doesn't count against it");
+  assert.equal(isStepFree(j(rail("YORK", "LEEDS")), sf), false, "nothing known of it at all");
+  assert.equal(isStepFree(j({ mode: "bus", from: {}, to: {} }, { walk: true }), sf), true, "buses and walks only");
+  const list = [j(rail("GPK", "FPK")), j(rail("GPK", "KSX")), j({ walk: true, secs: 60 })];
+  assert.deepEqual(rankJourneys(list, "stepfree", { stepFree: sf }).map((x) => x.legs[0].to?.id), ["KSX"]);
+});
+
+test("taxis: links that open the operator's app or site; Uber's and Gett's carry the two places", () => {
+  const from = { name: "Trafalgar Square (Stop S)", lon: -0.129, lat: 51.5076 };
+  const to = { name: "SW1E 5", lon: -0.136, lat: 51.5035 };
+  const web = taxiLinks(from, to);
+  assert.deepEqual(web.map((l) => [l.name, l.places]), [["Uber", true], ["Bolt", false], ["FREENOW", false], ["Gett", false]]);
+  const uber = new URL(web[0].href);
+  assert.equal(uber.origin + uber.pathname, "https://m.uber.com/ul/");
+  assert.deepEqual([uber.searchParams.get("action"), uber.searchParams.get("pickup[latitude]"), uber.searchParams.get("dropoff[longitude]"), uber.searchParams.get("dropoff[nickname]")], ["setPickup", "51.507600", "-0.136000", "SW1E 5"]);
+  assert.ok(web.every((l) => l.href.startsWith("https://")), "on the web, https links only");
+  const app = taxiLinks(from, to, { app: true });
+  assert.equal(app[3].href, "gett://order?pickup_latitude=51.507600&pickup_longitude=-0.129000&dropoff_latitude=51.503500&dropoff_longitude=-0.136000");
+  assert.deepEqual(taxiLinks(from, { name: "x" }), []);
 });
 
 test("a journey for the app's get-off alerts: a leg per ride, where and when to say it", () => {

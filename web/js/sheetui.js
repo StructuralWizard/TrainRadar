@@ -521,6 +521,9 @@ export function stationSheet(lang, station, o = {}) {
       closeButton(lang, o.onClose),
     ),
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
+    // Step-free or not, as TfL's lift data has it (not known elsewhere).
+    o.stepFree === 1 ? el("p", { class: "small station-stepfree", id: "station-stepfree" }, icon("accessible", 16), ` ${t(lang, "stepFreeYes")}`) : null,
+    o.stepFree === 0 ? el("p", { class: "small muted station-stepfree", id: "station-stepfree" }, icon("accessible", 16), ` ${t(lang, "stepFreeNo")}`) : null,
     // A lift out of service here (TfL's own words, in English).
     o.lift ? el("p", { class: "station-lift small", id: "station-lift", lang: "en" }, icon("accessible", 16), el("span", {}, o.lift), el("span", { class: "muted" }, ` ${t(lang, "bikeDocksSource")}`)) : null,
     o.fav?.full ? el("p", { class: "small muted fav-full" }, t(lang, "favFull", { n: o.fav.limit })) : null,
@@ -1344,5 +1347,22 @@ export function journeyGo(lang, j, step, o = {}) {
     o.alerts === "on" ? el("p", { class: "small go-alerts", id: "go-alerts" }, icon("bell", 14), ` ${t(lang, "goAlertsOn")}`) : null,
     o.alerts === "location" ? el("p", { class: "small go-alerts" }, el("button", { class: "pill small", type: "button", id: "go-alerts-location", onclick: o.onLocation }, icon("locate", 14), t(lang, "goAlertsLocation"))) : null,
     el("p", { class: "small muted" }, t(lang, "busJourneyNote")),
+  );
+}
+
+/** Taxis for a journey's two ends (js/mixed.js taxiLinks): links out to
+ * the operators, and what tapping one hands over. */
+export function journeyTaxis(lang, links) {
+  if (!links?.length) return null;
+  return el(
+    "div",
+    { class: "journey-taxis", id: "busj-taxis" },
+    el("h3", { class: "sheet-h3" }, t(lang, "taxiTitle")),
+    el(
+      "div",
+      { class: "chip-row" },
+      links.map((l) => el("a", { class: "chip-btn taxi-link", href: l.href, target: "_blank", rel: "noopener noreferrer", "data-places": String(l.places) }, l.name, l.places ? null : el("span", { class: "muted" }, " ↗"))),
+    ),
+    el("p", { class: "small muted" }, t(lang, "taxiNote")),
   );
 }
