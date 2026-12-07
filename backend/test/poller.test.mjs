@@ -15,7 +15,7 @@ import {
 } from "../src/poller.js";
 import worker, { Poller, SERVED } from "../src/index.js";
 
-const LD = FEEDS[0]; // vehicle_positions_LD.pb, every 15 s
+const LD = FEEDS[0]; // vehicle_positions_LD.pb, every 30 s
 const ALERTS = FEEDS.find((f) => f.name === "alerts.pb");
 const BYTES = new Uint8Array([0x0a, 0x03, 0x32, 0x2e, 0x30, 0xff]);
 const noJitter = () => 0.5; // rand() = 0.5 → jitter 0
@@ -98,27 +98,28 @@ test("5xx and timeouts back off exponentially, capped at 10 min, and recover", a
   }
   assert.equal(st.ok, false);
   assert.equal(st.error, "timeout");
-  assert.deepEqual(waits.slice(0, 3), [30, 60, 120]);
+  assert.deepEqual(waits.slice(0, 3), [60, 120, 240]);
   assert.equal(Math.max(...waits), MAX_BACKOFF_S);
   st = await pollFeed(LD, st, { fetchFn: renfe(200), bucket, now: 2000 });
   assert.equal(st.failures, 0);
-  assert.equal(nextFetchAt(LD, st, 2000, noJitter) - 2000, 15, "back to the base cadence");
+  assert.equal(nextFetchAt(LD, st, 2000, noJitter) - 2000, 30, "back to the base cadence");
 });
 
-test("never faster than once per 15 s per feed, even with jitter", () => {
+test("never faster than once per 30 s per feed, even with jitter", () => {
   const st = { ...initialState(), lastFetch: 1000 };
   for (const r of [0, 0.25, 0.75, 0.999]) {
     assert.ok(nextFetchAt(LD, st, 1000, () => r) >= 1000 + MIN_GAP_S);
   }
 });
 
-test("phase-lock: once Renfe's rhythm is known, fetch 2 s after the expected change", () => {
+test("phase-lock: once Renfe's rhythm is known, fetch 2 s after the first expected change past the 30 s", () => {
   // Renfe changed at 1000, 1017, 1034, 1051: every 17 s. We fetched at 1052.
   const st = { ...initialState(), changes: [1000, 1017, 1034, 1051], lastFetch: 1052 };
   assert.equal(medianGap(st.changes), 17);
   const t = nextFetchAt(LD, st, 1052, noJitter);
-  assert.equal(t, Math.max(1051 + 17 + PHASE_OFFSET_S, 1052 + MIN_GAP_S));
-  assert.equal(t, 1070);
+  // 1070 is too soon (1052 + 30 = 1082): the change after, 1085 + 2.
+  assert.ok(t >= 1052 + MIN_GAP_S);
+  assert.equal(t, 1051 + 2 * 17 + PHASE_OFFSET_S);
 });
 
 test("alerts: every 2 min, every 5 min after an hour unchanged, never phase-locked", () => {
@@ -140,7 +141,7 @@ test("cycle: polls due feeds, writes status.json, schedules the next alarm", asy
   assert.equal(s.renfeLastModified, "Tue, 03 Nov 2026 08:00:00 GMT");
   assert.equal(s.ok, true);
   assert.equal(s.fetchedAt, new Date(1000 * 1000).toISOString());
-  assert.equal(res.nextAlarm, 1015, "next: the 15 s feeds");
+  assert.equal(res.nextAlarm, 1030, "next: the 30 s feeds");
   // Nothing due 5 s later: no fetch, and status isn't rewritten yet.
   const again = await runCycle(res.states, { now: 1005, fetchFn, bucket, rand: noJitter, lastStatusAt: 1000 });
   assert.equal(fetchFn.calls.length, FEEDS.length);

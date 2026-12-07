@@ -18,6 +18,12 @@ export const CACHE = "public, max-age=30";
  * country started or stopped failing (each write is an R2 Class A
  * operation, billed past a million a month). The app reads it every 10 s. */
 export const STATUS_EVERY_MS = 30_000;
+/** No file in the bucket is rewritten more often than this (the
+ * maintainer's decision of 7 December 2026, to cut R2 writes): a feed that
+ * changed sooner is held, and the newest is written once this has passed.
+ * Countries whose feeds take turns keep calling at their own pace (each
+ * call is another feed, or another station), but publish at this one. */
+export const WRITE_EVERY_MS = 30_000;
 
 /** While nothing changes (at night, mostly), a country polls less often:
  * after a round of its feeds unchanged, every 2 cycles; after two rounds,
@@ -76,6 +82,9 @@ function callsToday(state, now) {
 export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), country = IE }) {
   const at = new Date(now).toISOString();
   const cycle = { at, ok: true, feed: null, skipped: false, error: null };
+  // When each file was last written (WRITE_EVERY_MS).
+  const puts = (state.puts ||= {});
+  const due = (key) => now - (puts[key] ?? -Infinity) >= WRITE_EVERY_MS;
   const missing = country.missing(env);
   if (missing) {
     cycle.ok = false;
@@ -140,22 +149,19 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       const fp = await fingerprint(out.body);
       const before = state.feeds[feed.name];
       const same = before?.ok && before.fp === fp && before.lm;
-      if (!same) {
+      // Changed, but written less than WRITE_EVERY_MS ago: held. Its old
+      // fingerprint stays, so its next call writes whatever is newest then.
+      const held = !same && !due(feed.name);
+      if (!same) cycle.changed = true;
+      if (!same && !held) {
         await env.LIVE.put(country.prefix + feed.name, out.bytes, meta);
+        puts[feed.name] = now;
         cycle.wrote = true;
+        // Parts of one file (Switzerland's planned and unplanned alerts):
+        // the whole is put together below, at the same pace.
+        if (feed.part) (state.stale ||= {})[feed.part] = true;
       }
-      // Parts of one file (Switzerland's planned and unplanned alerts):
-      // the file is all its parts' entities, one after the other (repeated
-      // protobuf fields concatenate).
-      if (feed.part && !same) {
-        const parts = [];
-        for (const name of country.parts[feed.part]) {
-          const o = name === feed.name ? null : await env.LIVE.get(country.prefix + name);
-          parts.push(o ? new Uint8Array(await o.arrayBuffer()) : name === feed.name ? out.bytes : new Uint8Array());
-        }
-        await env.LIVE.put(country.prefix + feed.part, concat(parts), meta);
-      }
-      state.feeds[feed.name] = { ok: true, restUntil: null, fetchedAt: at, lm: same ? before.lm : new Date(now).toUTCString(), fp, entities: out.total, kept: out.kept, bytes: out.bytes.length };
+      state.feeds[feed.name] = { ok: true, restUntil: null, fetchedAt: at, lm: same || held ? before.lm : new Date(now).toUTCString(), fp: held ? before.fp : fp, entities: out.total, kept: out.kept, bytes: out.bytes.length };
       state.failures = 0;
       state.nextAt = null;
       state.failingSince = null;
@@ -195,6 +201,24 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       if (state.feeds[feed.name]) Object.assign(state.feeds[feed.name], { ok: false, error: cycle.error });
     }
   }
+  // A file made of parts whose parts changed: all its parts' entities, one
+  // after the other (repeated protobuf fields concatenate), read back from
+  // the bucket; at most every WRITE_EVERY_MS too.
+  for (const part of Object.keys(state.stale || {})) {
+    if (!country.parts?.[part] || !due(part)) continue;
+    try {
+      const parts = [];
+      for (const name of country.parts[part]) {
+        const o = await env.LIVE.get(country.prefix + name);
+        parts.push(o ? new Uint8Array(await o.arrayBuffer()) : new Uint8Array());
+      }
+      await env.LIVE.put(country.prefix + part, concat(parts), { httpMetadata: { contentType: "application/x-protobuf", cacheControl: CACHE } });
+      puts[part] = now;
+      delete state.stale[part];
+    } catch {
+      // next cycle
+    }
+  }
   const status = {
     updatedAt: at,
     callsToday: state.calls?.n || 0,
@@ -215,12 +239,13 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
   };
   // Quiet cycles: a feed fetched and unchanged (failures and skipped turns
   // don't count either way).
-  if (cycle.wrote) state.quiet = 0;
+  if (cycle.changed) state.quiet = 0;
   else if (cycle.ok && !cycle.skipped && cycle.feed) state.quiet = (state.quiet || 0) + 1;
-  // Written when a feed changed, when the country starts or stops failing,
-  // and otherwise at most every STATUS_EVERY_MS.
+  // Written when the country starts or stops failing, and otherwise at most
+  // every STATUS_EVERY_MS (not with every feed written: that doubled the
+  // bucket's writes).
   const failing = state.failingSince || null;
-  if (cycle.wrote || failing !== (state.statusFailing ?? null) || !state.statusAt || now - state.statusAt >= STATUS_EVERY_MS) {
+  if (failing !== (state.statusFailing ?? null) || !state.statusAt || now - state.statusAt >= STATUS_EVERY_MS) {
     await env.LIVE.put(country.prefix + "status.json", JSON.stringify(status), {
       httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=10" },
     });
