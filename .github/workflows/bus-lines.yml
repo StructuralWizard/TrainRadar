@@ -76,7 +76,8 @@ jobs:
         if: steps.gate.outputs.on == 'true'
         with:
           path: osrm
-          key: osrm-england-car-v6.0.0-${{ steps.month.outputs.month }}
+          # (The profile's own hash: a changed profile prepares the roads again.)
+          key: osrm-england-bus-v6.0.0-${{ hashFiles('tools/uk/bus.lua') }}-${{ steps.month.outputs.month }}
       - name: England's roads for OSRM
         id: roads
         if: steps.gate.outputs.on == 'true'
@@ -97,7 +98,9 @@ jobs:
             # Roads only: a smaller graph, built faster.
             osmium tags-filter --overwrite -o osrm/roads.osm.pbf england.osm.pbf w/highway
             rm -f england.osm.pbf
-            docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-extract -p /opt/car.lua /data/roads.osm.pbf
+            # The roads a bus may take (tools/uk/bus.lua: OSRM's car profile
+            # with busways and bus gates open and car parks' aisles shut).
+            docker run --rm -v "$PWD/osrm:/data" -v "$PWD/tools/uk/bus.lua:/opt/bus.lua:ro" "$OSRM_IMAGE" osrm-extract -p /opt/bus.lua /data/roads.osm.pbf
             docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-partition /data/roads.osrm
             docker run --rm -v "$PWD/osrm:/data" "$OSRM_IMAGE" osrm-customize /data/roads.osrm
             rm -f osrm/roads.osm.pbf
@@ -112,7 +115,15 @@ jobs:
           # Ready: a short route in London answers.
           for i in $(seq 1 60); do
             curl -fsS "http://127.0.0.1:5000/route/v1/driving/-0.1278,51.5081;-0.1246,51.5007?overview=false" >/dev/null 2>&1 \
-              && { echo "url=http://127.0.0.1:5000" >> "$GITHUB_OUTPUT"; echo "OSRM ready on England's roads." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+              && {
+                echo "url=http://127.0.0.1:5000" >> "$GITHUB_OUTPUT"; echo "OSRM ready on England's roads." | tee -a "$GITHUB_STEP_SUMMARY"
+                # A known bus-only road, to read in the summary: Greenwich's
+                # busway from North Greenwich to Bugsby's Way (about 1.3 km
+                # by bus; a car goes round).
+                curl -fsS "http://127.0.0.1:5000/route/v1/driving/0.00291,51.50027;0.01180,51.49020?overview=false" \
+                  | python3 -I -c "import sys,json; r=json.load(sys.stdin)['routes'][0]; print('North Greenwich to Bugsby\'s Way by the roads a bus may take:', round(r['distance']), 'm')" | tee -a "$GITHUB_STEP_SUMMARY" || true
+                exit 0
+              }
             sleep 5
           done
           docker logs osrm | tail -20
