@@ -415,6 +415,9 @@ def build(z, route=None, letters=None, paths=None):
         for sid, (seq, lat, lon) in pts.items():
             order = sorted(range(len(seq)), key=seq.__getitem__)
             lines.append((by_shape[sid][0], [(lon[i], lat[i]) for i in order]))
+    # How many lines came with their path drawn (the operators' own, in
+    # the timetable's shapes.txt); the rest are made from their stops below.
+    print(f"bus lines: {len(lines)} lines with the timetable's own drawn path; {len(set(k[:2] for k in wanted_trips.values()))} routes and directions with stops only", file=sys.stderr)
     stops, stop_names = {}, {}
     for st in rows(z, "stops.txt"):
         try:
