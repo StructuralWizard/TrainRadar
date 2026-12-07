@@ -10,6 +10,7 @@ import { refreshTfl } from "./tfl.js";
 import { captureTsr } from "./tsr.js";
 import { refreshBikes } from "./bikes.js";
 import { refreshLifts } from "./lifts.js";
+import { refreshStepFree } from "./stepfree.js";
 
 export const CYCLE_MS = 60_000;
 export const CACHE = "public, max-age=30";
@@ -95,6 +96,8 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
   const bikes = env.UK_TFL_APP_KEY ? await refreshBikes({ state, env, fetchFn, now }).catch(() => state.bikes || null) : null;
   // Lifts out of service at London's stations, every five minutes.
   const lifts = env.UK_TFL_APP_KEY ? await refreshLifts({ state, env, fetchFn, now }).catch(() => state.lifts || null) : null;
+  // Which of London's stations are step-free, once a day.
+  const stepfree = env.UK_TFL_APP_KEY ? await refreshStepFree({ state, env, fetchFn, now }).catch(() => state.stepfree || null) : null;
   // When TfL's file was last written: the app downloads a feed only when
   // this stamp changes (web/js/source.js changedFeeds), so without it the
   // Underground, DLR and Trams never got their delays.
@@ -123,6 +126,7 @@ export async function runCycle({ state, env, open, fetchFn = fetch, now = Date.n
     tfl,
     bikes: bikes ? { at: bikes.at || null, ok: bikes.ok ?? null, error: bikes.error || null, docks: bikes.docks || 0 } : null,
     lifts: lifts ? { at: lifts.at || null, ok: lifts.ok ?? null, error: lifts.error || null, stations: lifts.stations || 0 } : null,
+    stepfree: stepfree ? { at: stepfree.at || null, ok: stepfree.ok ?? null, error: stepfree.error || null, stations: stepfree.stations || 0, yes: stepfree.yes || 0 } : null,
     // The same shape as Spain's poller status (backend/src/poller.js), so
     // the app's live mode reads the UK feed with the same code.
     feeds: {
