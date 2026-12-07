@@ -278,3 +278,12 @@ stop are left out. On 6 December 2026 the feed held 385 situations from 12
 authorities (Greater Manchester, West of England, West and South Yorkshire,
 Merseyside, Devon, Cornwall, Hampshire and four more); London is not in it.
 Licence: OGL v3.0, as the rest of BODS.
+
+## London's bus routes as drawn (TfL /Line/<id>/Route/Sequence, added 2026-12-07)
+
+The weekly bus lines (`tools/uk/bus-lines.py`) take the path of London's routes from TfL's
+Unified API where the national timetable gives only the stops: `tools/uk/tfl-bus-paths.py`
+reads `/Line/Mode/bus` and each route's `/Route/Sequence/<direction>` (about 1,400 calls a
+week, the key in the `app_key` header only). A path is used when the timetable's stops lie
+along it, in its order; otherwise the line is fitted to the roads a bus may take
+(`tools/uk/bus.lua`). Same licence and credit as London's other data: Powered by TfL Open Data.
