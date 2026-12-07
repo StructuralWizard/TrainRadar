@@ -1,0 +1,48 @@
+# TrainRadar's own map tiles of Great Britain (docs/uk-multimodal/PLAN.md,
+# M6): vector tiles from OpenStreetMap by Planetiler, cut into an overview
+# and regions (tools/tiles/). For now a dry run only, on a pull request
+# that touches the build or by Run workflow: built from the real data and
+# measured, nothing published, no secrets used. Publishing comes once the
+# maintainer has approved the sources and where the tiles are served from.
+name: Map tiles
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/tiles/**
+      - .github/workflows/tiles.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tiles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dry-run:
+    name: build and measure (nothing published)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I tools/tiles/pmtiles.py --self-test
+      - name: Room to work
+        run: |
+          sudo mkdir -p /mnt/tiles && sudo chown "$USER" /mnt/tiles
+          df -h /mnt | tee -a "$GITHUB_STEP_SUMMARY"
+          java -version 2>&1 | head -1
+      # (pipefail: a failed build must stop the job, not only the tee after it.)
+      # (Planetiler needs Java 25: the runner's default.)
+      - name: Build
+        run: |
+          set -o pipefail
+          tools/tiles/build.sh /mnt/tiles/work /mnt/tiles/out 2>&1 | grep -v --line-buffered "^[0-9:]* DEB" | tee build.log
+          grep -E "^Planetiler|^Regions|^[a-z-]+: [0-9]+ tiles|sha256|layers:" build.log >> "$GITHUB_STEP_SUMMARY"
+      - name: The files
+        run: |
+          ls -la /mnt/tiles/out | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I -c "import json; i=json.load(open('/mnt/tiles/out/index.json')); print('biggest region (MB):', max(r['bytes'] for r in i['regions'])/1e6, 'in all (MB):', (sum(r['bytes'] for r in i['regions'])+i['overview']['bytes'])/1e6)" | tee -a "$GITHUB_STEP_SUMMARY"

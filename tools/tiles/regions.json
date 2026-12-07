@@ -1,0 +1,17 @@
+{
+  "overview": { "bbox": [-8.7, 49.8, 1.9, 60.9], "max_zoom": 9 },
+  "regions": [
+    { "id": "london", "name": "London", "bbox": [-0.56, 51.25, 0.36, 51.72] },
+    { "id": "south-east", "name": "South East England", "bbox": [-1.96, 50.55, 1.5, 52.1] },
+    { "id": "south-west", "name": "South West England", "bbox": [-6.5, 49.8, -1.6, 52.15] },
+    { "id": "east", "name": "East of England", "bbox": [-0.8, 51.4, 1.8, 53.0] },
+    { "id": "east-midlands", "name": "East Midlands", "bbox": [-2.1, 52.0, 0.4, 53.65] },
+    { "id": "west-midlands", "name": "West Midlands", "bbox": [-3.25, 51.8, -1.1, 53.25] },
+    { "id": "wales", "name": "Wales", "bbox": [-5.4, 51.3, -2.6, 53.5] },
+    { "id": "north-west", "name": "North West England", "bbox": [-4.9, 52.9, -1.9, 55.2] },
+    { "id": "yorkshire", "name": "Yorkshire and the Humber", "bbox": [-2.6, 53.25, 0.2, 54.6] },
+    { "id": "north-east", "name": "North East England", "bbox": [-2.7, 54.4, -0.75, 55.85] },
+    { "id": "scotland-south", "name": "Southern and central Scotland", "bbox": [-7.0, 54.6, -1.9, 56.5] },
+    { "id": "scotland-north", "name": "Northern Scotland and the islands", "bbox": [-8.7, 56.2, -0.7, 60.9] }
+  ]
+}
