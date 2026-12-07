@@ -13,7 +13,7 @@ import { COMMUNITIES, PROVINCES, cityBox, fold, matchRange, parseRoute, placeByC
 import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
-import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
+import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, accessNonce, atStation, stepFreeState, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
 import { PLACE_ICON, busJourneyResults, journeyTaxis, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
@@ -422,6 +422,9 @@ function loadLifts() {
 // Which of London's stations are step-free (TfL's lift flag, with the DLR
 // and trams whole; the UK Worker's uk/rt/stepfree.json: { s: { id: 1|0 } }).
 let stepFreeStations = { at: 0, s: {} };
+// Travellers' agreed answers on top (backend-reports access.js:
+// uk/rt/stepfree-reports.json, { on, s: { id: 1|0 } }).
+let stepFreeReports = { on: false, s: {} };
 function loadStepFree() {
   if (!BUS_OFFERED || Date.now() - stepFreeStations.at < 6 * 3600_000) return;
   stepFreeStations.at = Date.now();
@@ -431,9 +434,15 @@ function loadStepFree() {
       if (doc?.s && typeof doc.s === "object") stepFreeStations = { at: Date.now(), s: doc.s };
     })
     .catch(() => {});
+  fetch(`${CONFIG.liveBase}stepfree-reports.json?t=${Math.floor(Date.now() / 300_000)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((doc) => {
+      if (doc?.s && typeof doc.s === "object") stepFreeReports = { on: doc.on === true, s: doc.s };
+    })
+    .catch(() => {});
 }
 /** 1 (step-free), 0 (TfL lists no lift) or undefined (not known). */
-const stepFreeOf = (stationId) => (stepFreeStations.s[stationId] === 1 ? 1 : stepFreeStations.s[stationId] === 0 ? 0 : undefined);
+const stepFreeOf = (stationId) => stepFreeState(stationId, stepFreeStations.s, stepFreeReports.s)?.v;
 const liftNoticeFor = (stationId) => (typeof liftNotices.s[stationId] === "string" ? liftNotices.s[stationId].slice(0, 600) : "");
 
 // London's cycle hire docks (TfL; the UK Worker's uk/rt/bikes.json): a layer
@@ -2293,6 +2302,46 @@ function askReportsConsent() {
   });
 }
 
+/** "Is this station step-free?" on a London station's sheet (Android app,
+ * reports on): the answer goes after the consent screen and a check on the
+ * phone that it's at the station. The fix never leaves the phone. */
+let accessMsg = { id: "", text: "" };
+let accessBusy = false;
+function stepFreeAsk(st, redraw) {
+  if (!REPORTS_SEND || stepFreeReports.on !== true || !(st.id in stepFreeStations.s)) return null;
+  const say = (text) => {
+    accessMsg = { id: st.id, text };
+    redraw();
+  };
+  return {
+    busy: accessBusy,
+    msg: accessMsg.id === st.id ? accessMsg.text : "",
+    onAnswer: async (v) => {
+      if (accessBusy) return;
+      if (!reportsConsent() && !(await askReportsConsent())) return;
+      accessBusy = true;
+      say(t(lang, "reportChecking"));
+      try {
+        const fix = await oneFix();
+        if (!fix) return say(t(lang, "reportErrLocation"));
+        const why = atStation(fix, st.lon, st.lat);
+        // The fix is dropped here: only the answer goes on.
+        if (why) return say(t(lang, why === "accuracy" ? "reportErrAccuracy" : "stepFreeErrWhere"));
+        const b = { country, station: st.id, v: v ? 1 : 0, at: Date.now(), token: reportToken() };
+        const integrity = await appNative.integrityToken(await sha256b64(accessNonce(b)));
+        if (!integrity) return say(t(lang, "reportErrSend", { why: "Google Play" }));
+        await postReport("/access", { ...b, integrity });
+        say(t(lang, "stepFreeThanks"));
+      } catch (e) {
+        say(t(lang, "reportErrSend", { why: e.message }));
+      } finally {
+        accessBusy = false;
+        redraw();
+      }
+    },
+  };
+}
+
 function reportAction(info, trip, now) {
   if (!REPORTS) return null;
   const key = `${info.trip_id}|${info.number}`;
@@ -2864,6 +2913,8 @@ function showStationSheet(f, regions, refresh) {
     onRoute: () => (BUS_OFFERED ? openBusJourney({ kind: "station", id, name, lon, lat }, null) : openRoute({ kind: "station", item: { id, name, lon, lat } }, null)),
     lift: liftNoticeFor(id),
     stepFree: stepFreeOf(id),
+    stepFreeBy: stepFreeState(id, stepFreeStations.s, stepFreeReports.s)?.by,
+    stepFreeAsk: stepFreeAsk({ id, lon, lat }, redraw),
   });
   body.append(...stationVideos(f));
   const scroll = sheet.scrollTop;

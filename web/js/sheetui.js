@@ -522,8 +522,19 @@ export function stationSheet(lang, station, o = {}) {
     ),
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
     // Step-free or not, as TfL's lift data has it (not known elsewhere).
-    o.stepFree === 1 ? el("p", { class: "small station-stepfree", id: "station-stepfree" }, icon("accessible", 16), ` ${t(lang, "stepFreeYes")}`) : null,
-    o.stepFree === 0 ? el("p", { class: "small muted station-stepfree", id: "station-stepfree" }, icon("accessible", 16), ` ${t(lang, "stepFreeNo")}`) : null,
+    o.stepFree === 1 ? el("p", { class: "small station-stepfree", id: "station-stepfree" }, icon("accessible", 16), ` ${t(lang, o.stepFreeBy === "travellers" ? "stepFreeYesTravellers" : "stepFreeYes")}`) : null,
+    o.stepFree === 0 ? el("p", { class: "small muted station-stepfree", id: "station-stepfree" }, icon("accessible", 16), ` ${t(lang, o.stepFreeBy === "travellers" ? "stepFreeNoTravellers" : "stepFreeNo")}`) : null,
+    // "Is it step-free?": travellers' answers correct TfL's flag.
+    o.stepFreeAsk
+      ? el(
+          "div",
+          { class: "station-stepfree-ask small", id: "station-stepfree-ask" },
+          el("span", {}, t(lang, "stepFreeAsk")),
+          el("button", { class: "chip-btn", type: "button", disabled: o.stepFreeAsk.busy || null, onclick: () => o.stepFreeAsk.onAnswer(1) }, t(lang, "stepFreeAnswerYes")),
+          el("button", { class: "chip-btn", type: "button", disabled: o.stepFreeAsk.busy || null, onclick: () => o.stepFreeAsk.onAnswer(0) }, t(lang, "stepFreeAnswerNo")),
+          o.stepFreeAsk.msg ? el("p", { class: "muted", role: "status" }, o.stepFreeAsk.msg) : el("p", { class: "muted" }, t(lang, "stepFreeAskNote")),
+        )
+      : null,
     // A lift out of service here (TfL's own words, in English).
     o.lift ? el("p", { class: "station-lift small", id: "station-lift", lang: "en" }, icon("accessible", 16), el("span", {}, o.lift), el("span", { class: "muted" }, ` ${t(lang, "bikeDocksSource")}`)) : null,
     o.fav?.full ? el("p", { class: "small muted fav-full" }, t(lang, "favFull", { n: o.fav.limit })) : null,
