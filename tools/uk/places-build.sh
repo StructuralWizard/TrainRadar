@@ -13,7 +13,8 @@ curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$work/codepo_gb.zip
   "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads?area=GB&format=CSV&redirect"
 echo "Code-Point Open: $(du -h "$work/codepo_gb.zip" | cut -f1)"
 
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$work/gb.osm.pbf" \
+# (Geofabrik refuses connections for minutes at a time: a longer wait between tries.)
+curl -fsSL --retry 8 --retry-all-errors --retry-delay 90 -o "$work/gb.osm.pbf" \
   https://download.geofabrik.de/europe/great-britain-latest.osm.pbf
 echo "OpenStreetMap, Great Britain: $(du -h "$work/gb.osm.pbf" | cut -f1)"
 command -v osmium >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q osmium-tool; }

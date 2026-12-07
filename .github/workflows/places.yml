@@ -43,7 +43,10 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -I tools/uk/places.py --self-test
-      - run: tools/uk/places-build.sh places-work places-out 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      # (pipefail: a failed build must stop the job, not only the tee after it.)
+      - run: |
+          set -o pipefail
+          tools/uk/places-build.sh places-work places-out 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: A few lists, to read
         run: |
           python3 -I - <<'PY'
@@ -76,7 +79,10 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -I tools/uk/places.py --self-test
-      - run: tools/uk/places-build.sh places-work places-out 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      # (pipefail: a failed build must stop the job, not only the tee after it.)
+      - run: |
+          set -o pipefail
+          tools/uk/places-build.sh places-work places-out 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish to the live bucket
         run: |
           file=$(python3 -I -c "import json; print(json.load(open('places-out/index.json'))['file'])")
