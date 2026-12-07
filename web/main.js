@@ -14,10 +14,10 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, busJourneyResults, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busJourneyResults, journeyTaxis, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
-import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys } from "./js/mixed.js";
+import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks } from "./js/mixed.js";
 import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
@@ -419,6 +419,21 @@ function loadLifts() {
     })
     .catch(() => {});
 }
+// Which of London's stations are step-free (TfL's lift flag, with the DLR
+// and trams whole; the UK Worker's uk/rt/stepfree.json: { s: { id: 1|0 } }).
+let stepFreeStations = { at: 0, s: {} };
+function loadStepFree() {
+  if (!BUS_OFFERED || Date.now() - stepFreeStations.at < 6 * 3600_000) return;
+  stepFreeStations.at = Date.now();
+  fetch(`${CONFIG.liveBase}stepfree.json?t=${Math.floor(Date.now() / 3600_000)}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((doc) => {
+      if (doc?.s && typeof doc.s === "object") stepFreeStations = { at: Date.now(), s: doc.s };
+    })
+    .catch(() => {});
+}
+/** 1 (step-free), 0 (TfL lists no lift) or undefined (not known). */
+const stepFreeOf = (stationId) => (stepFreeStations.s[stationId] === 1 ? 1 : stepFreeStations.s[stationId] === 0 ? 0 : undefined);
 const liftNoticeFor = (stationId) => (typeof liftNotices.s[stationId] === "string" ? liftNotices.s[stationId].slice(0, 600) : "");
 
 // London's cycle hire docks (TfL; the UK Worker's uk/rt/bikes.json): a layer
@@ -2848,6 +2863,7 @@ function showStationSheet(f, regions, refresh) {
     // In the UK: the planner of every mode, from this station.
     onRoute: () => (BUS_OFFERED ? openBusJourney({ kind: "station", id, name, lon, lat }, null) : openRoute({ kind: "station", item: { id, name, lon, lat } }, null)),
     lift: liftNoticeFor(id),
+    stepFree: stepFreeOf(id),
   });
   body.append(...stationVideos(f));
   const scroll = sheet.scrollTop;
@@ -3866,8 +3882,11 @@ function renderBusJourney() {
   if (busJ.state === "error") return body.replaceChildren(el("p", { class: "muted", id: "busj-none" }, t(lang, "busSearchError")));
   if (!busJ.journeys.length) return body.replaceChildren(el("p", { class: "muted", id: "busj-none" }, t(lang, "journeyNone")));
   // The ways of ordering them; "bus only" and "rail only" where there are any.
-  const options = JOURNEY_OPTIONS.filter((o) => (o !== "bus" && o !== "rail") || rankJourneys(busJ.journeys, o).length);
-  const list = rankJourneys(busJ.journeys, busJ.option);
+  // "Step-free", "bus only" and "rail only" where there are any such.
+  const ranked = (o) => rankJourneys(busJ.journeys, o, { stepFree: stepFreeOf });
+  const options = JOURNEY_OPTIONS.filter((o) => !["bus", "rail", "stepfree"].includes(o) || ranked(o).length);
+  if (!options.includes(busJ.option)) busJ.option = "fastest";
+  const list = ranked(busJ.option);
   const chips = el(
     "div",
     { class: "chip-row", id: "busj-options", role: "group", "aria-label": t(lang, "journeyOptions") },
@@ -3888,7 +3907,14 @@ function renderBusJourney() {
       ),
     ),
   );
-  body.replaceChildren(chips, busJourneyResults(lang, list.length ? list : rankJourneys(busJ.journeys, "fastest"), { onShow: showBusJourney, onStart: startGo }), el("p", { class: "small muted" }, t(lang, "busJourneyNote")), credits);
+  body.replaceChildren(
+    chips,
+    busJourneyResults(lang, list.length ? list : ranked("fastest"), { onShow: showBusJourney, onStart: startGo }),
+    busJ.option === "stepfree" ? el("p", { class: "small muted", id: "busj-stepfree-note" }, t(lang, "stepFreeNote")) : null,
+    journeyTaxis(lang, taxiLinks(from, to, { app: CONFIG.platform === "android" })),
+    el("p", { class: "small muted" }, t(lang, "busJourneyNote")),
+    credits,
+  );
 }
 
 /** A journey on the map: the map on its stops; its bus routes alone, in
@@ -5655,6 +5681,7 @@ async function main() {
   if (BUS_OFFERED) {
     addBusLayers(map, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
     loadLifts();
+    loadStepFree();
     setInterval(loadLifts, 60_000);
     addBikeLayers(map, BIKES_ZOOM);
     applyBikes();

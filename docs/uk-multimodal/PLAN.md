@@ -111,9 +111,10 @@ The two planners become one search, on the device.
 - **Bike docks** (Santander Cycles): TfL's `/BikePoint` polled by the UK Worker into one small
   file (`uk/rt/bikepoints.json`, every few minutes); a layer and a row in the layers matrix;
   bikes and spaces on a dock's card. Licence: TfL's, as the rest ("Powered by TfL Open Data").
-- **Step-free**: TfL's accessibility data for stations (step-free access, lifts out of
-  service) added to the `uk-tfl` build and the station sheet; a "step-free" option in M1's
-  ranking that leaves out stations without it.
+- **Step-free**: TfL's "access via lift" flag as it is (the maintainer's decision of
+  7 December 2026), with every DLR and tram stop counted step-free, on the station sheet and
+  as a "step-free" option in M1's ranking; travellers' reports ("step-free here: yes / no",
+  through `backend-reports`) to correct it where enough agree.
 - **River bus and cable car**: in `tools/uk/tfl-gtfs.py` if TfL's timetables hold them.
 - New sources to approve first: none beyond TfL endpoints not yet used; each recorded in
   `docs/data-sources-uk.md`.
@@ -171,14 +172,14 @@ On top of "I'm on this train" (`web/js/trips.js`) and the journey chosen in M1.
   first (Santander through TfL in M2; Lime, Voi, Beryl, Forest, Dott: off until their terms
   are read and recorded). A leg by bike in M1's search where docks or vehicles are near both
   ends.
-- **Taxis and car hire**: buttons that open the operator's app or site with the two points
-  (Uber, Bolt, FREENOW, Gett…). No prices, no data from them. Note: such a link hands the
-  two points to that operator when the user taps it; the button says so.
+- **Taxis**: links to Uber, Bolt, FREENOW and Gett (the maintainer's choice, 7 December
+  2026). No prices, no data from them. Uber's and Gett's documented links carry the two
+  points, handed to that operator when the user taps; Bolt and FREENOW publish no such link,
+  so theirs only open the app or site. The sheet says so.
 
-### M8. Best carriage, best exit
+### M8. Best carriage, best exit: scrapped
 
-- From travellers' reports (`backend-reports`): "which carriage for the exit at this station",
-  shown only where enough reports agree; moderated and rate-limited as the reports are now.
+Scrapped by the maintainer on 7 December 2026.
 
 ## Progress
 
@@ -188,15 +189,18 @@ On top of "I'm on this train" (`web/js/trips.js`) and the journey chosen in M1.
 | M1 places | **Built.** `tools/uk/places.py`, workflow "Places", `/v1/places`: 1.75 million postcodes and 974,000 names (101 MB of lists; the biggest list 614 kB). Saved places on the device. |
 | M2 bike docks | **Built** (`backend-uk/src/bikes.js`, a layer and a switch). |
 | M2 lifts | **Built** as notices on stations (`backend-uk/src/lifts.js`). |
-| M2 step-free routing | **Not built.** TfL's per-station "access via lift" flag misses stations that are step-free by ramp or level access; a filter from it would wrongly leave those out. Needs a better source (TfL's step-free tube guide data) or the maintainer's decision. |
+| M2 step-free | **Built from TfL's flag**: `backend-uk/src/stepfree.js` (daily, `uk/rt/stepfree.json`), a badge on the station sheet, a "Step-free" option in journeys (a station TfL lists without lifts leaves the journey out; an unknown one doesn't). Travellers' reports to correct it: next. |
 | M2 river bus, cable car | Not started. |
 | M3 on the way | **In the page only**: "Start" shows the step in hand by the clock. The notification before the stop to get off at (a foreground service) is native work, to be tried on a phone. |
-| M4 to M8 | Not started. M4 and the rest of M3 are native Android (they need a phone to try); M6 needs a tile build in CI and storage for a few GB of tiles. |
+| M3 get-off alert | **Built** (Android, v3.8.22): `TripService`, a notification before the stop to get off at. |
+| M7 taxis | **Built**: links to Uber, Bolt, FREENOW and Gett under a journey's results (`taxiLinks` in `web/js/mixed.js`). Bikes in journeys: not started. |
+| M1 engine, M4, M5, M6 | M1's engine change, M5 and M6 approved on 7 December 2026, not started. M4 is native Android. M6 needs a tile build in CI and storage for a few GB of tiles. |
+| M8 | Scrapped. |
 
 ## Not planned
 
 - Google Maps in any form; a planning or geocoding server; house-number addresses; Firebase; a
-  Google-free build; fares and "cheapest"; an automatic weather trigger; a copy of TfL's Tube
+  Google-free build; fares and "cheapest"; best carriage and exit (M8); an automatic weather trigger; a copy of TfL's Tube
   map (a diagram of our own could come with M6's rail style).
 
 ## What needs the maintainer

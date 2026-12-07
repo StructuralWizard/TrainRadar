@@ -81,8 +81,28 @@ export function bestOf(list, limit = 8) {
 }
 
 /** The ways of ordering and keeping journeys the sheet offers. */
-export const OPTIONS = ["fastest", "fewest", "walkless", "bus", "rail"];
-export function rankJourneys(list, option = "fastest") {
+export const OPTIONS = ["fastest", "fewest", "walkless", "stepfree", "bus", "rail"];
+
+/** Whether a journey is step-free as far as is known: `stepFree(station
+ * id)` → 1, 0 or undefined (not known: National Rail's stations). Every
+ * station a train is boarded or left at must not be a known 0, and at
+ * least one must be a known 1 (else nothing is known of it at all). Buses
+ * and walks don't count against it (Britain's buses are low-floor). */
+export function isStepFree(j, stepFree) {
+  let known = 0;
+  for (const l of j.legs) {
+    if (l.walk || l.mode !== "rail") continue;
+    for (const id of [l.from?.id, l.to?.id]) {
+      const v = stepFree(id);
+      if (v === 0) return false;
+      if (v === 1) known += 1;
+    }
+  }
+  return known > 0 || j.legs.every((l) => l.walk || l.mode !== "rail");
+}
+
+export function rankJourneys(list, option = "fastest", { stepFree = () => undefined } = {}) {
+  if (option === "stepfree") return list.filter((j) => j.legs.some((l) => !l.walk) && isStepFree(j, stepFree)).sort((a, b) => a.arr - b.arr);
   const only = (mode) => list.filter((j) => j.modes.length && j.modes.every((m) => m === mode));
   if (option === "bus") return only("bus").sort((a, b) => a.arr - b.arr);
   if (option === "rail") return only("rail").sort((a, b) => a.arr - b.arr);
@@ -214,4 +234,41 @@ export function journeyStep(j, nowS) {
     }
   }
   return { phase: "done", leg: legs.at(-1) || null, i: legs.length, at: j?.arr ?? nowS };
+}
+
+/**
+ * Taxis and ride-hailing for a journey's two ends (M7): links that open the
+ * operator's app or site, nothing more (no prices, no data from them).
+ * Uber's and Gett's documented links carry the two places, which that
+ * operator then receives; Bolt and FREENOW publish no such link, so theirs
+ * only opens the app or site. Nothing is sent until one is tapped.
+ * `app`: inside the Android app (Gett's link is its app's own scheme).
+ * → [{ name, href, places: whether the link carries the two places }].
+ */
+export function taxiLinks(from, to, { app = false } = {}) {
+  const f = (v) => Number(v).toFixed(6);
+  const ok = [from, to].every((p) => p && Number.isFinite(p.lon) && Number.isFinite(p.lat));
+  if (!ok) return [];
+  const q = (pairs) => pairs.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  const uber = `https://m.uber.com/ul/?${q([
+    ["action", "setPickup"],
+    ["pickup[latitude]", f(from.lat)],
+    ["pickup[longitude]", f(from.lon)],
+    ["pickup[nickname]", (from.name || "").slice(0, 60)],
+    ["dropoff[latitude]", f(to.lat)],
+    ["dropoff[longitude]", f(to.lon)],
+    ["dropoff[nickname]", (to.name || "").slice(0, 60)],
+  ])}`;
+  const gett = `gett://order?${q([
+    ["pickup_latitude", f(from.lat)],
+    ["pickup_longitude", f(from.lon)],
+    ["dropoff_latitude", f(to.lat)],
+    ["dropoff_longitude", f(to.lon)],
+  ])}`;
+  return [
+    { name: "Uber", href: uber, places: true },
+    { name: "Bolt", href: "https://bolt.eu/", places: false },
+    { name: "FREENOW", href: "https://www.free-now.com/uk/", places: false },
+    app ? { name: "Gett", href: gett, places: true } : { name: "Gett", href: "https://www.gett.com/uk/", places: false },
+  ];
 }

@@ -1226,3 +1226,6 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .go-leg { padding: 4px 0; opacity: 0.85; }
 .go-leg-done { opacity: 0.45; }
 .go-leg-now { opacity: 1; font-weight: 600; }
+.station-stepfree { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.journey-taxis { margin-top: 12px; }
+.taxi-link { text-decoration: none; display: inline-flex; align-items: center; }
