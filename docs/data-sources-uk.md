@@ -216,6 +216,12 @@ id) from the "AccessViaLift" property, as it is (the maintainer's decision of 7 
 step-free by ramp may read "no": travellers' reports are to correct that. The station's sheet
 shows it and the journeys' "Step-free" option uses it. Same key and licence.
 
+Travellers' answers on top (`backend-reports/src/access.js`, behind the same switch as the
+other reports, Android app only): "street to platform without steps here? yes / no", after a
+check on the phone that it is at the station (the location is not sent). A station's answer
+is published in `uk/rt/stepfree-reports.json` once one answer leads the other by 3 phones; a
+phone's answer is kept six months, hashed code only; ten stations a day per phone.
+
 ## Taxi links (added 2026-12-07, plan M7)
 
 Not a data source: under a journey's results, links to Uber, Bolt, FREENOW and Gett. Nothing

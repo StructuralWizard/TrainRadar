@@ -23,12 +23,13 @@ export const CZ = {
   code: "cz",
   prefix: "cz/rt/",
   base: "https://api.golemio.cz/v2/vehiclepositions/gtfsrt/",
-  cycleMs: 20_000,
-  // GPS (about 0.5 MB) on most cycles; trip updates (about 4 MB, every PID
+  cycleMs: 30_000,
+  // GPS (about 0.5 MB) on most cycles (every 30 s; 20 s until 7 December
+  // 2026, slowed to cut R2 writes); trip updates (about 4 MB, every PID
   // vehicle) every minute.
   feeds: [
     { name: "vehicle_positions.pb", path: "vehicle_positions.pb", every: 1 },
-    { name: "trip_updates.pb", path: "trip_updates.pb", every: 3 },
+    { name: "trip_updates.pb", path: "trip_updates.pb", every: 2 },
   ],
   source: "ROPID / Golemio (Prague Integrated Transport), GTFS-Realtime",
   // The Worker's CZ_ENABLED is set from the GitHub variable CZ_LIVE_ENABLED.

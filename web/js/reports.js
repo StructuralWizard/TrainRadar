@@ -143,3 +143,24 @@ export function trustFor(stats, kind) {
   if (!k || k.shown < TRUST_MIN || k.confirmed === null) return null;
   return { confirmed: k.confirmed, earlierMin: k.earlier >= 25 && k.earlierMin ? k.earlierMin : null };
 }
+
+/** Step-free answers (backend-reports/src/access.js): the phone must be
+ * this near the station, by a fix this good. */
+const ACCESS_AT_M = 400;
+/** The on-phone check for a step-free answer: null when the fix is at the
+ * station, else "accuracy" or "where". The fix goes no further. */
+export function atStation(fix, lon, lat) {
+  if (!fix || !Number.isFinite(lon) || !Number.isFinite(lat)) return "where";
+  if (!(fix.accuracy <= 200)) return "accuracy";
+  return distM([fix.lon, fix.lat], [lon, lat]) <= ACCESS_AT_M ? null : "where";
+}
+/** What the Play Integrity nonce hashes for a step-free answer. */
+export const accessNonce = (b) => ["access", b.country, b.station, b.v, b.at, b.token].join("|");
+/** A station's step-free state: travellers' agreed answer where there is
+ * one, else TfL's flag: { v: 1 | 0, by: "travellers" | "tfl" } or null. */
+export function stepFreeState(id, tfl, travellers) {
+  const a = travellers?.[id];
+  if (a === 1 || a === 0) return { v: a, by: "travellers" };
+  const b = tfl?.[id];
+  return b === 1 || b === 0 ? { v: b, by: "tfl" } : null;
+}

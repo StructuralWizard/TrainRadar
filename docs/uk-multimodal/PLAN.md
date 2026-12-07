@@ -189,7 +189,7 @@ Scrapped by the maintainer on 7 December 2026.
 | M1 places | **Built.** `tools/uk/places.py`, workflow "Places", `/v1/places`: 1.75 million postcodes and 974,000 names (101 MB of lists; the biggest list 614 kB). Saved places on the device. |
 | M2 bike docks | **Built** (`backend-uk/src/bikes.js`, a layer and a switch). |
 | M2 lifts | **Built** as notices on stations (`backend-uk/src/lifts.js`). |
-| M2 step-free | **Built from TfL's flag**: `backend-uk/src/stepfree.js` (daily, `uk/rt/stepfree.json`), a badge on the station sheet, a "Step-free" option in journeys (a station TfL lists without lifts leaves the journey out; an unknown one doesn't). Travellers' reports to correct it: next. |
+| M2 step-free | **Built from TfL's flag**: `backend-uk/src/stepfree.js` (daily, `uk/rt/stepfree.json`), a badge on the station sheet, a "Step-free" option in journeys (a station TfL lists without lifts leaves the journey out; an unknown one doesn't). Travellers' answers correct it (`backend-reports/src/access.js`: three phones ahead, kept six months), asked on the station sheet in the Android app while reports are on. |
 | M2 river bus, cable car | Not started. |
 | M3 on the way | "Start" shows the step in hand by the clock; on Android a foreground service (`TripService`) says "get off" before each stop by the phone's own position. **To be tried on a phone** (v3.8.22, closed testing). |
 | M7 taxis | **Built**: links to Uber, Bolt, FREENOW and Gett under a journey's results (`taxiLinks` in `web/js/mixed.js`). Bikes in journeys: not started. |

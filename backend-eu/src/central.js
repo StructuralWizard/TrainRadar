@@ -45,13 +45,14 @@ export const CH = {
   code: "ch",
   prefix: "ch/rt/",
   base: "https://api.opentransportdata.swiss/la/",
-  cycleMs: 20_000,
-  // Trip updates every 20 s (3 calls a minute of the 5 allowed); unplanned
-  // alerts every minute in their place; planned ones every 30 minutes.
+  cycleMs: 30_000,
+  // Trip updates every 30 s (2 calls a minute of the 5 allowed; every 20 s
+  // until 7 December 2026, slowed to cut R2 writes); unplanned alerts every
+  // minute in their place; planned ones every 30 minutes.
   feeds: [
     { name: "trip_updates.pb", path: "gtfs-rt", every: 1 },
-    { name: "alerts_planned.pb", path: "gtfs-sa-planned", every: 90, part: "alerts.pb" },
-    { name: "alerts_unplanned.pb", path: "gtfs-sa", every: 3, part: "alerts.pb" },
+    { name: "alerts_planned.pb", path: "gtfs-sa-planned", every: 60, part: "alerts.pb" },
+    { name: "alerts_unplanned.pb", path: "gtfs-sa", every: 2, part: "alerts.pb" },
   ],
   parts: { "alerts.pb": ["alerts_unplanned.pb", "alerts_planned.pb"] },
   source: "opentransportdata.swiss (Open Data Platform Mobility Switzerland), GTFS-Realtime and GTFS service alerts",
