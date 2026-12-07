@@ -199,7 +199,7 @@ Scrapped by the maintainer on 7 December 2026.
 
 ## Not planned
 
-- Google Maps in any form; a planning or geocoding server; house-number addresses; Firebase; a
+- Google Maps on the website (the Android app is to show Google's native map: the maintainer's decision of 7 December 2026, `docs/plan-google-map.md`); a planning or geocoding server; house-number addresses; Firebase; a
   Google-free build; fares and "cheapest"; best carriage and exit (M8); an automatic weather trigger; a copy of TfL's Tube
   map (a diagram of our own could come with M6's rail style).
 
