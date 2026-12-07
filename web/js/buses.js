@@ -598,3 +598,51 @@ export function parseBusRouteFavs(json) {
   }
 }
 export const sameBusRoute = (a, b) => a.route === b.route && (a.operator || "") === (b.operator || "");
+
+/** Places by name for a journey's ends (the Worker's /v1/places,
+ * backend-bus/src/places.js): postcodes, towns, streets, points of
+ * interest. What is sent is the words typed and the middle of the map to
+ * a tenth of a degree; never where the phone is. */
+export const placesUrl = (base, q, near = null) =>
+  `${base}v1/places?q=${encodeURIComponent(q.trim().slice(0, 60))}${near ? `&near=${near[0].toFixed(1)},${near[1].toFixed(1)}` : ""}`;
+
+/** Its answer → [{name, kind, town, lon, lat}] (kind 0 town, 1 smaller
+ * place, 2 point of interest, 3 street, 4 postcode), malformed rows dropped. */
+export function parsePlaces(doc) {
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  return (Array.isArray(doc?.p) ? doc.p : [])
+    .filter((r) => Array.isArray(r) && typeof r[0] === "string" && r[0] && num(r[3]) && num(r[4]) && Math.abs(r[3]) <= 180 && Math.abs(r[4]) <= 90)
+    .map((r) => ({ name: r[0].slice(0, 100), kind: Number(r[1]) || 0, town: typeof r[2] === "string" ? r[2].slice(0, 80) : "", lon: r[3], lat: r[4] }));
+}
+
+// ── London's cycle hire docks (TfL, Santander Cycles) ───────────────────
+export const BIKES_KEY = "bike-docks";
+export const BIKES_EVERY_MS = 2 * 60_000;
+export const BIKES_ZOOM = 12;
+/** The UK Worker's uk/rt/bikes.json → GeoJSON points {id, name, bikes,
+ * ebikes, spaces, n: the number drawn (bikes to take)}. */
+export function bikesGeoJson(doc) {
+  const features = [];
+  for (const r of Array.isArray(doc?.d) ? doc.d : []) {
+    if (!Array.isArray(r) || r.length < 7 || !Number.isFinite(r[2]) || !Number.isFinite(r[3])) continue;
+    const [bikes, ebikes, spaces] = [r[4], r[5], r[6]].map((v) => Math.max(0, Number(v) || 0));
+    features.push({ type: "Feature", geometry: { type: "Point", coordinates: [r[2] / 1e5, r[3] / 1e5] }, properties: { id: String(r[0]), name: String(r[1] || "").slice(0, 80), bikes, ebikes, spaces, n: String(bikes) } });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/** The places saved for journeys (kept on the device) → [{kind, id, key,
+ * name, lon, lat}], malformed ones dropped, twelve at most. */
+export function parseJourneyPlaces(json) {
+  try {
+    const list = JSON.parse(json || "[]");
+    return Array.isArray(list)
+      ? list
+          .filter((p) => p && typeof p.name === "string" && p.name && Number.isFinite(p.lon) && Number.isFinite(p.lat) && Math.abs(p.lon) <= 180 && Math.abs(p.lat) <= 90)
+          .map((p) => ({ kind: ["station", "stop", "place"].includes(p.kind) ? p.kind : "place", id: typeof p.id === "string" ? p.id.slice(0, 60) : null, key: typeof p.key === "string" && /^\d+\/\d+$/.test(p.key) ? p.key : null, name: p.name.slice(0, 100), lon: p.lon, lat: p.lat }))
+          .slice(0, 12)
+      : [];
+  } catch {
+    return [];
+  }
+}

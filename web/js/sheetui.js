@@ -521,6 +521,8 @@ export function stationSheet(lang, station, o = {}) {
       closeButton(lang, o.onClose),
     ),
     chips.length ? el("div", { class: "chip-row" }, chips) : null,
+    // A lift out of service here (TfL's own words, in English).
+    o.lift ? el("p", { class: "station-lift small", id: "station-lift", lang: "en" }, icon("accessible", 16), el("span", {}, o.lift), el("span", { class: "muted" }, ` ${t(lang, "bikeDocksSource")}`)) : null,
     o.fav?.full ? el("p", { class: "small muted fav-full" }, t(lang, "favFull", { n: o.fav.limit })) : null,
     o.when || null,
     el("div", { class: "seg", role: "tablist", "aria-label": t(lang, "boardLabel") }, seg("dep", t(lang, "tabDepartures")), seg("arr", t(lang, o.planned ? "tabArrivals" : "tabArriving"))),
@@ -1234,43 +1236,42 @@ export function busStopSheet(lang, stop, o = {}) {
 }
 
 /**
- * The bus journeys found (js/busjourney.js planBusJourneys), soonest
- * arrival first: each a row (times, how long, changes, its routes) that
- * opens its rides and walks. `o.onShow(journey)` puts it on the map.
+ * The journeys found (js/mixed.js planMixed: rail, Underground, bus and
+ * walks), in the order asked: each a row (times, how long, changes, its
+ * rides) that opens its rides and walks. `o.onShow(journey)` puts it on
+ * the map.
  */
 export function busJourneyResults(lang, journeys, o = {}) {
-  const pill = (r) => el("span", { class: "bus-pill" }, r || "?");
+  const pill = (l) => (l.mode === "rail" ? lineBadge(l.route || l.number || "?") : el("span", { class: "bus-pill" }, l.route || "?"));
+  const nameOf = (p) => p.name || t(lang, "busStopTitle");
   return el(
     "ul",
     { class: "route-list journey-list", id: "busj-list" },
     journeys.map((j, i) => {
       const rides = j.legs.filter((l) => !l.walk);
+      const walkMin = Math.round((j.walkS ?? j.legs.reduce((a, l) => a + (l.walk ? l.secs : 0), 0)) / 60);
+      const bits = [durationText(lang, j.arr - j.dep)];
+      if (rides.length) bits.push(j.changes ? t(lang, j.changes === 1 ? "routeChange1" : "routeChanges", { n: j.changes }) : t(lang, "routeDirect"));
+      if (rides.length && walkMin >= 2) bits.push(t(lang, "journeyOnFoot", { min: walkMin }));
       const summary = el(
         "summary",
-        { class: "route-row journey-row", "data-changes": String(j.changes) },
+        { class: "route-row journey-row", "data-changes": String(j.changes), "data-modes": (j.modes || []).join(" ") },
         el(
           "span",
           { class: "route-main" },
-          el(
-            "span",
-            { class: "route-times" },
-            el("strong", {}, `${formatClock(j.dep)} → ${formatClock(j.arr)}`),
-            " ",
-            // (On foot only, across the road: just how long.)
-            el("span", { class: "muted" }, rides.length ? `${durationText(lang, j.arr - j.dep)} · ${j.changes ? t(lang, j.changes === 1 ? "routeChange1" : "routeChanges", { n: j.changes }) : t(lang, "routeDirect")}` : durationText(lang, j.arr - j.dep)),
-          ),
-          el("span", { class: "route-train busj-pills" }, rides.length ? rides.map((r) => pill(r.route)) : icon("walk", 16)),
+          el("span", { class: "route-times" }, el("strong", {}, `${formatClock(j.dep)} → ${formatClock(j.arr)}`), " ", el("span", { class: "muted" }, bits.join(" · "))),
+          el("span", { class: "route-train busj-pills" }, rides.length ? rides.map((r) => pill(r)) : icon("walk", 16)),
         ),
       );
       const legs = j.legs.map((l) =>
         l.walk
-          ? el("li", { class: "journey-walk small muted" }, icon("walk", 14), t(lang, "routeWalk", { to: l.to.name || t(lang, "busStopTitle"), min: Math.max(1, Math.round(l.secs / 60)) }))
+          ? el("li", { class: "journey-walk small muted" }, icon("walk", 14), t(lang, "routeWalk", { to: nameOf(l.to), min: Math.max(1, Math.round(l.secs / 60)) }))
           : el(
               "li",
-              { class: "busj-leg" },
-              el("div", {}, pill(l.route), l.head ? el("span", { class: "muted" }, ` ${t(lang, "busTowards", { dest: l.head })}`) : null),
-              el("div", { class: "small" }, el("strong", {}, formatClock(l.dep)), ` ${l.from.name || t(lang, "busStopTitle")}`),
-              el("div", { class: "small" }, el("strong", {}, formatClock(l.arr)), ` ${l.to.name || t(lang, "busStopTitle")}`),
+              { class: "busj-leg", "data-mode": l.mode || "bus" },
+              el("div", {}, pill(l), l.mode === "rail" && l.number ? el("span", { class: "small" }, ` ${l.number}`) : null, l.head ? el("span", { class: "muted" }, ` ${t(lang, "busTowards", { dest: l.head })}`) : null),
+              el("div", { class: "small" }, el("strong", {}, formatClock(l.dep)), ` ${nameOf(l.from)}`),
+              el("div", { class: "small" }, el("strong", {}, formatClock(l.arr)), ` ${nameOf(l.to)}`),
             ),
       );
       return el(
@@ -1281,9 +1282,64 @@ export function busJourneyResults(lang, journeys, o = {}) {
           { class: "journey", open: i === 0 ? "" : null },
           summary,
           el("ul", { class: "journey-legs" }, legs),
-          o.onShow ? el("button", { class: "pill small busj-show", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+          el(
+            "div",
+            { class: "busj-actions" },
+            o.onStart && rides.length ? el("button", { class: "pill small pill-strong busj-start", type: "button", onclick: () => o.onStart(j) }, icon("play", 14), t(lang, "journeyStart")) : null,
+            o.onShow ? el("button", { class: "pill small busj-show", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+          ),
         ),
       );
     }),
+  );
+}
+
+/**
+ * A journey under way: what to do now (js/mixed.js journeyStep), in large,
+ * and every step with its times, the one in hand marked. Times are the
+ * timetable's with the delays known when it was planned.
+ */
+export function journeyGo(lang, j, step, o = {}) {
+  const nameOf = (p) => p?.name || t(lang, "busStopTitle");
+  const mins = Math.max(0, Math.round((step.at - Date.now() / 1000) / 60));
+  const when = mins <= 0 ? t(lang, "goNow") : t(lang, "goIn", { min: mins });
+  const l = step.leg;
+  const what =
+    step.phase === "done"
+      ? t(lang, "goArrived")
+      : step.phase === "walk"
+        ? t(lang, "goWalkTo", { to: nameOf(l.to) })
+        : step.phase === "wait"
+          ? t(lang, "goBoard", { route: l.route || l.number || "", from: nameOf(l.from) })
+          : t(lang, "goGetOff", { to: nameOf(l.to) });
+  return el(
+    "div",
+    { class: "journey-go", id: "busj-go" },
+    el("p", { class: "small muted" }, t(lang, "goTitle")),
+    el("p", { class: "go-now", id: "go-now", role: "status" }, el("strong", {}, what)),
+    step.phase === "done" ? null : el("p", { class: "go-when", id: "go-when" }, `${formatClock(step.at)} · ${when}`),
+    el(
+      "ol",
+      { class: "journey-legs go-legs" },
+      j.legs.map((leg, i) =>
+        el(
+          "li",
+          { class: `go-leg${i === step.i ? " go-leg-now" : i < step.i ? " go-leg-done" : ""}`, "aria-current": i === step.i ? "step" : null },
+          leg.walk
+            ? [icon("walk", 14), ` ${t(lang, "routeWalk", { to: nameOf(leg.to), min: Math.max(1, Math.round(leg.secs / 60)) })}`]
+            : [
+                leg.mode === "rail" ? lineBadge(leg.route || leg.number || "?") : el("span", { class: "bus-pill" }, leg.route || "?"),
+                ` ${formatClock(leg.dep)} ${nameOf(leg.from)} → ${formatClock(leg.arr)} ${nameOf(leg.to)}`,
+              ],
+        ),
+      ),
+    ),
+    el(
+      "div",
+      { class: "busj-actions" },
+      o.onShow ? el("button", { class: "pill small", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
+      o.onStop ? el("button", { class: "pill small", type: "button", id: "go-stop", onclick: o.onStop }, t(lang, "journeyStop")) : null,
+    ),
+    el("p", { class: "small muted" }, t(lang, "busJourneyNote")),
   );
 }

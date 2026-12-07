@@ -1206,3 +1206,23 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .busj-show { margin: 0 0 10px; }
 #busj .route-sugg .search-stop-mark { margin: 0 3px 0 1px; }
 .busj-show { display: inline-flex; align-items: center; gap: 6px; }
+.journey-sugg-sub { margin-left: auto; flex: none; }
+#busj .route-sugg-row .search-bus-name { flex: 1; }
+#busj-options { margin: 0 0 8px; }
+.bike-pop p { margin: 2px 0; }
+.station-lift { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; padding: 8px 10px; border-radius: var(--tr-radius-sm); background: #fef3c7; color: #78350f; }
+.station-lift .icon { flex: none; margin-top: 2px; }
+@media (prefers-color-scheme: dark) { .station-lift { background: #451a03; color: #fde68a; } }
+#busj .journey-sugg { display: flex; align-items: stretch; }
+#busj .journey-sugg > .route-sugg-row { flex: 1; min-width: 0; }
+#busj .journey-sugg .search-star { flex: none; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--tr-muted); cursor: pointer; }
+#busj .journey-sugg .search-star[aria-pressed="true"] { color: #d97706; }
+#busj .journey-sugg .search-star[aria-pressed="true"] svg { fill: currentColor; }
+.busj-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.busj-actions .pill { display: inline-flex; align-items: center; gap: 6px; }
+.journey-go .go-now { font-size: 20px; margin: 4px 0 2px; }
+.journey-go .go-when { font-size: 16px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.go-legs { list-style: none; }
+.go-leg { padding: 4px 0; opacity: 0.85; }
+.go-leg-done { opacity: 0.45; }
+.go-leg-now { opacity: 1; font-weight: 600; }
