@@ -13,8 +13,9 @@ import { COMMUNITIES, PROVINCES, cityBox, fold, matchRange, parseRoute, placeByC
 import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
+import { DOWNLOADS_KEY, WIFI_KEY, canDownload, deletePack, downloadPack, newerPack, onMobileData, packBase, packStale, readDownloads } from "./js/downloads.js";
 import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
-import { PLACE_ICON, busJourneyResults, journeyTaxis, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
+import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks } from "./js/mixed.js";
@@ -350,7 +351,7 @@ let locMessage = null; // i18n key of the current location problem
 let lastNear = 0;
 let incidents = [];
 let incFilter = null; // { label, test }
-const SHEETS = ["delayed", "near", "incidents", "about", "langs", "favs", "settings", "trips", "history", "commute", "more", "detail", "networks", "layers-panel", "route", "busj"];
+const SHEETS = ["delayed", "near", "incidents", "about", "langs", "favs", "settings", "trips", "history", "commute", "more", "detail", "networks", "layers-panel", "route", "busj", "downloads"];
 const histApi = new HistoryApi(CONFIG.apiBase);
 let historyView = null; // {kind: "train"|"station", ...} shown in the history sheet
 let commutes = emptyCommutes(); // commute mode (Pro): saved commutes, one active
@@ -606,6 +607,8 @@ function applyLang() {
   $("favs-close").setAttribute("aria-label", t(lang, "close"));
   $("settings-title").textContent = t(lang, CONFIG.platform === "android" ? "settingsPro" : "settings");
   $("settings-close").setAttribute("aria-label", t(lang, "close"));
+  $("downloads-title").textContent = t(lang, "downloadsTitle");
+  $("downloads-close").setAttribute("aria-label", t(lang, "close"));
   $("trips-title").textContent = t(lang, "tripsTitle");
   $("history-title").textContent = t(lang, "historyTitle");
   $("history-close").setAttribute("aria-label", t(lang, "close"));
@@ -3911,6 +3914,7 @@ function renderBusJourney() {
   body.replaceChildren(
     chips,
     busJourneyResults(lang, list.length ? list : ranked("fastest"), { onShow: showBusJourney, onStart: startGo }),
+    navigator.onLine === false ? el("p", { class: "small warn", id: "busj-offline" }, t(lang, "offlineTimes")) : null,
     busJ.option === "stepfree" ? el("p", { class: "small muted", id: "busj-stepfree-note" }, t(lang, "stepFreeNote")) : null,
     journeyTaxis(lang, taxiLinks(from, to, { app: CONFIG.platform === "android" })),
     el("p", { class: "small muted" }, t(lang, "busJourneyNote")),
@@ -4308,6 +4312,7 @@ function renderMore() {
       { class: "menu-list" },
       row("globe", t(lang, "moreLanguage"), t(lang, "moreLanguageValue"), openLangs, "more-lang"),
       row("settings", t(lang, CONFIG.platform === "android" ? "moreSettingsPro" : "moreSettings"), "", toSettings, "more-settings"),
+      typeof caches !== "undefined" ? row("download", t(lang, "downloadsTitle"), Object.keys(downloadsList()).length ? String(Object.keys(downloadsList()).length) : "", () => (openSheet("downloads"), renderDownloads()), "more-downloads") : null,
       row("swap", t(lang, "moreLefty"), t(lang, lefty() ? "moreLeftyOn" : "moreLeftyOff"), () => setLefty(!lefty()), "more-lefty", { "aria-pressed": String(lefty()) }),
       row("info", t(lang, "moreAbout"), "", () => {
         openSheet("about");
@@ -4337,6 +4342,97 @@ function renderMore() {
   // With Pro its tools come first: they're what this tab is mostly for.
   const pros = proRows.filter(Boolean);
   $("more-body").replaceChildren(...(pro ? [...pros, el("h3", { class: "group-h" }, t(lang, "moreGeneral")), general] : [general, ...pros]));
+}
+
+// Downloads (js/downloads.js, plan M5): a country's timetables and stations
+// kept whole on the device, renewed when the site publishes new ones.
+const downloadsList = () => readDownloads(store.get(DOWNLOADS_KEY));
+const downloadsWifiOnly = () => store.get(WIFI_KEY) !== "0";
+const packBaseOf = (code) => packBase(CONFIG.remoteDataBase || CONFIG.dataBase, country, code);
+let downloadsState = { busy: "", done: 0, total: 0, msg: "" };
+async function downloadCountry(code, { quiet = false } = {}) {
+  if (downloadsState.busy) return;
+  if (downloadsWifiOnly() && onMobileData()) {
+    if (!quiet) downloadsState.msg = t(lang, "downloadsWifiWait");
+    return renderDownloads();
+  }
+  downloadsState = { busy: code, done: 0, total: 0, msg: "" };
+  renderDownloads();
+  try {
+    let shown = 0;
+    const got = await downloadPack(packBaseOf(code), {
+      onProgress: (done, total) => {
+        Object.assign(downloadsState, { done, total });
+        // Not on every file: twice a second is plenty.
+        if (Date.now() - shown > 500) {
+          shown = Date.now();
+          renderDownloads();
+        }
+      },
+    });
+    store.set(DOWNLOADS_KEY, JSON.stringify({ ...downloadsList(), [code]: { at: Date.now(), ...got } }));
+    downloadsState = { busy: "", done: 0, total: 0, msg: "" };
+  } catch (e) {
+    downloadsState = { busy: "", done: 0, total: 0, msg: quiet ? "" : t(lang, "downloadsError", { why: e.message }) };
+  }
+  renderDownloads();
+  renderMore();
+}
+async function removeDownload(code) {
+  const list = downloadsList();
+  delete list[code];
+  store.set(DOWNLOADS_KEY, JSON.stringify(list));
+  // The country on screen keeps what it has loaded: its files go, and come
+  // back as they are next asked for.
+  await deletePack(packBaseOf(code)).catch(() => 0);
+  renderDownloads();
+  renderMore();
+}
+/** At start, and when the app comes back: renew the downloaded countries
+ * the site has newer timetables for (one at a time; Wi-Fi rule kept). */
+async function renewDownloads() {
+  if (typeof caches === "undefined" || navigator.onLine === false) return;
+  for (const [code, d] of Object.entries(downloadsList())) {
+    if (downloadsState.busy || (downloadsWifiOnly() && onMobileData())) return;
+    if (await newerPack(packBaseOf(code), d.stamp)) await downloadCountry(code, { quiet: true });
+  }
+}
+function renderDownloads() {
+  if ($("downloads").hidden) return;
+  const list = downloadsList();
+  // One country without Pro in the Android app; the website has no Pro
+  // to offer, so it isn't limited.
+  const pro = entitlement.pro || CONFIG.pro || CONFIG.platform !== "android";
+  const codes = [...new Set([country, ...Object.keys(list), ...CONFIG.countries])];
+  $("downloads-body").replaceChildren(
+    ...downloadsPanel(lang, {
+      rows: codes.map((code) => ({
+        code,
+        name: countryName(code),
+        saved: list[code] || null,
+        stale: list[code] ? packStale(list[code].until) : false,
+        allowed: canDownload(list, code, pro),
+        busy: downloadsState.busy === code,
+      })),
+      progress: downloadsState.busy ? { done: downloadsState.done, total: downloadsState.total } : null,
+      anyBusy: !!downloadsState.busy,
+      message: downloadsState.msg,
+      wifiOnly: downloadsWifiOnly(),
+      onWifi: () => {
+        store.set(WIFI_KEY, downloadsWifiOnly() ? "0" : "1");
+        renderDownloads();
+      },
+      onDownload: (code) => downloadCountry(code),
+      onDelete: (code) => removeDownload(code),
+      showPro: CONFIG.platform === "android" && !pro,
+      onPro: () => {
+        openSheet("settings");
+        renderSettings();
+      },
+      offline: navigator.onLine === false,
+      date: (ymd) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(lang, { day: "numeric", month: "short" }),
+    }),
+  );
 }
 
 /** The home sheet's "Delays now": trains 15+, 5–14 min late and on time.
@@ -5887,6 +5983,7 @@ $("fav-btn").addEventListener("click", () => {
 });
 $("favs-close").addEventListener("click", () => ($("favs").hidden = true));
 $("settings-close").addEventListener("click", () => ($("settings").hidden = true));
+$("downloads-close").addEventListener("click", () => ($("downloads").hidden = true));
 startBilling();
 writeWidgetConfig();
 // The saved bus stops where the bus stop widget reads them (stops saved
@@ -5921,6 +6018,9 @@ prefs
   })
   .catch(() => {});
 onResume(() => fillArrivals());
+// Downloaded countries: renewed a little after the start, and on coming back.
+setTimeout(() => renewDownloads().catch(() => {}), 20_000);
+onResume(() => renewDownloads().catch(() => {}));
 $("history-close").addEventListener("click", () => ($("history").hidden = true));
 $("commute-close").addEventListener("click", () => {
   $("commute").hidden = true;

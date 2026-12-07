@@ -39,6 +39,7 @@ const ICONS = {
   play: { fill: true, parts: [["path", { d: "M8 5v14l11-7z" }]] },
   pause: { fill: true, parts: [["path", { d: "M7 5h4v14H7zM13 5h4v14h-4z" }]] },
   replay: [["path", { d: "M3 12a9 9 0 1 0 3-6.7L3 8" }], ["path", { d: "M3 3v5h5" }], ["path", { d: "M12 8v4l3 2" }]],
+  download: [["path", { d: "M12 4v11M7 11l5 5 5-5M5 20h14" }]],
   suitcase: [["rect", { x: 3, y: 7, width: 18, height: 13, rx: 2 }], ["path", { d: "M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" }]],
   accessible: [["circle", { cx: 12, cy: 4.5, r: 1.5 }], ["path", { d: "M9 8h6M12 8v6h4l2 5M12 14a5 5 0 1 0 2.5 4.3" }]],
 };

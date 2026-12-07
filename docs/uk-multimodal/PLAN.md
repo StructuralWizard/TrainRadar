@@ -194,7 +194,8 @@ Scrapped by the maintainer on 7 December 2026.
 | M3 on the way | **In the page only**: "Start" shows the step in hand by the clock. The notification before the stop to get off at (a foreground service) is native work, to be tried on a phone. |
 | M3 get-off alert | **Built** (Android, v3.8.22): `TripService`, a notification before the stop to get off at. |
 | M7 taxis | **Built**: links to Uber, Bolt, FREENOW and Gett under a journey's results (`taxiLinks` in `web/js/mixed.js`). Bikes in journeys: not started. |
-| M4, M5, M6 | M5 and M6 approved on 7 December 2026, not started. M4 is native Android. M6 needs a tile build in CI and storage for a few GB of tiles. |
+| M5 downloads | **Built, first part**: "Downloads" in More (`web/js/downloads.js`): a country's timetables, stations and track kept whole on the device, its size and last day, delete, "only on Wi-Fi", renewed when the site has new timetables, a warning when past its dates; journeys say "offline: timetable times". One country without Pro in the Android app, any number with Pro; the website isn't limited. *Not yet:* the bus stops' search index per region, greyed live layers. |
+| M4, M6 | M6 approved on 7 December 2026, not started. M4 is native Android. M6 needs a tile build in CI and storage for a few GB of tiles. |
 | M8 | Scrapped. |
 
 ## Not planned
