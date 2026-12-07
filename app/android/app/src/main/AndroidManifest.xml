@@ -11,6 +11,13 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Google's map (docs/plan-google-map.md): the key comes from the
+             build (MAPS_API_KEY, app/build.gradle); empty keeps the app's
+             own map. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${mapsApiKey}" />
+
         <!-- Every configuration change is handled in place: Android would
              otherwise rebuild the activity and the WebView would reload the
              whole app (seen in the emulator test: a settings change mid-run). -->

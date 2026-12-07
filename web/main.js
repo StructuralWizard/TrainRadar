@@ -32,6 +32,7 @@ import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from ".
 import { FREE_DAYS, HistoryApi, HistoryCache, RANGES, dailySeries, rangeBefore, renfeOfficialUrl } from "./js/history.js";
 import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
 import { decodeView, encodeView } from "./js/lastview.js";
+import { HIDDEN_STYLE, attachNativeMap, nativeMapAvailable } from "./js/nativemap.js";
 import { appNative, busLinkId, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
 import { backupName, makeBackup, mergeFavourites, mergeTrips, parseBackup } from "./js/backup.js";
 import { Billing, ENTITLEMENT_KEY } from "./js/billing.js";
@@ -5791,12 +5792,22 @@ async function main() {
   applyLang();
   renderLoadingSkeleton();
   sheets.apply(); // phone: the home sheet peeks from the start
+  // Android with a Maps key and Google Play services: Google's map under
+  // the page (js/nativemap.js; trial of docs/plan-google-map.md). MapLibre
+  // stays, hidden, with no base map to download.
+  const googleMap = await nativeMapAvailable();
   // Where the app was left, else the country's default view.
   ({ map, attr } = createMap(
     "map",
-    { ...CONFIG, ...(lastView ? { center: lastView.center, zoom: lastView.zoom } : {}), minZoom: MULTI_COUNTRY ? 1 : 4 },
+    {
+      ...CONFIG,
+      ...(lastView ? { center: lastView.center, zoom: lastView.zoom } : {}),
+      minZoom: MULTI_COUNTRY ? 1 : 4,
+      ...(googleMap ? { style: HIDDEN_STYLE } : {}),
+    },
     creditsStrip(),
   ));
+  if (googleMap) attachNativeMap(map, { busZoom: BUS_ZOOM, labelZoom: LABEL_ZOOM, palette: [BUS_LINE_COLOR, ...ROUTE_COLORS] });
   map.on("moveend", saveView);
   // "Delays now" follows the map.
   map.on("moveend", () => engine && !$("delayed").hidden && renderDelayedList());

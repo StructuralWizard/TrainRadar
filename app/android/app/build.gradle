@@ -12,6 +12,12 @@ android {
         versionCode((project.findProperty("versionCode") ?: "1") as Integer)
         versionName((project.findProperty("versionName") ?: "dev") as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // Google's map (docs/plan-google-map.md): the Maps SDK key, from a
+        // Gradle property (~/.gradle/gradle.properties) or the environment,
+        // never from the repository. Restricted in Google Cloud to this
+        // package and its signing certificates. Without it the app keeps
+        // its own map (MapLibre), as CI's builds do.
+        manifestPlaceholders = [mapsApiKey: (project.findProperty("MAPS_API_KEY") ?: System.getenv("MAPS_API_KEY") ?: "").toString().trim()]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -67,6 +73,9 @@ dependencies {
     // off (TrainRadarPlugin.ensureLocation). Only the settings check is used:
     // positions still come from the WebView, and stay on the device.
     implementation "com.google.android.gms:play-services-location:21.3.0"
+    // Google's map under the page (NativeMapPlugin; docs/plan-google-map.md):
+    // the map's display only, no Places, Directions or other Google data.
+    implementation "com.google.android.gms:play-services-maps:19.2.0"
     testImplementation "junit:junit:$junitVersion"
     // The real org.json for JVM unit tests (Android's is a stub there).
     testImplementation "org.json:json:20250517"

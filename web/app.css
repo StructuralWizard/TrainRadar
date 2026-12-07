@@ -55,6 +55,10 @@
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { font: 15px/1.4 var(--tr-font); color: var(--fg); background: var(--tr-ground); }
 #map { position: absolute; inset: 0; background: var(--tr-ground); }
+/* Android with Google's map under the page (js/nativemap.js): the map's area
+   is see-through, MapLibre's canvas hidden (it only answers main.js). */
+html.native-map, html.native-map body, html.native-map #map { background: transparent; }
+html.native-map #map .maplibregl-canvas { visibility: hidden; }
 @keyframes live-pulse { 50% { opacity: 0.25; } }
 .muted { color: var(--muted); }
 button { font: inherit; color: inherit; cursor: pointer; }
