@@ -92,7 +92,9 @@ jobs:
             echo "England's roads: this month's prepared graph, from the cache ($(du -sh osrm | cut -f1))." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             sudo rm -rf osrm && mkdir -p osrm
-            curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o england.osm.pbf \
+            # (Geofabrik refuses connections for minutes at a time: a longer
+            # wait between tries, as the places build has.)
+            curl -fsSL --retry 8 --retry-all-errors --retry-delay 90 -o england.osm.pbf \
               https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf
             command -v osmium >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q osmium-tool; }
             # Roads only: a smaller graph, built faster.
