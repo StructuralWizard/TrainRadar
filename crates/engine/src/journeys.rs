@@ -7,6 +7,12 @@
 //! at every station with k trains. The answers are the Pareto set over
 //! (arrival, changes) for one departure time; the caller asks again from a
 //! later time for the next options.
+//!
+//! Rides from outside the timetables (docs/uk-multimodal/PLAN.md, M1): the
+//! app can hand in `Link`s, a bus between two stations with its walks, and
+//! the search takes them as it takes a train, so a journey can be train,
+//! bus, train. `bridges` proposes the pairs of stations worth asking the
+//! bus planner about.
 
 use crate::live::Live;
 use crate::network::{Network, TripRef};
@@ -33,6 +39,18 @@ fn walk_secs(m: f64) -> i64 {
 /// left to the destination, so the search skips stations that can't help.
 const VMAX_MS: f64 = 330.0 / 3.6;
 const VMAX_UK_MS: f64 = 250.0 / 3.6;
+/// After a train, this long before an outside ride's own walk starts.
+const LINK_CHANGE_SECS: i64 = 2 * 60;
+/// `bridges`: stations this far apart (straight line) may be worth a bus
+/// between them: further than a walk, nearer than a town away.
+const BRIDGE_MAX_M: f64 = 8_000.0;
+/// …and only if the guess beats the trains alone by this much.
+const BRIDGE_GAIN_SECS: i64 = 10 * 60;
+/// A bus between two stations, guessed: straight line × 1.4 at 18 km/h,
+/// plus ten minutes of walking and waiting.
+fn bus_guess_secs(m: f64) -> i64 {
+    (m * 1.4 / 5.0).round() as i64 + 600
+}
 /// A train is caught only if it leaves within this time of being ready.
 const WAIT_MAX_SECS: i64 = 6 * 3_600;
 /// Trains scheduled up to this long before being ready are still checked
@@ -76,10 +94,32 @@ pub struct Walk {
     pub secs: i64,
 }
 
+/// A ride from outside the timetables between two stations, door to door:
+/// leave station `from` at `dep`, be at station `to` at `arr` (unix
+/// seconds; the walks to and from the bus are inside).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Link {
+    pub from: String,
+    pub to: String,
+    pub dep: i64,
+    pub arr: i64,
+}
+
+/// A `Link` taken in a journey: `index` is its place in the query's list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinkRide {
+    pub index: usize,
+    pub from: String,
+    pub to: String,
+    pub dep: i64,
+    pub arr: i64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Ride(Ride),
     Walk(Walk),
+    Link(LinkRide),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -91,15 +131,23 @@ impl Journey {
     pub fn rides(&self) -> impl Iterator<Item = &Ride> {
         self.steps.iter().filter_map(|s| match s {
             Step::Ride(r) => Some(r),
+            _ => None,
+        })
+    }
+    /// Each train or outside ride: (expected departure, expected arrival).
+    fn legs(&self) -> impl Iterator<Item = (i64, i64)> + '_ {
+        self.steps.iter().filter_map(|s| match s {
+            Step::Ride(r) => Some((r.expected_dep(), r.expected_arr())),
+            Step::Link(l) => Some((l.dep, l.arr)),
             Step::Walk(_) => None,
         })
     }
     pub fn changes(&self) -> usize {
-        self.rides().count().saturating_sub(1)
+        self.legs().count().saturating_sub(1)
     }
-    /// Expected departure of the first train.
+    /// Expected departure of the first train (or outside ride).
     pub fn dep(&self) -> i64 {
-        self.rides().next().map_or(0, Ride::expected_dep)
+        self.legs().next().map_or(0, |l| l.0)
     }
     /// Expected arrival at the end (after a final walk, if any).
     pub fn arr(&self) -> i64 {
@@ -107,6 +155,7 @@ impl Journey {
         for s in &self.steps {
             match s {
                 Step::Ride(r) => t = r.expected_arr(),
+                Step::Link(l) => t = l.arr,
                 Step::Walk(w) => t += w.secs,
             }
         }
@@ -120,23 +169,31 @@ impl Journey {
         let mut prev_arr: Option<i64> = None;
         let mut walked = 0;
         for s in &self.steps {
-            match s {
-                Step::Walk(w) => walked += w.secs,
-                Step::Ride(r) => {
-                    if let Some(a) = prev_arr {
-                        let m = r.expected_dep() - a - walked;
-                        out = Some(out.map_or(m, |o| o.min(m)));
-                    }
-                    prev_arr = Some(r.expected_arr());
-                    walked = 0;
+            let (dep, arr) = match s {
+                Step::Walk(w) => {
+                    walked += w.secs;
+                    continue;
                 }
+                Step::Ride(r) => (r.expected_dep(), r.expected_arr()),
+                Step::Link(l) => (l.dep, l.arr),
+            };
+            if let Some(a) = prev_arr {
+                let m = dep - a - walked;
+                out = Some(out.map_or(m, |o| o.min(m)));
             }
+            prev_arr = Some(arr);
+            walked = 0;
         }
         out
     }
     fn key(&self) -> String {
-        self.rides()
-            .map(|r| format!("{}@{}", r.trip_id, r.sched_dep))
+        self.steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Ride(r) => Some(format!("{}@{}", r.trip_id, r.sched_dep)),
+                Step::Link(l) => Some(format!("link{}", l.index)),
+                Step::Walk(_) => None,
+            })
             .collect::<Vec<_>>()
             .join(">")
     }
@@ -158,6 +215,10 @@ enum Label {
     Walk {
         from: u32,
         secs: i64,
+    },
+    Link {
+        from: u32,
+        index: u32,
     },
 }
 
@@ -267,6 +328,22 @@ pub struct Query<'q> {
     pub max_changes: usize,
     pub limit: usize,
     pub window_secs: i64,
+    /// Rides from outside the timetables, taken like a train.
+    pub links: &'q [Link],
+}
+
+/// The links by the station they leave from: (to, dep, arr, index).
+fn links_from(st: &Stations, links: &[Link]) -> HashMap<u32, Vec<(u32, i64, i64, u32)>> {
+    let mut m: HashMap<u32, Vec<(u32, i64, i64, u32)>> = HashMap::new();
+    for (i, l) in links.iter().enumerate() {
+        if let (Some(a), Some(b)) = (st.get(&l.from), st.get(&l.to))
+            && a != b
+            && l.arr > l.dep
+        {
+            m.entry(a).or_default().push((b, l.dep, l.arr, i as u32));
+        }
+    }
+    m
 }
 
 pub fn journeys(net: &Network, live: &Live, q: &Query) -> Vec<Journey> {
@@ -277,8 +354,10 @@ pub fn journeys(net: &Network, live: &Live, q: &Query) -> Vec<Journey> {
         max_changes,
         limit,
         window_secs,
+        links,
     } = *q;
     let st = Stations::new(net);
+    let links_by = links_from(&st, links);
     // Great Britain's, Northern Ireland's and Ireland's timetables: longer
     // walks (London's and Dublin's terminals are a walk apart).
     let uk = net.regions.iter().any(|r| {
@@ -334,12 +413,14 @@ pub fn journeys(net: &Network, live: &Live, q: &Query) -> Vec<Journey> {
                 walks: &walks,
                 delays: &delays,
                 lb: &lb,
+                links: &links_by,
             },
             &src,
             &dst,
             t,
             max_changes,
-        );
+        )
+        .journeys(net, &st, links, &dst);
         let Some(first) = found.iter().map(Journey::dep).min() else {
             break;
         };
@@ -364,6 +445,124 @@ pub fn journeys(net: &Network, live: &Live, q: &Query) -> Vec<Journey> {
     kept.sort_by_key(|j| (j.dep(), j.arr()));
     kept.truncate(limit);
     kept
+}
+
+/// A pair of stations a bus between might shorten the journey by: be at
+/// `from` at `ready` (unix seconds) at the earliest.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bridge {
+    pub from: String,
+    pub to: String,
+    pub ready: i64,
+}
+
+/// Up to `max` pairs of stations (X, Y), further apart than a walk and no
+/// more than `BRIDGE_MAX_M`, where reaching X by train, a guessed bus to Y
+/// and trains on from Y would beat the trains alone (or where trains alone
+/// don't get there). The time on from Y is guessed from the way back
+/// (destination → Y, now): good enough to choose what to ask the bus
+/// planner; `journeys` with the real `Link`s then decides.
+pub fn bridges(net: &Network, live: &Live, q: &Query, max: usize) -> Vec<Bridge> {
+    let st = Stations::new(net);
+    let uk = net.regions.iter().any(|r| r.tt.region == "uk");
+    let walk_max = if uk { WALK_MAX_UK_M } else { WALK_MAX_M };
+    let walks = st.walks(walk_max);
+    let src: Vec<u32> = q.from.iter().filter_map(|s| st.get(s)).collect();
+    let dst: Vec<u32> = q.to.iter().filter_map(|s| st.get(s)).collect();
+    if src.is_empty() || dst.is_empty() || max == 0 {
+        return Vec::new();
+    }
+    let delays = Delays::new(net, live);
+    let none = HashMap::new();
+    let lb = vec![0; st.ids.len()];
+    let ctx = Ctx {
+        st: &st,
+        walks: &walks,
+        delays: &delays,
+        lb: &lb,
+        links: &none,
+    };
+    let nowhere = HashSet::new();
+    let changes = q.max_changes.min(2);
+    let fwd = search(net, &ctx, &src, &nowhere, q.after, changes).best;
+    let back = search(net, &ctx, &dst, &nowhere, q.after, changes).best;
+    let rail = dst
+        .iter()
+        .map(|&d| fwd[d as usize])
+        .min()
+        .unwrap_or(i64::MAX);
+    // Y's by cell, to pair each X with those around it.
+    let per_deg = 55_500.0 / BRIDGE_MAX_M;
+    let cell = |p: LatLon| {
+        (
+            (p.lat * per_deg).floor() as i32,
+            (p.lon * per_deg).floor() as i32,
+        )
+    };
+    let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+    for (i, c) in st.coord.iter().enumerate() {
+        if let (Some(p), true) = (c, back[i] < i64::MAX) {
+            grid.entry(cell(*p)).or_default().push(i as u32);
+        }
+    }
+    // Not back to where one started, nor away from where one has arrived.
+    let close_to = |ends: &[u32], p: LatLon| {
+        ends.iter().any(|&e| {
+            st.coord[e as usize]
+                .is_some_and(|q| trainradar_proto::geo::haversine_m(p, q) <= walk_max)
+        })
+    };
+    let mut cands: Vec<(i64, u32, u32)> = Vec::new();
+    for (x, c) in st.coord.iter().enumerate() {
+        let (Some(p), true) = (c, fwd[x] < i64::MAX) else {
+            continue;
+        };
+        if dst.contains(&(x as u32)) || close_to(&dst, *p) {
+            continue;
+        }
+        let (cy, cx) = cell(*p);
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                for &y in grid.get(&(cy + dy, cx + dx)).map_or(&[][..], Vec::as_slice) {
+                    let py = st.coord[y as usize].unwrap();
+                    let d = trainradar_proto::geo::haversine_m(*p, py);
+                    if d <= walk_max || d > BRIDGE_MAX_M || src.contains(&y) || close_to(&src, py) {
+                        continue;
+                    }
+                    let total = fwd[x] + bus_guess_secs(d) + (back[y as usize] - q.after);
+                    // Worth it only if clearly sooner than the trains alone
+                    // (the way back is only a guess of the way there).
+                    if rail == i64::MAX || total + BRIDGE_GAIN_SECS < rail {
+                        cands.push((total, x as u32, y));
+                    }
+                }
+            }
+        }
+    }
+    cands.sort_unstable();
+    // The best pairs, no two with both ends close to another's.
+    let near = |a: u32, b: u32| {
+        a == b
+            || matches!((st.coord[a as usize], st.coord[b as usize]), (Some(p), Some(q))
+                if trainradar_proto::geo::haversine_m(p, q) <= walk_max)
+    };
+    let mut out: Vec<(u32, u32)> = Vec::new();
+    for (_, x, y) in cands {
+        if out.len() >= max {
+            break;
+        }
+        if out.iter().any(|&(a, b)| near(a, x) && near(b, y)) {
+            continue;
+        }
+        out.push((x, y));
+    }
+    out.into_iter()
+        .map(|(x, y)| Bridge {
+            from: st.ids[x as usize].to_owned(),
+            to: st.ids[y as usize].to_owned(),
+            ready: fwd[x as usize],
+        })
+        .collect()
 }
 
 /// Live delays and cancellations, looked up once per trip run.
@@ -398,6 +597,47 @@ struct Ctx<'c> {
     delays: &'c Delays<'c>,
     /// Lower bound (s) from each station to the destination.
     lb: &'c [i64],
+    links: &'c HashMap<u32, Vec<(u32, i64, i64, u32)>>,
+}
+
+/// What one pass found: per round, the earliest arrival at each station and
+/// how it was reached.
+struct Found {
+    arr: Vec<Vec<i64>>,
+    label: Vec<Vec<Option<Label>>>,
+    best: Vec<i64>,
+}
+
+impl Found {
+    /// One journey per round that reaches the destination sooner than fewer
+    /// trains did.
+    fn journeys(
+        &self,
+        net: &Network,
+        st: &Stations,
+        links: &[Link],
+        dst: &HashSet<u32>,
+    ) -> Vec<Journey> {
+        let mut out = Vec::new();
+        let mut prev = i64::MAX;
+        for (k, at) in self.arr.iter().enumerate().skip(1) {
+            let Some(&d) = dst
+                .iter()
+                .filter(|&&d| at[d as usize] < i64::MAX)
+                .min_by_key(|&&d| at[d as usize])
+            else {
+                continue;
+            };
+            if at[d as usize] >= prev {
+                continue;
+            }
+            prev = at[d as usize];
+            if let Some(j) = rebuild(net, st, links, &self.label, k, d) {
+                out.push(j);
+            }
+        }
+        out
+    }
 }
 
 fn search(
@@ -407,12 +647,13 @@ fn search(
     dst: &HashSet<u32>,
     after: i64,
     max_changes: usize,
-) -> Vec<Journey> {
+) -> Found {
     let Ctx {
         st,
         walks,
         delays,
         lb,
+        links,
     } = *ctx;
     let n = st.ids.len();
     let rounds = max_changes + 1;
@@ -518,7 +759,8 @@ fn search(
                 let ready = ready
                     + match label[k - 1][stop as usize] {
                         Some(Label::Ride { .. }) if k > 1 => change,
-                        Some(Label::Walk { .. }) if k > 1 => change - 180,
+                        // An outside ride ends with its own walk here.
+                        Some(Label::Walk { .. } | Label::Link { .. }) if k > 1 => change - 180,
                         _ => 0,
                     };
                 let cur_dep = cur.map(|(_, start, d, ..)| {
@@ -532,6 +774,32 @@ fn search(
                     if cur_dep.is_none_or(|d| dep < d) {
                         cur = Some((c.0, c.1, c.2, c.3, stop, pos as u16));
                     }
+                }
+            }
+        }
+        // Outside rides from the stations reached in the round before
+        // (two minutes in hand after a train: the link's own walk follows).
+        for &s in &marked {
+            let ready = arr[k - 1][s as usize];
+            let Some(list) = links.get(&s) else { continue };
+            if ready == i64::MAX {
+                continue;
+            }
+            let ready = ready
+                + match label[k - 1][s as usize] {
+                    Some(Label::Ride { .. }) => LINK_CHANGE_SECS,
+                    _ => 0,
+                };
+            for &(to, dep, a, index) in list {
+                if dep >= ready
+                    && dep <= ready + WAIT_MAX_SECS
+                    && a < best[to as usize]
+                    && a + lb[to as usize] < best_dst(&best)
+                {
+                    arr[k][to as usize] = a;
+                    best[to as usize] = a;
+                    label[k][to as usize] = Some(Label::Link { from: s, index });
+                    improved.push(to);
                 }
             }
         }
@@ -556,27 +824,7 @@ fn search(
         marked = improved;
     }
 
-    // One journey per round that reaches the destination sooner than fewer
-    // trains did.
-    let mut out = Vec::new();
-    let mut prev = i64::MAX;
-    for (k, at) in arr.iter().enumerate().skip(1) {
-        let Some(&d) = dst
-            .iter()
-            .filter(|&&d| at[d as usize] < i64::MAX)
-            .min_by_key(|&&d| at[d as usize])
-        else {
-            continue;
-        };
-        if at[d as usize] >= prev {
-            continue;
-        }
-        prev = at[d as usize];
-        if let Some(j) = rebuild(net, st, &label, k, d) {
-            out.push(j);
-        }
-    }
-    out
+    Found { arr, label, best }
 }
 
 /// The earliest run of pattern `pi` (region `ri`) leaving stop position
@@ -642,6 +890,7 @@ fn earliest_run(
 fn rebuild(
     net: &Network,
     st: &Stations,
+    links: &[Link],
     label: &[Vec<Option<Label>>],
     k: usize,
     d: u32,
@@ -658,6 +907,18 @@ fn rebuild(
                     secs: *secs,
                 }));
                 s = *from;
+            }
+            Label::Link { from, index } => {
+                let l = links.get(*index as usize)?;
+                steps.push(Step::Link(LinkRide {
+                    index: *index as usize,
+                    from: st.ids[*from as usize].to_owned(),
+                    to: st.ids[s as usize].to_owned(),
+                    dep: l.dep,
+                    arr: l.arr,
+                }));
+                s = *from;
+                k -= 1;
             }
             Label::Ride {
                 trip,
@@ -757,6 +1018,7 @@ mod tests {
             max_changes: 2,
             limit,
             window_secs: 3 * 3_600,
+            links: &[],
         }
     }
 
@@ -870,5 +1132,117 @@ mod tests {
         assert!(journeys(&net, &live, &q(&["D"], &["A"], local(7, 50), 2)).is_empty());
         // Same station both ends.
         assert!(journeys(&net, &live, &q(&["A"], &["A"], local(7, 50), 2)).is_empty());
+    }
+
+    /// `two_regions` plus F, 3 km east of C, with a train F→D at 08:45
+    /// (D at 09:00): only a bus from C to F catches it.
+    fn with_f() -> Network {
+        let mut n = two_regions();
+        let mut x = sample_timetable();
+        x.region = "x".into();
+        x.stops = vec![stop("F", 40.20, -3.665), stop("D", 40.00, -3.70)];
+        x.routes = vec![RouteRec {
+            id: "x-r".into(),
+            short_name: "R".into(),
+            long_name: String::new(),
+            color: None,
+            text_color: None,
+        }];
+        x.shapes = vec![];
+        x.services = vec![];
+        x.patterns = vec![PatternRec::from_absolute(
+            vec![0, 1],
+            &[(0, 0), (900, 900)],
+            &[0, 22_000],
+            None,
+            0,
+        )];
+        x.trips = vec![TripRec {
+            route: 0,
+            pattern: 0,
+            start: 8 * 3600 + 45 * 60,
+            days: 0b10,
+            service: None,
+            id_rest: "500".into(),
+            headsign: String::new(),
+            short_name: "500".into(),
+        }];
+        n.load_timetable(&encode(&x).unwrap()).unwrap();
+        n
+    }
+
+    #[test]
+    fn a_bus_between_two_trains_is_taken_like_a_train() {
+        let net = with_f();
+        let live = Live::default();
+        // Trains alone: 08:00 from A, the 08:35 from C, D at 09:05.
+        let alone = journeys(&net, &live, &q(&["A"], &["D"], local(7, 50), 1));
+        assert_eq!(alone[0].arr(), local(9, 5));
+        // A bus C → F leaving C at 08:24 (C is reached at 08:21; two minutes
+        // in hand), at F at 08:38: the 08:45 from F is at D at 09:00.
+        let links = [
+            Link {
+                from: "C".into(),
+                to: "F".into(),
+                dep: local(8, 22),
+                arr: local(8, 36),
+            },
+            Link {
+                from: "C".into(),
+                to: "F".into(),
+                dep: local(8, 24),
+                arr: local(8, 38),
+            },
+        ];
+        let mut query = q(&["A"], &["D"], local(7, 50), 3);
+        query.links = &links;
+        let js = journeys(&net, &live, &query);
+        let j = js
+            .iter()
+            .find(|j| j.arr() == local(9, 0))
+            .expect("the journey by bus");
+        assert_eq!(numbers(j), vec!["100", "500"], "{j:?}");
+        // The 08:22 leaves too soon after the train (08:21 + 2 min).
+        assert!(
+            matches!(&j.steps[1], Step::Link(l) if l.index == 1 && l.from == "C" && l.to == "F"),
+            "{j:?}"
+        );
+        assert_eq!(j.changes(), 2);
+        assert_eq!(j.dep(), local(8, 0));
+        assert_eq!(j.tightest_change(), Some(3 * 60));
+        // A link that arrives too late for the 08:45 changes nothing.
+        let late = [Link {
+            from: "C".into(),
+            to: "F".into(),
+            dep: local(8, 30),
+            arr: local(8, 44),
+        }];
+        query.links = &late;
+        assert!(
+            journeys(&net, &live, &query)
+                .iter()
+                .all(|j| j.arr() != local(9, 0))
+        );
+    }
+
+    #[test]
+    fn bridges_propose_the_pair_a_bus_could_join() {
+        let net = with_f();
+        let live = Live::default();
+        // No train goes from A to F; C, reached at 08:21, is 3 km from it
+        // (E, a walk from C, is the same pair again).
+        let b = bridges(&net, &live, &q(&["A"], &["F"], local(7, 50), 3), 3);
+        assert_eq!(
+            b.first(),
+            Some(&Bridge {
+                from: "C".into(),
+                to: "F".into(),
+                ready: local(8, 21)
+            }),
+            "{b:?}"
+        );
+        assert!(b.iter().filter(|x| x.to == "F").count() == 1, "{b:?}");
+        // Where the trains alone are as good as a guessed bus, nothing.
+        assert!(bridges(&net, &live, &q(&["A"], &["C"], local(7, 50), 3), 3).is_empty());
     }
 }

@@ -185,7 +185,7 @@ Scrapped by the maintainer on 7 December 2026.
 
 | Phase | State (7 December 2026, v3.8.21) |
 |---|---|
-| M1 planner | **Built.** `web/js/mixed.js` joins the engine's journeys between stations and the bus search between stops: a walk at each end, a bus to and from the railway where no station is near, a bus all the way, or the walk. Options: fastest, fewest changes, least walking, bus only, rail only. *Differs from the text above:* the engine wasn't changed to take bus rides, so a journey that needs a bus **between two trains** isn't found; that needs the engine work described in M1. |
+| M1 planner | **Built.** `web/js/mixed.js` joins the engine's journeys between stations and the bus search between stops: a walk at each end, a bus to and from the railway where no station is near, a bus all the way, or the walk. Options: fastest, fewest changes, least walking, step-free, bus only, rail only. **A bus between two trains** (the engine change): `journeys::bridges` proposes up to three pairs of stations 1 to 8 km apart where a bus might beat the trains alone, the app asks the bus planner for those, and the engine searches again with those rides as `Link`s (`journeysLinksJson`). About 0.2 s more on a laptop for Britain. |
 | M1 places | **Built.** `tools/uk/places.py`, workflow "Places", `/v1/places`: 1.75 million postcodes and 974,000 names (101 MB of lists; the biggest list 614 kB). Saved places on the device. |
 | M2 bike docks | **Built** (`backend-uk/src/bikes.js`, a layer and a switch). |
 | M2 lifts | **Built** as notices on stations (`backend-uk/src/lifts.js`). |
@@ -194,7 +194,7 @@ Scrapped by the maintainer on 7 December 2026.
 | M3 on the way | **In the page only**: "Start" shows the step in hand by the clock. The notification before the stop to get off at (a foreground service) is native work, to be tried on a phone. |
 | M3 get-off alert | **Built** (Android, v3.8.22): `TripService`, a notification before the stop to get off at. |
 | M7 taxis | **Built**: links to Uber, Bolt, FREENOW and Gett under a journey's results (`taxiLinks` in `web/js/mixed.js`). Bikes in journeys: not started. |
-| M1 engine, M4, M5, M6 | M1's engine change, M5 and M6 approved on 7 December 2026, not started. M4 is native Android. M6 needs a tile build in CI and storage for a few GB of tiles. |
+| M4, M5, M6 | M5 and M6 approved on 7 December 2026, not started. M4 is native Android. M6 needs a tile build in CI and storage for a few GB of tiles. |
 | M8 | Scrapped. |
 
 ## Not planned

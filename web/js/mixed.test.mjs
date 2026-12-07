@@ -1,7 +1,7 @@
 // Run with: node --test web/js/mixed.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestOf, isStepFree, taxiLinks, journeyOf, journeyStep, metres, planMixed, railLegs, rankJourneys, walkSecs } from "./mixed.js";
+import { bestOf, bridgeLinks, isStepFree, taxiLinks, journeyOf, journeyStep, metres, planMixed, railLegs, rankJourneys, walkSecs } from "./mixed.js";
 
 const NOW = 1_800_000_000;
 // A town with a railway: stations West and East 20 km apart; a village 5 km
@@ -159,4 +159,53 @@ test("taxis: links that open the operator's app or site; Uber's and Gett's carry
   const app = taxiLinks(from, to, { app: true });
   assert.equal(app[3].href, "gett://order?pickup_latitude=51.507600&pickup_longitude=-0.129000&dropoff_latitude=51.503500&dropoff_longitude=-0.136000");
   assert.deepEqual(taxiLinks(from, { name: "x" }), []);
+});
+
+test("a bus between two trains: the engine's pair, the bus planner's ride, and the search again", async () => {
+  // West and East aren't joined by rail; Mid One (on West's line) and Mid
+  // Two (on East's) are 3 km apart, with a bus between their stops.
+  const stations = [
+    { id: "W", name: "West", lon: -1.0, lat: 53.0 },
+    { id: "M1", name: "Mid One", lon: -0.85, lat: 53.0 },
+    { id: "M2", name: "Mid Two", lon: -0.85, lat: 53.027 },
+    { id: "E", name: "East", lon: -0.7, lat: 53.027 },
+  ];
+  const stops = [
+    { id: "s1", key: "k", name: "Mid One Station", lon: -0.8505, lat: 53.0003 },
+    { id: "s2", key: "k", name: "Mid Two Station", lon: -0.8505, lat: 53.0273 },
+  ];
+  const ride = (from, to, dep, arr, trip) => ({ kind: "ride", trip_id: trip, route: "NT", number: trip, headsign: to, from, from_name: from, to, to_name: to, expected_dep: dep, expected_arr: arr, delay: null });
+  const asked = [];
+  const io = {
+    stations,
+    stopsNear: async (p, m) => stops.map((x) => ({ ...x, m: metres(p, x) })).filter((x) => x.m <= m).sort((a, b) => a.m - b.m),
+    bridges: (fromIds, toIds, departS) => (asked.push(["bridges", fromIds, toIds]), [{ from: "M1", to: "M2", ready: departS + 900 }]),
+    bus: async (a, b, departS) => (a.id === "s1" && b.id === "s2" ? [0, 600].map((w) => busJourney(a, b, departS + 120 + w, 12)) : []),
+    rail: (fromIds, toIds, departS, links = "") => {
+      asked.push(["rail", links]);
+      if (!links) return [];
+      const [from, to, dep, arr] = links.split("\n")[0].split("\t");
+      return [{ dep: departS + 300, arr: Number(arr) + 1200, changes: 2, steps: [ride("W", "M1", departS + 300, departS + 900, "1A"), { kind: "link", index: 0, from, to, dep: Number(dep), arr: Number(arr) }, ride("M2", "E", Number(arr) + 300, Number(arr) + 1200, "2B")] }];
+    },
+  };
+  const from = { kind: "station", ...stations[0] };
+  const to = { kind: "station", ...stations[3] };
+  const js = await planMixed({ from, to, nowS: NOW, io });
+  assert.equal(js.length, 1);
+  assert.deepEqual(js[0].legs.filter((l) => !l.walk).map((l) => l.mode), ["rail", "bus", "rail"]);
+  assert.deepEqual(js[0].legs.map((l) => (l.walk ? `walk ${l.to.name}` : `${l.from.name} → ${l.to.name}`)), ["West → Mid One", "walk Mid One Station", "Mid One Station → Mid Two Station", "walk Mid Two", "Mid Two → East"]);
+  assert.equal(js[0].changes, 2);
+  // The link handed to the engine: station to station, the walks and the
+  // time to and from the platforms inside.
+  const stationById = new Map(stations.map((x) => [x.id, x]));
+  const links = await bridgeLinks({ io, stationById, fromIds: ["W"], toIds: ["E"], depart: NOW });
+  assert.equal(links.length, 2);
+  const walk1 = walkSecs(metres(stations[1], stops[0]));
+  assert.equal(links[0].dep, NOW + 900 + walk1 + 120 + 120 - walk1 - 120);
+  assert.ok(links[0].arr > links[0].dep + 12 * 60);
+  assert.deepEqual([links[0].from, links[0].to], ["M1", "M2"]);
+  // Short journeys don't ask for bridges at all.
+  asked.length = 0;
+  await planMixed({ from, to: { kind: "station", ...stations[1], lon: -0.96 }, nowS: NOW, io: { ...io, stations: [stations[0], { ...stations[1], lon: -0.96 }] } });
+  assert.ok(!asked.some((a) => a[0] === "bridges"));
 });

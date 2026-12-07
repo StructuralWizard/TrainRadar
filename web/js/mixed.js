@@ -1,8 +1,11 @@
 // One journey search for rail, the Underground and buses, with walks, on the
 // device (docs/uk-multimodal/PLAN.md, M1). It doesn't search timetables
 // itself: it puts together what the two searches the app has can answer,
-//   - `rail(fromIds, toIds, departS)`: the engine's journeys between
-//     stations (trains, Underground, DLR, trams; engine.journeysJson);
+//   - `rail(fromIds, toIds, departS, links)`: the engine's journeys between
+//     stations (trains, Underground, DLR, trams; engine.journeysLinksJson),
+//     which can take a bus between two stations handed in as a link;
+//   - `bridges(fromIds, toIds, departS)`: the pairs of stations the engine
+//     thinks a bus between could help with (engine.bridgesJson);
 //   - `bus(fromStop, toStop, departS)`: journeys between two bus stops
 //     (js/busjourney.js, from the buses Worker's boards and trips);
 // with a walk at each end, or a bus to and from the railway where no
@@ -42,13 +45,16 @@ const walkIf = (from, to) => (metres(from, to) > 40 ? [walk(from, to)] : []);
 
 /** The engine's journey → legs as the buses' ({mode: "rail", route, number,
  * head, trip, from, to, dep, arr, delay} and walks). */
-export function railLegs(j, stationById) {
+export function railLegs(j, stationById, links = []) {
   const at = (id, name) => {
     const s = stationById.get(id);
     return { id, name: s?.name || name || "", lon: s?.lon ?? NaN, lat: s?.lat ?? NaN };
   };
-  return (j?.steps || []).map((s) =>
-    s.kind === "walk"
+  return (j?.steps || []).flatMap((s) =>
+    // A bus between two stations: its own legs (walks and rides).
+    s.kind === "link"
+      ? links[s.index]?.legs || []
+      : s.kind === "walk"
       ? { walk: true, from: at(s.from, s.from_name), to: at(s.to, s.to_name), secs: s.secs, m: Math.round(s.secs * WALK_MPS) }
       : { mode: "rail", route: s.route || "", number: s.number || "", head: s.headsign || "", trip: s.trip_id || "", from: at(s.from, s.from_name), to: at(s.to, s.to_name), dep: s.expected_dep, arr: s.expected_arr, delay: s.delay ?? null },
   );
@@ -111,11 +117,46 @@ export function rankJourneys(list, option = "fastest", { stepFree = () => undefi
   return [...list].sort((a, b) => a.arr - b.arr || a.changes - b.changes);
 }
 
+/** No bus between two trains is looked for on journeys shorter than this. */
+const BRIDGE_MIN_M = 5000;
+/** Station pairs asked of the bus planner, and buses kept for each. */
+const BRIDGES = 3;
+const BRIDGE_BUSES = 3;
+
+/**
+ * The buses between the pairs of stations the engine proposes, as links
+ * for its search: [{ from, to (station ids), dep (leaving the station),
+ * arr (on the other's platform), legs }].
+ */
+export async function bridgeLinks({ io, stationById, fromIds, toIds, depart, onStage = null }) {
+  const pairs = ((await Promise.resolve(io.bridges(fromIds, toIds, depart)).catch(() => [])) || []).slice(0, BRIDGES);
+  if (!pairs.length) return [];
+  onStage?.("railToBus");
+  const out = [];
+  await Promise.all(
+    pairs.map(async (p) => {
+      const [x, y] = [stationById.get(p.from), stationById.get(p.to)];
+      if (!x || !y) return;
+      const [a, b] = await Promise.all([io.stopsNear(x, 300).catch(() => []), io.stopsNear(y, 300).catch(() => [])]);
+      if (!a[0] || !b[0] || a[0].id === b[0].id) return;
+      const off = p.ready + walkSecs(metres(x, a[0])) + STATION_S;
+      const list = ((await Promise.resolve(io.bus(a[0], b[0], off)).catch(() => [])) || []).filter((j) => j.legs.some((l) => !l.walk));
+      for (const j of list.sort((m, n) => m.arr - n.arr).slice(0, BRIDGE_BUSES)) {
+        const legs = [...walkIf(x, a[0]), ...j.legs.map((l) => (l.walk ? l : { mode: "bus", ...l })), ...walkIf(b[0], y)];
+        const whole = journeyOf(legs, p.ready);
+        out.push({ from: x.id, to: y.id, dep: whole.dep - STATION_S, arr: whole.arr + STATION_S, legs });
+      }
+    }),
+  );
+  return out;
+}
+
 /**
  * Journeys from `from` to `to`, leaving from `nowS` (unix seconds).
  * `io`: { stations: [{id, name, lon, lat}], stopsNear(place, m) → Promise of
- * [{id, key, name, lon, lat}] nearest first, rail(fromIds, toIds, departS)
- * → the engine's journeys (or a Promise of them), bus(fromStop, toStop,
+ * [{id, key, name, lon, lat}] nearest first, rail(fromIds, toIds, departS,
+ * links) → the engine's journeys (or a Promise of them), bridges(fromIds,
+ * toIds, departS) → the engine's station pairs (optional), bus(fromStop, toStop,
  * departS) → Promise of the bus planner's journeys }. `onStage(text key)`
  * says what is being looked for. → journeys ({dep, arr, changes, walkS,
  * modes, legs}), the soonest arrival first.
@@ -173,10 +214,19 @@ export async function planMixed({ from, to, nowS, io, onStage = null }) {
     if (!access.size || !ends.length) return;
     onStage?.("rail");
     const depart = Math.min(...[...access.values()].map((a) => a.t));
-    const railJourneys = (await Promise.resolve(io.rail([...access.keys()], ends.map((s) => s.id), depart)).catch(() => [])) || [];
+    const endIds = ends.map((s) => s.id);
+    const railJourneys = (await Promise.resolve(io.rail([...access.keys()], endIds, depart)).catch(() => [])) || [];
+    // A bus between two trains: the pairs of stations the engine proposes,
+    // asked of the bus planner, and the search again with those rides.
+    const links = straight > BRIDGE_MIN_M && io.bridges ? await bridgeLinks({ io, stationById, fromIds: [...access.keys()], toIds: endIds, depart, onStage }) : [];
+    if (links.length) {
+      const text = links.map((l) => [l.from, l.to, l.dep, l.arr].join("\t")).join("\n");
+      const more = (await Promise.resolve(io.rail([...access.keys()], endIds, depart, text)).catch(() => [])) || [];
+      railJourneys.push(...more.filter((j) => j.steps.some((s) => s.kind === "link")));
+    }
     let egressAsked = 0;
     for (const rj of railJourneys) {
-      const legs = railLegs(rj, stationById);
+      const legs = railLegs(rj, stationById, links);
       const rides = legs.filter((l) => !l.walk);
       if (!rides.length) continue;
       const first = legs[0].from.id;

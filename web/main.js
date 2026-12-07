@@ -3828,7 +3828,8 @@ async function planJourney(from, to, key) {
       stations: stationList(),
       stopsNear: busStopsNear,
       // The engine's search between stations (trains, Underground, DLR, trams).
-      rail: (fromIds, toIds, departS) => (engine ? JSON.parse(engine.journeysJson(fromIds.join(","), toIds.join(","), departS * 1000, 3, 6, 4 * 3600)) : []),
+      rail: (fromIds, toIds, departS, links = "") => (engine ? JSON.parse(engine.journeysLinksJson(fromIds.join(","), toIds.join(","), departS * 1000, 3, 6, 4 * 3600, links)) : []),
+      bridges: (fromIds, toIds, departS) => (engine?.bridgesJson ? JSON.parse(engine.bridgesJson(fromIds.join(","), toIds.join(","), departS * 1000, 3)) : []),
       bus: busJourneysBetween,
     },
     onStage: (stage) => {
