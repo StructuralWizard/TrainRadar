@@ -190,7 +190,7 @@ On top of "I'm on this train" (`web/js/trips.js`) and the journey chosen in M1.
 | M2 lifts | **Built** as notices on stations (`backend-uk/src/lifts.js`). |
 | M2 step-free routing | **Not built.** TfL's per-station "access via lift" flag misses stations that are step-free by ramp or level access; a filter from it would wrongly leave those out. Needs a better source (TfL's step-free tube guide data) or the maintainer's decision. |
 | M2 river bus, cable car | Not started. |
-| M3 on the way | **In the page only**: "Start" shows the step in hand by the clock. The notification before the stop to get off at (a foreground service) is native work, to be tried on a phone. |
+| M3 on the way | "Start" shows the step in hand by the clock; on Android a foreground service (`TripService`) says "get off" before each stop by the phone's own position. **To be tried on a phone** (v3.8.22, closed testing). |
 | M4 to M8 | Not started. M4 and the rest of M3 are native Android (they need a phone to try); M6 needs a tile build in CI and storage for a few GB of tiles. |
 
 ## Not planned

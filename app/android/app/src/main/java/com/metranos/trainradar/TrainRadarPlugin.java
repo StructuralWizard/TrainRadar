@@ -163,6 +163,43 @@ public class TrainRadarPlugin extends Plugin {
         resolveLocation(call, true);
     }
 
+    /**
+     * A journey under way: starts the service that says "get off" before
+     * each stop to get off at (TripService), from the trip the app made
+     * ({legs: [{name, lat, lon, arr, near, title, text}], ongoing}).
+     * Resolves {started}; false with {reason: "location"} when the app
+     * may not read the position yet ("My location" asks for it), or
+     * "trip" when there is nothing to follow.
+     */
+    @PluginMethod
+    public void startTrip(PluginCall call) {
+        JSObject r = new JSObject();
+        String trip = call.getString("trip", "");
+        if (TripRules.parse(trip) == null) {
+            r.put("started", false);
+            r.put("reason", "trip");
+        } else if (!TripService.canLocate(getContext())) {
+            r.put("started", false);
+            r.put("reason", "location");
+        } else {
+            try {
+                TripService.start(getContext(), trip);
+                r.put("started", true);
+            } catch (Exception e) {
+                r.put("started", false);
+                r.put("reason", "system");
+            }
+        }
+        call.resolve(r);
+    }
+
+    /** The journey is over, or was stopped in the app. */
+    @PluginMethod
+    public void stopTrip(PluginCall call) {
+        TripService.stop(getContext());
+        call.resolve();
+    }
+
     /** Ask for permission to notify (Android 13+); resolves {granted}. */
     @PluginMethod
     public void requestNotifications(PluginCall call) {

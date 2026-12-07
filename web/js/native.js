@@ -249,6 +249,18 @@ export const appNative = {
     const r = await p.ensureLocation().catch(() => null);
     return r ? { on: r.on !== false, asked: !!r.asked } : { on: true, asked: false };
   },
+  /** A journey under way (Android): the service that says "get off" before
+   * each stop (TripService.java). → {started, reason}; on the web, or with
+   * an older app, {started: false, reason: "none"}. */
+  async startTrip(trip) {
+    const p = plugin("TrainRadar");
+    if (!p?.startTrip) return { started: false, reason: "none" };
+    const r = await p.startTrip({ trip: JSON.stringify(trip) }).catch(() => null);
+    return { started: !!r?.started, reason: r?.reason || "" };
+  },
+  async stopTrip() {
+    await plugin("TrainRadar")?.stopTrip?.().catch(() => {});
+  },
   async notify(trainNo, title, body) {
     await plugin("TrainRadar")?.notify({ trainNo, title, body });
   },
