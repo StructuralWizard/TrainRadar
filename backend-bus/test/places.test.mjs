@@ -80,3 +80,9 @@ test("a street with its town, whichever comes first: the list that has it is fou
   const c = await (await searchPlaces(idx, read, "sheffield")).json();
   assert.deepEqual(c.p.map((r) => r[0]), ["Sheffield"]);
 });
+
+test("with its town typed too, the street of that very name comes before longer ones", () => {
+  const rows = [["New Oxford Street", 3, "St Giles, London", -12866, 5151665], ["Oxford Street", 3, "Marylebone, London", -15774, 5151352], ["Oxford Street", 3, "Manchester", -224000, 5347500]];
+  assert.deepEqual(matchNames(rows, placeWords("oxford street london")).map((r) => r[0]), ["Oxford Street", "New Oxford Street"]);
+  assert.deepEqual(matchNames(rows, placeWords("oxford st manchester")).map((r) => r[2]), ["Manchester"]);
+});

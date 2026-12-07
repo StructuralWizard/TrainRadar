@@ -71,16 +71,17 @@ export function matchPostcode(rows, pc) {
  * among the same kind of match. */
 export function matchNames(rows, words, near = null) {
   const hits = [];
-  const text = words.join(" ");
   for (const r of Array.isArray(rows) ? rows : []) {
     const name = placeWords(r[0]);
     const town = placeWords(r[2]);
-    let inName = 0;
+    // The words typed that are the name's (the rest are its town's).
+    const mine = [];
     const ok = words.every((q) => {
-      if (name.some((w) => w.startsWith(q))) return (inName += 1), true;
+      if (name.some((w) => w.startsWith(q))) return mine.push(q), true;
       return town.some((w) => w.startsWith(q));
     });
-    if (!ok || !inName) continue;
+    if (!ok || !mine.length) continue;
+    const text = mine.join(" ");
     const joined = name.join(" ");
     // 0: the name is what was typed; 1: it starts with it; 2: it holds it.
     const fit = joined === text ? 0 : joined.startsWith(text) ? 1 : 2;
