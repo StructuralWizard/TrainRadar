@@ -109,10 +109,21 @@ export function onMapArea(el, mapEl) {
   return !el.closest?.(".maplibregl-ctrl, .maplibregl-popup, .maplibregl-marker");
 }
 
-/** The camera to send: MapLibre's, with its padding. */
+/** The camera to send: MapLibre's, with its padding. Google's map fills the
+ * screen; MapLibre's area may not (from 768 px it starts after the side
+ * panel), so where that area begins is added to the padding: both maps
+ * then centre on the same point. */
 function cameraOf(map) {
   const c = map.getCenter();
-  return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding: map.getPadding() };
+  const p = map.getPadding();
+  const r = map.getContainer().getBoundingClientRect();
+  const padding = {
+    left: p.left + r.left,
+    top: p.top + r.top,
+    right: p.right + Math.max(0, window.innerWidth - r.right),
+    bottom: p.bottom + Math.max(0, window.innerHeight - r.bottom),
+  };
+  return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding };
 }
 
 const near = (a, b, eps) => Math.abs(a - b) <= eps;

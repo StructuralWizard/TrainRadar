@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+/** The Maps SDK key (see defaultConfig): a -P property, else local.properties,
+ * else the environment; "" when none is configured. */
+def mapsApiKey() {
+    def props = new Properties()
+    def local = rootProject.file("local.properties")
+    if (local.exists()) local.withInputStream { props.load(it) }
+    // -PMAPS_API_KEY=… wins (-PMAPS_API_KEY= builds without Google's map).
+    def key = project.hasProperty("MAPS_API_KEY") ? project.property("MAPS_API_KEY")
+            : (props.getProperty("MAPS_API_KEY") ?: System.getenv("MAPS_API_KEY") ?: "")
+    return key.toString().trim()
+}
+
 android {
     namespace = "com.metranos.trainradar"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -12,12 +24,13 @@ android {
         versionCode((project.findProperty("versionCode") ?: "1") as Integer)
         versionName((project.findProperty("versionName") ?: "dev") as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        // Google's map (docs/plan-google-map.md): the Maps SDK key, from a
-        // Gradle property (~/.gradle/gradle.properties) or the environment,
-        // never from the repository. Restricted in Google Cloud to this
-        // package and its signing certificates. Without it the app keeps
-        // its own map (MapLibre), as CI's builds do.
-        manifestPlaceholders = [mapsApiKey: (project.findProperty("MAPS_API_KEY") ?: System.getenv("MAPS_API_KEY") ?: "").toString().trim()]
+        // Google's map (docs/plan-google-map.md): the Maps SDK key, from
+        // app/android/local.properties (git-ignored), else a Gradle property
+        // or the environment; never from the repository. Restricted in Google
+        // Cloud to this package, its signing certificates and the Maps SDK
+        // for Android. Without it the app keeps its own map (MapLibre), as
+        // CI's builds do.
+        manifestPlaceholders = [mapsApiKey: mapsApiKey()]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

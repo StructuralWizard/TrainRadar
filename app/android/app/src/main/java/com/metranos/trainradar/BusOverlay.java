@@ -124,12 +124,18 @@ final class BusOverlay extends View {
         return 1 - (1 - t) * (1 - t); // ease out
     }
 
-    /** The bus nearest a screen point within `slop` px, or -1. */
+    /** The bus nearest a screen point within `slop` px, or -1; a faint bus
+     * (another route's while routes are chosen) only when no other is near. */
     int busAt(float x, float y, float slop) {
+        int best = busAt(x, y, slop, false);
+        return best >= 0 ? best : busAt(x, y, slop, true);
+    }
+
+    private int busAt(float x, float y, float slop, boolean faint) {
         int best = -1;
         float bestD = slop * slop;
         for (int i = 0; i < Math.min(buses.n, sx.length); i++) {
-            if (Float.isNaN(sx[i])) continue;
+            if (Float.isNaN(sx[i]) || (buses.style[i] >= 100) != faint) continue;
             float dx = sx[i] - x, dy = sy[i] - y;
             float d = dx * dx + dy * dy;
             if (d <= bestD) {

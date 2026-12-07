@@ -307,6 +307,28 @@ for a `release-android.yml` that runs on tags only (plan C, phase C6).
   bridge; the web falls back to the browser.
 - Icons and splash screens are generated from `web/icons/`.
 
+## Google's map (trial, docs/plan-google-map.md)
+
+With a Maps SDK key in the build, the app draws Google's native map under the page
+(`NativeMapPlugin`, `web/js/nativemap.js`); the trial draws the UK's buses, a chosen
+route's line and "My location" on it. Without a key (CI, forks), without Google Play
+services, and always on the website, MapLibre draws as before.
+
+- **The key never goes in the repository.** Put `MAPS_API_KEY=…` in
+  `app/android/local.properties` (git-ignored), or pass it as a Gradle property
+  (`-PMAPS_API_KEY=…`, which wins; `-PMAPS_API_KEY=` builds without Google's map) or
+  an environment variable. Gradle writes it into the manifest
+  (`com.google.android.geo.API_KEY`).
+- **In Google Cloud:** only the Maps SDK for Android enabled for the key; the key
+  restricted to `com.metranos.trainradar` and the debug and Play app-signing
+  certificates' SHA-1.
+- **No Map ID:** the map is styled from `res/raw/google_map_style.json`, so map loads
+  stay free. Nothing from Google but the map's display (no Places, Directions,
+  Geocoding or Roads).
+- **Location** stays on the phone: the blue dot is drawn from the page's own fix.
+- **Logcat** (`adb logcat -s TrainRadarMap`): how long each gesture waited for the
+  page, camera frames per second, and the buses' drawing time.
+
 ## Country (plan 3)
 
 The network chip's picker starts with **España / Reino Unido**. Choosing one is remembered

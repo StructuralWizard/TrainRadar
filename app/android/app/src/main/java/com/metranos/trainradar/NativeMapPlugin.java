@@ -35,6 +35,7 @@ import com.google.android.gms.maps.model.Circle;
 import com.google.android.gms.maps.model.CircleOptions;
 import com.google.android.gms.maps.model.JointType;
 import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.MapStyleOptions;
 import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
 import com.google.android.gms.maps.model.Polyline;
@@ -294,6 +295,15 @@ public class NativeMapPlugin extends Plugin {
         }
         mapView.getMapAsync(m -> {
             map = m;
+            // Styled from JSON (res/raw/google_map_style.json), not a cloud
+            // Map ID: dynamic map loads of the Maps SDK for Android stay free.
+            // Google's business pins and bus-stop icons are left out: the
+            // buses and their stops are ours.
+            try {
+                if (!m.setMapStyle(MapStyleOptions.loadRawResourceStyle(getContext(), R.raw.google_map_style))) Log.w(TAG, "map style not applied");
+            } catch (android.content.res.Resources.NotFoundException e) {
+                Log.w(TAG, "map style missing", e);
+            }
             m.setBuildingsEnabled(true);
             m.setIndoorEnabled(false);
             m.getUiSettings().setMyLocationButtonEnabled(false);
