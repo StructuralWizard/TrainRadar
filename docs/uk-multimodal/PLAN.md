@@ -191,8 +191,7 @@ Scrapped by the maintainer on 7 December 2026.
 | M2 lifts | **Built** as notices on stations (`backend-uk/src/lifts.js`). |
 | M2 step-free | **Built from TfL's flag**: `backend-uk/src/stepfree.js` (daily, `uk/rt/stepfree.json`), a badge on the station sheet, a "Step-free" option in journeys (a station TfL lists without lifts leaves the journey out; an unknown one doesn't). Travellers' reports to correct it: next. |
 | M2 river bus, cable car | Not started. |
-| M3 on the way | **In the page only**: "Start" shows the step in hand by the clock. The notification before the stop to get off at (a foreground service) is native work, to be tried on a phone. |
-| M3 get-off alert | **Built** (Android, v3.8.22): `TripService`, a notification before the stop to get off at. |
+| M3 on the way | "Start" shows the step in hand by the clock; on Android a foreground service (`TripService`) says "get off" before each stop by the phone's own position. **To be tried on a phone** (v3.8.22, closed testing). |
 | M7 taxis | **Built**: links to Uber, Bolt, FREENOW and Gett under a journey's results (`taxiLinks` in `web/js/mixed.js`). Bikes in journeys: not started. |
 | M5 downloads | **Built, first part**: "Downloads" in More (`web/js/downloads.js`): a country's timetables, stations and track kept whole on the device, its size and last day, delete, "only on Wi-Fi", renewed when the site has new timetables, a warning when past its dates; journeys say "offline: timetable times". One country without Pro in the Android app, any number with Pro; the website isn't limited. *Not yet:* the bus stops' search index per region, greyed live layers. |
 | M4, M6 | M6 approved on 7 December 2026, not started. M4 is native Android. M6 needs a tile build in CI and storage for a few GB of tiles. |

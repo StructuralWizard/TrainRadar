@@ -322,3 +322,14 @@ export function taxiLinks(from, to, { app = false } = {}) {
     app ? { name: "Gett", href: gett, places: true } : { name: "Gett", href: "https://www.gett.com/uk/", places: false },
   ];
 }
+
+/** A journey as the Android app's get-off service takes it (TripRules.java):
+ * a leg per ride, the stop to get off at, when, and how near to say it (a
+ * bus stop 350 m before, a station 1.2 km: trains are faster). `text(leg)`
+ * → {title, text} in the user's language. */
+export function tripForAlerts(j, ongoing, text) {
+  const legs = (j?.legs || [])
+    .filter((l) => !l.walk && Number.isFinite(l.to?.lat) && Number.isFinite(l.to?.lon) && Number.isFinite(l.arr))
+    .map((l) => ({ name: l.to.name || "", lat: l.to.lat, lon: l.to.lon, arr: Math.round(l.arr), near: l.mode === "rail" ? 1200 : 350, ...text(l) }));
+  return legs.length ? { ongoing, legs } : null;
+}

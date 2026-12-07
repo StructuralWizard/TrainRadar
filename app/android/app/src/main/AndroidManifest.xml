@@ -101,6 +101,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- A journey under way: the stop to get off at, by the phone's own
+             position (TripService.java). The position stays on the device. -->
+        <service
+            android:name=".TripService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 
     <!-- Permissions. Location only while the app is open and only after
@@ -112,4 +118,8 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Delay alerts (Pro), asked for only when you turn them on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The get-off alert of a journey under way (TripService): a foreground
+         service that reads the position while it runs. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 </manifest>
