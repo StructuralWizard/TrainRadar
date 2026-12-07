@@ -525,6 +525,7 @@ export const TL = {
   busStopComing: "Mga bus na papunta",
   busStopNoneComing: "Walang bus ng mga rutang ito na papunta malapit ngayon",
   busStopSource: "Mga ruta at oras mula sa lingguhang timetable ng Bus Open Data Service; live ang mga bus.",
+  busStopSourceTfl: "Mga live na pagdating ayon sa TfL.",
   busNoticesTitle: "Mga diversion at abiso",
   busNoticeDiversion: "Diversion",
   busNoticeClosure: "Sarado",

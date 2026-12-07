@@ -511,6 +511,7 @@ export const DA = {
   busStopComing: "Busser på vej",
   busStopNoneComing: "Lige nu er ingen bus på disse linjer på vej i nærheden",
   busStopSource: "Linjer og tider fra Bus Open Data Services ugentlige køreplan; busser live.",
+  busStopSourceTfl: "Liveankomster ifølge TfL.",
   busNoticesTitle: "Omkørsler og meddelelser",
   busNoticeDiversion: "Omkørsel",
   busNoticeClosure: "Lukning",

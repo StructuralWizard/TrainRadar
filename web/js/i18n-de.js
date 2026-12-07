@@ -511,6 +511,7 @@ export const DE = {
   busStopComing: "Busse auf dem Weg",
   busStopNoneComing: "Gerade ist kein Bus dieser Linien in der Nähe unterwegs hierher",
   busStopSource: "Linien und Zeiten aus dem Wochenfahrplan des Bus Open Data Service; Busse live.",
+  busStopSourceTfl: "Live-Ankünfte laut TfL.",
   busNoticesTitle: "Umleitungen und Hinweise",
   busNoticeDiversion: "Umleitung",
   busNoticeClosure: "Sperrung",

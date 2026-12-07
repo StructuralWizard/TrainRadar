@@ -509,6 +509,7 @@ export const PT = {
   busStopComing: "Autocarros a caminho",
   busStopNoneComing: "Agora não vem nenhum autocarro destas linhas perto",
   busStopSource: "Linhas e horários do horário semanal do Bus Open Data Service; autocarros em direto.",
+  busStopSourceTfl: "Chegadas em direto segundo a TfL.",
   busNoticesTitle: "Desvios e avisos",
   busNoticeDiversion: "Desvio",
   busNoticeClosure: "Encerramento",

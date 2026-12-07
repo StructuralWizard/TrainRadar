@@ -511,6 +511,7 @@ export const HU = {
   busStopComing: "Úton lévő buszok",
   busStopNoneComing: "Most nincs a közelben ide tartó busz ezeken a járatokon",
   busStopSource: "Vonalak és időpontok a Bus Open Data Service heti menetrendjéből; buszok élőben.",
+  busStopSourceTfl: "Élő érkezések a TfL előrejelzése szerint.",
   busNoticesTitle: "Terelések és közlemények",
   busNoticeDiversion: "Terelés",
   busNoticeClosure: "Lezárás",

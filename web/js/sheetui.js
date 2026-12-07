@@ -1155,11 +1155,12 @@ function departureList(lang, d, onBus) {
         x.live ? el("span", { class: `bus-dep-live tone-${mins > 0 ? delayTone(x.live.delayS) : "ok"}`, title: t(lang, "busDepLive") }, mins > 0 ? `+${formatCount(lang, mins)}` : t(lang, "busDepLive")) : null,
         // "in 12 min" up to an hour ahead; further off, the clock time says it.
         at - Date.now() / 1000 <= 3600 ? el("span", { class: "bus-dep-in" }, minutesUntil(lang, at)) : null,
-        x.live ? icon("chevronRight", 16) : null,
+        x.live?.busId ? icon("chevronRight", 16) : null,
       ];
       // In the link colour with an arrow: opens its bus. Grey: by the
       // timetable only, no bus to open.
-      return el("li", {}, x.live ? el("button", { class: "bus-dep bus-dep-btn", type: "button", onclick: () => onBus?.(x.live.busId) }, cells) : el("div", { class: "bus-dep bus-dep-plain" }, cells));
+      // (TfL's predictions name no bus of ours to open: a plain row.)
+      return el("li", {}, x.live?.busId ? el("button", { class: "bus-dep bus-dep-btn", type: "button", onclick: () => onBus?.(x.live.busId) }, cells) : el("div", { class: "bus-dep bus-dep-plain", "data-tfl": x.live?.tfl ? "1" : null }, cells));
     }),
   );
 }
@@ -1246,7 +1247,7 @@ export function busStopSheet(lang, stop, o = {}) {
     departureList(lang, o.departures, o.onBus),
     el("h3", { class: "sheet-h3" }, t(lang, "busStopComing")),
     coming.length ? el("ul", { class: "bus-coming-list" }, coming) : el("p", { class: "muted" }, t(lang, "busStopNoneComing")),
-    el("p", { class: "small muted" }, t(lang, "busStopSource")),
+    el("p", { class: "small muted" }, t(lang, "busStopSource"), o.tfl ? ` ${t(lang, "busStopSourceTfl")} ${t(lang, "bikeDocksSource")}` : ""),
   );
 }
 

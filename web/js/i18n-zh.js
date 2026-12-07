@@ -512,6 +512,7 @@ export const ZH = {
   busStopComing: "正在驶来的公交车",
   busStopNoneComing: "附近暂时没有这些线路的公交车驶来",
   busStopSource: "线路和时间来自 Bus Open Data Service 的每周时刻表；公交为实时位置。",
+  busStopSourceTfl: "TfL 预测的实时到站时间。",
   busNoticesTitle: "改道与通知",
   busNoticeDiversion: "改道",
   busNoticeClosure: "封闭",

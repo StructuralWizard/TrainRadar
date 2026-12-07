@@ -509,6 +509,7 @@ export const JA = {
   busStopComing: "向かっているバス",
   busStopNoneComing: "いま近くにこの系統のバスは来ていません",
   busStopSource: "路線と時刻は Bus Open Data Service の週間時刻表から、バスはリアルタイム。",
+  busStopSourceTfl: "TfLの予測によるリアルタイム到着時刻。",
   busNoticesTitle: "迂回とお知らせ",
   busNoticeDiversion: "迂回",
   busNoticeClosure: "閉鎖",

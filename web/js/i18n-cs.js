@@ -511,6 +511,7 @@ export const CS = {
   busStopComing: "Autobusy na cestě",
   busStopNoneComing: "Teď sem poblíž nejede žádný autobus těchto linek",
   busStopSource: "Linky a časy z týdenního jízdního řádu Bus Open Data Service; autobusy živě.",
+  busStopSourceTfl: "Živé příjezdy podle předpovědí TfL.",
   busNoticesTitle: "Objížďky a oznámení",
   busNoticeDiversion: "Objížďka",
   busNoticeClosure: "Uzavírka",

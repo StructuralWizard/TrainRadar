@@ -511,6 +511,7 @@ export const FI = {
   busStopComing: "Matkalla olevat bussit",
   busStopNoneComing: "Juuri nyt yksikään näiden linjojen bussi ei ole tulossa lähellä",
   busStopSource: "Linjat ja ajat Bus Open Data Servicen viikkoaikataulusta; bussit reaaliajassa.",
+  busStopSourceTfl: "Reaaliaikaiset saapumiset TfL:n ennusteen mukaan.",
   busNoticesTitle: "Poikkeusreitit ja tiedotteet",
   busNoticeDiversion: "Poikkeusreitti",
   busNoticeClosure: "Suljettu",

@@ -513,6 +513,7 @@ export const ZH_TW = {
   busStopComing: "正在駛來的公車",
   busStopNoneComing: "附近目前沒有這些路線的公車駛來",
   busStopSource: "路線與時間取自 Bus Open Data Service 的每週時刻表；公車為即時位置。",
+  busStopSourceTfl: "TfL 預測的即時到站時間。",
   busNoticesTitle: "改道與公告",
   busNoticeDiversion: "改道",
   busNoticeClosure: "封閉",

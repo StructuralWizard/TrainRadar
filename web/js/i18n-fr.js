@@ -511,6 +511,7 @@ export const FR = {
   busStopComing: "Bus en approche",
   busStopNoneComing: "Aucun bus de ces lignes n'approche pour l'instant",
   busStopSource: "Lignes et horaires de l'horaire hebdomadaire du Bus Open Data Service ; bus en direct.",
+  busStopSourceTfl: "Arrivées en direct selon TfL.",
   busNoticesTitle: "Déviations et avis",
   busNoticeDiversion: "Déviation",
   busNoticeClosure: "Fermeture",
