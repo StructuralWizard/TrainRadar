@@ -30,18 +30,16 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -I tools/tiles/pmtiles.py --self-test
-      - name: Room to work (the runner's second disk)
+      - name: Room to work
         run: |
           sudo mkdir -p /mnt/tiles && sudo chown "$USER" /mnt/tiles
-          df -h / /mnt | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h /mnt | tee -a "$GITHUB_STEP_SUMMARY"
           java -version 2>&1 | head -1
       # (pipefail: a failed build must stop the job, not only the tee after it.)
+      # (Planetiler needs Java 25: the runner's default.)
       - name: Build
-        env:
-          JAVA_HOME: /usr/lib/jvm/temurin-21-jdk-amd64
         run: |
           set -o pipefail
-          export PATH="$JAVA_HOME/bin:$PATH"
           tools/tiles/build.sh /mnt/tiles/work /mnt/tiles/out 2>&1 | grep -v --line-buffered "^[0-9:]* DEB" | tee build.log
           grep -E "^Planetiler|^Regions|^[a-z-]+: [0-9]+ tiles|sha256|layers:" build.log >> "$GITHUB_STEP_SUMMARY"
       - name: The files
