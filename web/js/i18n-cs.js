@@ -652,6 +652,7 @@ export const CS = {
   moreLefty: "Režim pro leváky",
   moreLeftyOn: "Zapnuto",
   moreLeftyOff: "Vypnuto",
+  moreGoogleMap: "Mapa Google",
   moreGeneral: "Obecné",
   offlineTimes: "Offline: časy z jízdního řádu, bez živých dat a autobusů.",
   downloadsTitle: "Stažené",

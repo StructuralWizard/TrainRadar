@@ -652,6 +652,7 @@ export const PL = {
   moreLefty: "Tryb dla leworęcznych",
   moreLeftyOn: "Wł.",
   moreLeftyOff: "Wył.",
+  moreGoogleMap: "Mapa Google",
   moreGeneral: "Ogólne",
   offlineTimes: "Offline: godziny z rozkładu, bez danych na żywo i autobusów.",
   downloadsTitle: "Pobrane",

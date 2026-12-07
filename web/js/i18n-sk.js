@@ -652,6 +652,7 @@ export const SK = {
   moreLefty: "Režim pre ľavákov",
   moreLeftyOn: "Zapnutý",
   moreLeftyOff: "Vypnutý",
+  moreGoogleMap: "Mapa Google",
   moreGeneral: "Všeobecné",
   offlineTimes: "Offline: časy z cestovného poriadku, bez živých dát a autobusov.",
   downloadsTitle: "Stiahnuté",

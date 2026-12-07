@@ -668,6 +668,7 @@ export const TL = {
   moreLefty: "Mode na pang-kaliwete",
   moreLeftyOn: "On",
   moreLeftyOff: "Off",
+  moreGoogleMap: "Mapa ng Google",
   moreGeneral: "Pangkalahatan",
   offlineTimes: "Offline: oras ng timetable, walang live na data o bus.",
   downloadsTitle: "Mga Download",

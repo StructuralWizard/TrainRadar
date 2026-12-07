@@ -652,6 +652,7 @@ export const FI = {
   moreLefty: "Vasenkätinen tila",
   moreLeftyOn: "Päällä",
   moreLeftyOff: "Pois",
+  moreGoogleMap: "Google-kartta",
   moreGeneral: "Yleiset",
   offlineTimes: "Offline: aikataulun ajat, ei reaaliaikaista tietoa eikä busseja.",
   downloadsTitle: "Lataukset",

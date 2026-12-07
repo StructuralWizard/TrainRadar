@@ -652,6 +652,7 @@ export const ET = {
   moreLefty: "Vasakukäelise režiim",
   moreLeftyOn: "Sees",
   moreLeftyOff: "Väljas",
+  moreGoogleMap: "Google'i kaart",
   moreGeneral: "Üldine",
   offlineTimes: "Võrguühenduseta: sõiduplaani ajad, reaalajas andmeid ja busse pole.",
   downloadsTitle: "Allalaadimised",

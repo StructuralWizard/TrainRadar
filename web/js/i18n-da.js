@@ -652,6 +652,7 @@ export const DA = {
   moreLefty: "Venstrehåndstilstand",
   moreLeftyOn: "Til",
   moreLeftyOff: "Fra",
+  moreGoogleMap: "Google-kort",
   moreGeneral: "Generelt",
   offlineTimes: "Offline: køreplanens tider, ingen livedata eller busser.",
   downloadsTitle: "Downloads",

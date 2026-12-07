@@ -652,6 +652,7 @@ export const IT = {
   moreLefty: "Modalità mancini",
   moreLeftyOn: "Attivata",
   moreLeftyOff: "Disattivata",
+  moreGoogleMap: "Mappa di Google",
   moreGeneral: "Generale",
   offlineTimes: "Offline: orari programmati, senza dati in tempo reale né autobus.",
   downloadsTitle: "Download",

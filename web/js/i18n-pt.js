@@ -650,6 +650,7 @@ export const PT = {
   moreLefty: "Modo canhoto",
   moreLeftyOn: "Ligado",
   moreLeftyOff: "Desligado",
+  moreGoogleMap: "Mapa do Google",
   moreGeneral: "Geral",
   offlineTimes: "Offline: horas do horário, sem dados em direto nem autocarros.",
   downloadsTitle: "Transferências",

@@ -13,6 +13,8 @@
 // On the website, without a Maps key in the build, or without Google Play
 // services, nothing here runs and MapLibre draws as before.
 
+import { MapView } from "./mapview.js";
+
 /** A style with nothing to download: MapLibre only keeps the page's layers. */
 export const HIDDEN_STYLE = {
   version: 8,
@@ -246,5 +248,16 @@ export async function attachNativeMap(map, opts) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The map interface (js/mapview.js) on Google's map: MapLibre, hidden, is
+ * the model; what it would draw is drawn natively.
+ */
+export class GoogleMapView extends MapView {
+  constructor(ml, opts = {}) {
+    super(ml, opts);
+    this.ready = attachNativeMap(ml, opts);
   }
 }

@@ -652,6 +652,7 @@ export const NB = {
   moreLefty: "Venstrehåndsmodus",
   moreLeftyOn: "På",
   moreLeftyOff: "Av",
+  moreGoogleMap: "Google-kart",
   moreGeneral: "Generelt",
   offlineTimes: "Uten nett: rutetabellens tider, ingen sanntidsdata eller busser.",
   downloadsTitle: "Nedlastinger",

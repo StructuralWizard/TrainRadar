@@ -652,6 +652,7 @@ export const HU = {
   moreLefty: "Balkezes mód",
   moreLeftyOn: "Be",
   moreLeftyOff: "Ki",
+  moreGoogleMap: "Google-térkép",
   moreGeneral: "Általános",
   offlineTimes: "Offline: menetrend szerinti idők, élő adatok és buszok nélkül.",
   downloadsTitle: "Letöltések",

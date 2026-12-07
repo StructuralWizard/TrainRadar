@@ -652,6 +652,7 @@ export const DE = {
   moreLefty: "Linkshändermodus",
   moreLeftyOn: "An",
   moreLeftyOff: "Aus",
+  moreGoogleMap: "Google-Karte",
   moreGeneral: "Allgemein",
   offlineTimes: "Offline: Fahrplanzeiten, keine Live-Daten und keine Busse.",
   downloadsTitle: "Downloads",

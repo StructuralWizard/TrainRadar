@@ -652,6 +652,7 @@ export const SV = {
   moreLefty: "Vänsterhänt läge",
   moreLeftyOn: "På",
   moreLeftyOff: "Av",
+  moreGoogleMap: "Google-karta",
   moreGeneral: "Allmänt",
   offlineTimes: "Offline: tidtabellens tider, inga realtidsdata eller bussar.",
   downloadsTitle: "Nedladdningar",

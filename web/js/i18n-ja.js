@@ -650,6 +650,7 @@ export const JA = {
   moreLefty: "左利きモード",
   moreLeftyOn: "オン",
   moreLeftyOff: "オフ",
+  moreGoogleMap: "Google の地図",
   moreGeneral: "一般",
   offlineTimes: "オフライン：時刻表の時刻のみ（リアルタイム情報とバスはありません）。",
   downloadsTitle: "ダウンロード",

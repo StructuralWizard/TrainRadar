@@ -654,6 +654,7 @@ export const ZH_TW = {
   moreLefty: "左手模式",
   moreLeftyOn: "開",
   moreLeftyOff: "關",
+  moreGoogleMap: "Google 地圖",
   moreGeneral: "通用",
   offlineTimes: "離線：只有時刻表時間，沒有即時資料和公車。",
   downloadsTitle: "下載",

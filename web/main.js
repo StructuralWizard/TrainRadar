@@ -32,7 +32,8 @@ import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from ".
 import { FREE_DAYS, HistoryApi, HistoryCache, RANGES, dailySeries, rangeBefore, renfeOfficialUrl } from "./js/history.js";
 import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
 import { decodeView, encodeView } from "./js/lastview.js";
-import { HIDDEN_STYLE, attachNativeMap, nativeMapAvailable } from "./js/nativemap.js";
+import { GoogleMapView, HIDDEN_STYLE, nativeMapAvailable } from "./js/nativemap.js";
+import { MapView } from "./js/mapview.js";
 import { appNative, busLinkId, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
 import { backupName, makeBackup, mergeFavourites, mergeTrips, parseBackup } from "./js/backup.js";
 import { Billing, ENTITLEMENT_KEY } from "./js/billing.js";
@@ -306,7 +307,7 @@ let countryPop = null;
 function offerCountry(code, lngLat) {
   countryPop?.remove();
   const go = el("button", { class: "btn btn-primary country-go", type: "button", "data-country": code, onclick: () => switchCountry(code) }, t(lang, "goToCountry", { country: countryName(code) }));
-  countryPop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 6, focusAfterOpen: false }).setLngLat(lngLat).setDOMContent(go).addTo(map);
+  countryPop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 6, focusAfterOpen: false }).setLngLat(lngLat).setDOMContent(go).addTo(map.model);
 }
 
 /** The app is about to load a new page itself: say why, for this tab only
@@ -480,7 +481,7 @@ function showBikeDock(f) {
     el("p", {}, t(lang, "bikeDockSpaces", { n: p.spaces })),
     el("p", { class: "small muted" }, t(lang, "bikeDocksSource")),
   );
-  bikePop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 8, focusAfterOpen: false }).setLngLat(f.geometry.coordinates).setDOMContent(body).addTo(map);
+  bikePop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px", offset: 8, focusAfterOpen: false }).setLngLat(f.geometry.coordinates).setDOMContent(body).addTo(map.model);
 }
 
 let busNotices = { at: 0, pending: false, doc: null };
@@ -667,7 +668,7 @@ function applyLang() {
     attr.options.customAttribution = creditsStrip();
     attr._updateAttributions?.();
   }
-  if (map?.isStyleLoaded()) setMapLanguage(map, lang);
+  if (map?.isStyleLoaded()) map.setLanguage(lang);
   render(true);
 }
 
@@ -2201,7 +2202,7 @@ function showPopup(open = false) {
     popup = new maplibregl.Popup({ closeButton: true, maxWidth: "300px", offset: 12, focusAfterOpen: false })
       .setLngLat([info.lon, info.lat])
       .setDOMContent(body)
-      .addTo(map);
+      .addTo(map.model);
     makeDraggable(popup, () => dragOffset, (o) => (dragOffset = o));
     popup.on("close", () => {
       popup = null;
@@ -2828,7 +2829,7 @@ function showStation(f, { refresh = false } = {}) {
   stationPop = new maplibregl.Popup({ closeButton: true, maxWidth: "300px", offset: 10, focusAfterOpen: false })
     .setLngLat([lon, lat])
     .setDOMContent(body)
-    .addTo(map);
+    .addTo(map.model);
   makeDraggable(stationPop, () => off, (o) => (off = o));
 }
 
@@ -4369,6 +4370,17 @@ function setLefty(on) {
 }
 document.body.classList.toggle("lefty", store.get(LEFTY_KEY) === "1");
 
+/** Google's map (Android, docs/plan-google-map.md): off by default; offered
+ * when the app has a Maps key and the phone has Google Play services.
+ * Switching reloads the app, which then draws the other map. */
+const GOOGLE_MAP_KEY = "google-map";
+let googleMapOffered = false;
+function setGoogleMap(on) {
+  store.set(GOOGLE_MAP_KEY, on ? "1" : "");
+  leaving("google map switched");
+  location.reload();
+}
+
 /** "Más": language, settings, the Pro tools (app) and About. */
 let moreWidgetInfo = false;
 let moreMsg = ""; // e.g. notifications refused
@@ -4422,6 +4434,9 @@ function renderMore() {
       row("settings", t(lang, CONFIG.platform === "android" ? "moreSettingsPro" : "moreSettings"), "", toSettings, "more-settings"),
       typeof caches !== "undefined" ? row("download", t(lang, "downloadsTitle"), Object.keys(downloadsList()).length ? String(Object.keys(downloadsList()).length) : "", () => (openSheet("downloads"), renderDownloads()), "more-downloads") : null,
       row("swap", t(lang, "moreLefty"), t(lang, lefty() ? "moreLeftyOn" : "moreLeftyOff"), () => setLefty(!lefty()), "more-lefty", { "aria-pressed": String(lefty()) }),
+      googleMapOffered
+        ? row("map", t(lang, "moreGoogleMap"), t(lang, store.get(GOOGLE_MAP_KEY) === "1" ? "moreLeftyOn" : "moreLeftyOff"), () => setGoogleMap(store.get(GOOGLE_MAP_KEY) !== "1"), "more-google-map", { "aria-pressed": String(store.get(GOOGLE_MAP_KEY) === "1") })
+        : null,
       row("info", t(lang, "moreAbout"), "", () => {
         openSheet("about");
         renderAbout();
@@ -5754,7 +5769,7 @@ function showReplayTrain(i) {
         el("div", {}, el("strong", {}, delay), ` ${t(lang, "replayTrainAt", { time: msToMadrid(replay.t).time })}`),
       ),
     )
-    .addTo(map);
+    .addTo(map.model);
 }
 
 function loop() {
@@ -5792,12 +5807,15 @@ async function main() {
   applyLang();
   renderLoadingSkeleton();
   sheets.apply(); // phone: the home sheet peeks from the start
-  // Android with a Maps key and Google Play services: Google's map under
-  // the page (js/nativemap.js; trial of docs/plan-google-map.md). MapLibre
-  // stays, hidden, with no base map to download.
-  const googleMap = await nativeMapAvailable();
+  // Android with a Maps key and Google Play services, and "Google map"
+  // switched on in More: Google's map under the page (js/nativemap.js,
+  // docs/plan-google-map.md). MapLibre stays, hidden, as its model, with no
+  // base map to download. Otherwise MapLibre draws as before.
+  googleMapOffered = await nativeMapAvailable();
+  const googleMap = googleMapOffered && store.get(GOOGLE_MAP_KEY) === "1";
   // Where the app was left, else the country's default view.
-  ({ map, attr } = createMap(
+  let ml;
+  ({ map: ml, attr } = createMap(
     "map",
     {
       ...CONFIG,
@@ -5807,7 +5825,9 @@ async function main() {
     },
     creditsStrip(),
   ));
-  if (googleMap) attachNativeMap(map, { busZoom: BUS_ZOOM, labelZoom: LABEL_ZOOM, palette: [BUS_LINE_COLOR, ...ROUTE_COLORS] });
+  // main.js uses the map only through this interface (js/mapview.js).
+  const base = { setBasemap, setLanguage: setMapLanguage };
+  map = googleMap ? new GoogleMapView(ml, { ...base, busZoom: BUS_ZOOM, labelZoom: LABEL_ZOOM, palette: [BUS_LINE_COLOR, ...ROUTE_COLORS] }) : new MapView(ml, base);
   map.on("moveend", saveView);
   // "Delays now" follows the map.
   map.on("moveend", () => engine && !$("delayed").hidden && renderDelayedList());
@@ -5891,24 +5911,24 @@ async function main() {
   }
 
   await mapReady;
-  setMapLanguage(map, lang);
-  addLayers(map);
+  map.setLanguage(lang);
+  addLayers(map.model);
   if (BUS_OFFERED) {
-    addBusLayers(map, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
+    addBusLayers(map.model, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
     loadLifts();
     loadStepFree();
     setInterval(loadLifts, 60_000);
-    addBikeLayers(map, BIKES_ZOOM);
+    addBikeLayers(map.model, BIKES_ZOOM);
     applyBikes();
     setInterval(loadBikes, 30_000);
     map.on("moveend", () => buses && refreshBuses());
     document.addEventListener("visibilitychange", () => buses && document.visibilityState === "visible" && refreshBuses());
     applyBusMode();
   }
-  if (MULTI_COUNTRY) addCountries(map, country);
+  if (MULTI_COUNTRY) addCountries(map.model, country);
   // The overview of every country, zoomed out (the website and the app).
   if (MULTI_COUNTRY) {
-    addOverview(map);
+    addOverview(map.model);
     map.on("moveend", () => map.getZoom() < OVERVIEW_ZOOM && refreshOverview());
     // While it's open: the labels follow the half hour and the ten-minute
     // live counts.
@@ -5916,7 +5936,7 @@ async function main() {
     if (map.getZoom() < OVERVIEW_ZOOM) refreshOverview();
   }
   if (store.get("basemap") === "satellite") {
-    setBasemap(map, "satellite");
+    map.setBasemap("satellite");
     document.querySelector('input[name="basemap"][value="satellite"]').checked = true;
   }
   setUserLayers();
@@ -6043,7 +6063,7 @@ async function main() {
   render(true);
   requestAnimationFrame(loop);
   // For tests and debugging (the app's emulator test shares a file with these).
-  window.__trainradar = { engine, map, ref, feeds, exportFile, exportBlob, tripCard };
+  window.__trainradar = { engine, map: map.model, mapView: map, ref, feeds, exportFile, exportBlob, tripCard };
   // Links: the web's ?train= / ?station=, and the app's trainradar://… Wait
   // for the first trains so a train link finds its train.
   const whenTrains = () =>
@@ -6363,7 +6383,7 @@ $("f-cab").checked = show.cab;
 for (const r of document.querySelectorAll('input[name="basemap"]')) {
   r.addEventListener("change", (e) => {
     if (!e.target.checked || !map?.getLayer("track-av")) return;
-    setBasemap(map, e.target.value);
+    map.setBasemap(e.target.value);
     store.set("basemap", e.target.value);
   });
 }

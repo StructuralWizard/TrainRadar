@@ -653,6 +653,7 @@ export const ZH = {
   moreLefty: "左手模式",
   moreLeftyOn: "开",
   moreLeftyOff: "关",
+  moreGoogleMap: "Google 地图",
   moreGeneral: "通用",
   offlineTimes: "离线：仅有时刻表时间，没有实时数据和公交。",
   downloadsTitle: "下载",

@@ -652,6 +652,7 @@ export const NL = {
   moreLefty: "Linkshandige modus",
   moreLeftyOn: "Aan",
   moreLeftyOff: "Uit",
+  moreGoogleMap: "Google-kaart",
   moreGeneral: "Algemeen",
   offlineTimes: "Offline: tijden van de dienstregeling, geen live gegevens of bussen.",
   downloadsTitle: "Downloads",

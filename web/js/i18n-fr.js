@@ -652,6 +652,7 @@ export const FR = {
   moreLefty: "Mode gaucher",
   moreLeftyOn: "Activé",
   moreLeftyOff: "Désactivé",
+  moreGoogleMap: "Carte Google",
   moreGeneral: "Général",
   offlineTimes: "Hors ligne : heures de l'horaire, sans données en direct ni bus.",
   downloadsTitle: "Téléchargements",
