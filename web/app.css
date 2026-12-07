@@ -1229,3 +1229,4 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .station-stepfree { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .journey-taxis { margin-top: 12px; }
 .taxi-link { text-decoration: none; display: inline-flex; align-items: center; }
+.go-alerts { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }

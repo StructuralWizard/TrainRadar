@@ -1,7 +1,7 @@
 // Run with: node --test web/js/mixed.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestOf, bridgeLinks, isStepFree, taxiLinks, journeyOf, journeyStep, metres, planMixed, railLegs, rankJourneys, walkSecs } from "./mixed.js";
+import { bestOf, bridgeLinks, isStepFree, taxiLinks, journeyOf, journeyStep, metres, planMixed, railLegs, rankJourneys, tripForAlerts, walkSecs } from "./mixed.js";
 
 const NOW = 1_800_000_000;
 // A town with a railway: stations West and East 20 km apart; a village 5 km
@@ -208,4 +208,17 @@ test("a bus between two trains: the engine's pair, the bus planner's ride, and t
   asked.length = 0;
   await planMixed({ from, to: { kind: "station", ...stations[1], lon: -0.96 }, nowS: NOW, io: { ...io, stations: [stations[0], { ...stations[1], lon: -0.96 }] } });
   assert.ok(!asked.some((a) => a[0] === "bridges"));
+});
+
+test("a journey for the app's get-off alerts: a leg per ride, where and when to say it", () => {
+  const legs = [
+    { walk: true, from: {}, to: { name: "Stop B", lon: -1, lat: 53 }, secs: 300 },
+    { mode: "bus", route: "7", head: "West", from: { name: "Stop B" }, to: { name: "West Station", lon: -1.0005, lat: 53.0005 }, dep: 1000, arr: 1600.4 },
+    { mode: "rail", route: "NT", from: { name: "West" }, to: { name: "East", lon: -0.7, lat: 53 }, dep: 2000, arr: 3200 },
+    { mode: "bus", route: "9", from: { name: "East" }, to: { name: "Nowhere" }, dep: 3300, arr: 3900 },
+  ];
+  const trip = tripForAlerts({ legs }, "On the way", (l) => ({ title: `Get off at ${l.to.name}`, text: `${l.route}` }));
+  assert.equal(trip.ongoing, "On the way");
+  assert.deepEqual(trip.legs.map((l) => [l.name, l.arr, l.near, l.title, l.text]), [["West Station", 1600, 350, "Get off at West Station", "7"], ["East", 3200, 1200, "Get off at East", "NT"]], "a ride whose stop has no place is left out");
+  assert.equal(tripForAlerts({ legs: [legs[0]] }, "x", () => ({})), null);
 });
