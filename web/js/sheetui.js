@@ -2,6 +2,7 @@
 // desktop keeps the map popups (ui.js trainPopup / stationPopup). Feed text
 // (names, lines, notices) only ever goes into textContent.
 import { t } from "./i18n.js";
+import { sizeText } from "./downloads.js";
 import { formatAgo, formatClock, formatDay, formatCount, formatDistance, formatDuration, fromZonedInput, zonedInput } from "./format.js";
 import { icon } from "./icons.js";
 import { fold, matchScore } from "./places.js";
@@ -1376,4 +1377,51 @@ export function journeyTaxis(lang, links) {
     ),
     el("p", { class: "small muted" }, t(lang, "taxiNote")),
   );
+}
+
+/**
+ * Downloads (js/downloads.js): each country's timetables and stations, kept
+ * whole on the device or not. `o.rows`: [{ code, name, saved: { at, bytes,
+ * until } | null, stale, allowed, busy }].
+ */
+export function downloadsPanel(lang, o) {
+  const pct = o.progress?.total ? Math.round((o.progress.done / o.progress.total) * 100) : 0;
+  const row = (r) =>
+    el(
+      "li",
+      { class: "download-row", "data-code": r.code },
+      el(
+        "div",
+        { class: "download-main" },
+        el("strong", {}, r.name),
+        r.busy
+          ? el("span", { class: "small muted", role: "status" }, t(lang, "downloadsBusy", { pct }))
+          : r.saved
+            ? el("span", { class: `small ${r.stale ? "warn" : "muted"}` }, r.stale ? t(lang, "downloadsStale", { date: o.date(r.saved.until) }) : t(lang, "downloadsSaved", { size: sizeText(r.saved.bytes), date: o.date(r.saved.until) }))
+            : null,
+      ),
+      r.saved
+        ? el("button", { type: "button", class: "chip-btn", disabled: o.anyBusy || null, "aria-label": `${t(lang, "downloadsDelete")}: ${r.name}`, onclick: () => o.onDelete(r.code) }, t(lang, "downloadsDelete"))
+        : r.allowed
+          ? el("button", { type: "button", class: "chip-btn", disabled: o.anyBusy || o.offline || null, "aria-label": `${t(lang, "downloadsGet")}: ${r.name}`, onclick: () => o.onDownload(r.code) }, icon("download", 16), ` ${t(lang, "downloadsGet")}`)
+          : el("span", { class: "menu-value" }, "Pro"),
+    );
+  const saved = o.rows.filter((r) => r.saved || r.busy);
+  const rest = o.rows.filter((r) => !r.saved && !r.busy);
+  return [
+    el("p", { class: "small muted", id: "downloads-help" }, t(lang, "downloadsHelp")),
+    o.offline ? el("p", { class: "small warn", id: "downloads-offline" }, t(lang, "downloadsOffline")) : null,
+    o.message ? el("p", { class: "small warn", id: "downloads-msg", role: "status" }, o.message) : null,
+    el(
+      "label",
+      { class: "switch-row", id: "downloads-wifi" },
+      el("input", { type: "checkbox", checked: o.wifiOnly || null, onchange: o.onWifi }),
+      el("span", {}, t(lang, "downloadsWifi")),
+    ),
+    saved.length ? el("h3", { class: "group-h" }, t(lang, "downloadsOnDevice")) : null,
+    saved.length ? el("ul", { class: "menu-list download-list", id: "downloads-saved" }, saved.map(row)) : null,
+    el("h3", { class: "group-h" }, t(lang, "downloadsMore")),
+    o.showPro && rest.some((r) => !r.allowed) ? el("p", { class: "small muted", id: "downloads-pro" }, t(lang, "downloadsProNote"), " ", el("button", { type: "button", class: "link-btn", onclick: o.onPro }, "TrainRadar Pro")) : null,
+    el("ul", { class: "menu-list download-list", id: "downloads-rest" }, rest.map(row)),
+  ].filter(Boolean);
 }

@@ -10,7 +10,7 @@
 
 use std::path::Path;
 use std::time::Instant;
-use trainradar_engine::journeys::{Query, Step, journeys};
+use trainradar_engine::journeys::{Query, Step, bridges, journeys};
 use trainradar_engine::live::Live;
 use trainradar_engine::network::Network;
 use trainradar_proto::time::service_day_base;
@@ -176,15 +176,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 max_changes: 2,
                 limit: 5,
                 window_secs: 4 * 3_600,
+                links: &[],
             },
         );
         let ms = t0.elapsed().as_secs_f64() * 1_000.0;
         total += ms;
+        // The pairs of stations a bus between might help with (M1).
+        let t1 = Instant::now();
+        let pairs = bridges(
+            &net,
+            &live,
+            &Query {
+                from: &from,
+                to: &to,
+                after,
+                max_changes: 2,
+                limit: 1,
+                window_secs: 0,
+                links: &[],
+            },
+            3,
+        );
+        let bridge_ms = t1.elapsed().as_secs_f64() * 1_000.0;
         println!(
             "### {a} ({}) → {b} ({}): {} journeys in {ms:.0} ms\n",
             from.join(","),
             to.join(","),
             js.len()
+        );
+        println!(
+            "Bus between two trains worth asking about ({bridge_ms:.0} ms): {}\n",
+            if pairs.is_empty() {
+                "none".to_owned()
+            } else {
+                pairs
+                    .iter()
+                    .map(|p| format!("{}→{} from {}", name(&p.from), name(&p.to), hm(p.ready)))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            }
         );
         for j in &js {
             let mut parts = Vec::new();
@@ -204,6 +234,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         name(&w.from),
                         name(&w.to),
                         w.secs / 60
+                    )),
+                    Step::Link(l) => parts.push(format!(
+                        "link {} {}→{} {}",
+                        hm(l.dep),
+                        name(&l.from),
+                        name(&l.to),
+                        hm(l.arr)
                     )),
                 }
             }

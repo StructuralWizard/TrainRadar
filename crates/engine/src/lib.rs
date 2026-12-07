@@ -1253,6 +1253,46 @@ impl Engine {
         limit: usize,
         window_secs: i32,
     ) -> String {
+        self.journeys_links_json(from, to, now_ms, max_changes, limit, window_secs, "")
+    }
+
+    /// `journeysJson` with rides from outside the timetables (a bus between
+    /// two stations, its walks included), taken like a train. `links`: one
+    /// per line, tab-separated: station from, station to, leave (unix
+    /// seconds), arrive. A step by one is `{kind: "link", index (its line),
+    /// from, from_name, to, to_name, dep, arr}`.
+    #[wasm_bindgen(js_name = journeysLinksJson)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn journeys_links_json(
+        &self,
+        from: &str,
+        to: &str,
+        now_ms: f64,
+        max_changes: usize,
+        limit: usize,
+        window_secs: i32,
+        links: &str,
+    ) -> String {
+        // A line that doesn't read keeps its place (never taken), so
+        // `index` stays the caller's line number.
+        let links: Vec<journeys::Link> = links
+            .lines()
+            .take(200)
+            .map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                let n = |i: usize| {
+                    f.get(i)
+                        .and_then(|x| x.trim().parse::<i64>().ok())
+                        .unwrap_or(0)
+                };
+                journeys::Link {
+                    from: f.first().copied().unwrap_or("").to_owned(),
+                    to: f.get(1).copied().unwrap_or("").to_owned(),
+                    dep: n(2),
+                    arr: n(3),
+                }
+            })
+            .collect();
         let ids = |s: &str| -> Vec<String> {
             s.split(',')
                 .map(str::trim)
@@ -1273,6 +1313,7 @@ impl Engine {
                 max_changes: max_changes.min(3),
                 limit: limit.min(20),
                 window_secs: i64::from(window_secs).clamp(0, 24 * 3_600),
+                links: &links,
             },
         );
         let names = self.station_names();
@@ -1305,6 +1346,16 @@ impl Engine {
                         .n("expected_arr", r.expected_arr())
                         .b("live", r.live)
                         .end(),
+                    journeys::Step::Link(l) => json::Obj::new(&mut steps)
+                        .s("kind", "link")
+                        .n("index", l.index)
+                        .s("from", &l.from)
+                        .s("from_name", &name(&l.from))
+                        .s("to", &l.to)
+                        .s("to_name", &name(&l.to))
+                        .n("dep", l.dep)
+                        .n("arr", l.arr)
+                        .end(),
                     journeys::Step::Walk(w) => json::Obj::new(&mut steps)
                         .s("kind", "walk")
                         .s("from", &w.from)
@@ -1322,6 +1373,55 @@ impl Engine {
                 .n("changes", j.changes())
                 .on("tightest_change", j.tightest_change())
                 .raw("steps", &steps)
+                .end();
+        }
+        s.push(']');
+        s
+    }
+
+    /// Pairs of stations a bus between might shorten the journey by
+    /// (journeys::bridges), for the app to ask the bus planner about:
+    /// `[{from, from_name, to, to_name, ready}]` (`ready`: at `from` at the
+    /// earliest, unix seconds), at most `max` (up to 6).
+    #[wasm_bindgen(js_name = bridgesJson)]
+    pub fn bridges_json(&self, from: &str, to: &str, now_ms: f64, max: usize) -> String {
+        let ids = |s: &str| -> Vec<String> {
+            s.split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
+        let (from, to) = (ids(from), ids(to));
+        let from: Vec<&str> = from.iter().map(String::as_str).collect();
+        let to: Vec<&str> = to.iter().map(String::as_str).collect();
+        let list = journeys::bridges(
+            &self.net,
+            &self.live,
+            &journeys::Query {
+                from: &from,
+                to: &to,
+                after: secs(now_ms),
+                max_changes: 2,
+                limit: 1,
+                window_secs: 0,
+                links: &[],
+            },
+            max.min(6),
+        );
+        let names = self.station_names();
+        let name = |id: &str| names.get(id).copied().unwrap_or(id).to_owned();
+        let mut s = String::from("[");
+        for (i, b) in list.iter().enumerate() {
+            if i > 0 {
+                s.push(',');
+            }
+            json::Obj::new(&mut s)
+                .s("from", &b.from)
+                .s("from_name", &name(&b.from))
+                .s("to", &b.to)
+                .s("to_name", &name(&b.to))
+                .n("ready", b.ready)
                 .end();
         }
         s.push(']');
