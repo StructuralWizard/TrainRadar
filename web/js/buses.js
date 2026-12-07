@@ -646,3 +646,36 @@ export function parseJourneyPlaces(json) {
     return [];
   }
 }
+
+/** London's stops (NaPTAN 490…): TfL predicts their arrivals (the buses
+ * Worker's /v1/arrivals/<id>, backend-bus/src/arrivals.js). */
+export const isLondonStop = (id) => /^490[0-9A-Z]{4,12}$/.test(String(id));
+export const arrivalsUrl = (base, id) => `${base}v1/arrivals/${encodeURIComponent(id)}`;
+/** The Worker's answer, checked: [{ route, head, t (unix seconds), vehicle }]. */
+export function parseArrivals(doc) {
+  const out = [];
+  for (const row of Array.isArray(doc?.a) ? doc.a : []) {
+    if (!Array.isArray(row) || typeof row[0] !== "string" || !Number.isFinite(row[2])) continue;
+    out.push({ route: row[0].slice(0, 12), head: String(row[1] ?? "").slice(0, 80), t: row[2], vehicle: String(row[3] ?? "").slice(0, 16) });
+  }
+  return out;
+}
+/** Timetable rows this near a predicted arrival are that same bus. */
+const SAME_BUS_S = 4 * 60;
+/**
+ * A London stop's board: TfL's predicted arrivals first-hand, and the
+ * timetable only where TfL says nothing. For each route TfL predicts, the
+ * timetable's rows up to its last prediction (and a little after) give way:
+ * the predictions are the buses really coming, and the national timetable
+ * misses some of London's trips. Routes TfL doesn't mention, and times
+ * beyond its predictions, stay by timetable. Soonest first.
+ */
+export function withArrivals(list, arrivals, nowS) {
+  const live = arrivals.filter((a) => a.t >= nowS - 30);
+  if (!live.length) return list;
+  const until = new Map();
+  for (const a of live) until.set(a.route, Math.max(until.get(a.route) || 0, a.t + SAME_BUS_S));
+  const kept = list.filter((d) => !(until.has(d.route) && d.t <= until.get(d.route)));
+  const rows = live.map((a) => ({ t: a.t, route: a.route, operator: "", head: a.head, trip: "", live: { busId: null, eta: a.t, delayS: 0, tfl: true, vehicle: a.vehicle } }));
+  return [...rows, ...kept].sort((a, b) => (a.live?.eta ?? a.t) - (b.live?.eta ?? b.t));
+}

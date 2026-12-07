@@ -503,6 +503,7 @@ export const SK = {
   busStopComing: "Autobusy na ceste",
   busStopNoneComing: "Teraz sem neďaleko nejde žiadny autobus týchto liniek",
   busStopSource: "Linky a časy z týždenného cestovného poriadku Bus Open Data Service; autobusy naživo.",
+  busStopSourceTfl: "Živé príchody podľa predpovedí TfL.",
   busNoticesTitle: "Obchádzky a oznamy",
   busNoticeDiversion: "Obchádzka",
   busNoticeClosure: "Uzávera",

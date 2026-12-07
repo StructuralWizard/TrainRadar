@@ -503,6 +503,7 @@ export const SV = {
   busStopComing: "Bussar på väg",
   busStopNoneComing: "Just nu är ingen buss på dessa linjer på väg i närheten",
   busStopSource: "Linjer och tider från Bus Open Data Services veckotidtabell; bussar i realtid.",
+  busStopSourceTfl: "Ankomster i realtid enligt TfL.",
   busNoticesTitle: "Omledningar och meddelanden",
   busNoticeDiversion: "Omledning",
   busNoticeClosure: "Avstängning",

@@ -503,6 +503,7 @@ export const ET = {
   busStopComing: "Teel olevad bussid",
   busStopNoneComing: "Praegu ei ole lähedal ühtegi nende liinide bussi teel",
   busStopSource: "Liinid ja ajad Bus Open Data Service'i nädala sõiduplaanist; bussid reaalajas.",
+  busStopSourceTfl: "Reaalajas saabumised TfL-i ennustuse järgi.",
   busNoticesTitle: "Ümbersõidud ja teated",
   busNoticeDiversion: "Ümbersõit",
   busNoticeClosure: "Sulgemine",

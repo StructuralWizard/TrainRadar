@@ -503,6 +503,7 @@ export const IT = {
   busStopComing: "Autobus in arrivo",
   busStopNoneComing: "Ora nessun autobus di queste linee è in arrivo qui vicino",
   busStopSource: "Linee e orari dall'orario settimanale del Bus Open Data Service; autobus in tempo reale.",
+  busStopSourceTfl: "Arrivi in tempo reale secondo TfL.",
   busNoticesTitle: "Deviazioni e avvisi",
   busNoticeDiversion: "Deviazione",
   busNoticeClosure: "Chiusura",

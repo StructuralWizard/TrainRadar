@@ -16,6 +16,7 @@
 //                        every tile that has lines, with a weight 1-9 by
 //                        how much it holds (cities dark, countryside
 //                        light); from the lines' index, cached for a day
+//   /v1/arrivals/<id>         a London stop's arrivals as TfL predicts them (arrivals.js)
 //   /v1/stop/11/<x>/<y>/<id> a bus stop's next departures (?past=1: the
 //                        last half hour's too), from the weekly
 //                        timetable file (tools/uk/bus-times.py, times.js)
@@ -34,6 +35,7 @@
 // bucket for ops. A cron (every minute) re-arms the alarm. BUS_ENABLED is the
 // kill switch; the key is the Worker secret UK_BODS_API_KEY.
 
+import { arrivals } from "./arrivals.js";
 import { emptyState, nextDelayMs, poll, status } from "./live.js";
 import { inEngland, tileBody, Z } from "./tiles.js";
 import { notices } from "./notices.js";
@@ -234,6 +236,8 @@ export default {
     }
     if (url.pathname === "/v1/notices") return enabled(env) ? notices(env, ctx) : json({ error: "off" }, 60, 503);
     if (url.pathname === "/v1/coverage") return enabled(env) ? coverage(env, ctx) : json({ error: "off" }, 60, 503);
+    const arr = url.pathname.match(/^\/v1\/arrivals\/([A-Za-z0-9]{1,20})$/);
+    if (arr) return enabled(env) ? arrivals(env, ctx, arr[1]) : json({ error: "off" }, 60, 503);
     const stop = url.pathname.match(/^\/v1\/stop\/(\d+)\/(\d+)\/(\d+)\/([^/]{1,64})$/);
     const trip = url.pathname.match(/^\/v1\/trip\/([^/]{1,128})$/);
     if (stop || trip) {
@@ -245,7 +249,7 @@ export default {
       return stopBoard(env, ctx, x, y, decodeURIComponent(stop[4]), Date.now(), url.searchParams.get("past") === "1");
     }
     const m = url.pathname.match(/^\/v1\/(tile|lines)\/(\d+)\/(\d+)\/(\d+)$/);
-    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/search?q=, /v1/places?q=, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
+    if (!m) return new Response("TrainRadar buses: /v1/tile/11/<x>/<y>, /v1/lines/11/<x>/<y>, /v1/coverage, /v1/search?q=, /v1/places?q=, /v1/notices, /v1/stop/11/<x>/<y>/<id>, /v1/arrivals/<id>, /v1/trip/<id>, /v1/status\n", { status: 404, headers: CORS });
     const [z, x, y] = m.slice(2).map(Number);
     if (z !== Z) return json({ error: `zoom ${Z} tiles only` }, 3600, 400);
     if (!enabled(env)) return json({ error: "off" }, 60, 503);

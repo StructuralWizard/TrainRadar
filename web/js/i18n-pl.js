@@ -503,6 +503,7 @@ export const PL = {
   busStopComing: "Autobusy w drodze",
   busStopNoneComing: "Teraz w pobliżu nie jedzie tu żaden autobus tych linii",
   busStopSource: "Linie i godziny z tygodniowego rozkładu Bus Open Data Service; autobusy na żywo.",
+  busStopSourceTfl: "Przyjazdy na żywo według TfL.",
   busNoticesTitle: "Objazdy i komunikaty",
   busNoticeDiversion: "Objazd",
   busNoticeClosure: "Zamknięcie",

@@ -503,6 +503,7 @@ export const NL = {
   busStopComing: "Bussen onderweg",
   busStopNoneComing: "Er is nu geen bus van deze lijnen in de buurt onderweg",
   busStopSource: "Lijnen en tijden uit de weekdienstregeling van de Bus Open Data Service; bussen live.",
+  busStopSourceTfl: "Live aankomsten volgens TfL.",
   busNoticesTitle: "Omleidingen en meldingen",
   busNoticeDiversion: "Omleiding",
   busNoticeClosure: "Afsluiting",

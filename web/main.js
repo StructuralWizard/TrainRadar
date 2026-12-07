@@ -19,7 +19,7 @@ import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo,
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks, tripForAlerts } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1745,11 +1745,14 @@ function showBusStop(id, open) {
         showBus(busId, true);
       },
       // With routes of this stop chosen (its chips), only their departures.
-      departures: busBoard.id === id ? { state: busBoard.state, list: liveDepartures(departures(busBoard.doc, Date.now() / 1000, 30), id, stop).filter((d) => !only.length || only.includes(d.route)).slice(0, 12) } : null,
+      // London's stops: TfL's predicted arrivals first, the timetable after.
+      departures: busBoard.id === id ? { state: busBoard.state, list: withArrivals(liveDepartures(departures(busBoard.doc, Date.now() / 1000, 30), id, stop), busArrivals.id === id ? busArrivals.list : [], Date.now() / 1000).filter((d) => !only.length || only.includes(d.route)).slice(0, 12) } : null,
+      tfl: busArrivals.id === id && busArrivals.list.length > 0,
     }),
   );
   markBusSelection();
   loadBusBoard(stop);
+  loadBusArrivals(stop);
   if (open) {
     detailKind = "busstop";
     stationView = null;
@@ -1889,6 +1892,25 @@ function loadBusBoard(stop) {
       mine.pending = false;
       mine.at = Date.now();
       if (busBoard === mine && busStopSelected === stop.id) showBusStop(stop.id, false);
+    });
+}
+
+/** A London stop's arrivals as TfL predicts them (js/buses.js
+ * withArrivals), asked again every 30 s while its card is open. */
+let busArrivals = { id: "", at: 0, pending: false, list: [] };
+function loadBusArrivals(stop) {
+  if (!isLondonStop(stop.id)) return;
+  const now = Date.now();
+  if (busArrivals.id === stop.id && (busArrivals.pending || now - busArrivals.at < 30_000)) return;
+  const mine = (busArrivals = { id: stop.id, at: now, pending: true, list: busArrivals.id === stop.id ? busArrivals.list : [] });
+  fetch(arrivalsUrl(CONFIG.busBase, stop.id))
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((j) => (mine.list = parseArrivals(j)))
+    .catch(() => {})
+    .finally(() => {
+      mine.pending = false;
+      mine.at = Date.now();
+      if (busArrivals === mine && busStopSelected === stop.id) showBusStop(stop.id, false);
     });
 }
 

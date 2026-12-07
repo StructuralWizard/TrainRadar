@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUS_ZOOM, londonHour, runsAt, coverageGeoJson, coverageUrl, tileBounds, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor } from "./buses.js";
+import { BUS_ZOOM, londonHour, runsAt, coverageGeoJson, coverageUrl, tileBounds, MAX_TILES, ROUTES_ZOOM, ROUTE_COLORS, busMode, busesComing, departures, findBusByTrip, findStop, serviceMidnightS, stopName, stopUrl, tileKeyOf, tripProgress, tripUrl, stopsGeoJson, busesGeoJson, busesOffered, compass, findBus, linesGeoJson, linesUrl, tileUrl, tilesFor , isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./buses.js";
 
 test("buses: only in the UK, only with the Worker configured; trains unless chosen", () => {
   assert.equal(busesOffered("uk", "https://bus.example/"), true);
@@ -325,4 +325,29 @@ test("the places saved for journeys", async () => {
   const got = parseJourneyPlaces('[{"kind":"place","name":"SW1A 1AA","lon":-0.14159,"lat":51.50101},{"kind":"stop","id":"490S1","key":"1023/681","name":"Trafalgar Square","lon":-0.129,"lat":51.5076},{"kind":"odd","name":"Work","lon":-2.2,"lat":53.5,"key":"../x"},{"name":"","lon":0,"lat":0},{"name":"No place"}]');
   assert.deepEqual(got.map((p) => [p.kind, p.id, p.key, p.name]), [["place", null, null, "SW1A 1AA"], ["stop", "490S1", "1023/681", "Trafalgar Square"], ["place", null, null, "Work"]]);
   assert.deepEqual(parseJourneyPlaces("nope"), []);
+});
+
+test("London stops: TfL's predicted arrivals come first-hand; the timetable only where TfL says nothing", () => {
+  assert.ok(isLondonStop("490010374D") && !isLondonStop("0100BRP90310"));
+  assert.equal(arrivalsUrl("https://bus.example/", "490010374D"), "https://bus.example/v1/arrivals/490010374D");
+  const now = 1_796_673_400;
+  const arrivals = parseArrivals({ a: [["132", "Bexleyheath, Town Centre", now + 180, "LG71DZY"], ["132", "Bexleyheath, Town Centre", now + 960], ["335", "Kidbrooke", now + 600, "X"], "bad", [1, 2, 3]] });
+  assert.equal(arrivals.length, 3);
+  // The timetable: a 132 in 16 min (the same bus as TfL's), one in 28 and
+  // one in 45; a 335 in 2 min that TfL doesn't predict (gone, or not
+  // running); a 486 TfL says nothing about.
+  const row = (route, min) => ({ t: now + min * 60, route, operator: "", head: "x", trip: `${route}-${min}` });
+  const list = [row("335", 2), row("486", 5), row("132", 16), row("132", 28), row("132", 45)];
+  const out = withArrivals(list, arrivals, now);
+  assert.deepEqual(out.map((d) => [d.route, Math.round((d.t - now) / 60), !!d.live?.tfl]), [
+    ["132", 3, true],
+    ["486", 5, false],
+    ["335", 10, true],
+    ["132", 16, true],
+    ["132", 28, false],
+    ["132", 45, false],
+  ]);
+  assert.equal(out[0].live.eta, now + 180);
+  // Nothing from TfL: the timetable as it is.
+  assert.deepEqual(withArrivals(list, [], now), list);
 });
