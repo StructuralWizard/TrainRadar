@@ -24,7 +24,7 @@ live inside a web page, so:
 - **Rebuilt:** the map layer. A native `GoogleMap` sits under a transparent
   WebView; what `web/js/map.js` draws with MapLibre (about 1,100 lines, 63
   layers and sources) is drawn through Google's map by a bridge. `web/main.js`
-  talks to the map in about 170 places (camera, events, sources, filters).
+  talks to the map in about 90 places (camera, events, sources, filters).
 - **Fallback:** phones without Google Play services keep the present map.
   The website always does. So `web/js/map.js` stays, behind one interface
   that both maps implement.
