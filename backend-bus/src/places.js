@@ -28,13 +28,17 @@ export function postcodeOf(q) {
   return outward ? { outward: outward[1], inward: "" } : null;
 }
 
-/** The list of names to read: the first three letters of the query's
- * longest word that isn't a common one (else of its longest), or null. */
-export function nameKeyOf(words) {
-  const long = words.filter((w) => w.length >= 3).sort((a, b) => b.length - a.length);
-  const w = long.find((x) => !COMMON.has(x)) || long[0];
-  return w ? w.slice(0, 3) : null;
+/** The lists of names to try, in order: the first three letters of each
+ * word typed that isn't a common one, as typed (the name comes first, its
+ * town after: "meadow street sheffield" → "mea", then "she"); of common
+ * words only, of the longest. At most three. */
+export function nameKeysOf(words) {
+  const long = words.filter((w) => w.length >= 3);
+  const good = long.filter((w) => !COMMON.has(w));
+  const pick = good.length ? good : [...long].sort((a, b) => b.length - a.length).slice(0, 1);
+  return [...new Set(pick.map((w) => w.slice(0, 3)))].slice(0, 3);
 }
+export const nameKeyOf = (words) => nameKeysOf(words)[0] ?? null;
 
 const metres = (lon0, lat0, lon1, lat1) => {
   const x = (lon1 - lon0) * Math.cos(((lat0 + lat1) / 2) * (Math.PI / 180));
@@ -112,9 +116,16 @@ export async function searchPlaces(idx, read, q, nearText = "") {
     return json({ q, p: matchPostcode(rows, pc) }, PLACES_S);
   }
   const words = placeWords(q).slice(0, 6);
-  const key = nameKeyOf(words);
-  if (!key) return json({ q, p: [], short: true }, PLACES_S);
-  const rows = await get(idx.names?.[key]);
-  if (rows === null) return json({ error: "places file missing" }, 60, 503);
-  return json({ q, p: matchNames(rows, words, near) }, near ? 600 : PLACES_S);
+  const keys = nameKeysOf(words);
+  if (!keys.length) return json({ q, p: [], short: true }, PLACES_S);
+  // The name's own list is the first that has what was typed (a word of
+  // the town leads to a list without it: the next is tried).
+  let p = [];
+  for (const key of keys) {
+    const rows = await get(idx.names?.[key]);
+    if (rows === null) return json({ error: "places file missing" }, 60, 503);
+    p = matchNames(rows, words, near);
+    if (p.length) break;
+  }
+  return json({ q, p }, near ? 600 : PLACES_S);
 }

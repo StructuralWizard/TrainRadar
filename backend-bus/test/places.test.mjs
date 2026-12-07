@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchNames, matchPostcode, nameKeyOf, placeWords, postcodeOf, searchPlaces } from "../src/places.js";
+import { matchNames, matchPostcode, nameKeyOf, nameKeysOf, placeWords, postcodeOf, searchPlaces } from "../src/places.js";
 
 test("a postcode typed, whole or in part", () => {
   assert.deepEqual(postcodeOf("sw1a 1aa"), { outward: "SW1A", inward: "1AA" });
@@ -17,7 +17,8 @@ test("the list a name is looked up in", () => {
   assert.deepEqual(placeWords("St John's Road, Sheffield"), ["st", "johns", "road", "sheffield"]);
   assert.equal(nameKeyOf(["high", "street"]), "hig");
   assert.equal(nameKeyOf(["the", "avenue"]), "ave", "common words only: the longest");
-  assert.equal(nameKeyOf(["meadow", "st", "sheffield"]), "she", "the longest word");
+  assert.deepEqual(nameKeysOf(["meadow", "street", "sheffield"]), ["mea", "she"], "as typed: the name first, then its town");
+  assert.deepEqual(nameKeysOf(["sheffield", "meadow", "st"]), ["she", "mea"]);
   assert.equal(nameKeyOf(["a1"]), null);
 });
 
@@ -63,4 +64,19 @@ test("/v1/places: one list read; a postcode by its outward code; no file yet", a
   assert.deepEqual((await (await searchPlaces(idx, read, "ZZ9 9ZZ")).json()).p, [], "no such outward code");
   assert.equal((await searchPlaces(null, read, "meadow")).status, 404);
   assert.equal((await searchPlaces(idx, async () => null, "meadow")).status, 503);
+});
+
+test("a street with its town, whichever comes first: the list that has it is found", async () => {
+  const lists = { mea: [["Meadow Street", 3, "Upperthorpe, Sheffield", -147900, 5338700], ["Meadow Street", 3, "Bristol", -258500, 5145800]], she: [["Sheffield", 0, "", -147020, 5338070]] };
+  const idx = { file: "f", postcodes: {}, names: { mea: [0, 1], she: [1, 1] } };
+  const asked = [];
+  const read = async (file, off) => (asked.push(off), JSON.stringify(off === 0 ? lists.mea : lists.she));
+  const a = await (await searchPlaces(idx, read, "meadow street sheffield")).json();
+  assert.deepEqual(a.p.map((r) => r[2]), ["Upperthorpe, Sheffield"], "the city matches through the suburb's town");
+  assert.deepEqual(asked, [0], "found in the first list: no second read");
+  const b = await (await searchPlaces(idx, read, "sheffield meadow street")).json();
+  assert.deepEqual(b.p.map((r) => r[0]), ["Meadow Street"]);
+  assert.deepEqual(asked, [0, 1, 0], "the town's list had no such street: the next was tried");
+  const c = await (await searchPlaces(idx, read, "sheffield")).json();
+  assert.deepEqual(c.p.map((r) => r[0]), ["Sheffield"]);
 });

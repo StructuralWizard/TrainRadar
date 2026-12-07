@@ -197,17 +197,28 @@ class Towns:
         self.grid[(math.floor(p[0] / CELL), math.floor(p[1] / CELL))].append((name, kind, p))
 
     def of(self, p, big_only=False):
+        """The nearest settlement within 6 km (a town counting as nearer than
+        a hamlet); `big_only`: the nearest town or city within 12 km."""
         cx, cy = math.floor(p[0] / CELL), math.floor(p[1] / CELL)
+        reach = 4 if big_only else 2
+        limit = 12000 if big_only else 6000
         best = None
-        for x in range(cx - 2, cx + 3):
-            for y in range(cy - 2, cy + 3):
+        for x in range(cx - reach, cx + reach + 1):
+            for y in range(cy - reach, cy + reach + 1):
                 for name, kind, q in self.grid.get((x, y), ()):
                     if big_only and kind != 0:
                         continue
-                    d = metres(p, q) * (0.5 if kind == 0 else 1)
-                    if d <= 6000 and (best is None or d < best[0]):
+                    d = metres(p, q) * (0.5 if kind == 0 and not big_only else 1)
+                    if d <= limit and (best is None or d < best[0]):
                         best = (d, name)
         return best[1] if best else ""
+
+    def where(self, p):
+        """Where a street or a point of interest is, as people say it: its
+        suburb or village and the town it belongs to ("Upperthorpe,
+        Sheffield"), or the one of them there is."""
+        near, big = self.of(p), self.of(p, big_only=True)
+        return near if not big or big == near else f"{near}, {big}" if near else big
 
 
 def names(lines):
@@ -249,13 +260,13 @@ def names(lines):
         out.append([name, kind, "" if near == name else near, p])
     seen = set()
     for (name, _, _), p in streets.items():
-        town = towns.of(p)
+        town = towns.where(p)
         if (name, town) in seen and town:
             continue
         seen.add((name, town))
         out.append([name, 3, town, p])
     for (name, _, _), p in pois.items():
-        out.append([name, 2, towns.of(p), p])
+        out.append([name, 2, towns.where(p), p])
     return [[n, k, t, round(p[0] * 1e5), round(p[1] * 1e5)] for n, k, t, p in out]
 
 
@@ -341,6 +352,7 @@ def self_test():
         feat({"place": "village", "name": "Far Village"}, pt(-3.0, 55.0)),
         feat({"highway": "residential", "name": "Meadow  Street"}, line((-1.48, 53.386), (-1.479, 53.387), (-1.478, 53.388))),
         feat({"highway": "residential", "name": "Meadow Street"}, line((-1.477, 53.389), (-1.476, 53.39))),
+        feat({"highway": "residential", "name": "Daniel Hill"}, line((-1.4895, 53.3905), (-1.4893, 53.3907))),
         feat({"highway": "footway", "name": "A Path"}, line((-1.47, 53.38), (-1.471, 53.381))),
         feat({"highway": "residential", "name": "The Avenue"}, line((-3.0, 55.001), (-3.001, 55.002))),
         feat({"highway": "residential"}, line((-1.47, 53.38), (-1.471, 53.381))),
@@ -350,11 +362,13 @@ def self_test():
     ]
     rows = names(lines)
     by = {r[0]: r for r in rows}
-    assert sorted(by) == ["Far Village", "Meadow Street", "Royal Hallamshire Hospital", "Sheffield", "The Avenue", "Upperthorpe"], sorted(by)
-    assert len(rows) == 6, rows
+    assert sorted(by) == ["Daniel Hill", "Far Village", "Meadow Street", "Royal Hallamshire Hospital", "Sheffield", "The Avenue", "Upperthorpe"], sorted(by)
+    assert len(rows) == 7, rows
     assert by["Sheffield"][1:3] == [0, ""] and by["Upperthorpe"][1:3] == [1, "Sheffield"], rows
-    assert by["Meadow Street"][1:3] == [3, "Sheffield"] and by["The Avenue"][2] == "Far Village"
-    assert by["Royal Hallamshire Hospital"][1:3] == [2, "Sheffield"]
+    assert by["Meadow Street"][1:3] == [3, "Sheffield"] and by["The Avenue"][2] == "Far Village", by["Meadow Street"]
+    assert by["Royal Hallamshire Hospital"][1:3] == [2, "Sheffield"], by["Royal Hallamshire Hospital"]
+    # A street in a suburb: the suburb and the city it belongs to.
+    assert by["Daniel Hill"][1:3] == [3, "Upperthorpe, Sheffield"], by["Daniel Hill"]
     assert keys_of("Meadow Street") == {"mea"} and keys_of("The Avenue") == {"ave"} and keys_of("St John's Road") == {"joh"}, keys_of("St John's Road")
     assert keys_of("Royal Hallamshire Hospital") == {"roy", "hal", "hos"}
     with tempfile.TemporaryDirectory() as tmp:
@@ -365,7 +379,7 @@ def self_test():
         assert json.loads(body[off : off + n])[1][0] == "1AA"
         off, n = meta["names"]["mea"]
         assert json.loads(body[off : off + n]) == [["Meadow Street", 3, "Sheffield", by["Meadow Street"][3], by["Meadow Street"][4]]]
-        assert meta["units"] == 3 and meta["named"] == 6
+        assert meta["units"] == 3 and meta["named"] == 7
     print("places: self-test ok")
 
 
