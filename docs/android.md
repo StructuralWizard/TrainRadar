@@ -103,6 +103,15 @@ its own copy. The site serves `data/*` with `Access-Control-Allow-Origin: *`
   Google Play services' settings client and shows that dialog (`play-services-location`,
   used for this check only; positions still come from the WebView and stay on the
   device). Declined, "Near you" says the phone's location is off.
+- **Get-off alert on a journey ("Start" in the journey sheet):** `TripService`, a
+  foreground service of type `location`, started from the app with the journey's rides
+  (`web/js/mixed.js tripForAlerts`): an ongoing notification with the stop to get off at
+  and "Stop", and a loud one as the phone nears that stop (`TripRules`: within 350 m of a
+  bus stop or 1.2 km of a station with a fresh position; with none, two minutes before the
+  timetable's arrival). The position is compared on the device and kept nowhere. It needs
+  the location permission that "My location" asks for. Google Play asks for a declaration
+  of foreground service types (Play Console → App content): type "location", use "the user
+  starts a journey and is alerted before the stop to get off at".
 - **Bus stop widget (Pro):** a saved bus stop's next buses by the weekly timetable
   (`BusStopWidget`, `BusBoard`), chosen from the stops saved in Buses mode (the app
   mirrors them to its preferences as `bus-stop-favs`). `WidgetsWorker` reads the stop's

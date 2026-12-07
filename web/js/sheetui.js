@@ -1354,6 +1354,9 @@ export function journeyGo(lang, j, step, o = {}) {
       o.onShow ? el("button", { class: "pill small", type: "button", onclick: () => o.onShow(j) }, icon("map", 14), t(lang, "busJourneyShow")) : null,
       o.onStop ? el("button", { class: "pill small", type: "button", id: "go-stop", onclick: o.onStop }, t(lang, "journeyStop")) : null,
     ),
+    // The app's alerts before each stop to get off at: on, or what they need.
+    o.alerts === "on" ? el("p", { class: "small go-alerts", id: "go-alerts" }, icon("bell", 14), ` ${t(lang, "goAlertsOn")}`) : null,
+    o.alerts === "location" ? el("p", { class: "small go-alerts" }, el("button", { class: "pill small", type: "button", id: "go-alerts-location", onclick: o.onLocation }, icon("locate", 14), t(lang, "goAlertsLocation"))) : null,
     el("p", { class: "small muted" }, t(lang, "busJourneyNote")),
   );
 }
