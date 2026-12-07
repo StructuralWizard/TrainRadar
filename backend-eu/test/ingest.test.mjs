@@ -161,9 +161,10 @@ test("Norway: only Vy's, Go-Ahead's, SJ's and Flytoget's trains and alerts", asy
   assert.equal(out.kept, 2);
   const alerts = filterFeed(feed(alert("x", string(2, "VYG:Line:R14")), alert("y", string(2, "VYX:Line:FB1"))), isNorwegianRailAlert);
   assert.equal(alerts.kept, 1, "Vy's trains, not Vy's express buses");
-  // Every 20 s: GPS, trip updates each minute, alerts every five.
-  const names = [1, 2, 3, 15].map((n) => feedFor(n, NO).name);
-  assert.deepEqual(names, ["vehicle_positions.pb", "vehicle_positions.pb", "trip_updates.pb", "alerts.pb"]);
+  // Every 30 s: GPS, trip updates each minute, alerts every five.
+  assert.equal(NO.cycleMs, 30_000);
+  const names = [1, 2, 3, 10].map((n) => feedFor(n, NO).name);
+  assert.deepEqual(names, ["vehicle_positions.pb", "trip_updates.pb", "vehicle_positions.pb", "alerts.pb"]);
   assert.equal(NO.headers()["ET-Client-Name"], "metranos-trainradar");
 });
 
@@ -190,17 +191,17 @@ test("Switzerland: only trains; each API's own key in the Authorization header",
   assert.equal(calls[0].init.headers.authorization, "Bearer rt-key");
   assert.ok(!calls[0].url.includes("key"));
   assert.equal(s.feeds["trip_updates.pb"].kept, 1);
-  // Minute 3: unplanned alerts, with their own key; they make up alerts.pb.
+  // Every other call: unplanned alerts, with their own key; they make up alerts.pb.
   const a = feed(alert("x", string(2, "91-10-A-j26-1")), alert("y", string(2, "92-31-j26-1")), alert("z", string(1, "11")));
   const fetchA = async (url, init) => (calls.push({ url, init }), new Response(a, { status: 200 }));
-  const s3 = await runCycle({ state: { ...emptyState(), minute: 3 }, env, fetchFn: fetchA, now: Date.parse("2026-11-23T09:01:00Z"), country: CH });
+  const s3 = await runCycle({ state: { ...emptyState(), minute: 2 }, env, fetchFn: fetchA, now: Date.parse("2026-11-23T09:01:00Z"), country: CH });
   assert.equal(s3.ok, true, s3.error);
   assert.equal(calls[1].url, "https://api.opentransportdata.swiss/la/gtfs-sa");
   assert.equal(calls[1].init.headers.authorization, "Bearer sa-key");
   assert.equal(s3.feeds["alerts_unplanned.pb"].kept, 2); // the train line's, and the one about no line
   assert.deepEqual([...LIVE.store.get("ch/rt/alerts.pb").v], [...LIVE.store.get("ch/rt/alerts_unplanned.pb").v]);
-  // Minute 90: planned alerts, but without their key the main feed instead.
-  const s90 = await runCycle({ state: { ...emptyState(), minute: 90 }, env, fetchFn, now: Date.parse("2026-11-23T09:30:00Z"), country: CH });
+  // Call 60 (every 30 minutes): planned alerts, but without their key the main feed instead.
+  const s90 = await runCycle({ state: { ...emptyState(), minute: 60 }, env, fetchFn, now: Date.parse("2026-11-23T09:30:00Z"), country: CH });
   assert.equal(s90.fetched, "trip_updates.pb");
   assert.ok(!CH.enabled({ CH_ENABLED: "true" }) && CH.enabled({ CH_ENABLED: "true", CH_OTD_GTFSRT_KEY: "k" }));
 });
@@ -300,8 +301,9 @@ test("Czechia: only PID's trains (vehicle id train-N), from both of Golemio's fe
   const keep = CZ.keep("trip_updates.pb");
   assert.equal(filterFeed(feed(tu("a", "1030_9504_260309", "train-9504"), tu("b", "1781_241_261103", "service-3-1234")), keep).kept, 1);
   assert.equal(filterFeed(feed(vp("a", "1003_9504_260309", "train-9504"), vp("b", "22_1_1", "tram-9000")), keep).kept, 1);
-  // GPS every 20 s, trip updates (every PID vehicle, about 4 MB) each minute; no key.
-  assert.deepEqual([1, 2, 3].map((n) => feedFor(n, CZ).name), ["vehicle_positions.pb", "vehicle_positions.pb", "trip_updates.pb"]);
+  // GPS every 30 s, trip updates (every PID vehicle, about 4 MB) each minute; no key.
+  assert.equal(CZ.cycleMs, 30_000);
+  assert.deepEqual([1, 2, 3].map((n) => feedFor(n, CZ).name), ["vehicle_positions.pb", "trip_updates.pb", "vehicle_positions.pb"]);
   assert.equal(CZ.enabled({ CZ_ENABLED: "true" }), true);
   assert.equal(CZ.missing({}), null);
 });
@@ -442,7 +444,7 @@ test("Sweden: Trafikverket's calls become delays by train number; its key only i
   assert.equal(noKey.fetched, "tu_skane.pb");
 });
 
-test("R2 writes: an unchanged feed isn't rewritten, status.json at most every 30 s, quiet countries slow down", async () => {
+test("R2 writes: an unchanged feed isn't rewritten, status.json at most every 30 s, quiet countries slow down; no file rewritten within 30 s", async () => {
   // The same entities each call, with a header timestamp that changes.
   let ts = 1795309671;
   const body = tripUpdate("a", "6065_100", "DUB-CORK-O");
@@ -472,17 +474,31 @@ test("R2 writes: an unchanged feed isn't rewritten, status.json at most every 30
   assert.equal(nextDelayMs({ quiet: 3 }, fast), 10_000);
   assert.equal(nextDelayMs({ quiet: 6 }, fast), 15_000, "capped");
   assert.equal(nextDelayMs({ quiet: 99 }, IE1), IE1.cycleMs, "Ireland (61 s) keeps its pace");
-  // A change: written at once, status too, and back to full speed.
+  // A change: written at once (the last write was 40 s ago) and back to
+  // full speed; status.json keeps its own 30 s.
   const other = tripUpdate("a", "6065_100", "DUB-CORK-O").map((b, i, a) => (i === a.length - 1 ? 121 : b));
   const changed = async () => new Response(Uint8Array.from([...header, ...other]), { status: 200 });
   state.quiet = 12;
   state.minute = 1;
   const s4 = await runCycle({ state, env, fetchFn: changed, now: t0 + 40_000, country: IE1 });
-  assert.deepEqual(puts.splice(0), ["ie/rt/trip_updates.pb", "ie/rt/status.json"]);
-  assert.notEqual(s4.feeds["trip_updates.pb"].renfeLastModified, lm);
+  assert.deepEqual(puts.splice(0), ["ie/rt/trip_updates.pb"]);
+  const lm4 = s4.feeds["trip_updates.pb"].renfeLastModified;
+  assert.notEqual(lm4, lm);
   assert.equal(state.quiet, 0);
+  // Another change 10 s later: held (no file is rewritten within 30 s);
+  // the app is told of no new version, and the country stays at full speed.
+  state.minute = 1;
+  const s5 = await runCycle({ state, env, fetchFn, now: t0 + 50_000, country: IE1 });
+  assert.deepEqual(puts.splice(0), []);
+  assert.equal(s5.feeds["trip_updates.pb"].renfeLastModified, lm4);
+  assert.equal(state.quiet, 0);
+  // Its next call after the 30 s writes what is newest then.
+  state.minute = 1;
+  const s6 = await runCycle({ state, env, fetchFn, now: t0 + 71_000, country: IE1 });
+  assert.deepEqual(puts.splice(0), ["ie/rt/trip_updates.pb", "ie/rt/status.json"]);
+  assert.notEqual(s6.feeds["trip_updates.pb"].renfeLastModified, lm4);
   // Starting to fail is written at once, within the 30 s.
-  await runCycle({ state, env, fetchFn: async () => new Response("", { status: 500 }), now: t0 + 45_000, country: IE1 });
+  await runCycle({ state, env, fetchFn: async () => new Response("", { status: 500 }), now: t0 + 75_000, country: IE1 });
   assert.deepEqual(puts.splice(0), ["ie/rt/status.json"]);
 });
 

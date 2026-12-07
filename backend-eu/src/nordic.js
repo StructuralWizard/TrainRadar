@@ -15,8 +15,9 @@ export const FI = {
   code: "fi",
   prefix: "fi/rt/",
   base: "https://rata.digitraffic.fi/api/v1/trains/",
-  cycleMs: 15_000,
-  // GPS every 30 s, trip updates every 30 s, alternating.
+  cycleMs: 30_000,
+  // GPS every 30 s; trip updates every minute, in its place. (Every 15 s,
+  // alternating, until 7 December 2026: slowed to cut R2 writes.)
   feeds: [
     { name: "vehicle_positions.pb", path: "gtfs-rt-locations", every: 1 },
     { name: "trip_updates.pb", path: "gtfs-rt-updates", every: 2 },
@@ -45,13 +46,14 @@ export const NO = {
   code: "no",
   prefix: "no/rt/",
   base: "https://api.entur.io/realtime/v1/gtfs-rt/",
-  cycleMs: 20_000,
-  // GPS on most cycles; trip updates (about 5 MB) every minute; alerts
-  // every five minutes.
+  cycleMs: 30_000,
+  // GPS on most cycles (every 30 s; 20 s until 7 December 2026, slowed to
+  // cut R2 writes); trip updates (about 5 MB) every minute; alerts every
+  // five minutes.
   feeds: [
     { name: "vehicle_positions.pb", path: "vehicle-positions", every: 1 },
-    { name: "alerts.pb", path: "alerts", every: 15 },
-    { name: "trip_updates.pb", path: "trip-updates", every: 3 },
+    { name: "alerts.pb", path: "alerts", every: 10 },
+    { name: "trip_updates.pb", path: "trip-updates", every: 2 },
   ],
   source: "Entur AS, GTFS-Realtime, NLOD",
   enabled: (env) => env.NO_ENABLED === "true",

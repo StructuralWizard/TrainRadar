@@ -11,19 +11,21 @@
 
 export const UPSTREAM = "https://gtfsrt.renfe.com/";
 
-/** Feeds and their base cadence in seconds (docs/data-sources.md, measured
- * 2026-11-01). Alerts rarely change: every 2 min, every 5 min once they've
- * been unchanged for an hour. */
+/** Feeds and their base cadence in seconds: every 30 s (the maintainer's
+ * decision of 7 December 2026, to cut R2 writes; Renfe changes them every
+ * 15 to 20 s, docs/data-sources.md, and they were fetched at that pace until
+ * then). Alerts rarely change: every 2 min, every 5 min once they've been
+ * unchanged for an hour. */
 export const FEEDS = [
-  { name: "vehicle_positions_LD.pb", every: 15 },
-  { name: "trip_updates_LD.pb", every: 15 },
-  { name: "vehicle_positions.pb", every: 20 },
-  { name: "trip_updates.pb", every: 20 },
+  { name: "vehicle_positions_LD.pb", every: 30 },
+  { name: "trip_updates_LD.pb", every: 30 },
+  { name: "vehicle_positions.pb", every: 30 },
+  { name: "trip_updates.pb", every: 30 },
   { name: "alerts.pb", every: 120, slowEvery: 300, slowAfter: 3600, noPhaseLock: true },
 ];
 
 /** Hard floor between two fetches of the same feed (seconds). */
-export const MIN_GAP_S = 15;
+export const MIN_GAP_S = 30;
 /** Fetch this long after Renfe's expected change. */
 export const PHASE_OFFSET_S = 2;
 /** ± random seconds on every schedule, so we never hit Renfe on the dot. */
@@ -75,11 +77,12 @@ export function nextFetchAt(feed, st, now, rand = Math.random) {
     every = feed.slowEvery;
   }
   const period = feed.noPhaseLock ? null : medianGap(st.changes);
-  if (period && period >= MIN_GAP_S && period <= 600) {
-    // Next expected change after now, plus a small offset.
+  if (period && period >= 5 && period <= 600) {
+    // The first expected change once the gap has passed, plus a small
+    // offset: the freshest file the pace allows.
     const last = st.changes[st.changes.length - 1];
     let t = last + period + PHASE_OFFSET_S;
-    while (t < now + 1) t += period;
+    while (t < now + 1 || t < floor) t += period;
     return Math.max(t + jitter, floor);
   }
   return Math.max(now + every + jitter, floor);
@@ -162,7 +165,9 @@ export async function runCycle(states, { now, fetchFn, bucket, rand, lastStatusA
     if (enabled && st.nextAt <= now + 0.5) {
       const polled = await pollFeed(f, st, { fetchFn, bucket, now });
       polled.nextAt = nextFetchAt(f, polled, now, rand);
-      changed ||= polled.lastModified !== st.lastModified || polled.ok !== st.ok;
+      // A feed starting or stopping to fail is told at once; a new file
+      // waits for the status's own pace (it doubled the bucket's writes).
+      changed ||= polled.ok !== st.ok;
       out[f.name] = polled;
     } else {
       out[f.name] = st;
