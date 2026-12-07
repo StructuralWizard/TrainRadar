@@ -4,6 +4,7 @@
 //   POST /v1/reports/dispute  "that's not right" on a shown count
 //   POST /v1/reports/undo     take back this phone's report, within a minute
 //   POST /v1/reports/forget   delete this phone's reports (its token)
+//   POST /v1/reports/access   "this station is step-free: yes / no" (access.js)
 // One Durable Object per country keeps the single reports for 48 hours
 // (hashed token, train, kind, on the train or which station, time) and
 // writes the counts above the threshold to the live bucket every 30 s when
@@ -21,6 +22,7 @@
 
 import { checkIntegrity } from "./integrity.js";
 import { aggregate, judge, officialTrips, summary, track } from "./stats.js";
+import { accessNonce, forgetAccess, pruneAccess, publishAccess, validateAccess, vote } from "./access.js";
 import { KINDS, count, nonceText, prune, publish, refused, sha256b64, undo, validate, validateDispute } from "./rules.js";
 
 const CORS = {
@@ -83,8 +85,19 @@ export class Reports {
       if (u.removed.length) await this.dirty();
       return json({ ok: true, removed: u.removed.length });
     }
+    if (path === "/access") {
+      const votes = pruneAccess((await this.ctx.storage.get("access")) || {}, now);
+      const why = vote(votes, body.h, body.access, now);
+      if (why) return json({ ok: false, error: why }, 429);
+      await this.ctx.storage.put({ access: votes, country: st.country, accessDirty: true });
+      await this.dirty();
+      return json({ ok: true });
+    }
     if (path === "/forget") {
-      const before = st.log.length + st.disputes.length;
+      const votes = (await this.ctx.storage.get("access")) || {};
+      const gone = forgetAccess(votes, body.h);
+      if (gone) await this.ctx.storage.put({ access: votes, accessDirty: true });
+      const before = st.log.length + st.disputes.length + gone;
       st.log = st.log.filter((e) => e.h !== body.h);
       st.disputes = st.disputes.filter((d) => d.h !== body.h);
       await this.ctx.storage.put({ log: st.log, disputes: st.disputes });
@@ -92,6 +105,7 @@ export class Reports {
       return json({ ok: true, deleted: before - st.log.length - st.disputes.length });
     }
     if (path === "/publish") {
+      await this.ctx.storage.put("accessDirty", true);
       await this.alarm();
       await this.trust();
       return json({ ok: true });
@@ -111,6 +125,15 @@ export class Reports {
     await this.env.LIVE.put(`${st.country}/rt/reports.json`, JSON.stringify(doc), {
       httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=30" },
     });
+    // The step-free answers, when they changed (and every five minutes, so
+    // old ones go and the kill switch shows).
+    if (await this.ctx.storage.get("accessDirty")) {
+      const votes = pruneAccess((await this.ctx.storage.get("access")) || {}, now);
+      await this.ctx.storage.put({ access: votes, accessDirty: false });
+      await this.env.LIVE.put(`${st.country}/rt/stepfree-reports.json`, JSON.stringify(publishAccess(votes, now, enabled(this.env))), {
+        httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=300" },
+      });
+    }
     // Each count shown opens a case for the trust statistics.
     const cases = track((await this.ctx.storage.get("cases")) || {}, doc, now);
     await this.ctx.storage.put("cases", cases);
@@ -172,6 +195,12 @@ export async function handle(request, env, fetchFn = fetch) {
   if (url.pathname === "/v1/reports/forget") {
     if (!opts.countries.includes(b.country) || !ownToken) return json({ ok: false, error: "token" }, 400);
     return stub(env, b.country).fetch("https://reports/forget", { method: "POST", body: JSON.stringify({ country: b.country, h: await sha256b64(`trainradar-report|${b.token}`) }) });
+  }
+  if (url.pathname === "/v1/reports/access") {
+    const v = validateAccess(b, opts);
+    if (v.error) return json({ ok: false, error: v.error }, 400);
+    if (await checkIntegrity(b.integrity, await sha256b64(accessNonce(b)), env, fetchFn, now)) return json({ ok: false, error: "integrity" }, 403);
+    return stub(env, b.country).fetch("https://reports/access", { method: "POST", body: JSON.stringify({ country: b.country, h: await sha256b64(`trainradar-report|${b.token}`), access: v.access }) });
   }
   const isDispute = url.pathname === "/v1/reports/dispute";
   if (!isDispute && url.pathname !== "/v1/reports") return json({ error: "not found" }, 404);

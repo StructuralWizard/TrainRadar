@@ -1,7 +1,7 @@
 // Run with: node --test web/js/reports.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distM, lineDistM, monthlyToken, nonceText, placeCheck, reportResolved, trainReports, trustFor } from "./reports.js";
+import { distM, lineDistM, monthlyToken, nonceText, placeCheck, reportResolved, trainReports, trustFor, accessNonce, atStation, stepFreeState } from "./reports.js";
 
 // A straight track north from London Euston, roughly.
 const line = [[-0.1337, 51.5282], [-0.1337, 51.6282]];
@@ -79,4 +79,16 @@ test("the trust line needs enough cases, and says 'earlier' only when it often w
   assert.equal(trustFor(stats, "cancel"), null);
   assert.deepEqual(trustFor(stats, "incident"), { confirmed: 40, earlierMin: null });
   assert.equal(trustFor(null, "delay"), null);
+});
+
+test("step-free answers: at the station by a good fix; travellers' agreed answer before TfL's flag", () => {
+  const bank = [-0.0886, 51.5133];
+  assert.equal(atStation({ lon: -0.0886, lat: 51.5143, accuracy: 30 }, ...bank), null);
+  assert.equal(atStation({ lon: -0.0886, lat: 51.5233, accuracy: 30 }, ...bank), "where");
+  assert.equal(atStation({ lon: -0.0886, lat: 51.5133, accuracy: 800 }, ...bank), "accuracy");
+  assert.equal(atStation(null, ...bank), "where");
+  assert.equal(accessNonce({ country: "uk", station: "940GZZLUBNK", v: 1, at: 5, token: "t" }), "access|uk|940GZZLUBNK|1|5|t");
+  assert.deepEqual(stepFreeState("a", { a: 0 }, { a: 1 }), { v: 1, by: "travellers" });
+  assert.deepEqual(stepFreeState("a", { a: 0 }, {}), { v: 0, by: "tfl" });
+  assert.equal(stepFreeState("a", {}, null), null);
 });

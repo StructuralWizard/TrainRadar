@@ -1229,6 +1229,8 @@ body.bus-mode #delayed-bus { display: block; padding-top: 4px; }
 .station-stepfree { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .journey-taxis { margin-top: 12px; }
 .taxi-link { text-decoration: none; display: inline-flex; align-items: center; }
+.station-stepfree-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.station-stepfree-ask p { flex-basis: 100%; margin: 0; }
 .download-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px; }
 .download-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .switch-row { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 8px 0; }
