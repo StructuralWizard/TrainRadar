@@ -66,6 +66,7 @@ jobs:
           fi
       - run: python3 -I tools/uk/bus-lines.py --self-test
       - run: python3 -I tools/uk/bus-times.py --self-test
+      - run: python3 -I tools/uk/tfl-bus-paths.py --self-test
       # Preparing England's roads took 66 of the build's 82 minutes, and
       # roads change slowly: the prepared graph is kept for the month.
       - name: Month (the roads' cache key)
@@ -130,6 +131,16 @@ jobs:
           done
           docker logs osrm | tail -20
           exit 1
+      # London's routes as TfL draws them (busways and bus stations
+      # included); without them those lines are fitted to the roads too.
+      - name: London's paths from TfL
+        if: steps.gate.outputs.on == 'true'
+        continue-on-error: true
+        env:
+          UK_TFL_APP_KEY: ${{ secrets.UK_TFL_APP_KEY }}
+        run: |
+          set -o pipefail
+          python3 -I tools/uk/tfl-bus-paths.py tfl-paths.json 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build the lines
         if: steps.gate.outputs.on == 'true'
         env:
@@ -151,7 +162,7 @@ jobs:
           curl -fsSL --retry 4 --retry-delay 15 --retry-all-errors --max-time 600 -o naptan.csv \
             "https://naptan.api.dft.gov.uk/v1/access-nodes?dataFormat=csv" \
             || { rm -f naptan.csv; echo "::warning::NaPTAN not downloaded: no stop letters this week."; }
-          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} ${OSRM_URL:+--osrm "$OSRM_URL"} --keep-gtfs gtfs.zip $([ -f naptan.csv ] && echo --naptan naptan.csv) 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I tools/uk/bus-lines.py out ${prev:+--previous "$prev"} ${OSRM_URL:+--osrm "$OSRM_URL"} --keep-gtfs gtfs.zip $([ -f naptan.csv ] && echo --naptan naptan.csv) $([ -s tfl-paths.json ] && echo --paths tfl-paths.json) 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build the times
         id: times
         if: steps.gate.outputs.on == 'true'

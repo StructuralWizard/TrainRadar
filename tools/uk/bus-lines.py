@@ -2,7 +2,7 @@
 """UK buses: every bus route's line in England, by map tile, for the app's
 Buses mode (docs/plan-buses.md, "Bus lines").
 
-    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL] [--keep-gtfs PATH] [--naptan CSV]
+    UK_BODS_API_KEY=… python3 -I tools/uk/bus-lines.py OUT_DIR [--gtfs ZIP] [--previous FILE] [--osrm URL] [--keep-gtfs PATH] [--naptan CSV] [--paths FILE]
     python3 -I tools/uk/bus-lines.py --self-test
 
 Reads BODS's GTFS timetable for England (as tools/uk/bus-routes.py does,
@@ -181,6 +181,91 @@ def osrm_router(base):
     return route
 
 
+# An operator's own drawn path (--paths: London's, from TfL) is a route's
+# line when the stops lie along it: nearly all within this distance of it,
+# and met in order.
+PATH_NEAR_M = 70.0
+PATH_SHARE = 0.9
+
+
+def along_path(stops, path):
+    """Where each stop falls along a path → (share of stops within PATH_NEAR_M,
+    [(metres along, distance from it)] per stop). The path's own length is
+    measured segment by segment."""
+    kx = 111_320 * math.cos(math.radians(path[0][1]))
+    ky = 110_540
+    xs = [(p[0] * kx, p[1] * ky) for p in path]
+    cum = [0.0]
+    for a, b in zip(xs, xs[1:]):
+        cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    out = []
+    for s in stops:
+        sx, sy = s[0] * kx, s[1] * ky
+        best = (float("inf"), 0.0)
+        for i in range(len(xs) - 1):
+            ax, ay = xs[i]
+            dx, dy = xs[i + 1][0] - ax, xs[i + 1][1] - ay
+            ln = dx * dx + dy * dy
+            t = max(0.0, min(1.0, ((sx - ax) * dx + (sy - ay) * dy) / ln)) if ln else 0.0
+            d = math.hypot(ax + t * dx - sx, ay + t * dy - sy)
+            if d < best[0]:
+                best = (d, cum[i] + t * math.sqrt(ln))
+        out.append((best[1], best[0]))
+    near = sum(1 for _, d in out if d <= PATH_NEAR_M)
+    return near / len(stops), out, cum
+
+
+def drawn_path(stops, paths):
+    """The stretch of one of `paths` (each [(lon, lat)]) a line of stops runs
+    along, from its first stop to its last, or None when none fits: the
+    stops near it (PATH_SHARE of them within PATH_NEAR_M) and in its order.
+    A path the other way round, or another town's route of the same number,
+    doesn't fit."""
+    best = None
+    for path in paths:
+        if len(path) < 2 or len(stops) < 2:
+            continue
+        share, at, cum = along_path(stops, path)
+        if share < PATH_SHARE:
+            continue
+        along = [a for a, d in at if d <= PATH_NEAR_M]
+        # In the path's order (a stop a little behind the one before: the
+        # two sides of a road, a few metres).
+        if any(b < a - 40 for a, b in zip(along, along[1:])) or along[-1] - along[0] < 100:
+            continue
+        mean = sum(d for _, d in at) / len(at)
+        if best is None or mean < best[0]:
+            best = (mean, path, along[0], along[-1], cum)
+    if not best:
+        return None
+    _, path, start, end, cum = best
+    out = [stops[0]]
+    for i, p in enumerate(path):
+        if start < cum[i] < end:
+            out.append(tuple(p))
+    out.append(stops[-1])
+    return out
+
+
+def read_paths(file):
+    """--paths FILE ({"lines": {route number: [[[lon, lat], …], …]}}, written by
+    tools/uk/tfl-bus-paths.py) → {number: [[(lon, lat)]]}. Unreadable: none."""
+    try:
+        doc = json.load(open(file, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for number, lines in (doc.get("lines") or {}).items():
+        good = []
+        for line in lines if isinstance(lines, list) else []:
+            pts = [(float(p[0]), float(p[1])) for p in line if isinstance(p, list) and len(p) >= 2]
+            if len(pts) >= 2:
+                good.append(pts)
+        if good:
+            out[str(number).strip().upper()] = good
+    return out
+
+
 def along_roads(stops, legs):
     """A line of stops → the same line along the roads, leg by leg (straight where a leg has none)."""
     out = [stops[0]]
@@ -248,7 +333,7 @@ def with_letter(name, letter):
     return f"{name} (Stop {letter})" if letter and name and not re.search(r"\((?:Stop|Stand|Bay)\s", name) else name
 
 
-def build(z, route=None, letters=None):
+def build(z, route=None, letters=None, paths=None):
     """The timetable (a ZipFile) → (routes [(number, operator)], lines [(route index, [(lon, lat)])],
     stops [(stop id, name, (lon, lat), [route index…])]).
     route: osrm_router's function, to join the stops of lines without a shape along the roads."""
@@ -330,6 +415,9 @@ def build(z, route=None, letters=None):
         for sid, (seq, lat, lon) in pts.items():
             order = sorted(range(len(seq)), key=seq.__getitem__)
             lines.append((by_shape[sid][0], [(lon[i], lat[i]) for i in order]))
+    # How many lines came with their path drawn (the operators' own, in
+    # the timetable's shapes.txt); the rest are made from their stops below.
+    print(f"bus lines: {len(lines)} lines with the timetable's own drawn path; {len(set(k[:2] for k in wanted_trips.values()))} routes and directions with stops only", file=sys.stderr)
     stops, stop_names = {}, {}
     for st in rows(z, "stops.txt"):
         try:
@@ -367,13 +455,23 @@ def build(z, route=None, letters=None):
             pts = [p for _, p in sorted(s)]
             # The same stop twice in a row (a timing point): once.
             stop_lines.append((k[0], [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]))
+        # The operator's own drawn path where there is one and the stops lie
+        # along it (London's routes, from TfL); the roads for the rest.
+        drawn = {}
+        for i, (rid, pts) in enumerate(stop_lines):
+            own = (paths or {}).get(route_info[rid][0].upper())
+            got = drawn_path(pts, own) if own else None
+            if got:
+                drawn[i] = got
+        if paths:
+            print(f"bus lines: {len(drawn)} lines along their operator's own path (of {sum(1 for rid, _ in stop_lines if route_info[rid][0].upper() in paths)} with one)", file=sys.stderr)
         legs = {}
         if route:
-            pairs = sorted({(a, b) for _, pts in stop_lines for a, b in zip(pts, pts[1:])
+            pairs = sorted({(a, b) for i, (_, pts) in enumerate(stop_lines) if i not in drawn for a, b in zip(pts, pts[1:])
                             if in_england(*a) and in_england(*b)})
             legs = route(pairs)
-        for rid, pts in stop_lines:
-            lines.append((rid, along_roads(pts, legs) if len(pts) > 1 else pts))
+        for i, (rid, pts) in enumerate(stop_lines):
+            lines.append((rid, drawn[i] if i in drawn else along_roads(pts, legs) if len(pts) > 1 else pts))
     # Routes used, in order of first use; lines simplified and deduplicated.
     rindex, routes, out, seen = {}, [], [], set()
 
@@ -699,6 +797,19 @@ def road_test(z):
     # No server: every pair straight, as without --osrm.
     route = osrm_router("http://127.0.0.1:9/")
     assert route([((-0.1, 51.53), (-0.1, 51.54))]) == {((-0.1, 51.53), (-0.1, 51.54)): None}
+    # An operator's own path: a road that bends east between the stops, and
+    # goes on past them at both ends.
+    path = [(-0.100, 51.520), (-0.100, 51.530), (-0.095, 51.535), (-0.100, 51.540), (-0.100, 51.550)]
+    stops3 = [(-0.1001, 51.5301), (-0.0951, 51.5350), (-0.1001, 51.5399)]
+    got = drawn_path(stops3, [path])
+    assert got == [stops3[0], (-0.095, 51.535), stops3[2]], got
+    # The other way round, another town's route of that number, a path that
+    # misses a third of the stops: none fits.
+    assert drawn_path(stops3[::-1], [path]) is None
+    assert drawn_path([(-1.5, 53.8), (-1.49, 53.81)], [path]) is None
+    assert drawn_path(stops3 + [(-0.110, 51.541), (-0.112, 51.542)], [path]) is None
+    # Two paths: the one the stops lie nearer to.
+    assert drawn_path(stops3, [[(a + 0.0005, b) for a, b in path], path]) == got
 
 
 def main():
@@ -720,7 +831,10 @@ def main():
             print(f"stop letters from NaPTAN: {len(letters)}")
         except OSError as e:
             print(f"warning: no stop letters (NaPTAN not read: {e})")
-    routes, lines, stops = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None, letters)
+    paths = read_paths(opts["--paths"]) if opts.get("--paths") else None
+    if opts.get("--paths"):
+        print(f"operators' own paths: {len(paths)} route numbers")
+    routes, lines, stops = build(z, osrm_router(opts["--osrm"]) if opts.get("--osrm") else None, letters, paths)
     if not lines:
         sys.exit("bus lines: no lines in the timetable")
     print(write(out_dir, routes, lines, opts.get("--previous"), stops))
