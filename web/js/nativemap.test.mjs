@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { busesPayload, floatsToBase64, linesPayload, metresBetween, nativeMapAvailable, onMapArea } from "./nativemap.js";
+import { MIRRORED, TILE_VERTICES, featuresOf, floatsToBase64, isMirrored, modeOf, nativeMapAvailable, onMapArea } from "./nativemap.js";
 
 const floats = (b64) => {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -16,47 +16,30 @@ test("native map: float32s cross the bridge as little-endian base64", () => {
   assert.ok(Number.isNaN(back[2]));
   assert.equal(back[3], 3);
   assert.equal(floatsToBase64(new Float32Array(0)), "");
+  assert.equal(floats(floatsToBase64(new Float32Array([1, 2, 3]).subarray(1))).length, 2, "a view of a bigger array");
 });
 
-test("native map: buses as ids, routes and four numbers each", () => {
-  const palette = ["#dc2626", "#1d4ed8", "#0f766e"];
-  const pt = (lon, lat, properties) => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties });
-  const p = busesPayload(
-    {
-      type: "FeatureCollection",
-      features: [
-        pt(-0.1, 51.5, { id: "a1", r: "9", b: 90 }),
-        pt(-0.2, 51.4, { id: "b2", r: "N9", c: "#0f766e" }),
-        pt(-0.3, 51.3, { id: "c3", r: "", dim: 1 }),
-        pt(Number.NaN, 51.3, { id: "bad", r: "1" }),
-      ],
-    },
-    palette,
-  );
-  assert.equal(p.ids, "a1\nb2\nc3");
-  assert.equal(p.routes, "9\nN9\n");
-  assert.deepEqual(p.palette, palette);
-  const f = floats(p.data);
-  assert.equal(f.length, 12, "the bus without a position is left out");
-  assert.equal(f[2], 90);
-  assert.equal(f[3], 0, "no route chosen: the buses' red");
-  assert.ok(Number.isNaN(f[6]), "no bearing");
-  assert.equal(f[7], 2, "a chosen route's colour");
-  assert.equal(f[11], 100, "faint");
-  assert.equal(busesPayload({ features: [] }, palette).data, "");
+test("native map: GeoJSON of any shape as features", () => {
+  const pt = { type: "Point", coordinates: [1, 2] };
+  assert.equal(featuresOf({ type: "FeatureCollection", features: [{ type: "Feature", geometry: pt }] }).length, 1);
+  assert.equal(featuresOf({ type: "Feature", geometry: pt })[0].geometry, pt);
+  assert.equal(featuresOf(pt)[0].geometry, pt);
+  assert.deepEqual(featuresOf(null), []);
 });
 
-test("native map: only chosen routes' lines go native", () => {
-  const line = (c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[-0.1, 51.5], [-0.2, 51.6]] }, properties: c ? { r: "9", c } : { r: "9" } });
-  const out = linesPayload({ features: [line("#1d4ed8"), line(null)] });
-  assert.equal(out.length, 1);
-  assert.equal(out[0].color, "#1d4ed8");
-  assert.equal(floats(out[0].data).length, 4);
+test("native map: big line layers go to tiles, the rest on the canvas", () => {
+  assert.equal(modeOf({ kind: "points" }), "canvas");
+  assert.equal(modeOf({ kind: "lines", vertices: 10 }), "canvas");
+  assert.equal(modeOf({ kind: "lines", vertices: TILE_VERTICES + 1 }), "tile");
+  assert.equal(modeOf({ kind: "heat", vertices: 1 }), "tile");
+  assert.equal(modeOf({ kind: "lineLabels" }), "tile");
 });
 
-test("native map: accuracy radius in metres", () => {
-  const m = metresBetween([-0.1278, 51.5074], [-0.1278, 51.5084]);
-  assert.ok(Math.abs(m - 111.2) < 0.5, String(m));
+test("native map: which layers are drawn natively", () => {
+  assert.ok(isMirrored("trains") && isMirrored("buses"));
+  assert.ok(!isMirrored("countries-line"));
+  assert.ok(isMirrored("track-av-casing", ["track-*"]));
+  assert.ok(MIRRORED.length > 0);
 });
 
 test("native map: a gesture is the map's only on the map's own area", () => {

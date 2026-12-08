@@ -1,19 +1,25 @@
-// Google's map under the page in the Android app: the one-day trial of
-// docs/plan-google-map.md (step 1). The native side is NativeMapPlugin.java.
+// Google's map under the page in the Android app (docs/plan-google-map.md).
+// The native side is NativeMapPlugin.java.
 //
-// The page keeps its MapLibre map, hidden: main.js goes on asking it for the
-// camera, the bounds and the features under a tap, and setting its sources.
-// Here that map is tied to Google's:
+// GoogleMapView implements the map interface (js/mapview.js) on Google's
+// native map. The page keeps its MapLibre map, hidden, as the model: main.js
+// and js/map.js define and change the layers there as before, and what the
+// model would draw is mirrored natively:
 // - the camera both ways: Google's gestures land in MapLibre when they stop;
-//   the page's own moves (fly to a bus, my location) are animated natively;
+//   the page's own moves (fly to, follow, fit) are animated natively;
 // - touches: native code asks which element is under each new gesture; the
 //   map's area gets it whole, the page's controls the rest;
-// - what is drawn natively in the trial: the buses, the chosen routes' lines
-//   and the user's position (only drawn, from the page's own fix).
-// On the website, without a Maps key in the build, or without Google Play
-// services, nothing here runs and MapLibre draws as before.
+// - layers: each mirrored layer's style is evaluated per feature
+//   (js/mapstyle.js) and sent as compact arrays; native code draws points,
+//   icons and labels on a canvas over the map and big line layers into
+//   Google tile overlays;
+// - taps: native code says which drawn features are under the finger; the
+//   page hears MapLibre's "click" and its queries get those features.
+// On the website, without a Maps key, without Google Play services, or with
+// the switch off, nothing here runs and MapLibre draws as before.
 
 import { MapView } from "./mapview.js";
+import { LAYOUT, translate } from "./mapstyle.js";
 
 /** A style with nothing to download: MapLibre only keeps the page's layers. */
 export const HIDDEN_STYLE = {
@@ -21,6 +27,31 @@ export const HIDDEN_STYLE = {
   sources: {},
   layers: [{ id: "background", type: "background", paint: { "background-color": "rgba(0,0,0,0)" } }],
 };
+
+/**
+ * The layers drawn on Google's map so far (docs/plan-google-map.md step 2
+ * moves them across group by group); a trailing * matches a prefix. The
+ * others stay in the hidden model only.
+ */
+export const MIRRORED = [
+  // 1. trains, their labels and arrows, the selection ring
+  "trains",
+  "trains-ring",
+  "stopped-ring",
+  "selected-ring",
+  "train-labels",
+  // From the trial: buses, a chosen route's line, my position.
+  "buses",
+  "bus-heading",
+  "bus-labels",
+  "bus-lines",
+  "user",
+  "user-accuracy",
+];
+export const isMirrored = (id, list = MIRRORED) => list.some((m) => (m.endsWith("*") ? id.startsWith(m.slice(0, -1)) : id === m));
+
+/** Lines and fills with more vertices than this go to tile overlays. */
+export const TILE_VERTICES = 3000;
 
 const plugin = () => (typeof window !== "undefined" ? window.Capacitor?.Plugins?.NativeMap : undefined);
 const FAILED = "native-map-failed";
@@ -49,66 +80,28 @@ export function floatsToBase64(floats) {
   return btoa(s);
 }
 
-/**
- * The buses (js/buses.js busesGeoJson) for the native side: ids and route
- * numbers one per line, and per bus lon, lat, bearing (NaN unknown) and
- * style: the index of its colour in `palette` (0 the buses' red, then a
- * chosen route's), +100 when faint (another route's while routes are chosen).
- */
-export function busesPayload(geojson, palette) {
-  const features = geojson?.features || [];
-  const f = new Float32Array(features.length * 4);
-  const ids = [];
-  const routes = [];
-  let n = 0;
-  for (const ft of features) {
-    const [lon, lat] = ft.geometry?.coordinates || [];
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-    const p = ft.properties || {};
-    const c = p.c ? palette.indexOf(p.c) : 0;
-    f[n * 4] = lon;
-    f[n * 4 + 1] = lat;
-    f[n * 4 + 2] = Number.isFinite(p.b) ? p.b : NaN;
-    f[n * 4 + 3] = Math.max(0, c) + (p.dim ? 100 : 0);
-    ids.push(String(p.id ?? "").replace(/\n/g, " "));
-    routes.push(String(p.r ?? "").replace(/\n/g, " "));
-    n++;
-  }
-  return { ids: ids.join("\n"), routes: routes.join("\n"), data: floatsToBase64(f.subarray(0, n * 4)), palette };
-}
-
-/** The chosen routes' lines (js/buses.js linesGeoJson: those with a colour `c`). */
-export function linesPayload(geojson) {
-  const out = [];
-  for (const ft of geojson?.features || []) {
-    const c = ft.properties?.c;
-    const coords = ft.geometry?.type === "LineString" ? ft.geometry.coordinates : null;
-    if (!c || !coords || coords.length < 2) continue;
-    const f = new Float32Array(coords.length * 2);
-    coords.forEach(([lon, lat], i) => {
-      f[2 * i] = lon;
-      f[2 * i + 1] = lat;
-    });
-    out.push({ color: c, data: floatsToBase64(f) });
-  }
-  return out;
-}
-
-/** Metres between two points (the accuracy circle's radius). */
-export function metresBetween([lon1, lat1], [lon2, lat2]) {
-  const r = Math.PI / 180;
-  const dLat = (lat2 - lat1) * r;
-  const dLon = (lon2 - lon1) * r;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
-  return 6371008.8 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
 /** Whether a touch on `el` belongs to the map (not to a control drawn over it). */
 export function onMapArea(el, mapEl) {
   if (!el || !mapEl) return false;
   if (el === mapEl) return true;
   if (!mapEl.contains(el)) return false;
   return !el.closest?.(".maplibregl-ctrl, .maplibregl-popup, .maplibregl-marker");
+}
+
+/** GeoJSON (a collection, a feature or a geometry) as a list of features. */
+export function featuresOf(data) {
+  if (!data || typeof data !== "object") return [];
+  if (data.type === "FeatureCollection") return data.features || [];
+  if (data.type === "Feature") return [data];
+  if (data.type) return [{ type: "Feature", properties: {}, geometry: data }];
+  return [];
+}
+
+/** How a layer goes natively: on the canvas, or in tile overlays. */
+export function modeOf(payload) {
+  if (payload.kind === "heat" || payload.kind === "lineLabels") return "tile";
+  if ((payload.kind === "lines" || payload.kind === "fills") && payload.vertices > TILE_VERTICES) return "tile";
+  return "canvas";
 }
 
 /** The camera to send: MapLibre's, with its padding. Google's map fills the
@@ -131,12 +124,31 @@ function cameraOf(map) {
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
 
 /**
- * Put Google's map under the page and tie the MapLibre map to it. `opts`:
- * busZoom, labelZoom, palette (the buses' colour, then the routes').
- * Resolves false if the native map couldn't start (the page then reloads
- * once with its own map).
+ * The map interface on Google's map. `opts`: as MapView's (setBasemap,
+ * setLanguage), and `mirrored` (layer ids, MIRRORED by default).
  */
-export async function attachNativeMap(map, opts) {
+export class GoogleMapView extends MapView {
+  constructor(ml, opts = {}) {
+    super(ml, opts);
+    this._tap = null;
+    this._mirrored = opts.mirrored || MIRRORED;
+    this.ready = attach(this, ml);
+  }
+
+  /** During a tap on Google's map, the features native code found under it
+   * (for mirrored layers), and MapLibre's answer for the others. */
+  queryRenderedFeatures(geometry, options) {
+    const tap = this._tap;
+    if (!tap) return this.model.queryRenderedFeatures(geometry, options);
+    const layers = options?.layers;
+    const native = tap.features.filter((f) => !layers || layers.includes(f.layer.id));
+    const others = layers ? layers.filter((l) => !isMirrored(l, this._mirrored) && this.model.getLayer(l)) : null;
+    const model = !layers ? [] : others.length ? this.model.queryRenderedFeatures(geometry, { ...options, layers: others }) : [];
+    return [...native, ...model];
+  }
+}
+
+async function attach(view, map) {
   const p = plugin();
   if (!p) return false;
   document.documentElement.classList.add("native-map");
@@ -151,21 +163,46 @@ export async function attachNativeMap(map, opts) {
     }
     location.reload();
   });
-  // Every call waits for the map, in order.
-  let queue = ready;
-  const send = (fn) => (queue = queue.then(fn).catch((e) => console.warn("native map", e)));
 
-  // Camera: the page's moves happen at once in MapLibre (so main.js sees
-  // where they end) and are animated by Google's map.
+  // Calls to the native side wait for the map; a layer sent again before
+  // its last version went replaces it (trains are redrawn 4 times a second).
+  const pending = new Map();
+  let draining = false;
+  const drain = async () => {
+    if (draining) return;
+    draining = true;
+    try {
+      await ready;
+      while (pending.size) {
+        const [key, fn] = pending.entries().next().value;
+        pending.delete(key);
+        try {
+          await fn();
+        } catch (e) {
+          console.warn("native map", key, e);
+        }
+      }
+    } catch {
+      // the map didn't start: the page reloads
+    } finally {
+      draining = false;
+    }
+  };
+  const send = (key, fn) => {
+    pending.delete(key);
+    pending.set(key, fn);
+    drain();
+  };
+
+  // ---- Camera: the page's moves happen at once in MapLibre (so main.js
+  // sees where they end) and are animated by Google's map.
   const cam = map._camera || map;
   const orig = { jumpTo: cam.jumpTo.bind(cam), easeTo: cam.easeTo.bind(cam), flyTo: cam.flyTo.bind(cam) };
   let depth = 0;
   let applying = false;
-  let lastSent = null;
   const sendCamera = (duration) => {
     const c = { ...cameraOf(map), duration };
-    lastSent = c;
-    send(() => p.camera(c));
+    send("camera", () => p.camera(c));
   };
   for (const name of ["jumpTo", "easeTo", "flyTo"]) {
     cam[name] = (options = {}, eventData) => {
@@ -189,75 +226,187 @@ export async function attachNativeMap(map, opts) {
   // Google's camera stopped: MapLibre follows (main.js hears "moveend").
   p.addListener("camera", (e) => {
     const c = map.getCenter();
-    if (near(c.lng, e.lng, 1e-7) && near(c.lat, e.lat, 1e-7) && near(map.getZoom(), e.zoom, 1e-3) && near(map.getBearing(), e.bearing, 0.01) && near(map.getPitch(), e.pitch, 0.01)) return;
+    const zoomed = !near(map.getZoom(), e.zoom, 1e-3);
+    if (near(c.lng, e.lng, 1e-7) && near(c.lat, e.lat, 1e-7) && !zoomed && near(map.getBearing(), e.bearing, 0.01) && near(map.getPitch(), e.pitch, 0.01)) return;
     applying = true;
     try {
       orig.jumpTo({ center: [e.lng, e.lat], zoom: e.zoom, bearing: e.bearing, pitch: e.pitch });
     } finally {
       applying = false;
     }
+    // Labels or icons that change with the zoom.
+    if (zoomed) for (const [id, s] of sent) if (s.zoomText) mark(id);
   });
   // A drag on Google's map, as MapLibre would say it (stops "Follow").
   p.addListener("moveStart", () => map.fire("dragstart", { originalEvent: { type: "native" } }));
-  // A tap: MapLibre's "click" where MapLibre draws it (a bus: where the bus is).
-  p.addListener("tap", (e) => {
-    const at = e.bus ? [e.busLng, e.busLat] : [e.lng, e.lat];
-    const point = map.project(at);
-    map.fire("click", { point, lngLat: map.unproject(point), originalEvent: { type: "native" } });
-  });
   // A new gesture: on the map, or on something of the page's?
   const mapEl = map.getContainer();
   p.addListener("hit", (e) => {
     p.hitResult({ seq: e.seq, map: onMapArea(document.elementFromPoint(e.x, e.y), mapEl) });
   });
 
-  // Sources drawn natively: their data also goes to Google's map.
-  let userAt = null;
-  const hooks = {
-    buses: (d) => send(() => p.buses({ ...busesPayload(d, opts.palette), busZoom: opts.busZoom, labelZoom: opts.labelZoom })),
-    "bus-lines": (d) => send(() => p.lines({ lines: linesPayload(d) })),
-    user: (d) => {
-      userAt = d?.features?.[0]?.geometry?.coordinates || null;
-      if (!userAt) send(() => p.position({}));
-    },
-    "user-accuracy": (d) => {
-      const ring = d?.features?.[0]?.geometry?.coordinates?.[0];
-      if (!userAt) return;
-      const [lng, lat] = userAt;
-      const accuracy = ring?.length ? metresBetween(userAt, ring[0]) : 0;
-      send(() => p.position({ lng, lat, accuracy }));
-    },
+  // ---- Layers: the model's sources and layers, mirrored.
+  const sources = new Map(); // source id → features
+  const sent = new Map(); // layer id → { index, features, source, zoomText }
+  const dirty = new Set();
+  let order = null;
+  let flushTimer = 0;
+  const layerOrder = () => (order ??= map.getLayersOrder ? map.getLayersOrder() : map.getStyle().layers.map((l) => l.id));
+  const mirrored = (id) => isMirrored(id, view._mirrored);
+  const schedule = () => {
+    if (!flushTimer) flushTimer = setTimeout(flush, 0);
   };
+  const mark = (id) => {
+    if (!mirrored(id)) return;
+    dirty.add(id);
+    schedule();
+  };
+  const markSource = (src) => {
+    for (const id of layerOrder()) if (mirrored(id) && map.getLayer(id)?.source === src) dirty.add(id);
+    schedule();
+  };
+  const remove = (id) => {
+    if (!sent.has(id)) return;
+    sent.delete(id);
+    send(`layer:${id}`, () => p.removeLayer({ id }));
+  };
+  function flush() {
+    flushTimer = 0;
+    const ord = layerOrder();
+    const zoom = map.getZoom();
+    for (const id of dirty) {
+      const L = map.getLayer(id);
+      if (!L || map.getLayoutProperty(id, "visibility") === "none") {
+        remove(id);
+        continue;
+      }
+      const features = sources.get(L.source) || [];
+      const spec = {
+        type: L.type,
+        minzoom: L.minzoom,
+        maxzoom: L.maxzoom,
+        filter: map.getFilter(id),
+        get: (n) => (LAYOUT.has(n) ? map.getLayoutProperty(id, n) : map.getPaintProperty(id, n)),
+      };
+      let r = null;
+      try {
+        r = translate(spec, features, zoom);
+      } catch (e) {
+        console.warn("native map layer", id, e);
+      }
+      if (!r) {
+        remove(id);
+        continue;
+      }
+      const pl = r.payload;
+      const payload = { ...pl, id, z: Math.max(0, ord.indexOf(id)), group: L.source, mode: modeOf(pl), data: floatsToBase64(pl.data) };
+      sent.set(id, { index: r.index, features, source: L.source, zoomText: !!pl.zoomText, type: L.type });
+      send(`layer:${id}`, () => p.layer(payload));
+    }
+    dirty.clear();
+  }
+  const after = (name, fn) => {
+    const o = map[name].bind(map);
+    map[name] = (...a) => {
+      const r = o(...a);
+      try {
+        fn(...a);
+      } catch (e) {
+        console.warn("native map", name, e);
+      }
+      return r;
+    };
+  };
+  const setSourceData = (id, data) => {
+    sources.set(id, featuresOf(data));
+    markSource(id);
+  };
+  after("addSource", (id, spec) => {
+    if (spec?.type !== "geojson") return;
+    if (typeof spec.data === "string") {
+      fetch(spec.data)
+        .then((r) => r.json())
+        .then((j) => setSourceData(id, j))
+        .catch(() => {});
+    } else setSourceData(id, spec.data);
+  });
+  after("addLayer", (spec) => {
+    order = null;
+    // Every layer's z changes with an insertion.
+    for (const id of sent.keys()) dirty.add(id);
+    mark(spec.id);
+  });
+  after("removeLayer", (id) => {
+    order = null;
+    remove(id);
+  });
+  after("moveLayer", () => {
+    order = null;
+    for (const id of sent.keys()) dirty.add(id);
+    schedule();
+  });
+  after("setLayoutProperty", (id) => mark(id));
+  after("setPaintProperty", (id) => mark(id));
+  after("setFilter", (id) => mark(id));
+  after("setLayerZoomRange", (id) => mark(id));
+  const image = (name, img, opts = {}) => {
+    const w = img.width;
+    const h = img.height;
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext("2d");
+    if (img.data) g.putImageData(new ImageData(new Uint8ClampedArray(img.data), w, h), 0, 0);
+    else g.drawImage(img, 0, 0);
+    const png = cv.toDataURL("image/png").split(",")[1];
+    send(`image:${name}`, () => p.image({ name, png, sdf: !!opts.sdf, ratio: opts.pixelRatio || 1 }));
+  };
+  after("addImage", image);
+  after("updateImage", (name, img) => image(name, img, { sdf: map.style?.getImage?.(name)?.sdf, pixelRatio: map.style?.getImage?.(name)?.pixelRatio }));
+  // setData on any source the model holds.
   const getSource = map.getSource.bind(map);
   map.getSource = (id) => {
     const s = getSource(id);
-    if (s && hooks[id] && !s.__native) {
+    if (s && s.type === "geojson" && !s.__native) {
       const setData = s.setData.bind(s);
       s.setData = (d, ...rest) => {
-        hooks[id](d);
+        setSourceData(id, d);
         return setData(d, ...rest);
       };
       s.__native = true;
     }
     return s;
   };
+
+  // ---- Taps: MapLibre's "click", with the features native code found.
+  const Point = map.project([0, 0]).constructor;
+  p.addListener("tap", (e) => {
+    const features = [];
+    for (const h of e.hits || []) {
+      const s = sent.get(h.l);
+      const f = s?.features[s.index[h.i]];
+      if (!f) continue;
+      features.push({ type: "Feature", id: f.id, properties: f.properties || {}, geometry: f.geometry, layer: { id: h.l, type: s.type }, source: s.source });
+    }
+    const r = mapEl.getBoundingClientRect();
+    const point = new Point(e.x - r.left, e.y - r.top);
+    view._tap = { features };
+    try {
+      // Where Google's map was tapped (MapLibre's own camera can differ when tilted).
+      const lngLat = map.unproject(point);
+      lngLat.lng = e.lng;
+      lngLat.lat = e.lat;
+      map.fire("click", { point, lngLat, originalEvent: { type: "native" } });
+    } finally {
+      view._tap = null;
+    }
+  });
+
   try {
     await ready;
-    // Moves made while the map started.
-    if (lastSent) send(() => p.camera({ ...cameraOf(map), duration: 0 }));
+    sendCamera(0);
     return true;
   } catch {
     return false;
-  }
-}
-
-/**
- * The map interface (js/mapview.js) on Google's map: MapLibre, hidden, is
- * the model; what it would draw is drawn natively.
- */
-export class GoogleMapView extends MapView {
-  constructor(ml, opts = {}) {
-    super(ml, opts);
-    this.ready = attachNativeMap(ml, opts);
   }
 }
