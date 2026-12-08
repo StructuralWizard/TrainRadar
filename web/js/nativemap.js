@@ -171,8 +171,14 @@ export class GoogleMapView extends MapView {
   constructor(ml, opts = {}) {
     super(ml, opts);
     this._tap = null;
+    this._moving = false;
     this._mirrored = opts.mirrored || MIRRORED;
     this.ready = attach(this, ml);
+  }
+
+  /** Moving while Google's camera is (a gesture, a fly-to). */
+  isMoving() {
+    return !!this._moving || this.model.isMoving();
   }
 
   /** During a tap on Google's map, the features native code found under it
@@ -291,6 +297,7 @@ async function attach(view, map) {
   });
   // Google's camera stopped: MapLibre follows (main.js hears "moveend").
   p.addListener("camera", (e) => {
+    view._moving = false;
     const c = map.getCenter();
     const zoomed = !near(lastZoom, e.zoom, 1e-3);
     lastZoom = e.zoom;
@@ -306,8 +313,12 @@ async function attach(view, map) {
     // Labels or icons that change with the zoom.
     if (zoomed) for (const [id, s] of sent) if (s.zoomText) mark(id);
   });
-  // A drag on Google's map, as MapLibre would say it (stops "Follow").
-  p.addListener("moveStart", () => map.fire("dragstart", { originalEvent: { type: "native" } }));
+  // Google's camera moving (for isMoving); a drag, as MapLibre would say it
+  // (it stops "Follow").
+  p.addListener("moveStart", (e) => {
+    view._moving = true;
+    if (e.gesture) map.fire("dragstart", { originalEvent: { type: "native" } });
+  });
   // A new gesture: on the map, or on something of the page's?
   const mapEl = map.getContainer();
   popupWatch.observe(mapEl, { childList: true, subtree: true });

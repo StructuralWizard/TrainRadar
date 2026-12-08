@@ -272,11 +272,9 @@ public class NativeMapPlugin extends Plugin {
             m.setOnCameraMoveStartedListener(reason -> {
                 moveFrom = SystemClock.uptimeMillis();
                 moveFrames = 0;
-                if (reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) {
-                    JSObject e = new JSObject();
-                    e.put("gesture", true);
-                    notifyListeners("moveStart", e);
-                }
+                JSObject e = new JSObject();
+                e.put("gesture", reason == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE);
+                notifyListeners("moveStart", e);
             });
             m.setOnCameraMoveListener(() -> {
                 moveFrames++;
