@@ -138,10 +138,27 @@ export function featuresOf(data) {
 }
 
 /** How a layer goes natively: on the canvas, or in tile overlays. */
-export function modeOf(payload) {
+export function modeOf(payload, sourceVertices = 0) {
   if (payload.kind === "heat" || payload.kind === "lineLabels") return "tile";
-  if ((payload.kind === "lines" || payload.kind === "fills") && payload.vertices > TILE_VERTICES) return "tile";
+  // Decided per source: the canvas is drawn above every tile, so one small
+  // layer of a big source (the high-speed track) on the canvas would cover
+  // the layers MapLibre draws over it.
+  if ((payload.kind === "lines" || payload.kind === "fills") && Math.max(payload.vertices, sourceVertices) > TILE_VERTICES) return "tile";
   return "canvas";
+}
+
+/** The vertices of a source's lines and shapes. */
+export function vertexCount(features) {
+  let n = 0;
+  const walk = (c) => {
+    if (typeof c[0] === "number") n++;
+    else for (const x of c) walk(x);
+  };
+  for (const f of features) {
+    const g = f?.geometry;
+    if (g && g.type !== "Point" && g.type !== "MultiPoint" && g.coordinates) walk(g.coordinates);
+  }
+  return n;
 }
 
 /** The camera to send: MapLibre's, with its padding. Google's map fills the
@@ -362,6 +379,11 @@ async function attach(view, map) {
     flushTimer = 0;
     const ord = layerOrder();
     const zoom = map.getZoom();
+    const vertices = new Map(); // per source, counted once a flush
+    const verticesOf = (src, features) => {
+      if (!vertices.has(src)) vertices.set(src, vertexCount(features));
+      return vertices.get(src);
+    };
     for (const id of dirty) {
       const L = map.getLayer(id);
       if (!L || map.getLayoutProperty(id, "visibility") === "none") {
@@ -387,7 +409,7 @@ async function attach(view, map) {
         continue;
       }
       const pl = r.payload;
-      const payload = { ...pl, id, z: Math.max(0, ord.indexOf(id)), group: L.source, mode: modeOf(pl), data: floatsToBase64(pl.data) };
+      const payload = { ...pl, id, z: Math.max(0, ord.indexOf(id)), group: L.source, mode: modeOf(pl, pl.kind === "lines" || pl.kind === "fills" ? verticesOf(L.source, features) : 0), data: floatsToBase64(pl.data) };
       sent.set(id, { index: r.index, features, source: L.source, zoomText: !!pl.zoomText, type: L.type });
       send(`layer:${id}`, () => p.layer(payload));
     }

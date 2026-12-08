@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MIRRORED, TILE_VERTICES, featuresOf, floatsToBase64, isMirrored, modeOf, nativeMapAvailable, onMapArea } from "./nativemap.js";
+import { MIRRORED, TILE_VERTICES, featuresOf, floatsToBase64, isMirrored, modeOf, nativeMapAvailable, onMapArea, vertexCount } from "./nativemap.js";
 
 const floats = (b64) => {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -33,6 +33,11 @@ test("native map: big line layers go to tiles, the rest on the canvas", () => {
   assert.equal(modeOf({ kind: "lines", vertices: TILE_VERTICES + 1 }), "tile");
   assert.equal(modeOf({ kind: "heat", vertices: 1 }), "tile");
   assert.equal(modeOf({ kind: "lineLabels" }), "tile");
+  // A small layer of a big source goes to tiles with the rest of its source.
+  assert.equal(modeOf({ kind: "lines", vertices: 10 }, TILE_VERTICES + 1), "tile");
+  const line = { geometry: { type: "LineString", coordinates: [[0, 0], [1, 1], [2, 2]] } };
+  const poly = { geometry: { type: "MultiPolygon", coordinates: [[[[0, 0], [1, 0], [0, 1], [0, 0]]]] } };
+  assert.equal(vertexCount([line, poly, { geometry: { type: "Point", coordinates: [0, 0] } }]), 7);
 });
 
 test("native map: which layers are drawn natively", () => {
