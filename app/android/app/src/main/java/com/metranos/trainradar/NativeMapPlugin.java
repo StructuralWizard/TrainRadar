@@ -70,6 +70,7 @@ public class NativeMapPlugin extends Plugin {
     private final SceneImages images = new SceneImages();
     private float density = 1;
     private boolean started = false;
+    private boolean trackMoves = false;
     private boolean resumed = false;
 
     // Touch routing: one owner per gesture.
@@ -132,6 +133,16 @@ public class NativeMapPlugin extends Plugin {
         JSObject cam = call.getData();
         ui.post(() -> {
             applyCamera(cam, true);
+            call.resolve();
+        });
+    }
+
+    /** While the page has popups open: the camera on every frame ("move"), so they follow. */
+    @PluginMethod
+    public void trackMoves(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        ui.post(() -> {
+            trackMoves = on;
             call.resolve();
         });
     }
@@ -270,6 +281,7 @@ public class NativeMapPlugin extends Plugin {
             m.setOnCameraMoveListener(() -> {
                 moveFrames++;
                 overlay.invalidate();
+                if (trackMoves) notifyListeners("move", cameraEvent());
             });
             m.setOnCameraIdleListener(this::cameraIdle);
             m.setOnMapClickListener(this::tapped);
@@ -287,6 +299,11 @@ public class NativeMapPlugin extends Plugin {
         moveFrom = 0;
         overlay.cameraIdle();
         overlay.invalidate();
+        notifyListeners("camera", cameraEvent());
+    }
+
+    /** The camera as the page's MapLibre map has it. */
+    private JSObject cameraEvent() {
         CameraPosition c = map.getCameraPosition();
         JSObject e = new JSObject();
         e.put("lng", c.target.longitude);
@@ -294,7 +311,7 @@ public class NativeMapPlugin extends Plugin {
         e.put("zoom", c.zoom - 1); // MapLibre's zoom
         e.put("bearing", c.bearing);
         e.put("pitch", c.tilt);
-        notifyListeners("camera", e);
+        return e;
     }
 
     private void tapped(LatLng at) {

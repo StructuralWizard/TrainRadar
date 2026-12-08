@@ -263,11 +263,40 @@ async function attach(view, map) {
       return cam;
     };
   }
+  // While popups are open, MapLibre's camera follows every frame, quietly
+  // (only "move", which popups listen to); the gesture's end still gives
+  // main.js its "moveend".
+  let quiet = false;
+  let lastZoom = map.getZoom();
+  p.addListener("move", (e) => {
+    const tr = map._camera?.transform;
+    if (!tr?.setCenter) return;
+    try {
+      tr.setCenter(new (map.getCenter().constructor)(e.lng, e.lat));
+      tr.setZoom(e.zoom);
+      tr.setBearing(e.bearing);
+      tr.setPitch(e.pitch);
+      quiet = true;
+      map.fire("move", { originalEvent: { type: "native" } });
+    } catch {
+      // popups then catch up when the camera stops
+    }
+  });
+  const popupWatch = new MutationObserver(() => {
+    const on = !!mapEl.querySelector(".maplibregl-popup");
+    if (on !== popupWatch.on) {
+      popupWatch.on = on;
+      p.trackMoves({ on }).catch(() => {});
+    }
+  });
   // Google's camera stopped: MapLibre follows (main.js hears "moveend").
   p.addListener("camera", (e) => {
     const c = map.getCenter();
-    const zoomed = !near(map.getZoom(), e.zoom, 1e-3);
-    if (near(c.lng, e.lng, 1e-7) && near(c.lat, e.lat, 1e-7) && !zoomed && near(map.getBearing(), e.bearing, 0.01) && near(map.getPitch(), e.pitch, 0.01)) return;
+    const zoomed = !near(lastZoom, e.zoom, 1e-3);
+    lastZoom = e.zoom;
+    const moved = quiet;
+    quiet = false;
+    if (!moved && near(c.lng, e.lng, 1e-7) && near(c.lat, e.lat, 1e-7) && !zoomed && near(map.getBearing(), e.bearing, 0.01) && near(map.getPitch(), e.pitch, 0.01)) return;
     applying = true;
     try {
       orig.jumpTo({ center: [e.lng, e.lat], zoom: e.zoom, bearing: e.bearing, pitch: e.pitch });
@@ -281,6 +310,7 @@ async function attach(view, map) {
   p.addListener("moveStart", () => map.fire("dragstart", { originalEvent: { type: "native" } }));
   // A new gesture: on the map, or on something of the page's?
   const mapEl = map.getContainer();
+  popupWatch.observe(mapEl, { childList: true, subtree: true });
   p.addListener("hit", (e) => {
     p.hitResult({ seq: e.seq, map: onMapArea(document.elementFromPoint(e.x, e.y), mapEl) });
   });
