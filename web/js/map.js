@@ -343,7 +343,11 @@ export function addOverview(map) {
   });
   // The trains themselves aren't drawn this far out: the summary says how
   // many run (too many to draw, and the page loads one country's feeds).
-  for (const id of ["trains-ring", "trains", "train-labels"]) if (map.getLayer(id)) map.setLayerZoomRange(id, OVERVIEW_ZOOM, 24);
+  // A layer that starts further in (the arrows, the labels) keeps its start.
+  for (const id of ["trains-ring", "trains", "train-labels"]) {
+    const L = map.getLayer(id);
+    if (L) map.setLayerZoomRange(id, Math.max(L.minzoom ?? 0, OVERVIEW_ZOOM), L.maxzoom ?? 24);
+  }
   map.addLayer({
     id: "overview-labels",
     type: "symbol",

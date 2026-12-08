@@ -37,3 +37,21 @@ test("train size: applied from the original sizes, every time", () => {
   setTrainSize(map, "nonsense");
   assert.equal(layers.lines.paint["line-width"], 4 * TRAIN_SIZES[DEFAULT_TRAIN_SIZE]);
 });
+
+test("overview: the trains start at the overview zoom, the arrows and labels later", async () => {
+  const { addOverview, OVERVIEW_ZOOM, ARROW_ZOOM } = await import("./map.js");
+  const layers = { trains: { minzoom: 0 }, "trains-ring": { minzoom: ARROW_ZOOM }, "train-labels": { minzoom: 11 } };
+  const map = {
+    getLayer: (id) => layers[id],
+    addSource() {},
+    getSource: () => null,
+    addLayer(spec) {
+      layers[spec.id] = { minzoom: spec.minzoom, maxzoom: spec.maxzoom };
+    },
+    setLayerZoomRange: (id, min, max) => Object.assign(layers[id], { minzoom: min, maxzoom: max }),
+  };
+  addOverview(map);
+  assert.equal(layers.trains.minzoom, OVERVIEW_ZOOM);
+  assert.equal(layers["trains-ring"].minzoom, ARROW_ZOOM);
+  assert.equal(layers["train-labels"].minzoom, 11);
+});
