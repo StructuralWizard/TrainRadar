@@ -143,7 +143,7 @@ const COUNTRY_LIST = [
 const MULTI_COUNTRY = COUNTRY_LIST.length > 1;
 // The Android app's widgets and background alerts follow Spain (Renfe), in
 // either country: they read Spain's servers, favourites and commutes.
-const NATIVE_BASES = { apiBase: CONFIG.apiBase, liveBase: CONFIG.liveBase };
+const NATIVE_BASES = { apiBase: CONFIG.apiBase, liveBase: CONFIG.liveBase, rtBase: CONFIG.rtBase };
 applyCountry(CONFIG, country);
 setTimeZone(CONFIG.timeZone);
 const UK = country === "uk";
@@ -4394,6 +4394,25 @@ function setGoogleMap(on) {
   location.reload();
 }
 
+/** The native app (Android, docs/plan-native-android.md): off by default;
+ * offered where Google's map is (it is the native screens' map). On, More
+ * has "Open the native map": Spain's live trains on a native screen. The
+ * WebView app stays the app. */
+const NATIVE_PREVIEW_KEY = "native-preview";
+function nativePreviewOn() {
+  return googleMapOffered && store.get(NATIVE_PREVIEW_KEY) === "1";
+}
+function setNativePreview(on) {
+  store.set(NATIVE_PREVIEW_KEY, on ? "1" : "");
+  renderMore();
+}
+function openNativeMap() {
+  // Spain's feeds (NATIVE_BASES): the live bucket with its status.json,
+  // else the pass-through or the test build's bundled feeds.
+  const live = NATIVE_BASES.liveBase || NATIVE_BASES.rtBase;
+  return appNative.openNativeMap(live, !!NATIVE_BASES.liveBase, lang);
+}
+
 /** "Más": language, settings, the Pro tools (app) and About. */
 let moreWidgetInfo = false;
 let moreMsg = ""; // e.g. notifications refused
@@ -4451,6 +4470,10 @@ function renderMore() {
       googleMapOffered
         ? row("map", t(lang, "moreGoogleMap"), t(lang, store.get(GOOGLE_MAP_KEY) === "1" ? "moreLeftyOn" : "moreLeftyOff"), () => setGoogleMap(store.get(GOOGLE_MAP_KEY) !== "1"), "more-google-map", { "aria-pressed": String(store.get(GOOGLE_MAP_KEY) === "1") })
         : null,
+      googleMapOffered
+        ? row("train", t(lang, "moreNativePreview"), t(lang, nativePreviewOn() ? "moreLeftyOn" : "moreLeftyOff"), () => setNativePreview(!nativePreviewOn()), "more-native-preview", { "aria-pressed": String(nativePreviewOn()) })
+        : null,
+      nativePreviewOn() ? row("map", t(lang, "moreNativeOpen"), "", openNativeMap, "more-native-open") : null,
       row("info", t(lang, "moreAbout"), "", () => {
         openSheet("about");
         renderAbout();

@@ -653,6 +653,8 @@ export const HU = {
   moreLeftyOn: "Be",
   moreLeftyOff: "Ki",
   moreGoogleMap: "Google-térkép",
+  moreNativePreview: "Natív alkalmazás (előzetes)",
+  moreNativeOpen: "A natív térkép megnyitása",
   moreTrainSize: "Vonatok és vonalak mérete",
   sizeSmall: "Kicsi",
   sizeMedium: "Közepes",

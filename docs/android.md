@@ -346,6 +346,26 @@ without Play services, and always on the website, MapLibre draws as before.
   page, camera frames per second, and the overlay's drawing time; with
   `adb shell setprop log.tag.TrainRadarMap DEBUG`, every layer and icon received.
 
+## The native app (docs/plan-native-android.md)
+
+The app is moving to native screens (Kotlin, Jetpack Compose, Google's map), one step at a
+time, with the WebView app kept as the default until the native one covers everything.
+
+- **Step N0 (preview):** where Google's map is offered, More has **"Native app
+  (preview)"** (off by default). On, **"Open the native map"** opens
+  `NativeMapActivity` (`app/android/app/src/main/java/com/metranos/trainradar/nativeapp/`):
+  Google's map with Spain's live trains as Renfe's feeds place them (GPS fixes, coloured
+  by delay; no engine yet, so they jump every 30 s). Without a Maps key or Play services
+  it lists the trains instead. It reads the live bucket (`status.json`, then the feeds
+  that changed), or the feeds bundled in a test build; it sends nothing about the user.
+- **Kotlin** sits beside the Java: `org.jetbrains.kotlin.android` and the Compose
+  compiler plugin (`kotlinVersion` in `app/android/build.gradle`). Compose and
+  `maps-compose` are pinned to versions that compile against SDK 36 (AGP 8.13's
+  highest): newer ones ask for SDK 37 and a newer Android Gradle plugin.
+- **Tests:** `./gradlew :app:testDebugUnitTest` runs the Kotlin tests too
+  (`src/test/.../nativeapp/`); the emulator test `NativeMapTest` opens the screen on the
+  test build's feeds.
+
 ## Country (plan 3)
 
 The network chip's picker starts with **España / Reino Unido**. Choosing one is remembered

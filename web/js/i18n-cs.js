@@ -653,6 +653,8 @@ export const CS = {
   moreLeftyOn: "Zapnuto",
   moreLeftyOff: "Vypnuto",
   moreGoogleMap: "Mapa Google",
+  moreNativePreview: "Nativní aplikace (náhled)",
+  moreNativeOpen: "Otevřít nativní mapu",
   moreTrainSize: "Velikost vlaků a tratí",
   sizeSmall: "Malá",
   sizeMedium: "Střední",

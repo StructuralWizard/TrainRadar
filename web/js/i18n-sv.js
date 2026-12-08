@@ -653,6 +653,8 @@ export const SV = {
   moreLeftyOn: "På",
   moreLeftyOff: "Av",
   moreGoogleMap: "Google-karta",
+  moreNativePreview: "Inbyggd app (förhandsversion)",
+  moreNativeOpen: "Öppna den inbyggda kartan",
   moreTrainSize: "Storlek på tåg och linjer",
   sizeSmall: "Liten",
   sizeMedium: "Mellan",

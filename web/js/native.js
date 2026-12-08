@@ -258,6 +258,18 @@ export const appNative = {
     const r = await p.startTrip({ trip: JSON.stringify(trip) }).catch(() => null);
     return { started: !!r?.started, reason: r?.reason || "" };
   },
+  /** The native app's first screen (docs/plan-native-android.md, step N0):
+   * Google's map with the live trains. `live`: the feeds' base (the live
+   * bucket, or "rt/" for a test build's bundled feeds); `status`: whether it
+   * has status.json. → true when it opened. */
+  async openNativeMap(live, status, lang) {
+    const p = plugin("TrainRadar");
+    if (!p?.openNativeMap) return false;
+    return p.openNativeMap({ live, status, lang }).then(
+      () => true,
+      () => false,
+    );
+  },
   async stopTrip() {
     await plugin("TrainRadar")?.stopTrip?.().catch(() => {});
   },

@@ -653,6 +653,8 @@ export const DA = {
   moreLeftyOn: "Til",
   moreLeftyOff: "Fra",
   moreGoogleMap: "Google-kort",
+  moreNativePreview: "Native app (prøveversion)",
+  moreNativeOpen: "Åbn det native kort",
   moreTrainSize: "Størrelse på tog og linjer",
   sizeSmall: "Lille",
   sizeMedium: "Mellem",
