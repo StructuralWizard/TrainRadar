@@ -628,7 +628,8 @@ function symbols(layer, features, zoom, filter) {
     const s = style(f, x);
     styles = s.styles;
     const tx = text(x);
-    const label = tx === null || tx === undefined ? "" : String(tx).replace(/\n/g, " ");
+    // Line breaks in a label travel as U+2029 (texts go one per line).
+    const label = tx === null || tx === undefined ? "" : String(tx).replace(/\n/g, " ");
     const r = num(rot(x));
     const k = sort ? num(sort(x)) : 0;
     if (!label && !styles[s.i].icon) return;

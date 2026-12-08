@@ -388,18 +388,20 @@ final class SceneOverlay extends View {
         if (b != null) return b;
         text.setTextSize(size);
         List<String> lines = new ArrayList<>();
-        String[] words = label.split(" ");
-        StringBuilder cur = new StringBuilder();
-        for (String w : words) {
-            String next = cur.length() == 0 ? w : cur + " " + w;
-            if (cur.length() > 0 && text.measureText(next) > maxW) {
-                lines.add(cur.toString());
-                cur = new StringBuilder(w);
-            } else {
-                cur = new StringBuilder(next);
+        // The label's own line breaks (U+2029), then wrapping at maxW.
+        for (String para : label.split(" ")) {
+            StringBuilder cur = new StringBuilder();
+            for (String w : para.split(" ")) {
+                String next = cur.length() == 0 ? w : cur + " " + w;
+                if (cur.length() > 0 && text.measureText(next) > maxW) {
+                    lines.add(cur.toString());
+                    cur = new StringBuilder(w);
+                } else {
+                    cur = new StringBuilder(next);
+                }
             }
+            if (cur.length() > 0) lines.add(cur.toString());
         }
-        if (cur.length() > 0) lines.add(cur.toString());
         b = new TextBox();
         b.lines = lines.toArray(new String[0]);
         b.widths = new float[b.lines.length];

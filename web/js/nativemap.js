@@ -76,6 +76,14 @@ export const MIRRORED = [
   "cab-casing",
   "cab-line",
   "cab-stops",
+  // 5. the other countries' outlines, and the overview of every country
+  // zoomed out (outlines, networks, labels)
+  "countries-other",
+  "countries-line",
+  "countries-all",
+  "countries-all-line",
+  "overview-net",
+  "overview-labels",
   // From the trial: my position.
   "user",
   "user-accuracy",
