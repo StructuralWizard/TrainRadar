@@ -336,7 +336,12 @@ without Play services, and always on the website, MapLibre draws as before.
 - **As the present map:** no rotation (so no compass); tilt and 3D buildings stay.
   Google's logo is kept clear of the page's controls (padding, the camera offset to match).
   Google's labels are in the phone's language (the Maps SDK has no per-map language).
-- **Location** stays on the phone: the blue dot is drawn from the page's own fix.
+- **Location** stays on the phone: the blue dot is drawn from the page's own fix. The
+  privacy policy (`web/legal/privacy.html`, both languages) says what Google receives
+  when the map is on: the areas viewed, the IP address and device details.
+- **Train and line size** (More, both maps and the website): small (half, the default),
+  medium or large (the original); `setTrainSize` in `web/js/map.js` scales the markers'
+  and lines' sizes, and the mirror carries the change across.
 - **Logcat** (`adb logcat -s TrainRadarMap`): how long each gesture waited for the
   page, camera frames per second, and the overlay's drawing time; with
   `adb shell setprop log.tag.TrainRadarMap DEBUG`, every layer and icon received.

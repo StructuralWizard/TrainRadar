@@ -25,7 +25,7 @@ import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { addBikeLayers, ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { addBikeLayers, ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, setTrainSize, TRAIN_SIZES, DEFAULT_TRAIN_SIZE, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
@@ -4370,6 +4370,19 @@ function setLefty(on) {
 }
 document.body.classList.toggle("lefty", store.get(LEFTY_KEY) === "1");
 
+/** The size of trains and train lines: small (half of the original),
+ * medium or large (the original). Remembered; a tap moves to the next. */
+const TRAIN_SIZE_KEY = "train-size";
+const trainSize = () => (store.get(TRAIN_SIZE_KEY) in TRAIN_SIZES ? store.get(TRAIN_SIZE_KEY) : DEFAULT_TRAIN_SIZE);
+const SIZE_LABELS = { small: "sizeSmall", medium: "sizeMedium", large: "sizeLarge" };
+function nextTrainSize() {
+  const names = Object.keys(TRAIN_SIZES);
+  const next = names[(names.indexOf(trainSize()) + 1) % names.length];
+  store.set(TRAIN_SIZE_KEY, next);
+  if (map) setTrainSize(map.model, next);
+  renderMore();
+}
+
 /** Google's map (Android, docs/plan-google-map.md): off by default; offered
  * when the app has a Maps key and the phone has Google Play services.
  * Switching reloads the app, which then draws the other map. */
@@ -4434,6 +4447,7 @@ function renderMore() {
       row("settings", t(lang, CONFIG.platform === "android" ? "moreSettingsPro" : "moreSettings"), "", toSettings, "more-settings"),
       typeof caches !== "undefined" ? row("download", t(lang, "downloadsTitle"), Object.keys(downloadsList()).length ? String(Object.keys(downloadsList()).length) : "", () => (openSheet("downloads"), renderDownloads()), "more-downloads") : null,
       row("swap", t(lang, "moreLefty"), t(lang, lefty() ? "moreLeftyOn" : "moreLeftyOff"), () => setLefty(!lefty()), "more-lefty", { "aria-pressed": String(lefty()) }),
+      row("train", t(lang, "moreTrainSize"), t(lang, SIZE_LABELS[trainSize()]), nextTrainSize, "more-train-size"),
       googleMapOffered
         ? row("map", t(lang, "moreGoogleMap"), t(lang, store.get(GOOGLE_MAP_KEY) === "1" ? "moreLeftyOn" : "moreLeftyOff"), () => setGoogleMap(store.get(GOOGLE_MAP_KEY) !== "1"), "more-google-map", { "aria-pressed": String(store.get(GOOGLE_MAP_KEY) === "1") })
         : null,
@@ -5913,6 +5927,7 @@ async function main() {
   await mapReady;
   map.setLanguage(lang);
   addLayers(map.model);
+  setTrainSize(map.model, trainSize());
   if (BUS_OFFERED) {
     addBusLayers(map.model, BUS_ZOOM, LABEL_ZOOM, ROUTES_ZOOM, ROUTE_COLORS);
     loadLifts();
