@@ -137,6 +137,16 @@ public class NativeMapPlugin extends Plugin {
         });
     }
 
+    /** "normal" or "satellite" (Google's, with labels). */
+    @PluginMethod
+    public void mapType(PluginCall call) {
+        String type = call.getString("type", "normal");
+        ui.post(() -> {
+            if (map != null) map.setMapType("satellite".equals(type) ? GoogleMap.MAP_TYPE_HYBRID : GoogleMap.MAP_TYPE_NORMAL);
+            call.resolve();
+        });
+    }
+
     /** While the page has popups open: the camera on every frame ("move"), so they follow. */
     @PluginMethod
     public void trackMoves(PluginCall call) {
@@ -233,7 +243,11 @@ public class NativeMapPlugin extends Plugin {
                 .minZoomPreference((float) (cam.optDouble("minZoom", 4) + 1))
                 .maxZoomPreference(21f);
         holder = new FrameLayout(getContext());
+        // Google's labels are in the phone's language: the Maps SDK has no
+        // per-map language (tried: a context and a default locale of the
+        // app's own, docs/plan-google-map.md).
         mapView = new MapView(getContext(), opts);
+        mapView.onCreate(null);
         overlay = new SceneOverlay(getContext(), images);
         holder.addView(mapView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         holder.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -244,7 +258,6 @@ public class NativeMapPlugin extends Plugin {
                 : new ViewGroup.LayoutParams(lp));
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOnTouchListener(this::onWebTouch);
-        mapView.onCreate(null);
         mapView.onStart();
         started = true;
         if (resumed || getActivity().hasWindowFocus()) {

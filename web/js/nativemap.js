@@ -176,6 +176,13 @@ export class GoogleMapView extends MapView {
     this.ready = attach(this, ml);
   }
 
+  /** "standard" or "satellite": Google's normal map or its satellite one
+   * (with labels). The model's own imagery isn't loaded: nobody sees it. */
+  setBasemap(kind) {
+    this._basemap = kind;
+    this.ready.then(() => plugin()?.mapType({ type: kind === "satellite" ? "satellite" : "normal" })).catch(() => {});
+  }
+
   /** Moving while Google's camera is (a gesture, a fly-to). */
   isMoving() {
     return !!this._moving || this.model.isMoving();
