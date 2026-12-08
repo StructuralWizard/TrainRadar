@@ -26,6 +26,12 @@ import java.util.Map;
  * rendered on the phone in the background, they stay on the map through
  * every gesture at no cost per frame. A source's tiles are drawn again when
  * one of its layers changes.
+ *
+ * Google shows a whole zoom level's tiles from that level until the next,
+ * stretched up to twice their size, so lines drawn for the level's zoom
+ * would look up to twice as thick. Tiles are drawn for the zoom the map
+ * stopped at instead (in quarter steps), and drawn again when it stops at
+ * another; tiles of other levels (prefetched) for the middle of theirs.
  */
 final class SceneTiles {
     /** Tile bitmaps: 512 px for Google's 256 dp tiles. */
@@ -36,6 +42,8 @@ final class SceneTiles {
     private final GoogleMap map;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Map<String, Group> groups = new HashMap<>();
+    /** Google's zoom the tiles are drawn for (quarter steps); NaN until the map first stops. */
+    private volatile double shown = Double.NaN;
 
     SceneTiles(GoogleMap map) {
         this.map = map;
@@ -49,6 +57,20 @@ final class SceneTiles {
             groups.put(l.group, g);
         }
         g.put(l);
+    }
+
+    /** The map stopped at Google zoom `zoom`: tiles drawn again if the quarter step changed. */
+    void zoomed(double zoom) {
+        double q = Math.round(zoom * 4) / 4.0;
+        if (q == shown) return;
+        shown = q;
+        for (Group g : groups.values()) g.redrawSoon();
+    }
+
+    /** The fraction of a zoom level a tile of level `z` is shown at. */
+    static double fractionFor(double shown, int z) {
+        if (Double.isNaN(shown) || Math.floor(shown) != z) return 0.5;
+        return shown - z;
     }
 
     /** A layer gone (or moved to the canvas). */
@@ -81,6 +103,11 @@ final class SceneTiles {
             }
         }
 
+        void redrawSoon() {
+            ui.removeCallbacks(redraw);
+            ui.postDelayed(redraw, REDRAW_DELAY_MS);
+        }
+
         void remove(String id) {
             List<Scene.Layer> next = new ArrayList<>();
             for (Scene.Layer o : layers) if (!o.id.equals(id)) next.add(o);
@@ -99,7 +126,9 @@ final class SceneTiles {
         @Override
         public Tile getTile(int x, int y, int zoom) {
             List<Scene.Layer> ls = layers;
-            double mlZoom = zoom - 1;
+            double frac = fractionFor(shown, zoom);
+            double mlZoom = zoom - 1 + frac;
+            float unit = (float) (PX_PER_DP * Math.pow(2, -frac));
             Bitmap bm = null;
             Canvas c = null;
             double n = Math.pow(2, zoom);
@@ -112,7 +141,7 @@ final class SceneTiles {
                     bm = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
                     c = new Canvas(bm);
                 }
-                Tiler t = new Tiler(x, y, n);
+                Tiler t = new Tiler(x, y, n, unit);
                 switch (l.kind) {
                     case "lines":
                         t.lines(c, l, mlZoom, x0, y0, x1, y1);
@@ -142,13 +171,16 @@ final class SceneTiles {
     private static final class Tiler {
         final int tx, ty;
         final double n;
+        /** Tile pixels per CSS pixel at the zoom the tile is drawn for. */
+        final float unit;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
 
-        Tiler(int tx, int ty, double n) {
+        Tiler(int tx, int ty, double n, float unit) {
             this.tx = tx;
             this.ty = ty;
             this.n = n;
+            this.unit = unit;
         }
 
         float px(double mx) {
@@ -161,6 +193,12 @@ final class SceneTiles {
 
         static boolean overlaps(double[] bbox, int i, double x0, double y0, double x1, double y1) {
             return bbox[4 * i] <= x1 && bbox[4 * i + 2] >= x0 && bbox[4 * i + 1] <= y1 && bbox[4 * i + 3] >= y0;
+        }
+
+        /** Whether part `i` spans less than a screen pixel (2 tile pixels) both ways. */
+        boolean tiny(double[] bbox, int i) {
+            double k = n * SIZE;
+            return (bbox[4 * i + 2] - bbox[4 * i]) * k < 2 && (bbox[4 * i + 3] - bbox[4 * i + 1]) * k < 2;
         }
 
         void path(double[][] parts, boolean close) {
@@ -180,8 +218,11 @@ final class SceneTiles {
             paint.setStrokeJoin(Paint.Join.ROUND);
             for (int i = 0; i < l.parts.length; i++) {
                 if (!overlaps(l.bbox, i, x0, y0, x1, y1)) continue;
+                // A piece under a pixel long (sidings, zoomed out) would be a
+                // dot of its round caps; MapLibre leaves such pieces out.
+                if (tiny(l.bbox, i)) continue;
                 Scene.Style s = l.styles[l.style[i]];
-                float w = s.w.at(zoom) * PX_PER_DP;
+                float w = s.w.at(zoom) * unit;
                 int col = s.col.at(zoom);
                 if (w <= 0 || (col >>> 24) == 0) continue;
                 path(l.parts[i], false);
@@ -208,7 +249,7 @@ final class SceneTiles {
                 }
                 if ((out >>> 24) != 0) {
                     paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(PX_PER_DP);
+                    paint.setStrokeWidth(unit);
                     paint.setColor(out);
                     c.drawPath(path, paint);
                 }
@@ -223,7 +264,7 @@ final class SceneTiles {
         void heat(Canvas c, Scene.Layer l, double zoom, double x0, double y0, double x1, double y1) {
             if (l.styles.length == 0) return;
             Scene.Style s = l.styles[0];
-            float r = s.hr.at(zoom) * PX_PER_DP;
+            float r = s.hr.at(zoom) * unit;
             if (r <= 0 || s.ramp.length == 0) return;
             float k = s.hk.at(zoom);
             float op = Math.max(0, Math.min(1, s.hop.at(zoom)));
@@ -274,7 +315,7 @@ final class SceneTiles {
             for (int i = 0; i < l.parts.length; i++) {
                 if (!overlaps(l.bbox, i, x0, y0, x1, y1) || l.texts.length <= i || l.texts[i].isEmpty()) continue;
                 Scene.Style s = l.styles[l.style[i]];
-                float size = s.tsz.at(zoom) * PX_PER_DP;
+                float size = s.tsz.at(zoom) * unit;
                 float best = 0, bx = 0, by = 0, ang = 0;
                 for (double[] xy : l.parts[i]) {
                     for (int k = 0; k + 3 < xy.length; k += 2) {
@@ -296,7 +337,7 @@ final class SceneTiles {
                 if (ang < -90) ang += 180;
                 c.save();
                 c.rotate(ang, bx, by);
-                float hw = s.thw.at(zoom) * PX_PER_DP;
+                float hw = s.thw.at(zoom) * unit;
                 if (hw > 0 && (s.thalo.at(zoom) >>> 24) != 0) {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(hw * 2);

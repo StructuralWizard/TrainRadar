@@ -311,6 +311,7 @@ public class NativeMapPlugin extends Plugin {
         }
         moveFrom = 0;
         overlay.cameraIdle();
+        if (tiles != null) tiles.zoomed(map.getCameraPosition().zoom);
         overlay.invalidate();
         notifyListeners("camera", cameraEvent());
     }
