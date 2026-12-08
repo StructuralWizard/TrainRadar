@@ -37,7 +37,7 @@ test("native map: big line layers go to tiles, the rest on the canvas", () => {
 
 test("native map: which layers are drawn natively", () => {
   assert.ok(isMirrored("trains") && isMirrored("buses"));
-  assert.ok(!isMirrored("countries-line"));
+  assert.ok(!isMirrored("satellite"), "the satellite imagery is Google's own map type");
   assert.ok(isMirrored("track-av-casing", ["track-*"]));
   assert.ok(MIRRORED.length > 0);
 });
