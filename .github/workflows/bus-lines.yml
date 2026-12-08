@@ -193,7 +193,17 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publish to the live bucket
         if: steps.gate.outputs.on == 'true' && github.ref == 'refs/heads/main'
+        env:
+          OSRM_URL: ${{ steps.roads.outputs.url }}
         run: |
+          # Lines built without the road router are straight between stops:
+          # never published over lines that follow the roads (8 December
+          # 2026: Geofabrik refused the roads' download and a week of fitted
+          # lines was replaced by straight ones). Last week's stay.
+          if [ -z "$OSRM_URL" ] && [ -n "$(python3 -c 'import json; print(json.load(open("current.json")).get("file") or "")')" ]; then
+            echo "::error::The road router wasn't available: these lines are straight between stops and are not published. Last week's lines stay. Run the workflow again."
+            exit 1
+          fi
           file=$(python3 -c 'import json; print(json.load(open("out/index.json"))["file"])')
           npx --yes "$WRANGLER" r2 object put "$BUCKET/bus/lines/$file" --file "out/$file" --remote \
             --content-type application/json --cache-control "public, max-age=604800, immutable"
@@ -205,7 +215,8 @@ jobs:
           fi
           echo "Published bus/lines/$file and its index on the live bucket." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish the times to the live bucket
-        if: steps.gate.outputs.on == 'true' && steps.times.outputs.ok == 'true' && github.ref == 'refs/heads/main'
+        # (The times don't depend on the roads: published even when the lines weren't.)
+        if: ${{ !cancelled() && steps.gate.outputs.on == 'true' && steps.times.outputs.ok == 'true' && github.ref == 'refs/heads/main' }}
         run: |
           # In files of at most 256 MiB (the upload tool takes 300 MiB), the index last.
           files=$(python3 -c 'import json; print(" ".join(json.load(open("times/index.json"))["files"]))')
