@@ -69,6 +69,13 @@ export const MIRRORED = [
   "buses",
   "bus-heading",
   "bus-labels",
+  // 4. bike docks and their counts, and cab-ride routes (planned journeys
+  // and the journey followed are drawn by "route" and the chosen bus routes)
+  "bike-docks",
+  "bike-docks-n",
+  "cab-casing",
+  "cab-line",
+  "cab-stops",
   // From the trial: my position.
   "user",
   "user-accuracy",
