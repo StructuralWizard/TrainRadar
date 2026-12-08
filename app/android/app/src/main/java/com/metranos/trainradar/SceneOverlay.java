@@ -219,7 +219,7 @@ final class SceneOverlay extends View {
                 show[i] = 1;
             } else {
                 if (!symbols) continue;
-                symbol(s, zoom, bearing, px, py, l.rot[i], l.texts.length > i ? l.texts[i] : "");
+                symbol(l, i, s, zoom, bearing, px, py, l.rot[i], l.texts.length > i ? l.texts[i] : "");
                 // As MapLibre places symbols: a part that collides hides the
                 // whole symbol unless that part is optional, which then hides alone.
                 boolean iconOk = sym.bm == null || s.iallow || !placed.hits(sym.iconRect);
@@ -253,7 +253,7 @@ final class SceneOverlay extends View {
             Scene.Style s = l.styles[l.style[i]];
             float px = sc[3 * i], py = sc[3 * i + 1];
             if (s.t.equals("c")) drawCircle(canvas, s, zoom, px, py);
-            else drawSymbol(canvas, s, zoom, bearing, px, py, l.rot[i], l.texts.length > i ? l.texts[i] : "", show[i]);
+            else drawSymbol(canvas, l, i, s, zoom, bearing, px, py, l.rot[i], l.texts.length > i ? l.texts[i] : "", show[i]);
             drawn++;
         }
     }
@@ -286,12 +286,21 @@ final class SceneOverlay extends View {
     private final Sym sym = new Sym();
 
     /** Work out a symbol's icon and text boxes into this.sym. */
-    private void symbol(Scene.Style s, double zoom, float bearing, float px, float py, float rot, String label) {
+    private void symbol(Scene.Layer l, int i, Scene.Style s, double zoom, float bearing, float px, float py, float rot, String label) {
         SceneImages.Img img = images.get(s.icon);
         float isz = s.isz.at(zoom);
         float size = s.tsz.at(zoom) * density;
         sym.size = size;
-        sym.box = label != null && !label.isEmpty() ? box(label, size, s.tmaxw * size) : null;
+        TextBox tb = null;
+        if (label != null && !label.isEmpty()) {
+            if (l.boxes == null || l.boxes.length != l.n) l.boxes = new Object[l.n];
+            tb = (TextBox) l.boxes[i];
+            if (tb == null || tb.size != size) {
+                tb = box(label, size, s.tmaxw * size);
+                l.boxes[i] = tb;
+            }
+        }
+        sym.box = tb;
         if (sym.box != null) {
             float ox = px + s.tox * size, oy = py + s.toy * size;
             String a = s.anchor;
@@ -309,7 +318,18 @@ final class SceneOverlay extends View {
         sym.iw = img.w * scale;
         sym.ih = img.h * scale;
         float haloPx = s.ihw.at(zoom) * img.ratio / Math.max(0.01f, isz);
-        sym.bm = images.bitmap(img, s.icon, s.icol.at(zoom), s.ihalo.at(zoom), haloPx, scale);
+        int icol = s.icol.at(zoom), ihalo = s.ihalo.at(zoom);
+        float sc = Math.round(scale * 4) / 4f, hb = Math.round(haloPx * 4) / 4f;
+        if (s.bm != null && s.bmScale == sc && s.bmHalo == hb && s.bmIcol == icol && s.bmIhalo == ihalo) {
+            sym.bm = (Bitmap) s.bm;
+        } else {
+            sym.bm = images.bitmap(img, s.icon, icol, ihalo, haloPx, scale);
+            s.bm = sym.bm;
+            s.bmScale = sc;
+            s.bmHalo = hb;
+            s.bmIcol = icol;
+            s.bmIhalo = ihalo;
+        }
         float ox = s.iox * isz * density, oy = s.ioy * isz * density;
         if (ox != 0 || oy != 0) {
             double rad = Math.toRadians(sym.angle);
@@ -325,8 +345,8 @@ final class SceneOverlay extends View {
         }
     }
 
-    private void drawSymbol(Canvas canvas, Scene.Style s, double zoom, float bearing, float px, float py, float rot, String label, byte show) {
-        symbol(s, zoom, bearing, px, py, rot, label);
+    private void drawSymbol(Canvas canvas, Scene.Layer l, int i, Scene.Style s, double zoom, float bearing, float px, float py, float rot, String label, byte show) {
+        symbol(l, i, s, zoom, bearing, px, py, rot, label);
         if ((show & 1) != 0 && sym.bm != null) {
             bitmapPaint.setAlpha(Math.round(255 * Math.max(0, Math.min(1, s.iop.at(zoom)))));
             if (!"none".equals(s.fit) && sym.box != null) {
@@ -364,21 +384,41 @@ final class SceneOverlay extends View {
         canvas.drawBitmap(bm, src, dst, bitmapPaint);
     }
 
-    private void drawText(Canvas canvas, TextBox box, float x, float y, float size, int colour, int haloColour, float haloW) {
-        text.setTextSize(size);
-        float lh = size * 1.2f;
-        for (int k = 0; k < box.lines.length; k++) {
-            float lx = x + (box.w - box.widths[k]) / 2;
-            float ly = y + lh * k + size * 0.95f;
-            if (haloW > 0 && (haloColour >>> 24) != 0) {
-                halo.setTextSize(size);
-                halo.setStrokeWidth(haloW * 2);
-                halo.setColor(haloColour);
-                canvas.drawText(box.lines[k], lx, ly, halo);
-            }
-            text.setColor(colour);
-            canvas.drawText(box.lines[k], lx, ly, text);
+    /** Labels drawn once into bitmaps (text and halo), up to 16 MB: a
+     * frame then copies bitmaps instead of laying out text twice. */
+    private final LruCache<String, Bitmap> labelBitmaps = new LruCache<String, Bitmap>(16 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap b) {
+            return b.getByteCount();
         }
+    };
+
+    private void drawText(Canvas canvas, TextBox box, float x, float y, float size, int colour, int haloColour, float haloW) {
+        boolean halo2 = haloW > 0 && (haloColour >>> 24) != 0;
+        float m = halo2 ? haloW + 1 : 1;
+        String key = box.key + '|' + colour + '|' + (halo2 ? haloColour + "|" + Math.round(haloW * 4) : "");
+        Bitmap b = labelBitmaps.get(key);
+        if (b == null) {
+            int w = Math.max(1, (int) Math.ceil(box.w + 2 * m)), h = Math.max(1, (int) Math.ceil(box.h + 2 * m));
+            b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            text.setTextSize(size);
+            float lh = size * 1.2f;
+            for (int k = 0; k < box.lines.length; k++) {
+                float lx = m + (box.w - box.widths[k]) / 2;
+                float ly = m + lh * k + size * 0.95f;
+                if (halo2) {
+                    halo.setTextSize(size);
+                    halo.setStrokeWidth(haloW * 2);
+                    halo.setColor(haloColour);
+                    c.drawText(box.lines[k], lx, ly, halo);
+                }
+                text.setColor(colour);
+                c.drawText(box.lines[k], lx, ly, text);
+            }
+            labelBitmaps.put(key, b);
+        }
+        canvas.drawBitmap(b, x - m, y - m, null);
     }
 
     /** A label's lines (wrapped at `maxW` px) and size. */
@@ -403,6 +443,8 @@ final class SceneOverlay extends View {
             if (cur.length() > 0) lines.add(cur.toString());
         }
         b = new TextBox();
+        b.key = key;
+        b.size = size;
         b.lines = lines.toArray(new String[0]);
         b.widths = new float[b.lines.length];
         for (int k = 0; k < b.lines.length; k++) {
@@ -415,6 +457,8 @@ final class SceneOverlay extends View {
     }
 
     private static final class TextBox {
+        String key;
+        float size;
         String[] lines;
         float[] widths;
         float w, h;

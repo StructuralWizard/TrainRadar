@@ -111,6 +111,10 @@ final class Scene {
         // heat
         Num hr, hk, hop;
         int[] ramp = new int[0];
+        // The tinted icon drawn last (SceneOverlay), and what it was for.
+        Object bm;
+        float bmScale = -1, bmHalo = -1;
+        int bmIcol, bmIhalo;
 
         static Style of(JSONObject o) {
             Style s = new Style();
@@ -186,6 +190,8 @@ final class Scene {
         /** Where each point glides from (Mercator), over glideMs from `at`. */
         double[] gx, gy;
         long glideMs;
+        /** Each label's layout, kept between frames (SceneOverlay). */
+        Object[] boxes;
 
         // points: one item per point
         int n;
