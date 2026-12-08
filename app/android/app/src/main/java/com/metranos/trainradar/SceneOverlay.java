@@ -317,7 +317,9 @@ final class SceneOverlay extends View {
         float scale = isz * density / img.ratio; // screen px per image px
         sym.iw = img.w * scale;
         sym.ih = img.h * scale;
-        float haloPx = s.ihw.at(zoom) * img.ratio / Math.max(0.01f, isz);
+        // MapLibre's shader keeps a halo within 6 px of the SDF's range; wider
+        // (a small icon's halo, in its own pixels) would fill the whole image.
+        float haloPx = Math.min(6f, s.ihw.at(zoom) * img.ratio / Math.max(0.01f, isz));
         int icol = s.icol.at(zoom), ihalo = s.ihalo.at(zoom);
         float sc = Math.round(scale * 4) / 4f, hb = Math.round(haloPx * 4) / 4f;
         if (s.bm != null && s.bmScale == sc && s.bmHalo == hb && s.bmIcol == icol && s.bmIhalo == ihalo) {
