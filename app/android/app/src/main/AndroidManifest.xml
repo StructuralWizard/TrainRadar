@@ -49,6 +49,14 @@
         </activity>
 
         <!-- Home-screen widget (TrainRadar Pro): favourite trains and their delay. -->
+        <!-- The native app's first screen (docs/plan-native-android.md, step
+             N0): opened only by the app, from More, when "Native app
+             (preview)" is switched on. -->
+        <activity
+            android:name=".nativeapp.ui.NativeMapActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar" />
+
         <receiver android:name=".Widget" android:exported="false" android:label="TrainRadar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
