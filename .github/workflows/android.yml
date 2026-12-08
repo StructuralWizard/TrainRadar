@@ -120,6 +120,12 @@ jobs:
             exit 1
           fi
           echo "booted after about $((i * 10)) s"
+          # The phone's own settings updates stay off during the tests: on 7
+          # December 2026 two runs failed when the system took a
+          # configuration update mid-test and rebuilt every app's screen
+          # (the launcher's too), reloading the page under the test.
+          "$adb" shell device_config set_sync_disabled_for_tests persistent || true
+          "$adb" shell device_config get_sync_disabled_for_tests || true
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do
             "$adb" shell settings put global "$s" 0
           done
