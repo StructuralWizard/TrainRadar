@@ -40,6 +40,22 @@ export const MIRRORED = [
   "stopped-ring",
   "selected-ring",
   "train-labels",
+  // 2. the network: track, lines (the Underground's too), the chosen
+  // train's route, stations, their names, and Renfe's notices on them
+  "track-*",
+  "lines-casing",
+  "lines",
+  "lines-notice",
+  "route",
+  "route-stops",
+  "route-labels",
+  "stations-ld",
+  "stations",
+  "stations-ld-hit",
+  "stations-hit",
+  "station-labels-big",
+  "station-labels",
+  "incidents",
   // From the trial: buses, a chosen route's line, my position.
   "buses",
   "bus-heading",
