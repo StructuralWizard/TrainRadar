@@ -307,6 +307,45 @@ for a `release-android.yml` that runs on tags only (plan C, phase C6).
   bridge; the web falls back to the browser.
 - Icons and splash screens are generated from `web/icons/`.
 
+## Google's map (docs/plan-google-map.md)
+
+With a Maps SDK key in the build and Google Play services on the phone, More offers
+**"Google map"** (off by default; switching reloads the app): Google's native map under
+the page, every layer of the present map drawn on it. Off, without a key (CI, forks),
+without Play services, and always on the website, MapLibre draws as before.
+
+- **One map interface** (`web/js/mapview.js`): `main.js` uses only it (a test checks).
+  `MapView` is MapLibre; `GoogleMapView` (`web/js/nativemap.js`) keeps MapLibre hidden as
+  the model of what is drawn (`web/js/map.js` defines the layers once) and mirrors it.
+- **The mirror:** each layer's MapLibre style is evaluated per feature
+  (`web/js/mapstyle.js`) and sent as compact arrays to `NativeMapPlugin`. Points, icons and
+  labels are drawn on a canvas over the map (`SceneOverlay`), big line layers and heat maps
+  into tile overlays (`SceneTiles`). Taps come back as the drawn features under the
+  finger; the camera is shared both ways.
+- **The key never goes in the repository.** Put `MAPS_API_KEY=…` in
+  `app/android/local.properties` (git-ignored), or pass it as a Gradle property
+  (`-PMAPS_API_KEY=…`, which wins; `-PMAPS_API_KEY=` builds without Google's map) or
+  an environment variable. Gradle writes it into the manifest
+  (`com.google.android.geo.API_KEY`).
+- **In Google Cloud:** only the Maps SDK for Android enabled for the key; the key
+  restricted to `com.metranos.trainradar` and the debug and Play app-signing
+  certificates' SHA-1.
+- **No Map ID:** the map is styled from `res/raw/google_map_style.json`, so map loads
+  stay free. Nothing from Google but the map's display (no Places, Directions,
+  Geocoding or Roads).
+- **As the present map:** no rotation (so no compass); tilt and 3D buildings stay.
+  Google's logo is kept clear of the page's controls (padding, the camera offset to match).
+  Google's labels are in the phone's language (the Maps SDK has no per-map language).
+- **Location** stays on the phone: the blue dot is drawn from the page's own fix. The
+  privacy policy (`web/legal/privacy.html`, both languages) says what Google receives
+  when the map is on: the areas viewed, the IP address and device details.
+- **Train and line size** (More, both maps and the website): small (half, the default),
+  medium or large (the original); `setTrainSize` in `web/js/map.js` scales the markers'
+  and lines' sizes, and the mirror carries the change across.
+- **Logcat** (`adb logcat -s TrainRadarMap`): how long each gesture waited for the
+  page, camera frames per second, and the overlay's drawing time; with
+  `adb shell setprop log.tag.TrainRadarMap DEBUG`, every layer and icon received.
+
 ## Country (plan 3)
 
 The network chip's picker starts with **España / Reino Unido**. Choosing one is remembered

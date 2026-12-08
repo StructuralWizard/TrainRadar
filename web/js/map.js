@@ -343,7 +343,11 @@ export function addOverview(map) {
   });
   // The trains themselves aren't drawn this far out: the summary says how
   // many run (too many to draw, and the page loads one country's feeds).
-  for (const id of ["trains-ring", "trains", "train-labels"]) if (map.getLayer(id)) map.setLayerZoomRange(id, OVERVIEW_ZOOM, 24);
+  // A layer that starts further in (the arrows, the labels) keeps its start.
+  for (const id of ["trains-ring", "trains", "train-labels"]) {
+    const L = map.getLayer(id);
+    if (L) map.setLayerZoomRange(id, Math.max(L.minzoom ?? 0, OVERVIEW_ZOOM), L.maxzoom ?? 24);
+  }
   map.addLayer({
     id: "overview-labels",
     type: "symbol",
@@ -687,6 +691,72 @@ export function addLayers(map) {
     },
     paint: { "text-color": "#ffffff" },
   });
+}
+
+/** The size of trains and train lines (More → "Train and line size"):
+ * a factor on the markers' and lines' sizes. Labels keep their text size. */
+export const TRAIN_SIZES = { small: 0.5, medium: 0.75, large: 1 };
+export const DEFAULT_TRAIN_SIZE = "small";
+/** The layers and properties the factor applies to. */
+const SIZED = [
+  ["trains", "layout", "icon-size"],
+  ["trains-ring", "layout", "icon-size"],
+  ["stopped-ring", "paint", "circle-radius"],
+  ["selected-ring", "paint", "circle-radius"],
+  ...["md", "ld", "av"].flatMap((k) => [
+    [`track-${k}-casing`, "paint", "line-width"],
+    [`track-${k}`, "paint", "line-width"],
+  ]),
+  ["lines-casing", "paint", "line-width"],
+  ["lines", "paint", "line-width"],
+  ["lines-notice", "paint", "line-width"],
+  ["route", "paint", "line-width"],
+];
+
+/** `expr` (a style value) times `k`. A zoom curve must stay at the top of
+ * the expression, so its outputs are scaled instead of the whole. */
+export function scaleExpr(expr, k) {
+  if (typeof expr === "number") return Math.round(expr * k * 1000) / 1000;
+  if (!Array.isArray(expr)) return expr;
+  const [op] = expr;
+  const outs = (from, step, last) => expr.map((v, i) => (i >= from && ((i - from) % step === 0 || (last && i === expr.length - 1)) ? scaleExpr(v, k) : v));
+  switch (op) {
+    case "interpolate":
+      return outs(4, 2);
+    case "step":
+      return outs(2, 2);
+    case "case":
+      return outs(2, 2, true);
+    case "match":
+      return outs(3, 2, true);
+    default:
+      return ["*", expr, k];
+  }
+}
+
+const sizeBase = new WeakMap();
+/** Apply the size `name` (a TRAIN_SIZES key) to the train layers. */
+export function setTrainSize(map, name) {
+  const k = TRAIN_SIZES[name] ?? TRAIN_SIZES[DEFAULT_TRAIN_SIZE];
+  let base = sizeBase.get(map);
+  if (!base) {
+    base = {};
+    for (const [id, kind, prop] of SIZED) {
+      if (!map.getLayer(id)) continue;
+      base[`${id}|${prop}`] = kind === "layout" ? map.getLayoutProperty(id, prop) : map.getPaintProperty(id, prop);
+    }
+    base.labelOffset = map.getLayer("train-labels") ? map.getLayoutProperty("train-labels", "text-offset") : null;
+    sizeBase.set(map, base);
+  }
+  for (const [id, kind, prop] of SIZED) {
+    const v = base[`${id}|${prop}`];
+    if (v === undefined || !map.getLayer(id)) continue;
+    const scaled = k === 1 ? v : scaleExpr(v, k);
+    if (kind === "layout") map.setLayoutProperty(id, prop, scaled);
+    else map.setPaintProperty(id, prop, scaled);
+  }
+  // The label sits beside the marker: closer when the marker is smaller.
+  if (base.labelOffset) map.setLayoutProperty("train-labels", "text-offset", [Math.round((0.6 + (base.labelOffset[0] - 0.6) * k) * 100) / 100, base.labelOffset[1]]);
 }
 
 /** Turn engine.positions() into GeoJSON. `highlight` (a Set of indexes) dims

@@ -34,6 +34,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TrainRadarPlugin.class);
+        registerPlugin(NativeMapPlugin.class);
         super.onCreate(savedInstanceState);
         event("activity created #" + (++created) + (savedInstanceState != null ? " (restored)" : ""));
         bridge.addWebViewListener(new WebViewListener() {

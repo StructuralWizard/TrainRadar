@@ -98,6 +98,10 @@ jobs:
           REPORTS_BASE: ${{ vars.REPORTS_PUBLIC_URL || 'https://reports.mytrainradar.com/' }}
           # UK buses (backend-bus): the Trains / Buses switch, once the buses are on.
           BUS_BASE: ${{ vars.BUS_ENABLED == 'true' && 'https://bus.mytrainradar.com/' || '' }}
+          # Google's map (docs/android.md → Google's map): the Maps SDK key,
+          # restricted to the app and Play's app-signing certificate. Without
+          # it the app is built as before and More doesn't offer the switch.
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "bad tag: $TAG"; exit 1; }
           [ -n "$LIVE_BASE" ] || { echo "::error::LIVE_PUBLIC_URL isn't set"; exit 1; }

@@ -1,0 +1,5 @@
+[
+  { "featureType": "poi.business", "stylers": [{ "visibility": "off" }] },
+  { "featureType": "poi", "elementType": "labels.icon", "stylers": [{ "saturation": -60 }, { "lightness": 20 }] },
+  { "featureType": "transit.station.bus", "stylers": [{ "visibility": "off" }] }
+]
