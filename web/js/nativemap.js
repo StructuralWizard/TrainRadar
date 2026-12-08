@@ -490,9 +490,39 @@ async function attach(view, map) {
     }
   });
 
+  // Room for the page's controls: Google's logo above the credits strip,
+  // and right of the map's buttons in left-handed mode.
+  let insets = "";
+  const sendInsets = () => {
+    const strip = mapEl.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect();
+    const fabs = document.getElementById("fabs")?.getBoundingClientRect();
+    // The "Follow" chip sits bottom left, where the logo goes: above it then.
+    const chip = document.getElementById("follow-chip");
+    const chipTop = chip && !chip.hidden ? chip.getBoundingClientRect().top : Infinity;
+    const top = Math.min(strip?.height ? strip.top : Infinity, chipTop);
+    const bottom = Number.isFinite(top) ? Math.max(0, Math.round(window.innerHeight - top)) : 0;
+    const left = document.body.classList.contains("lefty") && fabs?.width ? Math.round(fabs.right + 4) : 0;
+    const key = `${left}|${bottom}`;
+    if (key === insets) return;
+    insets = key;
+    send("ui", () => p.ui({ left, top: 0, right: 0, bottom }));
+  };
+  // Again once a sheet has finished sliding (the strip moves with it).
+  const remeasure = () => {
+    sendInsets();
+    setTimeout(sendInsets, 400);
+  };
+  window.addEventListener("resize", remeasure);
+  new MutationObserver(remeasure).observe(document.body, { attributes: true, attributeFilter: ["class", "data-sheet"] });
+  const chipEl = document.getElementById("follow-chip");
+  if (chipEl) new MutationObserver(remeasure).observe(chipEl, { attributes: true, attributeFilter: ["hidden"] });
+  const stripEl = mapEl.querySelector(".maplibregl-ctrl-attrib");
+  if (stripEl && window.ResizeObserver) new ResizeObserver(sendInsets).observe(stripEl);
+
   try {
     await ready;
     sendCamera(0);
+    sendInsets();
     return true;
   } catch {
     return false;

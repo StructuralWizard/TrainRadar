@@ -235,11 +235,13 @@ public class NativeMapPlugin extends Plugin {
         MapsInitializer.initialize(getContext().getApplicationContext(), MapsInitializer.Renderer.LATEST, r -> Log.i(TAG, "renderer " + r));
         GoogleMapOptions opts = new GoogleMapOptions()
                 .camera(cameraOf(cam, null))
-                .compassEnabled(true)
+                // As the present map: no rotation, so no compass to collide
+                // with the search bar; tilt stays (two fingers up, down).
+                .compassEnabled(false)
                 .mapToolbarEnabled(false)
                 .zoomControlsEnabled(false)
                 .tiltGesturesEnabled(true)
-                .rotateGesturesEnabled(true)
+                .rotateGesturesEnabled(false)
                 .minZoomPreference((float) (cam.optDouble("minZoom", 4) + 1))
                 .maxZoomPreference(21f);
         holder = new FrameLayout(getContext());
@@ -316,9 +318,10 @@ public class NativeMapPlugin extends Plugin {
     /** The camera as the page's MapLibre map has it. */
     private JSObject cameraEvent() {
         CameraPosition c = map.getCameraPosition();
+        LatLng centre = pageCentre();
         JSObject e = new JSObject();
-        e.put("lng", c.target.longitude);
-        e.put("lat", c.target.latitude);
+        e.put("lng", centre.longitude);
+        e.put("lat", centre.latitude);
         e.put("zoom", c.zoom - 1); // MapLibre's zoom
         e.put("bearing", c.bearing);
         e.put("pitch", c.tilt);
@@ -351,7 +354,7 @@ public class NativeMapPlugin extends Plugin {
         double zoom = cam.has("zoom") ? cam.optDouble("zoom") + 1 : (now == null ? 6 : now.zoom);
         double bearing = cam.optDouble("bearing", now == null ? 0 : now.bearing);
         double tilt = cam.optDouble("pitch", now == null ? 0 : now.tilt);
-        return new CameraPosition(new LatLng(lat, lng), (float) zoom, (float) Math.min(Math.max(tilt, 0), 67.5), (float) bearing);
+        return new CameraPosition(targetFor(new LatLng(lat, lng), zoom, bearing), (float) zoom, (float) Math.min(Math.max(tilt, 0), 67.5), (float) bearing);
     }
 
     private void applyCamera(JSObject cam, boolean animate) {
@@ -363,14 +366,68 @@ public class NativeMapPlugin extends Plugin {
         else map.moveCamera(CameraUpdateFactory.newCameraPosition(to));
     }
 
+    /** The page's padding (its own, and where its map area starts), px. */
+    private final int[] pagePad = new int[4];
+    /** Room kept for the page's controls (Google's logo above them), px. */
+    private final int[] uiPad = new int[4];
+
     private void applyPadding(JSObject cam) {
         JSONObject p = cam.optJSONObject("padding");
         if (p == null || map == null) return;
-        map.setPadding(px(p, "left"), px(p, "top"), px(p, "right"), px(p, "bottom"));
+        pagePad[0] = px(p, "left");
+        pagePad[1] = px(p, "top");
+        pagePad[2] = px(p, "right");
+        pagePad[3] = px(p, "bottom");
+        map.setPadding(pagePad[0] + uiPad[0], pagePad[1] + uiPad[1], pagePad[2] + uiPad[2], pagePad[3] + uiPad[3]);
     }
 
     private int px(JSONObject p, String side) {
         return (int) Math.round(p.optDouble(side, 0) * density);
+    }
+
+    /**
+     * Google's camera target for a centre the page wants: Google centres
+     * its target in the padded area, which the room kept for the page's
+     * controls moves away from the page's centre.
+     */
+    private LatLng targetFor(LatLng centre, double zoom, double bearing) {
+        double dx = (uiPad[0] - uiPad[2]) / 2.0, dy = (uiPad[1] - uiPad[3]) / 2.0;
+        if (dx == 0 && dy == 0) return centre;
+        double world = 256 * density * Math.pow(2, zoom);
+        double b = Math.toRadians(bearing);
+        double mx = MapMath.mercX(centre.longitude) + (dx * Math.cos(b) - dy * Math.sin(b)) / world;
+        double my = MapMath.mercY(centre.latitude) + (dx * Math.sin(b) + dy * Math.cos(b)) / world;
+        return new LatLng(Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * my)))), mx * 360 - 180);
+    }
+
+    /** The centre of the page's map area, as Google's map shows it now. */
+    private LatLng pageCentre() {
+        if (uiPad[0] == 0 && uiPad[1] == 0 && uiPad[2] == 0 && uiPad[3] == 0) return map.getCameraPosition().target;
+        int w = mapView.getWidth(), h = mapView.getHeight();
+        Point c = new Point(pagePad[0] + (w - pagePad[0] - pagePad[2]) / 2, pagePad[1] + (h - pagePad[1] - pagePad[3]) / 2);
+        LatLng at = map.getProjection().fromScreenLocation(c);
+        return at == null ? map.getCameraPosition().target : at;
+    }
+
+    /** Room for the page's controls ({left, top, right, bottom}, CSS px):
+     * Google's logo goes above the credits strip, and right of the map's
+     * buttons in left-handed mode. The view stays where it is. */
+    @PluginMethod
+    public void ui(PluginCall call) {
+        JSObject o = call.getData();
+        ui.post(() -> {
+            if (map != null) {
+                LatLng keep = pageCentre();
+                uiPad[0] = px(o, "left");
+                uiPad[1] = px(o, "top");
+                uiPad[2] = px(o, "right");
+                uiPad[3] = px(o, "bottom");
+                map.setPadding(pagePad[0] + uiPad[0], pagePad[1] + uiPad[1], pagePad[2] + uiPad[2], pagePad[3] + uiPad[3]);
+                CameraPosition c = map.getCameraPosition();
+                map.moveCamera(CameraUpdateFactory.newCameraPosition(new CameraPosition(targetFor(keep, c.zoom, c.bearing), c.zoom, c.tilt, c.bearing)));
+            }
+            call.resolve();
+        });
     }
 
     // ---- Touches -------------------------------------------------------
