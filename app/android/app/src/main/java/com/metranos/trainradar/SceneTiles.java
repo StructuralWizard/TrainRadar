@@ -215,27 +215,57 @@ final class SceneTiles {
             }
         }
 
-        /** A heat map's look: each point a soft disc, darker where they pile up. */
+        /**
+         * A heat map as MapLibre draws one: each point adds a soft bump of
+         * density (its weight × the intensity), and each pixel's density
+         * picks its colour from the layer's ramp.
+         */
         void heat(Canvas c, Scene.Layer l, double zoom, double x0, double y0, double x1, double y1) {
             if (l.styles.length == 0) return;
             Scene.Style s = l.styles[0];
             float r = s.hr.at(zoom) * PX_PER_DP;
             if (r <= 0 || s.ramp.length == 0) return;
             float k = s.hk.at(zoom);
-            float op = s.hop.at(zoom);
+            float op = Math.max(0, Math.min(1, s.hop.at(zoom)));
             double rm = r / SIZE / n;
-            paint.setStyle(Paint.Style.FILL);
-            int top = s.ramp[s.ramp.length - 1];
+            Bitmap density = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+            Canvas dc = new Canvas(density);
+            Paint add = new Paint(Paint.ANTI_ALIAS_FLAG);
+            add.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD));
+            boolean any = false;
             for (int i = 0; i < l.n; i++) {
                 double mx = l.x[i], my = l.y[i];
                 if (mx < x0 - rm || mx > x1 + rm || my < y0 - rm || my > y1 + rm) continue;
-                float wgt = Math.max(0, Math.min(1, l.weight[i] * k));
-                int a = Math.round(((top >>> 24) & 255) * wgt * op * 0.6f);
-                int centre = (a << 24) | (top & 0xffffff);
-                paint.setShader(new RadialGradient(px(mx), py(my), r, centre, top & 0xffffff, Shader.TileMode.CLAMP));
-                c.drawCircle(px(mx), py(my), r, paint);
+                // Peak density of one point; a Gaussian-like falloff to the radius.
+                float peak = Math.max(0, Math.min(1, l.weight[i] * k * 1.2f));
+                int a = Math.round(peak * 255);
+                if (a == 0) continue;
+                add.setShader(new RadialGradient(px(mx), py(my), r, new int[] {a << 24, (a * 3 / 5) << 24, 0}, new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP));
+                dc.drawCircle(px(mx), py(my), r, add);
+                any = true;
             }
-            paint.setShader(null);
+            if (!any) {
+                density.recycle();
+                return;
+            }
+            if (android.util.Log.isLoggable("TrainRadarMap", android.util.Log.DEBUG)) android.util.Log.d("TrainRadarMap", "heat tile " + l.id + " " + tx + "/" + ty + " r=" + r + " k=" + k + " op=" + op);
+            int[] px = new int[SIZE * SIZE];
+            density.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE);
+            density.recycle();
+            int last = s.ramp.length - 1;
+            for (int i = 0; i < px.length; i++) {
+                int d = (px[i] >>> 24) & 255;
+                if (d == 0) {
+                    px[i] = 0;
+                    continue;
+                }
+                int col = s.ramp[Math.min(last, Math.round(d / 255f * last))];
+                int ca = Math.round(((col >>> 24) & 255) * op);
+                px[i] = (ca << 24) | (col & 0xffffff);
+            }
+            Bitmap out = Bitmap.createBitmap(px, SIZE, SIZE, Bitmap.Config.ARGB_8888);
+            c.drawBitmap(out, 0, 0, null);
+            out.recycle();
         }
 
         /** Line labels (route numbers along bus lines): one per line in a tile, on its longest stretch. */

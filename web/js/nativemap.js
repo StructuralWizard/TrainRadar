@@ -56,11 +56,20 @@ export const MIRRORED = [
   "station-labels-big",
   "station-labels",
   "incidents",
-  // From the trial: buses, a chosen route's line, my position.
+  // 3. buses: the buses, every route's line (a chosen route's in its
+  // colour), route numbers along them, stops and their names, the open
+  // bus's and stop's halo, and the shade where the routes are
+  "bus-coverage",
+  "bus-lines",
+  "bus-line-labels",
+  "bus-stops",
+  "bus-stop-labels",
+  "bus-stop-halo",
+  "bus-halo",
   "buses",
   "bus-heading",
   "bus-labels",
-  "bus-lines",
+  // From the trial: my position.
   "user",
   "user-accuracy",
 ];
