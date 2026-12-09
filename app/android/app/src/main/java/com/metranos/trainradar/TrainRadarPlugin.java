@@ -310,19 +310,17 @@ public class TrainRadarPlugin extends Plugin {
     }
 
     /**
-     * The native app's first screen (docs/plan-native-android.md, step N0),
-     * from More when "Native app (preview)" is on: Google's map with the
-     * live trains. `live` is the feeds' base from the web bundle (an https
-     * URL, or "rt/" for the feeds bundled in a test build), `status` whether
-     * it has the live bucket's status.json, `lang` the app's language.
+     * The native map (docs/plan-native-android.md), from More when "Native
+     * app (preview)" is on: the country's trains on Google's map. The call's
+     * data are the country's bases from the web bundle; NativeMapArgs checks
+     * them (https or bundled directories only) or the screen doesn't open.
      */
     @PluginMethod
     public void openNativeMap(PluginCall call) {
         Activity activity = getActivity();
-        Intent intent = activity == null ? null : NativeMapActivity.intent(activity,
-                call.getString("live", ""), Boolean.TRUE.equals(call.getBoolean("status", false)), call.getString("lang", "es"));
+        Intent intent = activity == null ? null : NativeMapActivity.intent(activity, call.getData().toString());
         if (intent == null) {
-            call.reject("live");
+            call.reject("args");
             return;
         }
         activity.startActivity(intent);

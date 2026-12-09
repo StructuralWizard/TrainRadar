@@ -38,3 +38,10 @@
 
 -dontwarn org.apache.cordova.**
 -dontwarn com.getcapacitor.**
+
+# The engine's bindings (UniFFI, docs/plan-native-android.md) call it through
+# JNA, which finds its classes, structures and callbacks by name.
+-keep class com.sun.jna.** { *; }
+-keep class * extends com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-dontwarn java.awt.**

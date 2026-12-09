@@ -1,0 +1,61 @@
+package com.metranos.trainradar.nativeapp.engine
+
+import com.metranos.trainradar.engine.NativeEngine
+import com.metranos.trainradar.engine.engineVersion
+
+/**
+ * The engine (crates/engine-ffi, the browser's engine built for Android)
+ * behind the interfaces the loader and the feeds use. Call it from one
+ * thread at a time (the view model's engine dispatcher).
+ */
+class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
+    private val e = NativeEngine()
+    private val clock: () -> Long = System::currentTimeMillis
+
+    init {
+        e.setCountry(country)
+    }
+
+    override fun loadStations(bytes: ByteArray) {
+        e.loadStations(bytes)
+    }
+
+    override fun setRegionZone(code: String, tz: String) = e.setRegionZone(code, tz, clock().toDouble())
+
+    override fun loadTimetable(bytes: ByteArray) {
+        e.loadTimetable(bytes, clock().toDouble())
+    }
+
+    override fun loadGeometry(bytes: ByteArray) {
+        e.loadGeometry(bytes)
+    }
+
+    override fun ingest(key: String, bytes: ByteArray, nowMs: Long) {
+        e.ingest(key, bytes, nowMs.toDouble())
+    }
+
+    override fun applyFixSince(text: String, nowMs: Long) {
+        e.applyFixSince(text, nowMs.toDouble())
+    }
+
+    fun feedsJson(): String = e.feedsJson()
+
+    fun positions(nowMs: Long): DoubleArray = e.positions(nowMs.toDouble()).toDoubleArray()
+
+    fun statsJson(nowMs: Long): String = e.statsJson(nowMs.toDouble())
+
+    fun trainJson(index: Int, nowMs: Long): String = e.trainJson(index.toULong(), nowMs.toDouble())
+
+    fun findTrain(tripId: String, number: String): Int = e.findTrain(tripId, number)
+
+    override fun close() = e.close()
+
+    companion object {
+        /** Whether the engine's library loads on this phone (its ABI was built); never throws. */
+        fun available(): Boolean = try {
+            engineVersion().isNotEmpty()
+        } catch (t: Throwable) {
+            false
+        }
+    }
+}

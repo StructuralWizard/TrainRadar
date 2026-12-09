@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import com.metranos.trainradar.nativeapp.engine.RustEngine
 import com.metranos.trainradar.nativeapp.ui.NativeMapActivity
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -18,10 +19,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The native screen (docs/plan-native-android.md, step N0) on the test
- * build's bundled feeds (RT_FIXTURES: the APK's public/rt/): it reads them
- * and shows their trains, on Google's map when the build has a Maps key,
- * else as a list (CI builds have none).
+ * The native map (docs/plan-native-android.md, steps N0 and N1) on the test
+ * build's bundled data and feeds (DATA_DIR, RT_FIXTURES: the APK's
+ * public/data/ and public/rt/): the engine loads them and the screen shows
+ * the trains, on Google's map when the build has a Maps key, else as a list
+ * (CI builds have none).
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -35,7 +37,10 @@ class NativeMapTest {
     @Test
     fun showsTheBundledFeedsTrains() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val intent = NativeMapActivity.intent(context, "rt/", false, "en")
+        // What web/main.js openNativeMap sends in a test build, Spain.
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2}"
+        assertTrue("the engine's library loads", RustEngine.available())
+        val intent = NativeMapActivity.intent(context, args)
         assertNotNull(intent)
         ActivityScenario.launch<NativeMapActivity>(intent!!).use {
             val trains = Regex("^([0-9]+) trains")
@@ -52,8 +57,9 @@ class NativeMapTest {
     @Test
     fun refusesBasesItDoesNotKnow() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        for (bad in listOf("http://live.example/rt/", "../rt/", "/data/rt/", "file:rt/", "")) {
-            assertNull(bad, NativeMapActivity.intent(context, bad, true, "en"))
+        for (bad in listOf("http://live.example/rt/", "../rt/", "/data/rt/", "file:rt/")) {
+            assertNull(bad, NativeMapActivity.intent(context, "{\"country\":\"es\",\"live\":\"$bad\",\"data\":\"data/\"}"))
         }
+        assertNull(NativeMapActivity.intent(context, "not json"))
     }
 }

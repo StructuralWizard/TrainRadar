@@ -17,12 +17,28 @@ class HttpFeedSource(private val base: String, override val hasStatus: Boolean) 
     }
 
     override fun status(nowMs: Long): String =
-        String(get(base + "status.json?t=" + nowMs / LiveFeed.STATUS_EVERY_MS), Charsets.UTF_8)
+        String(Https.get(base + "status.json?t=" + nowMs / LiveFeed.STATUS_EVERY_MS), Charsets.UTF_8)
 
     override fun feed(path: String, version: String?): ByteArray =
-        get(base + path + (if (version != null) "?v=" + URLEncoder.encode(version, "UTF-8").replace("+", "%20") else ""))
+        Https.get(base + path + (if (version != null) "?v=" + URLEncoder.encode(version, "UTF-8").replace("+", "%20") else ""))
 
-    private fun get(url: String): ByteArray {
+    override fun fixes(nowMs: Long): String? =
+        if (hasStatus) String(Https.get(base + "fixes.tsv?t=" + nowMs / 60_000), Charsets.UTF_8) else null
+
+    companion object {
+        @JvmStatic
+        fun isHttpsBase(base: String): Boolean =
+            base.startsWith("https://") && base.endsWith("/") && !base.contains("..") && !base.contains('?') && !base.contains('#')
+    }
+}
+
+/** GETs over HTTPS only: no cookies, no redirects, nothing about the user. */
+object Https {
+    private const val TIMEOUT_MS = 15_000
+    private const val MAX_BYTES = 32 * 1024 * 1024
+
+    fun get(url: String): ByteArray {
+        require(url.startsWith("https://")) { "https only" }
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = TIMEOUT_MS
@@ -33,21 +49,12 @@ class HttpFeedSource(private val base: String, override val hasStatus: Boolean) 
             if (code != 200) throw IOException("HTTP $code for ${URL(url).path}")
             return c.inputStream.use { input ->
                 val bytes = input.readBytes()
-                if (bytes.size > MAX_BYTES) throw IOException("feed too large")
+                if (bytes.size > MAX_BYTES) throw IOException("too large: ${URL(url).path}")
                 bytes
             }
         } finally {
             c.disconnect()
         }
-    }
-
-    companion object {
-        private const val TIMEOUT_MS = 15_000
-        private const val MAX_BYTES = 8 * 1024 * 1024
-
-        @JvmStatic
-        fun isHttpsBase(base: String): Boolean =
-            base.startsWith("https://") && base.endsWith("/") && !base.contains("..") && !base.contains('?') && !base.contains('#')
     }
 }
 

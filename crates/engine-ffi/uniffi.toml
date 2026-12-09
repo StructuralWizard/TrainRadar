@@ -1,0 +1,3 @@
+[bindings.kotlin]
+package_name = "com.metranos.trainradar.engine"
+cdylib_name = "trainradar_engine_ffi"

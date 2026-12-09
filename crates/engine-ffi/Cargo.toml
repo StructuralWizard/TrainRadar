@@ -1,0 +1,34 @@
+[package]
+name = "trainradar-engine-ffi"
+description = "The TrainRadar engine for the native Android app, through UniFFI (docs/plan-native-android.md)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+# libtrainradar_engine_ffi.so for the app; rlib for the tests.
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+# Generates the Kotlin bindings (app/android/.../engine/trainradar_engine_ffi.kt):
+# cargo run -p trainradar-engine-ffi --features cli --bin uniffi-bindgen -- generate …
+name = "uniffi-bindgen"
+required-features = ["cli"]
+
+[features]
+cli = ["uniffi/cli"]
+
+[dependencies]
+trainradar-engine.workspace = true
+uniffi = "=0.33.0"
+
+# Not the workspace's lints: UniFFI's generated scaffolding is FFI code and
+# needs `unsafe`, which the workspace forbids. This crate's own code has none.
+[lints.rust]
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

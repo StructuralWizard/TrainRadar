@@ -13,70 +13,89 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.nativeapp.engine.AssetDataSource
+import com.metranos.trainradar.nativeapp.engine.HttpDataSource
+import com.metranos.trainradar.nativeapp.engine.RefDataLoader
+import com.metranos.trainradar.nativeapp.engine.RustEngine
 import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.FeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import com.metranos.trainradar.nativeapp.live.LiveFeed
+import kotlinx.coroutines.launch
 
 /**
- * The first native screen (docs/plan-native-android.md, step N0): Google's
- * map with Spain's live trains, opened from the web app's More → "Native app
- * (preview)" (off by default). Not exported: only the app opens it, with
- * the feeds' base from the web bundle's configuration.
+ * The native map (docs/plan-native-android.md, steps N0 and N1): Google's map
+ * with the country's trains as the engine places them, opened from the web
+ * app's More → "Native app (preview)" (off by default). Where the engine's
+ * library can't load, Spain's trains as the feeds' GPS fixes give them (N0).
+ * Not exported: only the app opens it, with arguments it checks.
  */
 class NativeMapActivity : ComponentActivity() {
-    private val model: LiveMapViewModel by viewModels {
-        viewModelFactory { initializer { LiveMapViewModel(LiveFeed(source!!)) } }
+    private lateinit var args: NativeMapArgs
+    private val model: ViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val tx = NativeTexts(args.lang)
+                val feeds = feedSource(this@NativeMapActivity, args.live, args.status)
+                if (RustEngine.available()) {
+                    val own = if (args.data.isNotEmpty()) AssetDataSource(assets, args.data) else null
+                    val far = if (args.remote.isNotEmpty()) HttpDataSource(args.remote) else null
+                    EngineMapViewModel(args.country, RefDataLoader(own, far), feeds, tx, withLabels = !mapAvailable(this@NativeMapActivity))
+                } else {
+                    // Spain's feeds only: the GPS fixes need no timetable.
+                    LiveMapViewModel(LiveFeed(feeds ?: AssetFeedSource(assets, "rt/")), tx)
+                }
+            }
+        }
     }
-    private var source: FeedSource? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        source = sourceFor(this, intent.getStringExtra(EXTRA_LIVE).orEmpty(), intent.getBooleanExtra(EXTRA_STATUS, false))
-        if (source == null) {
+        val parsed = NativeMapArgs.parse(intent.getStringExtra(EXTRA_ARGS))
+        if (parsed == null) {
             finish()
             return
         }
-        val tx = NativeTexts(intent.getStringExtra(EXTRA_LANG) ?: "es")
+        args = parsed
+        val m = model as TrainMapModel
+        val tx = NativeTexts(args.lang)
         val mapAvailable = mapAvailable(this)
         enableEdgeToEdge()
+        // Read the feeds only while the screen is visible.
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                val state by model.state.collectAsStateWithLifecycle()
-                LiveMapScreen(state, tx, mapAvailable, onBack = { finish() })
+                val ui by m.ui.collectAsStateWithLifecycle()
+                val card by m.card.collectAsStateWithLifecycle()
+                LiveMapScreen(ui, card, args.start, tx, mapAvailable, onSelect = m::select, onBack = { finish() })
             }
         }
     }
 
     companion object {
-        /** The feeds' base: an https URL, or a directory bundled in the APK ("rt/"). */
-        const val EXTRA_LIVE = "live"
-
-        /** Whether the base has the live bucket's status.json. */
-        const val EXTRA_STATUS = "status"
-
-        /** The language chosen in the app (web/js/i18n.js codes). */
-        const val EXTRA_LANG = "lang"
+        /** The web app's arguments, as JSON (NativeMapArgs). */
+        const val EXTRA_ARGS = "args"
 
         private const val KEY_META = "com.google.android.geo.API_KEY"
 
-        /** The intent that opens it; null when the base isn't one it accepts. */
+        /** The intent that opens it; null when the arguments aren't ones it accepts. */
         @JvmStatic
-        fun intent(context: Context, live: String?, status: Boolean, lang: String?): Intent? {
-            if (live == null || (!HttpFeedSource.isHttpsBase(live) && !AssetFeedSource.isAssetDir(live))) return null
-            return Intent(context, NativeMapActivity::class.java)
-                .putExtra(EXTRA_LIVE, live)
-                .putExtra(EXTRA_STATUS, status && HttpFeedSource.isHttpsBase(live))
-                .putExtra(EXTRA_LANG, lang ?: "es")
+        fun intent(context: Context, argsJson: String?): Intent? {
+            val a = NativeMapArgs.parse(argsJson) ?: return null
+            return Intent(context, NativeMapActivity::class.java).putExtra(EXTRA_ARGS, a.toJson())
         }
 
-        fun sourceFor(context: Context, live: String, status: Boolean): FeedSource? = when {
+        fun feedSource(context: Context, live: String, status: Boolean): FeedSource? = when {
             HttpFeedSource.isHttpsBase(live) -> HttpFeedSource(live, status)
             AssetFeedSource.isAssetDir(live) -> AssetFeedSource(context.assets, live)
             else -> null
