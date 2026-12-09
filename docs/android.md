@@ -374,7 +374,20 @@ time, with the WebView app kept as the default until the native one covers every
   (the bar's button) asks Android's permission when first tapped, reads the position only
   while the screen shows, and gives it to the engine on the phone only: the blue dot,
   near you (the nearest stations) and "Am I on this train?".
-- **Building it** needs, besides Java and the Android SDK: the NDK 28.2
+- **Step N3 (search and sheets):** the bar's search finds trains on the map (by number,
+  line or trip), stations (accents, word order and small typos forgiven) and, in Spain,
+  cities, provinces and communities (`places.js`, ported). A train opens its sheet as on
+  the web phone layout: line, delay, where it runs, the stop timeline with each stop's
+  expected delay, the trains ahead and behind, more details, where the data comes from,
+  Follow and Share. A station (tapped on the map, found, or near you) opens its board:
+  departures, with the day's long-distance trains kept, and trains on their way. A stop
+  opens its station, a departure its train, and "Back to …" returns.
+- **Texts:** the new screens use the web's own texts in all 21 languages: Gradle's
+  `webTexts` task (`app/android/i18n/texts.mjs`, Node) copies `web/js/i18n*.js` into the
+  build's assets as `texts/<lang>.json`, read by `WebTexts.kt` with the web's `t()`
+  fallbacks. Build output, never committed; a JVM test checks every key the native code
+  asks for exists.
+- **Building it** needs, besides Java, Node and the Android SDK: the NDK 28.2
   (`sdkmanager "ndk;28.2.13676358"`), Rust's Android targets (`rustup target add
   aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) and `cargo install
   cargo-ndk --version 4.1.2 --locked`. Gradle builds the engine and its Kotlin bindings
