@@ -23,6 +23,9 @@ interface FeedSource {
 
     /** One feed's bytes; [version] is its Last-Modified from status.json. */
     fun feed(path: String, version: String?): ByteArray
+
+    /** The bucket's fixes.tsv (since when each frozen fix has stayed put), when it has one. */
+    fun fixes(nowMs: Long): String? = null
 }
 
 /**

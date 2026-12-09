@@ -143,7 +143,7 @@ const COUNTRY_LIST = [
 const MULTI_COUNTRY = COUNTRY_LIST.length > 1;
 // The Android app's widgets and background alerts follow Spain (Renfe), in
 // either country: they read Spain's servers, favourites and commutes.
-const NATIVE_BASES = { apiBase: CONFIG.apiBase, liveBase: CONFIG.liveBase, rtBase: CONFIG.rtBase };
+const NATIVE_BASES = { apiBase: CONFIG.apiBase, liveBase: CONFIG.liveBase };
 applyCountry(CONFIG, country);
 setTimeZone(CONFIG.timeZone);
 const UK = country === "uk";
@@ -4396,8 +4396,8 @@ function setGoogleMap(on) {
 
 /** The native app (Android, docs/plan-native-android.md): off by default;
  * offered where Google's map is (it is the native screens' map). On, More
- * has "Open the native map": Spain's live trains on a native screen. The
- * WebView app stays the app. */
+ * has "Open the native map": this country's trains on a native screen, the
+ * engine and its data as here. The WebView app stays the app. */
 const NATIVE_PREVIEW_KEY = "native-preview";
 function nativePreviewOn() {
   return googleMapOffered && store.get(NATIVE_PREVIEW_KEY) === "1";
@@ -4407,10 +4407,20 @@ function setNativePreview(on) {
   renderMore();
 }
 function openNativeMap() {
-  // Spain's feeds (NATIVE_BASES): the live bucket with its status.json,
-  // else the pass-through or the test build's bundled feeds.
-  const live = NATIVE_BASES.liveBase || NATIVE_BASES.rtBase;
-  return appNative.openNativeMap(live, !!NATIVE_BASES.liveBase, lang);
+  // This country's bases (applyCountry): the live bucket with its
+  // status.json, else the pass-through or a test build's bundled feeds; the
+  // bundled data and the site's.
+  return appNative.openNativeMap({
+    country,
+    live: CONFIG.liveBase || CONFIG.rtBase || "",
+    status: !!CONFIG.liveBase,
+    data: CONFIG.dataBase,
+    remote: CONFIG.remoteDataBase || "",
+    lang,
+    lon: CONFIG.center[0],
+    lat: CONFIG.center[1],
+    zoom: CONFIG.zoom,
+  });
 }
 
 /** "Más": language, settings, the Pro tools (app) and About. */

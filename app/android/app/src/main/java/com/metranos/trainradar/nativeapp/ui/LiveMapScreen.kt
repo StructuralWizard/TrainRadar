@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,30 +53,30 @@ import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.R
-import com.metranos.trainradar.nativeapp.live.DelayClass
-import com.metranos.trainradar.nativeapp.live.LiveTrain
-import com.metranos.trainradar.nativeapp.live.LiveTrains
 import java.text.DateFormat
 import java.util.Date
 
 /** The map's delay colours (web/js/map.js COLORS): on time, 5–14 min, 15+, no data. */
 val DELAY_COLORS = longArrayOf(0xFF15803D, 0xFFB45309, 0xFFB91C1C, 0xFF64748B)
 
-/** Spain, as the web app opens it. */
-private val SPAIN = LatLng(40.2, -3.7)
-private const val SPAIN_ZOOM = 5.7f
-
-/** The text for a train's delay. */
-fun delayText(t: LiveTrain, tx: NativeTexts): String = when {
-    t.cancelled -> tx.cancelled
-    t.delaySecs == null -> tx.noData
-    t.delayClass == DelayClass.ON_TIME -> tx.onTime
-    else -> tx.late(t.delaySecs / 60)
+/** How many trains in each delay class. */
+fun countsByClass(trains: List<MapTrain>): IntArray {
+    val c = IntArray(4)
+    for (t in trains) c[t.delayClass.coerceIn(0, 3)]++
+    return c
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LiveMapScreen(state: LiveUiState, tx: NativeTexts, mapAvailable: Boolean, onBack: () -> Unit) {
+fun LiveMapScreen(
+    ui: MapUi,
+    card: TrainCard?,
+    start: CameraStart,
+    tx: NativeTexts,
+    mapAvailable: Boolean,
+    onSelect: (String?) -> Unit,
+    onBack: () -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -88,7 +89,7 @@ fun LiveMapScreen(state: LiveUiState, tx: NativeTexts, mapAvailable: Boolean, on
                     Column {
                         Text(tx.title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            subtitle(state, tx),
+                            subtitle(ui, tx),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.testTag("native-status"),
                         )
@@ -98,30 +99,34 @@ fun LiveMapScreen(state: LiveUiState, tx: NativeTexts, mapAvailable: Boolean, on
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (mapAvailable) TrainMap(state.trains, tx) else TrainList(state.trains, tx)
+            if (mapAvailable) TrainMap(ui.trains, start, onSelect) else TrainList(ui.trains, tx)
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
-                if (state.offline) {
+                if (ui.offline || ui.failed) {
                     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
                         Text(tx.offline, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.size(8.dp))
                 }
-                if (state.trains.isNotEmpty()) Legend(state.trains, tx)
+                if (card != null) {
+                    Card(card, onClose = { onSelect(null) })
+                    Spacer(Modifier.size(8.dp))
+                }
+                if (ui.trains.isNotEmpty()) Legend(ui.trains, tx)
             }
         }
     }
 }
 
-private fun subtitle(state: LiveUiState, tx: NativeTexts): String = when {
-    state.loading -> tx.loading
-    state.updatedAtMs == 0L -> tx.trains(0)
-    else -> tx.trains(state.trains.size) + " · " +
-        tx.updated(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(state.updatedAtMs)))
+private fun subtitle(ui: MapUi, tx: NativeTexts): String = when {
+    ui.loading -> tx.loading
+    ui.updatedAtMs == 0L -> tx.trains(ui.trains.size)
+    else -> tx.trains(ui.trains.size) + " · " +
+        tx.updated(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(ui.updatedAtMs)))
 }
 
 @Composable
-private fun TrainMap(trains: List<LiveTrain>, tx: NativeTexts) {
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(SPAIN, SPAIN_ZOOM) }
+private fun TrainMap(trains: List<MapTrain>, start: CameraStart, onSelect: (String?) -> Unit) {
+    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lon), start.zoom) }
     val px = with(LocalDensity.current) { 14.dp.roundToPx() }
     val context = LocalContext.current
     // As Google's map under the WebView (NativeMapPlugin, docs/android.md):
@@ -138,6 +143,7 @@ private fun TrainMap(trains: List<LiveTrain>, tx: NativeTexts) {
             rotationGesturesEnabled = false,
             compassEnabled = false,
         ),
+        onMapClick = { onSelect(null) },
     ) {
         // One icon per delay class, made once the map is ready (the
         // factory needs Google's map initialised).
@@ -148,11 +154,13 @@ private fun TrainMap(trains: List<LiveTrain>, tx: NativeTexts) {
                 marker.position = LatLng(t.lat, t.lon)
                 Marker(
                     state = marker,
-                    icon = icons[t.delayClass],
+                    icon = icons[t.delayClass.coerceIn(0, 3)],
                     anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
-                    title = tx.train(t.number) + if (t.line.isNotEmpty()) " · ${t.line}" else "",
-                    snippet = delayText(t, tx) + (t.platform?.let { " · " + tx.platform(it) } ?: ""),
                     zIndex = t.delayClass.toFloat(),
+                    onClick = {
+                        onSelect(t.key)
+                        true
+                    },
                 )
             }
         }
@@ -173,19 +181,35 @@ private fun dot(color: Int, px: Int): BitmapDescriptor {
 }
 
 @Composable
-private fun TrainList(trains: List<LiveTrain>, tx: NativeTexts) {
-    val sorted = remember(trains) { trains.sortedWith(compareByDescending<LiveTrain> { it.delaySecs ?: Int.MIN_VALUE }.thenBy { it.number }) }
+private fun TrainList(trains: List<MapTrain>, tx: NativeTexts) {
+    val sorted = remember(trains) { trains.sortedWith(compareByDescending<MapTrain> { it.delayClass % 3 }.thenBy { it.label }) }
     Column(Modifier.fillMaxSize()) {
         Text(tx.noMap, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
         HorizontalDivider()
         LazyColumn(Modifier.fillMaxSize().testTag("native-list")) {
             items(sorted, key = { it.key }) { t ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).background(Color(DELAY_COLORS[t.delayClass]), CircleShape))
+                    Box(Modifier.size(12.dp).background(Color(DELAY_COLORS[t.delayClass.coerceIn(0, 3)]), CircleShape))
                     Spacer(Modifier.size(12.dp))
-                    Text(tx.train(t.number) + if (t.line.isNotEmpty()) " · ${t.line}" else "", Modifier.weight(1f))
-                    Text(delayText(t, tx), style = MaterialTheme.typography.bodySmall)
+                    Text(t.label, Modifier.weight(1f))
+                    Text(t.detail, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+        }
+    }
+}
+
+/** The tapped train: number and line, route, delay, platform. */
+@Composable
+private fun Card(card: TrainCard, onClose: () -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("native-card")) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(card.title, style = MaterialTheme.typography.titleMedium)
+                for (l in card.lines) Text(l, style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.Close, contentDescription = null)
             }
         }
     }
@@ -193,8 +217,8 @@ private fun TrainList(trains: List<LiveTrain>, tx: NativeTexts) {
 
 /** How many trains in each delay class, in the map's colours. */
 @Composable
-private fun Legend(trains: List<LiveTrain>, tx: NativeTexts) {
-    val counts = remember(trains) { LiveTrains.counts(trains) }
+private fun Legend(trains: List<MapTrain>, tx: NativeTexts) {
+    val counts = remember(trains) { countsByClass(trains) }
     Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp, shadowElevation = 3.dp) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val labels = listOf(tx.onTime, "5–14′", "15′+", tx.noData)
