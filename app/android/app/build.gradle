@@ -1,4 +1,8 @@
 apply plugin: 'com.android.application'
+// The native app (docs/plan-native-android.md): Kotlin and Compose, beside
+// the Java and the WebView app.
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 /** The Maps SDK key (see defaultConfig): a -P property, else local.properties,
  * else the environment; "" when none is configured. */
@@ -59,6 +63,16 @@ android {
             }
         }
     }
+    buildFeatures {
+        compose true
+    }
+}
+
+// Java 21, as capacitor.build.gradle sets for the Java code.
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
 }
 
 repositories {
@@ -89,12 +103,28 @@ dependencies {
     // Google's map under the page (NativeMapPlugin; docs/plan-google-map.md):
     // the map's display only, no Places, Directions or other Google data.
     implementation "com.google.android.gms:play-services-maps:19.2.0"
+    // The native app (docs/plan-native-android.md, step N0): Compose,
+    // Google's map in Compose (display only, as above) and coroutines.
+    implementation platform("androidx.compose:compose-bom:2026.06.01")
+    implementation "androidx.compose.ui:ui"
+    implementation "androidx.compose.material3:material3"
+    implementation "androidx.compose.material:material-icons-core"
+    implementation "androidx.compose.ui:ui-tooling-preview"
+    implementation "androidx.activity:activity-compose:1.11.0"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.9.4"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4"
+    implementation "com.google.maps.android:maps-compose:8.0.1"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
+    debugImplementation "androidx.compose.ui:ui-test-manifest"
     testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2"
     // The real org.json for JVM unit tests (Android's is a stub there).
     testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     androidTestImplementation "androidx.test.espresso:espresso-web:$androidxEspressoCoreVersion"
+    androidTestImplementation platform("androidx.compose:compose-bom:2026.06.01")
+    androidTestImplementation "androidx.compose.ui:ui-test-junit4"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

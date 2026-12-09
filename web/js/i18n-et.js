@@ -653,6 +653,8 @@ export const ET = {
   moreLeftyOn: "Sees",
   moreLeftyOff: "Väljas",
   moreGoogleMap: "Google'i kaart",
+  moreNativePreview: "Natiivrakendus (eelvaade)",
+  moreNativeOpen: "Ava natiivne kaart",
   moreTrainSize: "Rongide ja liinide suurus",
   sizeSmall: "Väike",
   sizeMedium: "Keskmine",

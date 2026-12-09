@@ -653,6 +653,8 @@ export const NL = {
   moreLeftyOn: "Aan",
   moreLeftyOff: "Uit",
   moreGoogleMap: "Google-kaart",
+  moreNativePreview: "Native app (preview)",
+  moreNativeOpen: "Open de native kaart",
   moreTrainSize: "Grootte van treinen en lijnen",
   sizeSmall: "Klein",
   sizeMedium: "Middel",

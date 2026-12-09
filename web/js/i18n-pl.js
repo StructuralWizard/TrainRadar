@@ -653,6 +653,8 @@ export const PL = {
   moreLeftyOn: "Wł.",
   moreLeftyOff: "Wył.",
   moreGoogleMap: "Mapa Google",
+  moreNativePreview: "Aplikacja natywna (podgląd)",
+  moreNativeOpen: "Otwórz natywną mapę",
   moreTrainSize: "Rozmiar pociągów i linii",
   sizeSmall: "Mały",
   sizeMedium: "Średni",

@@ -653,6 +653,8 @@ export const FI = {
   moreLeftyOn: "Päällä",
   moreLeftyOff: "Pois",
   moreGoogleMap: "Google-kartta",
+  moreNativePreview: "Natiivisovellus (esikatselu)",
+  moreNativeOpen: "Avaa natiivikartta",
   moreTrainSize: "Junien ja ratojen koko",
   sizeSmall: "Pieni",
   sizeMedium: "Keskikokoinen",

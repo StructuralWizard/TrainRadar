@@ -669,6 +669,8 @@ export const TL = {
   moreLeftyOn: "On",
   moreLeftyOff: "Off",
   moreGoogleMap: "Mapa ng Google",
+  moreNativePreview: "Native na app (preview)",
+  moreNativeOpen: "Buksan ang native na mapa",
   moreTrainSize: "Laki ng mga tren at linya",
   sizeSmall: "Maliit",
   sizeMedium: "Katamtaman",

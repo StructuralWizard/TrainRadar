@@ -653,6 +653,8 @@ export const NB = {
   moreLeftyOn: "På",
   moreLeftyOff: "Av",
   moreGoogleMap: "Google-kart",
+  moreNativePreview: "Native app (forhåndsvisning)",
+  moreNativeOpen: "Åpne det native kartet",
   moreTrainSize: "Størrelse på tog og linjer",
   sizeSmall: "Liten",
   sizeMedium: "Middels",

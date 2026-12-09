@@ -34,6 +34,7 @@ import com.google.android.gms.location.Priority;
 import com.google.android.play.core.integrity.IntegrityManager;
 import com.google.android.play.core.integrity.IntegrityManagerFactory;
 import com.google.android.play.core.integrity.IntegrityTokenRequest;
+import com.metranos.trainradar.nativeapp.ui.NativeMapActivity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -305,6 +306,26 @@ public class TrainRadarPlugin extends Plugin {
         } catch (RuntimeException e) {
             // Rate-limited by the launcher: the next change tries again.
         }
+        call.resolve();
+    }
+
+    /**
+     * The native app's first screen (docs/plan-native-android.md, step N0),
+     * from More when "Native app (preview)" is on: Google's map with the
+     * live trains. `live` is the feeds' base from the web bundle (an https
+     * URL, or "rt/" for the feeds bundled in a test build), `status` whether
+     * it has the live bucket's status.json, `lang` the app's language.
+     */
+    @PluginMethod
+    public void openNativeMap(PluginCall call) {
+        Activity activity = getActivity();
+        Intent intent = activity == null ? null : NativeMapActivity.intent(activity,
+                call.getString("live", ""), Boolean.TRUE.equals(call.getBoolean("status", false)), call.getString("lang", "es"));
+        if (intent == null) {
+            call.reject("live");
+            return;
+        }
+        activity.startActivity(intent);
         call.resolve();
     }
 
