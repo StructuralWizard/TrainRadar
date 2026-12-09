@@ -76,6 +76,13 @@ jobs:
             | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')
           cargo install wasm-bindgen-cli --version "$v" --locked
           sudo apt-get install -y binaryen
+      # The engine for the native app (docs/plan-native-android.md): Gradle
+      # builds crates/engine-ffi with cargo-ndk for each ABI (app/build.gradle).
+      - name: The engine for Android (NDK, Rust's Android targets, cargo-ndk)
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
       # Gradle's libraries (Maven Central, Google): downloaded once and kept,
       # keyed by the build files. Three runs in one evening failed on
       # "Could not resolve org.jetbrains.kotlin:kotlin-stdlib" while they

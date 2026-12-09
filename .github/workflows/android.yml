@@ -38,6 +38,13 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+      # The engine for the native app (docs/plan-native-android.md): Gradle
+      # builds crates/engine-ffi with cargo-ndk for each ABI (app/build.gradle).
+      - name: The engine for Android (NDK, Rust's Android targets, cargo-ndk)
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
       - name: Install wasm-bindgen-cli (version from Cargo.lock)
         run: |
           v=$(cargo metadata --format-version 1 --locked \

@@ -10,9 +10,11 @@ rest of the app is now to follow it.
 The website stays as it is: `web/` keeps MapLibre, the wasm engine and
 every feature. Only the Android app changes.
 
-**Status:** step N0 (this document and a first native screen behind an
-off-by-default switch). The maintainer reads this plan before the later
-steps are built.
+**Status:** steps N0 (this document and a first native screen behind an
+off-by-default switch) and N1 (the engine on Android, every country's
+trains) built. The maintainer reads this plan before the later steps are
+built; on 9 December 2026 they approved N1's changes outside `app/`,
+`web/` and `docs/` (the engine crates, CI's NDK step).
 
 ## Where we start
 
@@ -73,157 +75,33 @@ about 60 modules in `web/js/`) inside a Capacitor 8 shell (`app/`):
 ### The engine natively
 
 The engine is reached through **UniFFI** (Mozilla's generator of Kotlin
-bindings over JNI) rather than hand-written JNI:
+bindings, over JNA) rather than hand-written JNI. As built in N1:
 
-- A new crate `crates/engine-ffi` wraps the engine's public modules
-  (`Network`, `Live`, the `SourceAdapter`s, `journeys`, `onboard`) in a
-  UniFFI object with the same methods as the wasm `Engine` and the **same
-  JSON strings out**, so the web's parsing and its `*.test.mjs` cases carry
-  over as the specification of the Kotlin side.
-- `lib.rs`'s wasm facade can't be reused as it is: its fields are private,
-  and its errors are `JsError`, which panics outside wasm (and the release
-  profile aborts on panic). Either the facade's internals move to a plain
-  Rust `Engine` that both `lib.rs` (wasm) and `engine-ffi` (UniFFI) wrap,
-  or `lib.rs` gets `cfg_attr(target_arch = "wasm32", wasm_bindgen)` and a
-  native error type. The first is cleaner and keeps the wasm build
-  byte-for-byte the same; it is the plan.
-- Built with `cargo-ndk` for `arm64-v8a`, `armeabi-v7a` and `x86_64` (the
-  emulator), into `app/android/app/src/main/jniLibs/` at build time (never
-  committed); about 1–2 MB per ABI with the release profile's `opt-level =
-  "s"` and LTO; the Play bundle ships each phone only its own ABI.
-- `rust-toolchain.toml` gains the Android targets; CI installs the NDK
-  (preinstalled on GitHub's runners) and `cargo-ndk`.
-- The engine needs threads only in Kotlin: it is called from one
-  single-threaded dispatcher (it isn't `Sync`), off the main thread.
-
-Until N1 lands, the native screen draws the feed's own GPS fixes (step N0
-below), which needs no engine.
-
-### Data and live feeds
-
-- **Reference data:** the same manifest and `.bin` files. The APK keeps its
-  bundled copy (as `tools/build-app.sh` does today); a `RefData` class in
-  Kotlin mirrors `web/js/data.js` (newer of bundled and remote by
-  `window_start` then `generated_at`, lazy regions by bounding box, refresh
-  every 30 minutes and on resume) and keeps files in the app's own storage
-  instead of the Cache API. The downloads screen becomes a WorkManager job.
-- **Live feeds:** a Kotlin `LiveFeeds` mirrors `web/js/feeds.js`:
-  `status.json` every 10 s while a screen is visible, each changed feed
-  fetched with `?v=<renfeLastModified>`, `fixes.tsv` once a minute, back-off
-  after failures, nothing while the app is in the background (the alerts
-  and widgets keep their own workers). Step N0 has the first part of this.
-- **HTTP:** `HttpURLConnection` (no OkHttp needed for GETs and a few
-  POSTs), with the same base URLs the web bundle gets from
-  `tools/build-web.sh` (`LIVE_BASE`, `API_BASE`, `BUS_BASE`, `REPORTS_BASE`,
-  `REMOTE_DATA`), passed to the native build as `BuildConfig` fields from the
-  same variables.
-- **The CSP** stays on the website and in the WebView build. The native
-  app has no CSP; its equivalent is that it only ever talks to the hosts
-  above, fixed at build time, and renders feed text as plain text (Compose
-  `Text` never interprets markup).
-
-### Languages
-
-- The 21 languages stay written once, in `web/js/i18n*.js` (about 900 keys
-  each). A small generator (Node, run by Gradle before `preBuild`) turns
-  them into `res/values-<lang>/strings.xml`, converting `{name}`
-  placeholders to `%1$s` and dropping the few HTML-bearing keys (the
-  attributions get their own native text). The generated files are build
-  output, not committed. The generator lives beside the app
-  (`app/android/i18n/`), so `tools/` is untouched.
-- The language chosen in the app becomes Android's per-app language
-  (`AppCompatDelegate.setApplicationLocales`), so the widgets, notifications
-  and system dialogs follow it. `Tr`/`TrTable` stay for the Java parts until
-  those read the generated resources too.
-- Step N0's handful of texts use `Tr.pick` (Spanish, English, Portuguese,
-  Japanese; English for the others), like the notifications.
-
-### Pro, billing, storage
-
-- **Billing:** the Google Play Billing Library (`billing-ktx`) directly, with
-  the same products (`pro_yearly`, `pro_monthly`, `pro_lifetime`,
-  `tip_small`, `tip_medium`, `tip_large`) and the same rules as
-  `web/js/entitlement.js` (Play is asked at start and on resume; its answer
-  kept 7 days offline, 30 for lifetime). Purchases are Play's, not the
-  WebView's, so nothing needs migrating: the native app asks Play and gets
-  the same answer.
-- **Storage:** the native app reads and writes the same `CapacitorStorage`
-  shared preferences keys (`favourites`, `commute`, `trips`,
-  `alert-config`, `pro-entitlement`, `widget-config`, `bus-stop-favs`…), in
-  the same JSON, so favourites, trips and widgets carry over both ways
-  while the two coexist, and the widgets and workers don't change. Settings
-  that live only in the WebView's `localStorage` today (language, last
-  view, lefty mode, train size) are read once through the bridge when the
-  native app first opens.
-- **Widgets, delay alerts, the get-off alert, in-app updates, Play
-  Integrity:** kept as they are.
-- **Location:** the fused location provider, only while a screen that
-  needs it is open, only after "Use my location"; compared on the phone,
-  never sent anywhere (AGENTS.md).
-
-## Coexistence during the migration
-
-As #255 did with Google's map:
-
-1. **A switch, off by default:** More → "Native app (preview)". It is
-   offered only where the native screens can run (a Maps key in the build
-   and Google Play services on the phone). With it on, More shows "Open the
-   native map". The WebView app stays the app.
-2. As screens arrive, the native app grows its own navigation, and the
-   WebView is reached from it for what isn't native yet (opening
-   `MainActivity` with a deep link: `trainradar://train/<n>` etc. already
-   exist). Shared preferences keep both sides in step.
-3. When the native app covers everything for a country, the switch turns
-   the launcher to it (an activity-alias enabled from the switch); testers
-   (closed testing) get it on by default.
-4. When it covers everything, it becomes the default for everyone, the
-   switch turns into "the old app" for a release or two, then the WebView,
-   Capacitor and `cordova-plugin-purchase` leave the APK. Phones without
-   Google Play services: see risks.
-
-## Inventory and order
-
-Sizes: S under a day, M a few days, L about a week, XL more. "Engine" means
-it needs N1. File references are to the web app.
-
-| Step | Feature | Web today | Native | Size |
-|---|---|---|---|---|
-| **N0** | Kotlin and Compose in the build; a native screen with Google's map and Spain's live trains from the feed's GPS fixes, coloured by delay; the switch | `map.js`, `feeds.js` | new | M |
-| **N1** | The engine through UniFFI; trains placed on track and moving between fixes, all 26 networks' trains, the delay key, stats | `main.js` loop, `feeds.js`, `data.js`, `source.js` | engine | L |
-| N1 | Reference data: bundled + remote manifest, lazy regions, refresh | `data.js` (294) | | M |
-| **N2** | Map layers: lines, stations, labels, heading arrows, stopped rings, train size, the layer matrix, satellite | `map.js` (1,146), `layermatrix.js`, `mapstyle.js` | port `Scene*` | L |
-| N2 | My location and "near you"; "Am I on this train?" | `location.js`, `main.js` 722–870 | engine | M |
-| **N3** | Search (trains, stations, places) | `main.js` renderSearch, `places.js` (333) | engine | M |
-| N3 | Train popup and sheet: stops, profile, trains ahead and behind, follow, share | `sheetui.js` (1,428), `ui.js` | engine | L |
-| N3 | Station boards: departures, arrivals, approaching, date and time, step-free (UK) | `main.js` 2771–2966 | engine | L |
-| N3 | Plan ahead (future dates, second timetable-only engine) | `planner.js` | engine | M |
-| **N4** | Favourites, pager, home-screen shortcuts | `favourites.js`, `main.js` 3423–3661 | prefs | M |
-| N4 | Notices and incidents, unread badge, sharing a notice | `main.js` 978–1300, `notice.js` | engine | L |
-| N4 | Delays-now list | `main.js` renderDelayedList | engine | S |
-| N4 | Networks: country switch, areas, overview map | `country.js`, `main.js` 245–366, 4674–4919 | | M |
-| N4 | Settings, language, More, About, backup export and import, delete all | `main.js` renderSettings, renderMore, `backup.js` | | M |
-| N4 | Deep links and app links, back button, last view | `native.js` parseLink, `lastview.js` | | S |
-| **N5** | Pro and Play billing, entitlement, Pro gates (about 33) | `billing.js`, `entitlement.js` | billing-ktx | M |
-| N5 | Commutes (Pro) | `commutes.js` (221) | engine | M |
-| N5 | Delay alerts settings (the worker is native already) | `alerts.js` | kept | S |
-| N5 | My trips and claims, CSV, image card (Pro) | `trips.js`, `card.js` | | M |
-| N5 | Delay history (Spain) | `history.js` | API | M |
-| N5 | Replay (Pro, Spain) | `replay.js`, `main.js` 5580–5795 | | L |
-| N5 | Notices history (Pro) | `main.js` 1150–1208 | API | S |
-| **N6** | Rail journey planner, saved journeys | `route.js`, `main.js` 5061–5231 | engine | L |
-| **N7** | UK buses and bikes: tiles, stops, routes, arrivals | `buses.js` (681), `main.js` 1349–2092 | port `Scene*` | XL |
-| N7 | Mixed journeys, "Go" mode with the get-off alert | `mixed.js`, `busjourney.js` | `TripService` kept | XL |
-| N7 | Travellers' reports (UK): consent, send with Play Integrity, undo, dispute | `reports.js`, `main.js` 2240–2485 | | L |
-| **N8** | Downloads and offline | `downloads.js` | WorkManager | M |
-| N8 | Cab-ride videos | `cabrides.js` | | S |
-| N8 | Widgets, alerts, get-off alert, in-app updates: moved from the bridge to direct calls | `native.js` appNative | kept | S |
-| N8 | Parity pass with the web, accessibility (TalkBack, font scale), brand and motion | | | L |
-
-The order follows what users see first (the map, then a train, then a
-station), then what Pro users pay for, then the UK's buses (the largest
-and most separate block), then the long tail. Spain is the reference
-network throughout; each step is done for every country the engine
-already handles, since the engine does the per-country work.
+- `crates/engine/src/lib.rs`'s wasm facade **is** the native engine: the
+  `#[wasm_bindgen]` attributes are inert outside wasm, and its errors are
+  now a plain `EngineError` (wasm-bindgen's `JsError` panics outside wasm;
+  in the browser `EngineError` is still thrown as the same JavaScript
+  `Error`, for 179 more bytes of wasm). This replaced the larger split into a
+  shared plain-Rust `Engine` the plan first proposed: same result, far
+  smaller change.
+- `crates/engine-ffi` wraps it in a UniFFI object (`NativeEngine`) with the
+  browser's method names and the **same JSON strings out**, so the web's
+  parsing and its `*.test.mjs` cases carry over as the specification of the
+  Kotlin side. It exposes what N1 needs (loading, feeds, positions, stats,
+  a train, search, delays, notices, stations); later steps add methods as
+  they need them. It opts out of the workspace's `forbid(unsafe_code)`:
+  UniFFI's generated scaffolding is FFI code; the crate's own code has none.
+- Gradle (`app/android/app/build.gradle`, `buildRustEngine` and
+  `engineBindings`) builds it with `cargo-ndk` for `arm64-v8a`,
+  `armeabi-v7a` and `x86_64` (the emulator), about 1.2 MB each, and
+  generates the Kotlin bindings with the crate's own `uniffi-bindgen`;
+  both under `app/build/`, never committed. NDK 28.2 (`ndkVersion`).
+- Rust's Android targets are installed by CI's Android workflows (and by
+  hand locally: `rustup target add aarch64-linux-android
+  armv7-linux-androideabi x86_64-linux-android`), not listed in
+  `rust-toolchain.toml`, so the other Rust jobs don't download them.
+- The engine is called from one single-threaded dispatcher, off the main
+  thread; its lock never waits in practice.
 
 ## Step N0 (this PR)
 
@@ -254,6 +132,33 @@ already handles, since the engine does the per-country work.
   the existing smoke test unchanged.
 - **Not yet:** trains jump every 30 s (no engine), no destinations or
   route names (no timetable), Spain only.
+
+## Step N1 (the engine)
+
+- **Engine:** as above.
+- **Data:** `nativeapp/engine/RefData.kt` ports `web/js/data.js`: the
+  manifest, the newer of the bundled copy (assets/public/`data/…`) and the
+  site's (`remoteDataBase`), then stations, the national regions, the
+  timetable-only ones and every other region (small ones first, in the
+  background; the browser waits for the map to come near a núcleo), each
+  with its time zone and track. The site's pre-gzipped files are
+  ungzipped; the manifest's file names can't be paths.
+- **Feeds:** `EngineFeeds.kt` ports `web/js/feeds.js`: `status.json` every
+  10 s, each changed feed at its own URL, `fixes.tsv` once a minute; without
+  `status.json`, each feed at its own interval (30 s at least). Only while the
+  screen is visible.
+- **Screen:** follows the country the app shows (the web app passes its
+  bases, centre and zoom; the screen accepts only https bases and bundled
+  directories). The engine's positions every second, so trains move along
+  their track between fixes; a tap opens a card from `trainJson`. Where the
+  engine's library can't load (an ABI not built), Spain's GPS fixes as in N0.
+- **Tests:** JVM tests of the manifest, the load order, the newer-copy
+  choice, the feeds' polling, the arguments, positions and the card;
+  `cargo test` of `engine-ffi`; the emulator test now runs the engine on the
+  test build's demo data.
+- **Not yet:** lines, stations and labels (N2); a WebView-side "open this
+  train natively"; positions as a byte array rather than a list (fine at
+  a few thousand trains a second).
 
 ## Testing
 

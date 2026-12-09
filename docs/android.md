@@ -362,9 +362,20 @@ time, with the WebView app kept as the default until the native one covers every
   compiler plugin (`kotlinVersion` in `app/android/build.gradle`). Compose and
   `maps-compose` are pinned to versions that compile against SDK 36 (AGP 8.13's
   highest): newer ones ask for SDK 37 and a newer Android Gradle plugin.
+- **Step N1 (the engine):** the native map follows the country the app shows and draws
+  the engine's positions (the browser's engine, `crates/engine-ffi`, through UniFFI), so
+  trains move along their track as on the web map; a tap opens the train's card.
+- **Building it** needs, besides Java and the Android SDK: the NDK 28.2
+  (`sdkmanager "ndk;28.2.13676358"`), Rust's Android targets (`rustup target add
+  aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) and `cargo install
+  cargo-ndk --version 4.1.2 --locked`. Gradle builds the engine and its Kotlin bindings
+  before each build (cached; `-PengineAbis=x86_64` builds the emulator's only).
 - **Tests:** `./gradlew :app:testDebugUnitTest` runs the Kotlin tests too
-  (`src/test/.../nativeapp/`); the emulator test `NativeMapTest` opens the screen on the
-  test build's feeds.
+  (`src/test/.../nativeapp/`); `cargo test -p trainradar-engine-ffi` the bindings' side;
+  the emulator test `NativeMapTest` runs the engine on the test build's data and feeds.
+- **Google's map on a debug build** needs the debug certificate's SHA-1 among the Maps
+  key's Android restrictions in Google Cloud; otherwise the map stays blank (the Maps
+  SDK logs "Authorization failure") while the trains are still read.
 
 ## Country (plan 3)
 
