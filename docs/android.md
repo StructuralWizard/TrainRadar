@@ -394,7 +394,9 @@ time, with the WebView app kept as the default until the native one covers every
   app/android/brand/svg2vd.mjs` and committed; `BrandDrawablesTest` fails if one no longer
   matches its SVG. The colours are `ui/theme/Brand.kt`; the motion tokens
   `ui/theme/Motion.kt`, which follow "Remove animations" (fades of 80 ms at most, no loops).
-  Only the native screens use them.
+  The type is Nunito 800/900 for display and Inter for UI text (`ui/theme/Type.kt`), both Google
+  Fonts' variable files in `res/font` (OFL 1.1, licences in `assets/licenses`), bundled so they
+  work offline. `BrandTheme` puts it together; only the native screens use it, one by one.
 - **Building it** needs, besides Java, Node and the Android SDK: the NDK 28.2
   (`sdkmanager "ndk;28.2.13676358"`), Rust's Android targets (`rustup target add
   aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) and `cargo install
