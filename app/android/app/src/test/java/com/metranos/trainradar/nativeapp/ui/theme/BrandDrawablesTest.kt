@@ -73,7 +73,7 @@ class BrandDrawablesTest {
     @Test
     fun everySvgHasAMatchingDrawable() {
         val svgs = svgDir.listFiles { f -> f.name.endsWith(".svg") }?.sortedBy { it.name } ?: return
-        assertEquals("the brand kit's 20 drawings", 20, svgs.size)
+        assertEquals("the brand kit's 40 drawings", 40, svgs.size)
         for (svg in svgs) {
             val vd = File(resDir, drawableName(svg.name) + ".xml")
             assertTrue("${vd.name} is missing: run node app/android/brand/svg2vd.mjs", vd.exists())

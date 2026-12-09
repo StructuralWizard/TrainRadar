@@ -388,7 +388,7 @@ splash.
 | 2 App icon, system splash | N4 (the native app's own entry) | the adaptive and themed icon and the SplashScreen API on the native app's launcher entry (an activity-alias behind the switch), not the WebView app's |
 | 3 First-open continuation | N4 | the blue screen while data loads, revealing the map; a 220 ms fade on later launches; startup measured with Macrobenchmark before and after |
 | 5 More sheet | N4 (More, settings) | the sheet, the blue header with Radi waving, the rows with stagger; the Pro card's shine and "Your year on the rails" come with N5 (Pro, My trips) |
-| 6 Country picker | N4 (networks, country switch) | full-screen Radar Blue, Radi with the globe, LIST / MAP, a row per country with its Radi (or `radi_hello_blue`) |
+| 6 Country picker | N4 (networks, country switch) | full-screen Radar Blue, Radi with the globe, LIST / MAP, a row per country with its Radi (all 26 have one: its flag and a landmark; `radi_hello_blue` for any country added later) |
 | 7 Radi states, the rest | with their screens | on time: N4's delays-now list; yay: first favourite (N4), Pro unlocked and a trip on time (N5); late: My trips' late month (N5), the delay alert's large icon (N8) |
 | 8 Micro-interactions, the rest | with their screens | favourite star pop, burst and haptic tick (N4); pull to refresh as a radar sweep (N4's lists); Trains/Buses toggle (N7) |
 | 9 Play Store screenshots | after N8 | only once the native app replaces the WebView one |
