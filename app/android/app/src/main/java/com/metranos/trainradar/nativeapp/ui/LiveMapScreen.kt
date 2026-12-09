@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -46,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -53,7 +58,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.metranos.trainradar.nativeapp.search.PlaceHit
+import com.metranos.trainradar.nativeapp.search.SearchUi
+import com.metranos.trainradar.nativeapp.search.TrainHit
+import com.metranos.trainradar.nativeapp.text.WebTexts
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.metranos.trainradar.LayerMatrix
@@ -85,8 +98,22 @@ data class MapSettings(
 /** "My location": off, finding the first fix, on, or why it can't be. */
 enum class LocationState { OFF, LOCATING, ON, DENIED, PHONE_OFF }
 
-/** Where to move the camera next (each request its own [seq]). */
-data class CameraTarget(val lat: Double, val lon: Double, val googleZoom: Float, val seq: Int)
+/** Where to move the camera next (each request its own [seq]); no zoom: keep it; a box: fit it. */
+data class CameraTarget(val lat: Double, val lon: Double, val googleZoom: Float?, val seq: Int, val box: DoubleArray? = null)
+
+/** Step N3's parts of the screen: the search, the train and station sheets. */
+class SheetState(
+    val detail: Detail?,
+    val search: SearchUi?,
+    val focus: Focus?,
+    /** The web's texts; null: no search or sheets (the N0 fallback). */
+    val tx: WebTexts?,
+    val actions: SheetActions,
+    val onSearch: (String?) -> Unit,
+    val onPickTrain: (TrainHit) -> Unit,
+    val onPickPlace: (PlaceHit) -> Unit,
+    val onStation: (String) -> Unit,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,13 +133,44 @@ fun LiveMapScreen(
     onSettings: (MapSettings) -> Unit,
     onLocation: () -> Unit,
     onBack: () -> Unit,
+    sheets: SheetState? = null,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<CameraTarget?>(null) }
     var sheet by remember { mutableStateOf(false) }
+    var following by remember { mutableStateOf(false) }
+    val detail = sheets?.detail
+    val search = sheets?.search
+    val wtx = sheets?.tx
     val select = { key: String? ->
         selected = key
+        following = false
         onSelect(key)
+    }
+    // The selected train: the sheet's when one is open, else the tapped one.
+    val ringed = when (detail) {
+        is Detail.Train -> detail.key
+        is Detail.Station -> null
+        null -> selected
+    }
+    // The view model's moves (a search hit, a train opened from a sheet).
+    LaunchedEffect(sheets?.focus?.seq) {
+        val f = sheets?.focus ?: return@LaunchedEffect
+        target = CameraTarget(f.lat, f.lon, f.googleZoom, (target?.seq ?: 0) + 1, f.box)
+    }
+    // Follow: the map keeps the train in the middle (web: "Seguir").
+    val followAt = (detail as? Detail.Train)?.takeIf { following }
+    LaunchedEffect(followAt?.lat, followAt?.lon) {
+        if (followAt != null) target = CameraTarget(followAt.lat, followAt.lon, null, (target?.seq ?: 0) + 1)
+    }
+    LaunchedEffect((detail as? Detail.Train)?.sheet?.tripId) { if (detail !is Detail.Train) following = false }
+    // Back: the search, then "Back to …", then the sheet, then the screen.
+    BackHandler(enabled = search != null || detail != null) {
+        when {
+            search != null -> sheets.onSearch(null)
+            detail?.back != null -> sheets.actions.onBack()
+            else -> select(null)
+        }
     }
     // The first fix: the map goes to the user (Google zoom 14, the web's 13).
     var centred by remember { mutableStateOf(false) }
@@ -125,7 +183,9 @@ fun LiveMapScreen(
     }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (search != null && sheets != null && wtx != null) {
+                SearchBar(search.query, wtx, sheets.onSearch)
+            } else TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tx.back)
@@ -142,6 +202,11 @@ fun LiveMapScreen(
                     }
                 },
                 actions = {
+                    if (sheets != null && wtx != null) {
+                        IconButton(onClick = { sheets.onSearch("") }, modifier = Modifier.testTag("native-search")) {
+                            Icon(Icons.Filled.Search, contentDescription = wtx.t("searchPlaceholderPhone"))
+                        }
+                    }
                     IconButton(onClick = onLocation, modifier = Modifier.testTag("native-location")) {
                         val on = location == LocationState.ON || location == LocationState.LOCATING
                         Icon(
@@ -157,7 +222,7 @@ fun LiveMapScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (mapAvailable) {
-                TrainMap(ui.trains, layers, near, settings, selected, target, start, sizeFactor, select)
+                TrainMap(ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select, onStation = { id -> sheets?.onStation?.invoke(id) })
             } else {
                 TrainList(ui.trains, tx)
             }
@@ -175,14 +240,38 @@ fun LiveMapScreen(
                     }
                     Spacer(Modifier.size(8.dp))
                 }
-                if (card != null) {
+                if (detail != null && sheets != null && wtx != null) {
+                    val a = sheets.actions
+                    val withFollow = SheetActions(
+                        onClose = { select(null) }, onBack = a.onBack, onShare = a.onShare, onLink = a.onLink, onTrain = a.onTrain,
+                        onDeparture = a.onDeparture, onStop = { n, la, lo -> following = false; a.onStop(n, la, lo) }, onAllStops = a.onAllStops,
+                        onArriving = a.onArriving, onFollow = { following = !following },
+                    )
+                    when (detail) {
+                        is Detail.Train -> TrainSheetView(detail.sheet, detail.back, following, wtx, withFollow)
+                        is Detail.Station -> StationSheetView(detail.sheet, detail.arriving, detail.back, wtx, withFollow)
+                    }
+                    Spacer(Modifier.size(8.dp))
+                } else if (card != null) {
                     Card(card, onClose = { select(null) })
                     Spacer(Modifier.size(8.dp))
                 } else if (near != null) {
-                    Near(near, tx, onStation = { s -> target = CameraTarget(s.lat, s.lon, 15f, (target?.seq ?: 0) + 1) }, onTrain = select)
+                    Near(
+                        near, tx,
+                        onStation = { s ->
+                            if (sheets != null && wtx != null) sheets.onStation(s.id)
+                            target = CameraTarget(s.lat, s.lon, 15f, (target?.seq ?: 0) + 1)
+                        },
+                        onTrain = select,
+                    )
                     Spacer(Modifier.size(8.dp))
                 }
-                if (ui.trains.isNotEmpty()) Legend(ui.trains, tx)
+                if (ui.trains.isNotEmpty() && detail == null) Legend(ui.trains, tx)
+            }
+            if (search != null && wtx != null && sheets != null) {
+                Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    SearchResults(search, wtx, sheets.onPickTrain, sheets.onPickPlace)
+                }
             }
         }
     }
@@ -211,6 +300,7 @@ private fun TrainMap(
     start: CameraStart,
     sizeFactor: Double,
     onSelect: (String?) -> Unit,
+    onStation: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -221,7 +311,10 @@ private fun TrainMap(
         lifecycle.addObserver(view)
         onDispose { lifecycle.removeObserver(view) }
     }
-    SideEffect { view.onTrainTap = onSelect }
+    SideEffect {
+        view.onTrainTap = onSelect
+        view.onStationTap = onStation
+    }
     LaunchedEffect(layers) { view.setStatic(layers) }
     LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }
     LaunchedEffect(trains, sizeFactor, selected, settings.stopped) {
@@ -233,8 +326,35 @@ private fun TrainMap(
         )
     }
     LaunchedEffect(near?.lat, near?.lon, near?.accuracyM) { view.setUser(near?.lat, near?.lon, near?.accuracyM ?: 0.0) }
-    LaunchedEffect(target?.seq) { target?.let { view.moveTo(it.lat, it.lon, it.googleZoom) } }
+    LaunchedEffect(target?.seq) {
+        val t = target ?: return@LaunchedEffect
+        if (t.box != null) view.fitBox(t.box) else view.moveTo(t.lat, t.lon, t.googleZoom)
+    }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag("native-map"))
+}
+
+/** The search box in the bar (web: "Find a train, station or city"). */
+@Composable
+private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onSearch(null) }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tx.t("close"))
+        }
+        TextField(
+            value = query,
+            onValueChange = { onSearch(it) },
+            placeholder = { Text(tx.t("searchPlaceholderPhone")) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
+            modifier = Modifier.weight(1f).focusRequester(focus).testTag("search-q"),
+        )
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onSearch("") }) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+    }
 }
 
 /**

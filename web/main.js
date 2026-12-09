@@ -4421,6 +4421,8 @@ function openNativeMap() {
     lat: CONFIG.center[1],
     zoom: CONFIG.zoom,
     size: trainSize(),
+    zone: CONFIG.timeZone,
+    site: CONFIG.siteUrl,
   });
 }
 

@@ -139,6 +139,50 @@ impl NativeEngine {
         self.engine().search_json(&query, limit as usize)
     }
 
+    /// Train `index`'s route and stops with their expected times
+    /// (`{line, stops: [{name, lon, lat, time}], same_line}`), or `null`.
+    pub fn trip_json(&self, index: u64) -> String {
+        self.engine().trip_json(index as usize)
+    }
+
+    /// Train `index`'s track height profile (`{km, h, at}`), or `null`.
+    pub fn profile_json(&self, index: u64, now_ms: f64) -> String {
+        self.engine().profile_json(index as usize, now_ms)
+    }
+
+    /// A station's next departures (and trains ending there), in timetable
+    /// order: `[{trip_id, route, number, other_end, terminates, sched, delay,
+    /// expected, canceled, live, region}]`.
+    pub fn station_board_json(
+        &self,
+        station_id: String,
+        now_ms: f64,
+        horizon_secs: i32,
+        limit: u32,
+    ) -> String {
+        self.engine()
+            .station_board_json(&station_id, now_ms, horizon_secs, limit as usize)
+    }
+
+    /// A station's next arrivals, the same rows as [`Self::station_board_json`].
+    pub fn station_arrivals_json(
+        &self,
+        station_id: String,
+        now_ms: f64,
+        horizon_secs: i32,
+        limit: u32,
+    ) -> String {
+        self.engine()
+            .station_arrivals_json(&station_id, now_ms, horizon_secs, limit as usize)
+    }
+
+    /// Trains on the map heading for a station: each train's JSON plus
+    /// `eta` and `distance_m`.
+    pub fn approaching_json(&self, station_id: String, now_ms: f64, horizon_secs: i32) -> String {
+        self.engine()
+            .approaching_json(&station_id, now_ms, horizon_secs)
+    }
+
     pub fn delayed_json(&self, now_ms: f64, limit: u32) -> String {
         self.engine().delayed_json(now_ms, limit as usize)
     }
@@ -241,5 +285,11 @@ mod tests {
         assert!(e.onboard_json().contains("\"samples\":1"));
         e.onboard_clear();
         assert!(e.onboard_json().contains("\"samples\":0"));
+        assert_eq!(e.search_json("C5".into(), 8), "[]");
+        assert_eq!(e.trip_json(0), "null");
+        assert_eq!(e.profile_json(0, 0.0), "null");
+        assert_eq!(e.station_board_json("17000".into(), 0.0, 3600, 10), "[]");
+        assert_eq!(e.station_arrivals_json("17000".into(), 0.0, 3600, 10), "[]");
+        assert_eq!(e.approaching_json("17000".into(), 0.0, 3600), "[]");
     }
 }

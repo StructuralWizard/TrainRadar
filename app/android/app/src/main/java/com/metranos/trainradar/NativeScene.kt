@@ -266,19 +266,22 @@ object NativeScene {
         topt = true
     }
 
+    /** The station layers a tap opens (their keys are station ids). */
+    val STATION_LAYERS = setOf("stations-ld", "stations")
+
     /**
      * Stations (the engine's `stationsGeoJson`): long-distance ones from zoom
      * 6, all from 9, white discs ringed in their service's colour; the big
      * ones (both services) named from 8, the rest from 11.
      */
     fun stations(geojson: String, keep: (JSONObject) -> Boolean = { true }): List<Scene.Layer> {
-        data class St(val x: Double, val y: Double, val services: Int, val name: String)
+        data class St(val x: Double, val y: Double, val services: Int, val name: String, val id: String)
         val all = features(geojson).filter { keep(it.optJSONObject("properties") ?: JSONObject()) }.mapNotNull { f ->
             val g = f.optJSONObject("geometry") ?: return@mapNotNull null
             if (g.optString("type") != "Point") return@mapNotNull null
             val c = g.optJSONArray("coordinates") ?: return@mapNotNull null
             val p = f.optJSONObject("properties") ?: JSONObject()
-            St(MapMath.mercX(c.getDouble(0)), MapMath.mercY(c.getDouble(1)), p.optInt("services", 1), p.optString("name"))
+            St(MapMath.mercX(c.getDouble(0)), MapMath.mercY(c.getDouble(1)), p.optInt("services", 1), p.optString("name"), p.optString("id"))
         }
         val styles = listOf(stationStyle(1), stationStyle(2), stationStyle(3))
         fun circles(id: String, z: Int, min: Float, max: Float, list: List<St>) = pointsLayer(id, z, min, max, styles, list.size) { l ->
@@ -287,6 +290,7 @@ object NativeScene {
                 l.style[i] = (s.services.coerceIn(1, 3)) - 1
                 l.sort[i] = s.services.toFloat()
                 l.texts[i] = s.name
+                l.keys[i] = s.id
             }
         }
         fun labels(id: String, z: Int, min: Float, size: Double, list: List<St>) = pointsLayer(id, z, min, 24f, listOf(stationLabel(size)), list.size) { l ->

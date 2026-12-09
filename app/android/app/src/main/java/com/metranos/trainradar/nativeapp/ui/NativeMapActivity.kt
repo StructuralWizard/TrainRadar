@@ -39,6 +39,8 @@ import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.FeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import com.metranos.trainradar.nativeapp.live.LiveFeed
+import com.metranos.trainradar.nativeapp.text.Format
+import com.metranos.trainradar.nativeapp.text.WebTexts
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +60,11 @@ class NativeMapActivity : ComponentActivity() {
                 if (RustEngine.available()) {
                     val own = if (args.data.isNotEmpty()) AssetDataSource(assets, args.data) else null
                     val far = if (args.remote.isNotEmpty()) HttpDataSource(args.remote) else null
-                    EngineMapViewModel(args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor, settings.matrix)
+                    EngineMapViewModel(
+                        args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor, settings.matrix,
+                        fmt = Format(webTexts, args.zone),
+                        site = args.site.ifEmpty { null },
+                    )
                 } else {
                     // Spain's feeds only: the GPS fixes need no timetable.
                     LiveMapViewModel(LiveFeed(feeds ?: AssetFeedSource(assets, "rt/")), tx)
@@ -68,6 +74,9 @@ class NativeMapActivity : ComponentActivity() {
     }
 
     private lateinit var settings: MapSettings
+
+    /** The web app's texts in its language (the sheets, the search). */
+    private val webTexts by lazy { WebTexts.fromAssets(assets, args.lang) }
     private var location by mutableStateOf(LocationState.OFF)
     private var locationJob: Job? = null
     private val reader by lazy { LocationReader(this) }
@@ -97,7 +106,30 @@ class NativeMapActivity : ComponentActivity() {
                 val card by m.card.collectAsStateWithLifecycle()
                 val layers by m.layers.collectAsStateWithLifecycle()
                 val near by m.near.collectAsStateWithLifecycle()
+                val detail by m.detail.collectAsStateWithLifecycle()
+                val search by m.search.collectAsStateWithLifecycle()
+                val focus by m.focus.collectAsStateWithLifecycle()
                 var current by remember { mutableStateOf(settings) }
+                val actions = remember {
+                    SheetActions(
+                        onClose = { m.select(null) },
+                        onBack = m::back,
+                        onShare = ::share,
+                        onLink = ::openLink,
+                        onTrain = m::openTrain,
+                        onDeparture = m::openDeparture,
+                        onStop = m::openStop,
+                        onAllStops = m::showAllStops,
+                        onArriving = m::setArriving,
+                        onFollow = {},
+                    )
+                }
+                // The N0 fallback (no engine) has no sheets: its card stays.
+                val sheets = if (m is EngineMapViewModel) {
+                    SheetState(detail, search, focus, webTexts, actions, m::search, m::pickTrain, m::pickPlace, m::openStation)
+                } else {
+                    null
+                }
                 LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
                     onSelect = m::select,
@@ -109,9 +141,22 @@ class NativeMapActivity : ComponentActivity() {
                     },
                     onLocation = ::toggleLocation,
                     onBack = { finish() },
+                    sheets = sheets,
                 )
             }
         }
+    }
+
+    /** Android's share sheet with the text and the site's link (web: share()). */
+    private fun share(title: String, text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text)
+        runCatching { startActivity(Intent.createChooser(send, title)) }
+    }
+
+    /** An operator's or source's page (fixed https addresses in the code), in the browser. */
+    private fun openLink(url: String) {
+        if (!url.startsWith("https://")) return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
 
     /** "My location": on (asking Android first if needed) or off. */

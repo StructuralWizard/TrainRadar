@@ -11,7 +11,17 @@ data class Region(
     /** false: timetable only (OUIGO); null in older data. */
     val live: Boolean?,
     val tz: String?,
-)
+    /** Its name ("Madrid", "Alta Velocidad, Larga y Media Distancia"). */
+    val name: String = code,
+    /** [south, west, north, east], or null. */
+    val bbox: List<Double>? = null,
+) {
+    /** Whether its box holds the point, give or take [d] degrees. */
+    fun near(lat: Double, lon: Double, d: Double): Boolean {
+        val b = bbox ?: return false
+        return b.size == 4 && lat >= b[0] - d && lon >= b[1] - d && lat <= b[2] + d && lon <= b[3] + d
+    }
+}
 
 /**
  * A country's `manifest.json` (crates/refdata-build `Manifest`), as much as
@@ -42,6 +52,8 @@ data class Manifest(
                         geometryFile = r.optJSONObject("geometry")?.optString("file")?.takeIf { it.isNotEmpty() }?.let(::checkedName),
                         live = if (r.has("live") && !r.isNull("live")) r.optBoolean("live") else null,
                         tz = r.optString("tz", "").takeIf { it.isNotEmpty() && !r.isNull("tz") },
+                        name = r.optString("name", "").ifEmpty { r.getString("code") },
+                        bbox = r.optJSONArray("bbox")?.let { b -> (0 until b.length()).map { b.getDouble(it) } }?.takeIf { it.size == 4 },
                     )
                 }
             }

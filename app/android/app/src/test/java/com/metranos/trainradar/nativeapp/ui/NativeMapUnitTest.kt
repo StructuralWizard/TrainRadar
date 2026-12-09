@@ -14,13 +14,16 @@ class NativeMapUnitTest {
     fun argsFromTheWebApp() {
         val a = NativeMapArgs.parse(
             """{"country":"uk","live":"https://live.mytrainradar.com/uk/rt/","status":true,"data":"data/uk/",
-                "remote":"https://trainradar.pages.dev/data/uk/","lang":"en","lon":-2.6,"lat":54.2,"zoom":5.0}""",
+                "remote":"https://trainradar.pages.dev/data/uk/","lang":"en","lon":-2.6,"lat":54.2,"zoom":5.0,
+                "zone":"Europe/London","site":"https://mytrainradar.com/"}""",
         )
         assertNotNull(a)
         assertEquals("uk", a!!.country)
         assertTrue(a.status)
         assertEquals(54.2, a.start.lat, 1e-9)
         assertEquals(5.5f, a.start.zoom)
+        assertEquals("Europe/London", a.zone)
+        assertEquals("https://mytrainradar.com/", a.site)
         // Round trip through the intent.
         assertEquals(a, NativeMapArgs.parse(a.toJson()))
     }
@@ -46,6 +49,11 @@ class NativeMapUnitTest {
         assertEquals(CameraStart.SPAIN, a.start)
         // A timetable-only country: no feeds.
         assertNotNull(NativeMapArgs.parse("""{"country":"lu","live":"","data":"data/lu/"}"""))
+        // A zone the phone doesn't know, or a site that isn't https: Madrid's time, no links.
+        val odd = NativeMapArgs.parse("""{"country":"es","live":"rt/","data":"data/","zone":"Mars/Base","site":"http://x/"}""")!!
+        assertEquals("Europe/Madrid", odd.zone)
+        assertEquals("", odd.site)
+        assertEquals("Europe/Madrid", NativeMapArgs.zoneOrDefault("../etc"))
     }
 
     @Test

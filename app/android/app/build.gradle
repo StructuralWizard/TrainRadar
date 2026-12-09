@@ -73,6 +73,7 @@ android {
         main {
             java.srcDir(layout.buildDirectory.dir("generated/source/uniffi"))
             jniLibs.srcDir(layout.buildDirectory.dir("rust/jniLibs"))
+            assets.srcDir(layout.buildDirectory.dir("generated/assets/webtexts"))
         }
     }
 }
@@ -122,7 +123,19 @@ def engineBindings = tasks.register("engineBindings", Exec) {
             "generate", "--library", lib.absolutePath, "--language", "kotlin", "--no-format", "--out-dir", bindings.absolutePath
 }
 
-tasks.named("preBuild") { dependsOn engineBindings }
+// The native screens' texts: the web app's (web/js/i18n*.js), every
+// language, as JSON in the assets (app/android/i18n/texts.mjs, Node).
+def webTexts = tasks.register("webTexts", Exec) {
+    description = "Copies the web app's texts into the native app's assets."
+    def out = layout.buildDirectory.dir("generated/assets/webtexts").get().asFile
+    inputs.files(fileTree(new File(repoRoot, "web/js")) { include "i18n*.js"; exclude "*.test.mjs" }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("i18n/texts.mjs"))
+    outputs.dir(out)
+    doFirst { project.delete(out) }
+    commandLine "node", rootProject.file("i18n/texts.mjs").absolutePath, out.absolutePath
+}
+
+tasks.named("preBuild") { dependsOn engineBindings, webTexts }
 
 // Java 21, as capacitor.build.gradle sets for the Java code.
 kotlin {
