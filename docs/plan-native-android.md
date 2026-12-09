@@ -367,6 +367,41 @@ already handles, since the engine does the per-country work.
   history (N5), travellers' reports and step-free stations (the UK, N7),
   the height profile (it needs the Copernicus notice beside it).
 
+## Brand and motion, step by step
+
+The maintainer's decision of 9 December 2026: the native app takes the
+brand and motion of `docs/design/brand/PROMPT_BRAND_MOTION.md` (its brand
+rules, motion tokens and acceptance criteria), with the design canvas
+"TrainRadar UI review & redesign", page Brand, as the visual reference.
+Each brand step is built with the native screen it belongs to, not as a
+pass afterwards. Everything stays behind "Native app (preview)": the
+WebView app, the default, keeps its look, and so do its launcher icon and
+splash.
+
+| Brand step (prompt) | Goes with | What, in short |
+|---|---|---|
+| 0 Brand kit | its own PR, after N3 | `docs/design/brand/svg/*.svg` as VectorDrawables (`radi_<state>_<blue\|light>`, `radi_country_<code>`), the group ids kept as `<group android:name>` for animation; a converter beside the app and a test that the drawables match the SVGs |
+| 1 Theme | the same PR | colours, Nunito (display) and Inter (UI, tabular figures), `ui/theme/Motion.kt` with the tokens and "Remove animations" (≤ 80 ms fades, no loops); no screen changes |
+| 4 Search | N3's last PR (plan ahead) | the field grows, the map dims, the Radar Blue mode tiles (Trains, Stations, Nearby now; Notices with N4, A → B with N6, Buses with N7), Recent rows, Radi with the magnifier on the empty query, results cross-faded |
+| 7 Radi states, the map's | N3's last PR | loading over 1 s → pinging; offline or feed down → offline |
+| 8 Ping on the selected train | N3's last PR | the selected live train's ring pings |
+| 2 App icon, system splash | N4 (the native app's own entry) | the adaptive and themed icon and the SplashScreen API on the native app's launcher entry (an activity-alias behind the switch), not the WebView app's |
+| 3 First-open continuation | N4 | the blue screen while data loads, revealing the map; a 220 ms fade on later launches; startup measured with Macrobenchmark before and after |
+| 5 More sheet | N4 (More, settings) | the sheet, the blue header with Radi waving, the rows with stagger; the Pro card's shine and "Your year on the rails" come with N5 (Pro, My trips) |
+| 6 Country picker | N4 (networks, country switch) | full-screen Radar Blue, Radi with the globe, LIST / MAP, a row per country with its Radi (or `radi_hello_blue`) |
+| 7 Radi states, the rest | with their screens | on time: N4's delays-now list; yay: first favourite (N4), Pro unlocked and a trip on time (N5); late: My trips' late month (N5), the delay alert's large icon (N8) |
+| 8 Micro-interactions, the rest | with their screens | favourite star pop, burst and haptic tick (N4); pull to refresh as a radar sweep (N4's lists); Trains/Buses toggle (N7) |
+| 9 Play Store screenshots | after N8 | only once the native app replaces the WebView one |
+
+Each step's PR also carries the acceptance checks that apply to it: no
+loops and transitions ≤ 80 ms with "Remove animations"; no jank frames
+(JankStats) in its transitions; TalkBack (illustrations decorative unless
+they are a state's only content); light and dark (blue screens stay Radar
+Blue; white-ground states use the `_light` drawings on `#0F172A` cards with
+white ink); screenshot tests for Search, More, the country picker and each
+Radi state as they arrive (the screenshot test setup comes with the first,
+Search).
+
 ## Testing
 
 - **Pure logic in Kotlin** (feeds, rules, view-model state) is kept free of
