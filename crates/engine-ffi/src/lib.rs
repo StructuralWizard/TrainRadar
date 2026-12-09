@@ -161,7 +161,8 @@ impl NativeEngine {
     /// `[{id, name, lat, lon, distance_m, services}]`. The point is the
     /// user's own fix: it stays in this call, as in the browser.
     pub fn nearest_stations_json(&self, lat: f64, lon: f64, k: u32, max_m: f64) -> String {
-        self.engine().nearest_stations_json(lat, lon, k as usize, max_m)
+        self.engine()
+            .nearest_stations_json(lat, lon, k as usize, max_m)
     }
 
     /// One of the user's fixes for "Am I on this train?" (kept in the engine
