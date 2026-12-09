@@ -1,5 +1,6 @@
 package com.metranos.trainradar.nativeapp.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -7,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +27,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.nativeapp.location.LocationReader
+import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
 import com.metranos.trainradar.nativeapp.engine.HttpDataSource
 import com.metranos.trainradar.nativeapp.engine.RefDataLoader
@@ -53,13 +58,21 @@ class NativeMapActivity : ComponentActivity() {
                 if (RustEngine.available()) {
                     val own = if (args.data.isNotEmpty()) AssetDataSource(assets, args.data) else null
                     val far = if (args.remote.isNotEmpty()) HttpDataSource(args.remote) else null
-                    EngineMapViewModel(args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor)
+                    EngineMapViewModel(args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor, settings.matrix)
                 } else {
                     // Spain's feeds only: the GPS fixes need no timetable.
                     LiveMapViewModel(LiveFeed(feeds ?: AssetFeedSource(assets, "rt/")), tx)
                 }
             }
         }
+    }
+
+    private lateinit var settings: MapSettings
+    private var location by mutableStateOf(LocationState.OFF)
+    private var locationJob: Job? = null
+    private val reader by lazy { LocationReader(this) }
+    private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) startLocation() else location = LocationState.DENIED
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +83,9 @@ class NativeMapActivity : ComponentActivity() {
             return
         }
         args = parsed
+        settings = loadSettings()
         val m = model as TrainMapModel
+        m.setMatrix(settings.matrix, settings.scheduled)
         val tx = NativeTexts(args.lang)
         val mapAvailable = mapAvailable(this)
         enableEdgeToEdge()
@@ -81,26 +96,77 @@ class NativeMapActivity : ComponentActivity() {
                 val ui by m.ui.collectAsStateWithLifecycle()
                 val card by m.card.collectAsStateWithLifecycle()
                 val layers by m.layers.collectAsStateWithLifecycle()
-                var choice by remember { mutableStateOf(loadChoice()) }
+                val near by m.near.collectAsStateWithLifecycle()
+                var current by remember { mutableStateOf(settings) }
                 LiveMapScreen(
-                    ui, card, layers, choice, args.start, args.sizeFactor, tx, mapAvailable,
+                    ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
                     onSelect = m::select,
-                    onChoice = { choice = it; saveChoice(it) },
+                    onSettings = {
+                        current = it
+                        settings = it
+                        saveSettings(it)
+                        m.setMatrix(it.matrix, it.scheduled)
+                    },
+                    onLocation = ::toggleLocation,
                     onBack = { finish() },
                 )
             }
         }
     }
 
-    /** The Layers menu's choice, kept on the phone (its own preferences file). */
-    private fun loadChoice(): LayerChoice {
-        val p = getSharedPreferences(PREFS, MODE_PRIVATE)
-        return LayerChoice(p.getBoolean("track", true), p.getBoolean("lines", true), p.getBoolean("stations", true), p.getBoolean("satellite", false))
+    /** "My location": on (asking Android first if needed) or off. */
+    private fun toggleLocation() {
+        if (location == LocationState.ON || location == LocationState.LOCATING) {
+            stopLocation()
+        } else if (reader.permitted()) {
+            startLocation()
+        } else {
+            askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
     }
 
-    private fun saveChoice(c: LayerChoice) {
+    private fun startLocation() {
+        if (!reader.phoneLocationOn()) {
+            location = LocationState.PHONE_OFF
+            return
+        }
+        location = LocationState.LOCATING
+        val m = model as TrainMapModel
+        locationJob?.cancel()
+        // Fixes only while the screen is visible; each only to the engine.
+        locationJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                reader.fixes().collect { f ->
+                    location = LocationState.ON
+                    m.onFix(f.lat, f.lon, f.accuracyM)
+                }
+            }
+        }
+    }
+
+    private fun stopLocation() {
+        locationJob?.cancel()
+        locationJob = null
+        location = LocationState.OFF
+        (model as TrainMapModel).locationOff()
+    }
+
+    /** The Layers sheet's settings, kept on the phone (its own preferences file); the matrix as the web keeps it. */
+    private fun loadSettings(): MapSettings {
+        val p = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val rows = LayerMatrix.rowsFor(args.country, true)
+        return MapSettings(
+            LayerMatrix.load(p.getString(LayerMatrix.storeKey(args.country), null), rows),
+            stopped = p.getBoolean("stopped", true),
+            scheduled = p.getBoolean("scheduled", true),
+            satellite = p.getBoolean("satellite", false),
+        )
+    }
+
+    private fun saveSettings(s: MapSettings) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putBoolean("track", c.track).putBoolean("lines", c.lines).putBoolean("stations", c.stations).putBoolean("satellite", c.satellite)
+            .putString(LayerMatrix.storeKey(args.country), s.matrix.store())
+            .putBoolean("stopped", s.stopped).putBoolean("scheduled", s.scheduled).putBoolean("satellite", s.satellite)
             .apply()
     }
 

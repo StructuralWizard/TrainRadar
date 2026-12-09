@@ -88,4 +88,28 @@ class NativeMapUnitTest {
         val t = listOf(0, 1, 1, 3, 2).mapIndexed { i, c -> MapTrain("$i", 0.0, 0.0, c) }
         assertEquals(listOf(1, 2, 1, 1), countsByClass(t).toList())
     }
+
+    @Test
+    fun nearYouAndAmIOnThisTrain() {
+        val st = nearStations("""[{"id":"17000","name":"Madrid-Chamartín","lat":40.47,"lon":-3.68,"distance_m":350,"services":3}]""")
+        assertEquals(listOf(NearStation("17000", "Madrid-Chamartín", 40.47, -3.68, 350.0)), st)
+        assertEquals("350 m", tx.distance(347.0))
+        assertEquals("2.4 km", tx.distance(2_412.0))
+        assertEquals("24 km", tx.distance(24_300.0))
+        val title = { i: Int -> if (i == 7) "Train 2K36 · LM" else null }
+        val key = { i: Int -> if (i == 7) "W1" else null }
+        assertEquals("Watching how you move (40 s)…" to null, onboardSentence("""{"status":"collecting","samples":3,"span_secs":40,"candidates":[]}""", tx, title, key))
+        assertEquals(tx.onboardNone to null, onboardSentence("""{"status":"none","candidates":[]}""", tx, title, key))
+        assertEquals(
+            "You're probably on Train 2K36 · LM (high confidence)." to "W1",
+            onboardSentence("""{"status":"match","candidates":[{"index":7,"trip_id":"W1","number":"2K36","median_m":40,"confidence":"high"}]}""", tx, title, key),
+        )
+        assertEquals(
+            "You could be on Train 2K36 · LM, Train 2K38. I can't tell them apart yet." to null,
+            onboardSentence(
+                """{"status":"ambiguous","candidates":[{"index":7,"number":"2K36","confidence":"medium"},{"index":-1,"number":"2K38","confidence":"low"}]}""",
+                tx, title, key,
+            ),
+        )
+    }
 }

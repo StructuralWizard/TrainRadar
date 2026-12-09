@@ -164,4 +164,35 @@ class NativeSceneTest {
         // A unit square: half a unit inside at its centre.
         assertEquals(0.5, NativeIcons.polygon(doubleArrayOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0), 0.5, 0.5), 1e-9)
     }
+
+    @Test
+    fun ringsForStoppedAndSelectedTrains() {
+        val ts = listOf(
+            SceneTrain("a", 40.0, -3.0, 0, null, null, flags = 1),
+            SceneTrain("b", 40.1, -3.1, 0, null, null, flags = 2),
+            SceneTrain("c", 40.2, -3.2, 0, null, null),
+        )
+        val ls = NativeScene.trains(ts, 1.0, selected = "c").associateBy { it.id }
+        val stopped = ls["stopped-ring"]!!
+        assertEquals(listOf("a", "b"), stopped.keys.toList())
+        assertEquals(listOf(0, 1), stopped.style.toList()) // stopped thick, likely thin
+        assertEquals(2.5f, stopped.styles[0].sw.at(10.0))
+        assertEquals(listOf("c"), ls["selected-ring"]!!.keys.toList())
+        assertEquals(0, NativeScene.trains(ts, 1.0, null, stopped = false).first { it.id == "stopped-ring" }.n)
+        assertEquals(0, NativeScene.trains(ts, 1.0).first { it.id == "selected-ring" }.n)
+    }
+
+    @Test
+    fun theUsersDotAndAccuracy() {
+        val ls = NativeScene.user(40.0, -3.0, 100.0).associateBy { it.id }
+        val dot = ls["user"]!!
+        assertEquals(MapMath.mercX(-3.0), dot.x[0], 1e-12)
+        val area = ls["user-accuracy"]!!
+        assertEquals("fills", area.kind)
+        // 100 m across in latitude: the ring's height in Mercator around 40°N.
+        val ring = area.parts[0][0]
+        val ys = ring.filterIndexed { i, _ -> i % 2 == 1 }
+        val height = ys.max() - ys.min()
+        assertEquals(MapMath.mercY(40.0 - 100 / 111_320.0) - MapMath.mercY(40.0 + 100 / 111_320.0), height, 1e-9)
+    }
 }

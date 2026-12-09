@@ -1,5 +1,6 @@
 package com.metranos.trainradar.nativeapp.ui
 
+import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.Scene
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,8 @@ data class MapTrain(
     val bearing: Float? = null,
     /** The map's label beside the train from zoom 11 ("C5 · +3"), null for none. */
     val chip: String? = null,
+    /** The engine's flags (stopped rings), 0 when not the engine's. */
+    val flags: Int = 0,
 )
 
 /** What the screen draws. */
@@ -49,6 +52,7 @@ data class CameraStart(val lat: Double, val lon: Double, val zoom: Float) {
 }
 
 private val NO_LAYERS = MutableStateFlow<List<Scene.Layer>>(emptyList())
+private val NO_NEAR = MutableStateFlow<NearUi?>(null)
 
 /** What the screen needs from a view model. */
 interface TrainMapModel {
@@ -57,6 +61,18 @@ interface TrainMapModel {
 
     /** The map's layers that change rarely: track, lines, stations (NativeScene). */
     val layers: StateFlow<List<Scene.Layer>> get() = NO_LAYERS
+
+    /** Near you, while "My location" is on. */
+    val near: StateFlow<NearUi?> get() = NO_NEAR
+
+    /** The layer matrix and the timetable-only switch changed. */
+    fun setMatrix(m: LayerMatrix, scheduled: Boolean) {}
+
+    /** A fix of the user's (only ever kept on the phone). */
+    fun onFix(lat: Double, lon: Double, accuracyM: Double) {}
+
+    /** "My location" turned off: forget the fixes. */
+    fun locationOff() {}
 
     /** A train tapped (its [MapTrain.key]), or null to close the card. */
     fun select(key: String?)

@@ -17,6 +17,10 @@ data class SceneTrain(
     val label: String?,
     /** Its index in the engine's positions (for trainJson), -1 when not the engine's. */
     val index: Int = -1,
+    /** The engine's flags (1 stopped, 2 likely stopped, 4 timetable only, 8 commuter, 16 high speed, 32 medium). */
+    val flags: Int = 0,
+    /** Its route or line ("C5", "LO", "Victoria"): the UK's rows go by it. */
+    val route: String = "",
 )
 
 /**
@@ -160,11 +164,11 @@ object NativeScene {
      * metre gauge, conventional and high speed (on top), a white casing and
      * the line in its colour; track out of use faded.
      */
-    fun track(geojson: String, k: Double): List<Scene.Layer> {
+    fun track(geojson: String, k: Double, kinds: Set<String> = setOf("md", "ld", "av")): List<Scene.Layer> {
         val all = features(geojson)
         val out = ArrayList<Scene.Layer>()
         var z = 10
-        for (kind in listOf("md", "ld", "av")) {
+        for (kind in listOf("md", "ld", "av").filter { it in kinds }) {
             val mine = all.filter { it.optJSONObject("properties")?.optBoolean(kind) == true }
             val casing = mine.map { Item(parts(it.optJSONObject("geometry")), 0) }.filter { it.parts.isNotEmpty() }
             out += shapesLayer("track-$kind-casing", z++, listOf(line(curve(TRACK_W, k, 3.0), colour(0xFFFFFFFF, 0.9))), casing)
@@ -195,8 +199,8 @@ object NativeScene {
      * Cercanías lines in their colours (the engine's `linesGeoJson`) over the
      * track, with a white casing; dashed orange over a line a notice names.
      */
-    fun lines(geojson: String, k: Double): List<Scene.Layer> {
-        val fs = features(geojson)
+    fun lines(geojson: String, k: Double, keep: (JSONObject) -> Boolean = { true }): List<Scene.Layer> {
+        val fs = features(geojson).filter { keep(it.optJSONObject("properties") ?: JSONObject()) }
         val casing = ArrayList<Item>()
         val items = ArrayList<Item>()
         val notices = ArrayList<Item>()
@@ -267,9 +271,9 @@ object NativeScene {
      * 6, all from 9, white discs ringed in their service's colour; the big
      * ones (both services) named from 8, the rest from 11.
      */
-    fun stations(geojson: String): List<Scene.Layer> {
+    fun stations(geojson: String, keep: (JSONObject) -> Boolean = { true }): List<Scene.Layer> {
         data class St(val x: Double, val y: Double, val services: Int, val name: String)
-        val all = features(geojson).mapNotNull { f ->
+        val all = features(geojson).filter { keep(it.optJSONObject("properties") ?: JSONObject()) }.mapNotNull { f ->
             val g = f.optJSONObject("geometry") ?: return@mapNotNull null
             if (g.optString("type") != "Point") return@mapNotNull null
             val c = g.optJSONArray("coordinates") ?: return@mapNotNull null
@@ -307,7 +311,7 @@ object NativeScene {
      * (times the size factor [k]); from zoom 9 a white arrow on it to where
      * it is heading; from 11 its label in a dark chip beside it.
      */
-    fun trains(trains: List<SceneTrain>, k: Double): List<Scene.Layer> {
+    fun trains(trains: List<SceneTrain>, k: Double, selected: String? = null, stopped: Boolean = true): List<Scene.Layer> {
         val size = curve(doubleArrayOf(4.0, 0.55, 6.0, 0.75, ARROW_ZOOM.toDouble(), 1.15, 12.0, 1.6, 15.0, 1.9), k)
         val discs = (0 until 4).map { c ->
             Scene.Style.of(JSONObject()).apply {
@@ -348,7 +352,33 @@ object NativeScene {
         }
         val withHead = trains.filter { it.bearing != null }
         val labelled = trains.filter { !it.label.isNullOrEmpty() }
+        // A train stopped between stations: a red ring (thinner when only likely).
+        val halted = if (stopped) trains.filter { it.flags and (FLAG_STOPPED or FLAG_STOPPED_LIKELY) != 0 } else emptyList()
+        val ringR = curve(doubleArrayOf(4.0, 7.0, 8.0, 12.0, 9.0, 14.0, 12.0, 18.0, 15.0, 21.0), k)
+        val rings = listOf(2.5, 1.5).map { w ->
+            Scene.Style.of(JSONObject()).apply {
+                t = "c"
+                r = ringR
+                fill = colour(0x00000000)
+                stroke = colour(0xFFB91C1C)
+                sw = num(w)
+            }
+        }
+        val sel = selected?.let { key -> trains.firstOrNull { it.key == key } }
+        val selStyle = Scene.Style.of(JSONObject()).apply {
+            t = "c"
+            r = curve(doubleArrayOf(4.0, 9.0, 8.0, 13.0, 9.0, 15.0, 12.0, 20.0, 15.0, 24.0), k)
+            fill = colour(0x2E1D4ED8)
+            stroke = colour(0xFF1D4ED8)
+            sw = num(2.0)
+        }
         return listOf(
+            pointsLayer("selected-ring", 38, 0f, 24f, listOf(selStyle), if (sel == null) 0 else 1) { l ->
+                if (sel != null) place(l, 0, sel)
+            },
+            pointsLayer("stopped-ring", 39, 0f, 24f, rings, halted.size) { l ->
+                halted.forEachIndexed { i, t -> place(l, i, t); l.style[i] = if (t.flags and FLAG_STOPPED != 0) 0 else 1 }
+            },
             pointsLayer("trains", 40, 0f, 24f, discs, trains.size) { l ->
                 trains.forEachIndexed { i, t -> place(l, i, t); l.style[i] = t.delayClass.coerceIn(0, 3); l.sort[i] = t.delayClass.toFloat() }
             },
@@ -359,6 +389,48 @@ object NativeScene {
                 labelled.forEachIndexed { i, t -> place(l, i, t); l.texts[i] = t.label!!; l.sort[i] = 3f - t.delayClass }
             },
         )
+    }
+
+    /**
+     * The user's position (web/js/map.js "user", "user-accuracy"): a blue
+     * dot with a white rim in a faint circle of its accuracy. Drawn only;
+     * nothing about it leaves the phone.
+     */
+    fun user(lat: Double, lon: Double, accuracyM: Double): List<Scene.Layer> {
+        val x = MapMath.mercX(lon)
+        val y = MapMath.mercY(lat)
+        // The accuracy circle: 48 points, in metres along the ground.
+        val ring = DoubleArray(49 * 2)
+        val dLat = accuracyM / 111_320.0
+        val dLon = accuracyM / (111_320.0 * Math.cos(Math.toRadians(lat)).coerceAtLeast(0.01))
+        for (i in 0..48) {
+            val a = 2 * Math.PI * i / 48
+            ring[2 * i] = MapMath.mercX(lon + dLon * Math.cos(a))
+            ring[2 * i + 1] = MapMath.mercY(lat + dLat * Math.sin(a))
+        }
+        val area = Scene.Layer().apply {
+            id = "user-accuracy"
+            kind = "fills"
+            mode = "canvas"
+            z = 50
+            styles = arrayOf(Scene.Style.of(JSONObject()).apply { t = "f"; col = colour(0x1F2563EB); out = colour(0xFF2563EB) })
+            parts = arrayOf(arrayOf(ring))
+            style = intArrayOf(0)
+            bbox = doubleArrayOf(ring.filterIndexed { i, _ -> i % 2 == 0 }.min(), ring.filterIndexed { i, _ -> i % 2 == 1 }.min(), ring.filterIndexed { i, _ -> i % 2 == 0 }.max(), ring.filterIndexed { i, _ -> i % 2 == 1 }.max())
+            n = 1
+        }
+        val dot = pointsLayer("user", 51, 0f, 24f, listOf(Scene.Style.of(JSONObject()).apply {
+            t = "c"
+            r = num(7.0)
+            fill = colour(0xFF2563EB)
+            stroke = colour(0xFFFFFFFF)
+            sw = num(2.5)
+        }), 1) { l ->
+            l.x[0] = x
+            l.y[0] = y
+            l.keys[0] = "user"
+        }
+        return listOf(area, dot)
     }
 
     private fun place(l: Scene.Layer, i: Int, t: SceneTrain) {
@@ -384,6 +456,8 @@ object NativeScene {
     }
 
     /** web/js/map.js FLAG bits. */
+    const val FLAG_STOPPED = 1
+    const val FLAG_STOPPED_LIKELY = 2
     const val FLAG_SCHEDULED = 4
     const val FLAG_COMMUTER = 8
 
@@ -409,7 +483,7 @@ object NativeScene {
                 else -> classOf(i) ?: delayClass(delay)
             }
             val label = trainLabel(r.optString(1), r.optString(2), delay, flags and FLAG_COMMUTER != 0, onTime)
-            out += SceneTrain(r.optString(0).ifEmpty { "#$i" }, lat, lon, cls, bearing, label, i)
+            out += SceneTrain(r.optString(0).ifEmpty { "#$i" }, lat, lon, cls, bearing, label, i, flags, r.optString(1))
         }
         return out
     }

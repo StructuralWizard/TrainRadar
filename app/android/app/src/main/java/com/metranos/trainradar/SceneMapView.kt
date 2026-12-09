@@ -76,28 +76,26 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
 
     private val staticIds = HashSet<String>()
 
-    /**
-     * The layers that change rarely (NativeScene: track, lines, stations),
-     * each kind shown or not.
-     */
-    fun setStatic(all: List<Scene.Layer>, track: Boolean, lines: Boolean, stations: Boolean) {
-        val shown = all.filter {
-            when {
-                it.id.startsWith("track") -> track
-                it.id.startsWith("lines") -> lines
-                it.id.startsWith("station") -> stations
-                else -> true
-            }
-        }
+    /** The layers that change rarely (NativeScene: track, lines, stations), already filtered. */
+    fun setStatic(all: List<Scene.Layer>) {
         val owned = HashSet(staticIds).apply { addAll(all.map { it.id }) }
         staticIds.clear()
         staticIds.addAll(owned)
-        setLayers(owned, shown)
+        setLayers(owned, all)
     }
 
-    /** The trains, their arrows and labels (NativeScene.trains), at the size factor [k]. */
-    fun setTrains(trains: List<SceneTrain>, k: Double) {
-        setLayers(TRAIN_LAYERS, NativeScene.trains(trains, k))
+    /**
+     * The trains, their arrows, labels and rings (NativeScene.trains), at
+     * the size factor [k]; [selected] ringed in blue, stopped ones in red
+     * when [stopped].
+     */
+    fun setTrains(trains: List<SceneTrain>, k: Double, selected: String?, stopped: Boolean) {
+        setLayers(TRAIN_LAYERS, NativeScene.trains(trains, k, selected, stopped))
+    }
+
+    /** The user's position, or none. Drawn only. */
+    fun setUser(lat: Double?, lon: Double?, accuracyM: Double) {
+        setLayers(USER_LAYERS, if (lat == null || lon == null) emptyList() else NativeScene.user(lat, lon, accuracyM))
     }
 
     /** Replace the layers with these ids ([ids] all the ids this caller owns); the others stay. */
@@ -162,6 +160,7 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
 
     companion object {
         private const val TAG = "TrainRadarMap"
-        private val TRAIN_LAYERS = setOf("trains", "trains-ring", "train-labels")
+        private val TRAIN_LAYERS = setOf("selected-ring", "stopped-ring", "trains", "trains-ring", "train-labels")
+        private val USER_LAYERS = setOf("user-accuracy", "user")
     }
 }

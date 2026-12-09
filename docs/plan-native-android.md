@@ -160,7 +160,7 @@ bindings, over JNA) rather than hand-written JNI. As built in N1:
   train natively"; positions as a byte array rather than a list (fine at
   a few thousand trains a second).
 
-## Step N2 (the map's layers), first part
+## Step N2 (the map's layers)
 
 - **Drawing:** Google's `MapView` with #255's renderers over it
   (`SceneMapView`): lines into tiles (`SceneTiles`), points on a canvas
@@ -181,8 +181,23 @@ bindings, over JNA) rather than hand-written JNI. As built in N1:
 - **Engine:** `replay_frame_json` (each train's key, label parts, position,
   heading), `lines_geojson`, `track_geojson` exported; the rail network file
   is now loaded (the track is drawn from it).
-- **Still to do in N2:** my location and "near you", "Am I on this train?",
-  stopped and selected rings, the layer matrix by service, line labels.
+- **Rings:** a red ring round a train stopped between stations (thinner
+  when only likely), a blue one round the selected train.
+- **The layer matrix** (`LayerMatrix`, a port of `web/js/layermatrix.js` with
+  its tests): a row per kind of service (the UK: National Rail, Overground,
+  Elizabeth line, Underground, DLR, Trams), a box each for its lines,
+  stations and trains, applied as `main.js` applies it; the stopped and
+  timetable-only trains' switches; satellite. Kept on the phone in the web's
+  format.
+- **My location** (the button in the bar): Android's permission asked when
+  first tapped; the fused provider read only while the screen is visible
+  and the button on; a blue dot in a circle of its accuracy. The fixes go
+  to the engine on the phone only (nothing is sent or stored), for **near
+  you** (the 3 nearest stations within 30 km; a tap moves the map there) and
+  **"Am I on this train?"** (the engine's onboard match, the web's
+  sentences; a match opens the train).
+- **Not done:** rail lines have no labels on the web map either, so none
+  here.
 
 ## Testing
 

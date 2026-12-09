@@ -1,6 +1,7 @@
 package com.metranos.trainradar.nativeapp.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,50 +12,55 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.metranos.trainradar.NativeTexts
-import com.metranos.trainradar.Scene
-import com.metranos.trainradar.SceneMapView
-import com.metranos.trainradar.SceneTrain
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.metranos.trainradar.LayerMatrix
+import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.Scene
+import com.metranos.trainradar.SceneMapView
+import com.metranos.trainradar.SceneTrain
 import java.text.DateFormat
 import java.util.Date
 
@@ -68,21 +74,55 @@ fun countsByClass(trains: List<MapTrain>): IntArray {
     return c
 }
 
+/** What the Layers sheet sets (web: the layer matrix and its switches), kept on the phone. */
+data class MapSettings(
+    val matrix: LayerMatrix,
+    val stopped: Boolean = true,
+    val scheduled: Boolean = true,
+    val satellite: Boolean = false,
+)
+
+/** "My location": off, finding the first fix, on, or why it can't be. */
+enum class LocationState { OFF, LOCATING, ON, DENIED, PHONE_OFF }
+
+/** Where to move the camera next (each request its own [seq]). */
+data class CameraTarget(val lat: Double, val lon: Double, val googleZoom: Float, val seq: Int)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveMapScreen(
     ui: MapUi,
     card: TrainCard?,
     layers: List<Scene.Layer>,
-    choice: LayerChoice,
+    near: NearUi?,
+    settings: MapSettings,
+    country: String,
     start: CameraStart,
     sizeFactor: Double,
     tx: NativeTexts,
     mapAvailable: Boolean,
+    location: LocationState,
     onSelect: (String?) -> Unit,
-    onChoice: (LayerChoice) -> Unit,
+    onSettings: (MapSettings) -> Unit,
+    onLocation: () -> Unit,
     onBack: () -> Unit,
 ) {
+    var selected by remember { mutableStateOf<String?>(null) }
+    var target by remember { mutableStateOf<CameraTarget?>(null) }
+    var sheet by remember { mutableStateOf(false) }
+    val select = { key: String? ->
+        selected = key
+        onSelect(key)
+    }
+    // The first fix: the map goes to the user (Google zoom 14, the web's 13).
+    var centred by remember { mutableStateOf(false) }
+    LaunchedEffect(near != null) {
+        if (near == null) centred = false
+        else if (!centred) {
+            centred = true
+            target = CameraTarget(near.lat, near.lon, 14f, (target?.seq ?: 0) + 1)
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -101,25 +141,54 @@ fun LiveMapScreen(
                         )
                     }
                 },
-                actions = { if (mapAvailable) LayersMenu(choice, tx, onChoice) },
+                actions = {
+                    IconButton(onClick = onLocation, modifier = Modifier.testTag("native-location")) {
+                        val on = location == LocationState.ON || location == LocationState.LOCATING
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            contentDescription = if (on) tx.locationOff else tx.myLocation,
+                            tint = if (on) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    if (mapAvailable) TextButton(onClick = { sheet = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
+                },
             )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (mapAvailable) TrainMap(ui.trains, layers, choice, start, sizeFactor, onSelect) else TrainList(ui.trains, tx)
+            if (mapAvailable) {
+                TrainMap(ui.trains, layers, near, settings, selected, target, start, sizeFactor, select)
+            } else {
+                TrainList(ui.trains, tx)
+            }
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
-                if (ui.offline || ui.failed) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
-                        Text(tx.offline, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
+                val note = when {
+                    ui.offline || ui.failed -> tx.offline
+                    location == LocationState.LOCATING -> tx.locating
+                    location == LocationState.DENIED -> tx.locationDenied
+                    location == LocationState.PHONE_OFF -> tx.locationPhoneOff
+                    else -> null
+                }
+                if (note != null) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(note, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("native-note"), style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.size(8.dp))
                 }
                 if (card != null) {
-                    Card(card, onClose = { onSelect(null) })
+                    Card(card, onClose = { select(null) })
+                    Spacer(Modifier.size(8.dp))
+                } else if (near != null) {
+                    Near(near, tx, onStation = { s -> target = CameraTarget(s.lat, s.lon, 15f, (target?.seq ?: 0) + 1) }, onTrain = select)
                     Spacer(Modifier.size(8.dp))
                 }
                 if (ui.trains.isNotEmpty()) Legend(ui.trains, tx)
             }
+        }
+    }
+    if (sheet) {
+        ModalBottomSheet(onDismissRequest = { sheet = false }) {
+            LayersSheet(settings, country, tx, onSettings)
         }
     }
 }
@@ -131,14 +200,14 @@ private fun subtitle(ui: MapUi, tx: NativeTexts): String = when {
         tx.updated(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(ui.updatedAtMs)))
 }
 
-/** Which of the map's layers show (the native map's Layers menu), kept between visits. */
-data class LayerChoice(val track: Boolean = true, val lines: Boolean = true, val stations: Boolean = true, val satellite: Boolean = false)
-
 @Composable
 private fun TrainMap(
     trains: List<MapTrain>,
     layers: List<Scene.Layer>,
-    choice: LayerChoice,
+    near: NearUi?,
+    settings: MapSettings,
+    selected: String?,
+    target: CameraTarget?,
     start: CameraStart,
     sizeFactor: Double,
     onSelect: (String?) -> Unit,
@@ -146,43 +215,98 @@ private fun TrainMap(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Google's map with #255's renderers over it (SceneMapView): lines in
-    // tiles; trains, arrows, labels and stations on the canvas above.
+    // tiles; trains, arrows, labels, rings and stations on the canvas above.
     val view = remember { SceneMapView(context, CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lon), start.zoom)) }
     DisposableEffect(lifecycle) {
         lifecycle.addObserver(view)
         onDispose { lifecycle.removeObserver(view) }
     }
     SideEffect { view.onTrainTap = onSelect }
-    LaunchedEffect(layers, choice) { view.setStatic(layers, choice.track, choice.lines, choice.stations) }
-    LaunchedEffect(choice.satellite) { view.setSatellite(choice.satellite) }
-    LaunchedEffect(trains, sizeFactor) {
-        view.setTrains(trains.map { SceneTrain(it.key, it.lat, it.lon, it.delayClass, it.bearing, it.chip) }, sizeFactor)
+    LaunchedEffect(layers) { view.setStatic(layers) }
+    LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }
+    LaunchedEffect(trains, sizeFactor, selected, settings.stopped) {
+        view.setTrains(
+            trains.map { SceneTrain(it.key, it.lat, it.lon, it.delayClass, it.bearing, it.chip, flags = it.flags) },
+            sizeFactor,
+            selected,
+            settings.stopped,
+        )
     }
+    LaunchedEffect(near?.lat, near?.lon, near?.accuracyM) { view.setUser(near?.lat, near?.lon, near?.accuracyM ?: 0.0) }
+    LaunchedEffect(target?.seq) { target?.let { view.moveTo(it.lat, it.lon, it.googleZoom) } }
     AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag("native-map"))
 }
 
-/** The Layers menu: track, lines, stations, satellite. */
+/**
+ * The Layers sheet (web: the layers panel): a row per kind of service (the
+ * UK: its networks), a box each for its lines, stations and trains; the
+ * stopped and timetable-only trains; Google's satellite imagery.
+ */
 @Composable
-private fun LayersMenu(choice: LayerChoice, tx: NativeTexts, onChoice: (LayerChoice) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            LayerItem(tx.track, choice.track) { onChoice(choice.copy(track = !choice.track)) }
-            LayerItem(tx.lines, choice.lines) { onChoice(choice.copy(lines = !choice.lines)) }
-            LayerItem(tx.stations, choice.stations) { onChoice(choice.copy(stations = !choice.stations)) }
-            LayerItem(tx.satellite, choice.satellite) { onChoice(choice.copy(satellite = !choice.satellite)) }
+private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit) {
+    val m = settings.matrix
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Text(tx.layers, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            for (label in listOf(tx.colLines, tx.colStations, tx.colTrains)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(72.dp), maxLines = 1)
+            }
         }
+        for (row in m.rows) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tx.row(row, country == "es"), modifier = Modifier.weight(1f))
+                for (col in LayerMatrix.COLS) {
+                    Box(Modifier.width(72.dp)) {
+                        Checkbox(
+                            checked = m.on(row, col),
+                            onCheckedChange = { onSettings(settings.copy(matrix = m.toggled(row, col))) },
+                            modifier = Modifier.testTag("mx-$row-$col").semantics { contentDescription = "${tx.row(row, country == "es")} $col" },
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        SwitchRow(tx.stopped, settings.stopped) { onSettings(settings.copy(stopped = it)) }
+        SwitchRow(tx.scheduled, settings.scheduled) { onSettings(settings.copy(scheduled = it)) }
+        SwitchRow(tx.satellite, settings.satellite) { onSettings(settings.copy(satellite = it)) }
     }
 }
 
 @Composable
-private fun LayerItem(label: String, on: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label) },
-        leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
-        onClick = onClick,
-    )
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = onChange)
+    }
+}
+
+/** Near you: the nearest stations (a tap goes there) and "Am I on this train?". */
+@Composable
+private fun Near(near: NearUi, tx: NativeTexts, onStation: (NearStation) -> Unit, onTrain: (String?) -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("native-near")) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(tx.nearYou, style = MaterialTheme.typography.titleMedium)
+            for (s in near.stations) {
+                Row(Modifier.fillMaxWidth().clickable { onStation(s) }.padding(vertical = 4.dp)) {
+                    Text(s.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(tx.distance(s.distanceM), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (near.onboard != null) {
+                Spacer(Modifier.size(6.dp))
+                Text(tx.onboardTitle, style = MaterialTheme.typography.labelLarge)
+                val key = near.onboardKey
+                Text(
+                    near.onboard,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (key != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                    modifier = if (key != null) Modifier.clickable { onTrain(key) } else Modifier,
+                )
+            }
+        }
+    }
 }
 
 @Composable

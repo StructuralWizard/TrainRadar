@@ -60,6 +60,14 @@ class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
 
     fun stationsGeojson(): String = e.stationsGeojson()
 
+    fun nearestStationsJson(lat: Double, lon: Double, k: Int, maxM: Double): String = e.nearestStationsJson(lat, lon, k.toUInt(), maxM)
+
+    fun onboardAdd(lat: Double, lon: Double, accuracyM: Double, nowMs: Long) = e.onboardAdd(lat, lon, accuracyM, nowMs.toDouble())
+
+    fun onboardClear() = e.onboardClear()
+
+    fun onboardJson(): String = e.onboardJson()
+
     override fun close() = e.close()
 
     companion object {
