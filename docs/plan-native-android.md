@@ -11,8 +11,10 @@ The website stays as it is: `web/` keeps MapLibre, the wasm engine and
 every feature. Only the Android app changes.
 
 **Status:** steps N0 (this document and a first native screen behind an
-off-by-default switch) and N1 (the engine on Android, every country's
-trains) built. The maintainer reads this plan before the later steps are
+off-by-default switch), N1 (the engine on Android, every country's
+trains) and N2 (the map's layers, my location) built and in closed
+testing; N3's search, train sheet and station boards built (plan ahead
+next). The maintainer reads this plan before the later steps are
 built; on 9 December 2026 they approved N1's changes outside `app/`,
 `web/` and `docs/` (the engine crates, CI's NDK step).
 
@@ -59,9 +61,11 @@ about 60 modules in `web/js/`) inside a Capacitor 8 shell (`app/`):
   test tooling (`ui-test-junit4`) the emulator tests need. The existing Java
   (widgets, workers, services) stays Java until there is a reason to touch
   it; Kotlin calls it directly.
-- **The map is the base of every screen:** the Google Maps SDK through
-  `maps-compose`, with the bottom sheets (train, station, journey, buses) as
-  Compose sheets over it, as the web app's peek / half / full sheets.
+- **The map is the base of every screen:** the Google Maps SDK's `MapView`
+  with #255's renderers over it (`SceneMapView`, step N2; `maps-compose`
+  was tried in N0 and dropped, as a Compose view over the map takes its
+  touches), with the sheets (train, station, journey, buses) as Compose
+  panels over it, as the web app's phone sheets.
 - **Drawing:** a few hundred trains as map markers (step N0 does this); the
   thousands of buses and the line networks as in #255, ported rather than
   rewritten: `MapMath`'s homography for points drawn on one canvas above the
@@ -103,7 +107,136 @@ bindings, over JNA) rather than hand-written JNI. As built in N1:
 - The engine is called from one single-threaded dispatcher, off the main
   thread; its lock never waits in practice.
 
-## Step N0 (this PR)
+### Data and live feeds
+
+- **Reference data:** the same manifest and `.bin` files. The APK keeps its
+  bundled copy (as `tools/build-app.sh` does today); a `RefData` class in
+  Kotlin mirrors `web/js/data.js` (newer of bundled and remote by
+  `window_start` then `generated_at`, lazy regions by bounding box, refresh
+  every 30 minutes and on resume) and keeps files in the app's own storage
+  instead of the Cache API. The downloads screen becomes a WorkManager job.
+- **Live feeds:** a Kotlin `LiveFeeds` mirrors `web/js/feeds.js`:
+  `status.json` every 10 s while a screen is visible, each changed feed
+  fetched with `?v=<renfeLastModified>`, `fixes.tsv` once a minute, back-off
+  after failures, nothing while the app is in the background (the alerts
+  and widgets keep their own workers). Step N0 has the first part of this.
+- **HTTP:** `HttpURLConnection` (no OkHttp needed for GETs and a few
+  POSTs), with the same base URLs the web bundle gets from
+  `tools/build-web.sh` (`LIVE_BASE`, `API_BASE`, `BUS_BASE`, `REPORTS_BASE`,
+  `REMOTE_DATA`), passed to the native build as `BuildConfig` fields from the
+  same variables.
+- **The CSP** stays on the website and in the WebView build. The native
+  app has no CSP; its equivalent is that it only ever talks to the hosts
+  above, fixed at build time, and renders feed text as plain text (Compose
+  `Text` never interprets markup).
+
+### Languages
+
+- The 21 languages stay written once, in `web/js/i18n*.js` (about 900 keys
+  each). A small generator (Node, run by Gradle before `preBuild`,
+  `app/android/i18n/texts.mjs`) copies them into the build's assets as one
+  JSON file per language, read by `WebTexts.kt` with the web's own `t()`
+  rules (its fallbacks, its `{name}` placeholders), so the texts and their
+  translations are the web's, unchanged. Build output, not committed; it
+  lives beside the app, so `tools/` is untouched. (Built in N3, rather
+  than the `strings.xml` resources first planned: the same rules as the
+  web, and the language is the app's choice, not the phone's.)
+- The language chosen in the app becomes Android's per-app language
+  (`AppCompatDelegate.setApplicationLocales`), so the widgets, notifications
+  and system dialogs follow it. `Tr`/`TrTable` stay for the Java parts until
+  those read the generated resources too.
+- Steps N0–N2's handful of texts use `Tr.pick` (Spanish, English,
+  Portuguese, Japanese; English for the others), like the notifications;
+  they move to the web's texts as their screens are reworked.
+
+### Pro, billing, storage
+
+- **Billing:** the Google Play Billing Library (`billing-ktx`) directly, with
+  the same products (`pro_yearly`, `pro_monthly`, `pro_lifetime`,
+  `tip_small`, `tip_medium`, `tip_large`) and the same rules as
+  `web/js/entitlement.js` (Play is asked at start and on resume; its answer
+  kept 7 days offline, 30 for lifetime). Purchases are Play's, not the
+  WebView's, so nothing needs migrating: the native app asks Play and gets
+  the same answer.
+- **Storage:** the native app reads and writes the same `CapacitorStorage`
+  shared preferences keys (`favourites`, `commute`, `trips`,
+  `alert-config`, `pro-entitlement`, `widget-config`, `bus-stop-favs`…), in
+  the same JSON, so favourites, trips and widgets carry over both ways
+  while the two coexist, and the widgets and workers don't change. Settings
+  that live only in the WebView's `localStorage` today (language, last
+  view, lefty mode, train size) are read once through the bridge when the
+  native app first opens.
+- **Widgets, delay alerts, the get-off alert, in-app updates, Play
+  Integrity:** kept as they are.
+- **Location:** the fused location provider, only while a screen that
+  needs it is open, only after "Use my location"; compared on the phone,
+  never sent anywhere (AGENTS.md).
+
+## Coexistence during the migration
+
+As #255 did with Google's map:
+
+1. **A switch, off by default:** More → "Native app (preview)". It is
+   offered only where the native screens can run (a Maps key in the build
+   and Google Play services on the phone). With it on, More shows "Open the
+   native map". The WebView app stays the app.
+2. As screens arrive, the native app grows its own navigation, and the
+   WebView is reached from it for what isn't native yet (opening
+   `MainActivity` with a deep link: `trainradar://train/<n>` etc. already
+   exist). Shared preferences keep both sides in step.
+3. When the native app covers everything for a country, the switch turns
+   the launcher to it (an activity-alias enabled from the switch); testers
+   (closed testing) get it on by default.
+4. When it covers everything, it becomes the default for everyone, the
+   switch turns into "the old app" for a release or two, then the WebView,
+   Capacitor and `cordova-plugin-purchase` leave the APK. Phones without
+   Google Play services: see risks.
+
+## Inventory and order
+
+Sizes: S under a day, M a few days, L about a week, XL more. "Engine" means
+it needs N1. File references are to the web app.
+
+| Step | Feature | Web today | Native | Size |
+|---|---|---|---|---|
+| **N0** | Kotlin and Compose in the build; a native screen with Google's map and Spain's live trains from the feed's GPS fixes, coloured by delay; the switch | `map.js`, `feeds.js` | new | M |
+| **N1** | The engine through UniFFI; trains placed on track and moving between fixes, all 26 networks' trains, the delay key, stats | `main.js` loop, `feeds.js`, `data.js`, `source.js` | engine | L |
+| N1 | Reference data: bundled + remote manifest, lazy regions, refresh | `data.js` (294) | | M |
+| **N2** | Map layers: lines, stations, labels, heading arrows, stopped rings, train size, the layer matrix, satellite | `map.js` (1,146), `layermatrix.js`, `mapstyle.js` | port `Scene*` | L |
+| N2 | My location and "near you"; "Am I on this train?" | `location.js`, `main.js` 722–870 | engine | M |
+| **N3** | Search (trains, stations, places) | `main.js` renderSearch, `places.js` (333) | engine | M |
+| N3 | Train popup and sheet: stops, profile, trains ahead and behind, follow, share | `sheetui.js` (1,428), `ui.js` | engine | L |
+| N3 | Station boards: departures, arrivals, approaching, date and time, step-free (UK) | `main.js` 2771–2966 | engine | L |
+| N3 | Plan ahead (future dates, second timetable-only engine) | `planner.js` | engine | M |
+| **N4** | Favourites, pager, home-screen shortcuts | `favourites.js`, `main.js` 3423–3661 | prefs | M |
+| N4 | Notices and incidents, unread badge, sharing a notice | `main.js` 978–1300, `notice.js` | engine | L |
+| N4 | Delays-now list | `main.js` renderDelayedList | engine | S |
+| N4 | Networks: country switch, areas, overview map | `country.js`, `main.js` 245–366, 4674–4919 | | M |
+| N4 | Settings, language, More, About, backup export and import, delete all | `main.js` renderSettings, renderMore, `backup.js` | | M |
+| N4 | Deep links and app links, back button, last view | `native.js` parseLink, `lastview.js` | | S |
+| **N5** | Pro and Play billing, entitlement, Pro gates (about 33) | `billing.js`, `entitlement.js` | billing-ktx | M |
+| N5 | Commutes (Pro) | `commutes.js` (221) | engine | M |
+| N5 | Delay alerts settings (the worker is native already) | `alerts.js` | kept | S |
+| N5 | My trips and claims, CSV, image card (Pro) | `trips.js`, `card.js` | | M |
+| N5 | Delay history (Spain) | `history.js` | API | M |
+| N5 | Replay (Pro, Spain) | `replay.js`, `main.js` 5580–5795 | | L |
+| N5 | Notices history (Pro) | `main.js` 1150–1208 | API | S |
+| **N6** | Rail journey planner, saved journeys | `route.js`, `main.js` 5061–5231 | engine | L |
+| **N7** | UK buses and bikes: tiles, stops, routes, arrivals | `buses.js` (681), `main.js` 1349–2092 | port `Scene*` | XL |
+| N7 | Mixed journeys, "Go" mode with the get-off alert | `mixed.js`, `busjourney.js` | `TripService` kept | XL |
+| N7 | Travellers' reports (UK): consent, send with Play Integrity, undo, dispute | `reports.js`, `main.js` 2240–2485 | | L |
+| **N8** | Downloads and offline | `downloads.js` | WorkManager | M |
+| N8 | Cab-ride videos | `cabrides.js` | | S |
+| N8 | Widgets, alerts, get-off alert, in-app updates: moved from the bridge to direct calls | `native.js` appNative | kept | S |
+| N8 | Parity pass with the web, accessibility (TalkBack, font scale), brand and motion | | | L |
+
+The order follows what users see first (the map, then a train, then a
+station), then what Pro users pay for, then the UK's buses (the largest
+and most separate block), then the long tail. Spain is the reference
+network throughout; each step is done for every country the engine
+already handles, since the engine does the per-country work.
+
+## Step N0 (the first screen)
 
 - **Build:** Kotlin 2.2 and the Compose compiler plugin in
   `app/android/build.gradle`; Compose (BOM), `activity-compose`,
@@ -198,6 +331,41 @@ bindings, over JNA) rather than hand-written JNI. As built in N1:
   sentences; a match opens the train).
 - **Not done:** rail lines have no labels on the web map either, so none
   here.
+
+## Step N3 (search, sheets, boards)
+
+- **Search** (the bar's magnifier; `web/main.js` renderSearch): trains on
+  the map by number, line or trip (the engine's `search_json`), then
+  places: stations everywhere and, in Spain, cities, provinces and
+  communities (`search/Places.kt`, a port of `web/js/places.js` with its
+  tests and a check that its lists stay the web's). A train flies the map
+  to it and opens its sheet; a station opens its board; a city or a
+  province fits the map to it.
+- **The train sheet** (`sheetui.js` trainSheet): line badge in its
+  colour, number and destination, the delay pill, where it runs (its
+  Cercanías network, or its ends and times), platform, how fresh the
+  position is; cancelled, timetable-only and stopped notes; the stop
+  timeline (the last stop passed, "Now: between …", the next five, each
+  with its expected delay; all on request); the trains ahead and behind
+  (a tap opens them); more details (delay and its source, speed, the
+  track); where the data comes from with the operator's live page;
+  Follow (the map keeps the train in the middle) and Share (Android's
+  share sheet with the site's link).
+- **The station board** (`sheetui.js` stationSheet, `board.js`): the
+  lines calling, the Cercanías network and the distance from the user
+  (when My location is on); departures for the next 3 hours (the first
+  12, then the day's long-distance trains, as the web keeps them) and
+  trains on their way (90 minutes). A departure opens its train while it
+  is on the map; stations on the map are tappable; a stop in a train's
+  timeline opens its station; "Back to …" returns, as on the web.
+- **Engine:** `trip_json`, `profile_json`, `station_board_json`,
+  `station_arrivals_json` and `approaching_json` exported.
+- **Texts:** the web's, all 21 languages (see Languages).
+- **Next in N3:** plan ahead (a date and time on a board, a train on
+  another day: the web's second, timetable-only engine). Left for later
+  steps: favourites and commutes on the sheets (N4, N5), the delay
+  history (N5), travellers' reports and step-free stations (the UK, N7),
+  the height profile (it needs the Copernicus notice beside it).
 
 ## Testing
 
