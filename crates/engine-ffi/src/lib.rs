@@ -150,6 +150,23 @@ impl NativeEngine {
     pub fn stations_geojson(&self) -> String {
         self.engine().stations_geojson()
     }
+
+    /// Each train in [`Self::positions`] order: `[key, route, number,
+    /// destination, lon, lat, bearing, delay, flags]` (the map's labels).
+    pub fn replay_frame_json(&self, now_ms: f64) -> String {
+        self.engine().replay_frame_json(now_ms)
+    }
+
+    /// The lines in their colours (Cercanías), as GeoJSON.
+    pub fn lines_geojson(&self, now_ms: f64) -> String {
+        self.engine().lines_geojson(now_ms)
+    }
+
+    /// The rail network by kind of track (`av`, `ld`, `md`), as GeoJSON;
+    /// the trains' legs until the network is loaded.
+    pub fn track_geojson(&self) -> String {
+        self.engine().track_geojson()
+    }
 }
 
 #[cfg(test)]
@@ -191,5 +208,9 @@ mod tests {
         assert!(e.stats_json(1_765_222_800_000.0).contains("\"trains\":0"));
         assert_eq!(e.find_train("t".into(), "1".into()), -1);
         assert!(!engine_version().is_empty());
+        assert_eq!(e.replay_frame_json(0.0), "[]");
+        assert!(e.track_geojson().contains("FeatureCollection"));
+        assert!(e.lines_geojson(0.0).contains("FeatureCollection"));
+        assert!(e.stations_geojson().contains("FeatureCollection"));
     }
 }
