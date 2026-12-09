@@ -387,6 +387,14 @@ time, with the WebView app kept as the default until the native one covers every
   build's assets as `texts/<lang>.json`, read by `WebTexts.kt` with the web's `t()`
   fallbacks. Build output, never committed; a JVM test checks every key the native code
   asks for exists.
+- **Brand and motion** (`docs/design/brand/PROMPT_BRAND_MOTION.md`, steps in the plan):
+  the brand kit's SVGs (`docs/design/brand/svg/`) are VectorDrawables in `res/drawable`
+  (`radi_<state>_<blue|light>`, `radi_country_<code>`, `brand_app_icon*`), with each part
+  Radi animates kept as a named group. They're written by `node
+  app/android/brand/svg2vd.mjs` and committed; `BrandDrawablesTest` fails if one no longer
+  matches its SVG. The colours are `ui/theme/Brand.kt`; the motion tokens
+  `ui/theme/Motion.kt`, which follow "Remove animations" (fades of 80 ms at most, no loops).
+  Only the native screens use them.
 - **Building it** needs, besides Java, Node and the Android SDK: the NDK 28.2
   (`sdkmanager "ndk;28.2.13676358"`), Rust's Android targets (`rustup target add
   aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) and `cargo install
