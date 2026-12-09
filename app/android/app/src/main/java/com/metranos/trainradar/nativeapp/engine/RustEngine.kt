@@ -30,6 +30,10 @@ class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
         e.loadGeometry(bytes)
     }
 
+    override fun loadNetwork(bytes: ByteArray) {
+        e.loadNetwork(bytes)
+    }
+
     override fun ingest(key: String, bytes: ByteArray, nowMs: Long) {
         e.ingest(key, bytes, nowMs.toDouble())
     }
@@ -47,6 +51,14 @@ class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
     fun trainJson(index: Int, nowMs: Long): String = e.trainJson(index.toULong(), nowMs.toDouble())
 
     fun findTrain(tripId: String, number: String): Int = e.findTrain(tripId, number)
+
+    fun replayFrameJson(nowMs: Long): String = e.replayFrameJson(nowMs.toDouble())
+
+    fun linesGeojson(nowMs: Long): String = e.linesGeojson(nowMs.toDouble())
+
+    fun trackGeojson(): String = e.trackGeojson()
+
+    fun stationsGeojson(): String = e.stationsGeojson()
 
     override fun close() = e.close()
 

@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Signed-distance-field icons (the train arrows: edge at alpha 192, 24 per
  * pixel) are tinted with the layer's colour and halo as MapLibre draws them.
  */
-final class SceneImages {
+public final class SceneImages {
     static final class Img {
         final int w, h;
         final int[] argb;
@@ -42,6 +42,11 @@ final class SceneImages {
     void put(String name, byte[] png, boolean sdf, float ratio) {
         Bitmap b = BitmapFactory.decodeByteArray(png, 0, png.length);
         if (b == null) return;
+        put(name, b, sdf, ratio);
+    }
+
+    /** An icon made on the phone (the native map's, NativeIcons). */
+    void put(String name, Bitmap b, boolean sdf, float ratio) {
         images.put(name, new Img(b, sdf, ratio));
         tinted.evictAll();
     }

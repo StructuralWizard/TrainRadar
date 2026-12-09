@@ -105,6 +105,7 @@ interface EngineLoader {
     fun setRegionZone(code: String, tz: String)
     fun loadTimetable(bytes: ByteArray)
     fun loadGeometry(bytes: ByteArray)
+    fun loadNetwork(bytes: ByteArray)
 }
 
 /** Where reference data comes from: the APK's bundled copy, or the site's `data/`. */
@@ -135,6 +136,13 @@ class RefDataLoader(private val own: DataSource?, private val remote: DataSource
 
     fun loadStations(engine: EngineLoader) {
         engine.loadStations(base!!.file(manifest!!.stationsFile))
+    }
+
+    /** The rail network (the map's track), when the data has one; false when not. */
+    fun loadNetwork(engine: EngineLoader): Boolean {
+        val f = manifest?.networkFile ?: return false
+        engine.loadNetwork(base!!.file(f))
+        return true
     }
 
     /** One region: its zone, timetable and (when it has one) track. A bad track keeps straight lines. */

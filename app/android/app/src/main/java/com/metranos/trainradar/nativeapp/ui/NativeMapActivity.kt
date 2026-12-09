@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,7 +53,7 @@ class NativeMapActivity : ComponentActivity() {
                 if (RustEngine.available()) {
                     val own = if (args.data.isNotEmpty()) AssetDataSource(assets, args.data) else null
                     val far = if (args.remote.isNotEmpty()) HttpDataSource(args.remote) else null
-                    EngineMapViewModel(args.country, RefDataLoader(own, far), feeds, tx, withLabels = !mapAvailable(this@NativeMapActivity))
+                    EngineMapViewModel(args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor)
                 } else {
                     // Spain's feeds only: the GPS fixes need no timetable.
                     LiveMapViewModel(LiveFeed(feeds ?: AssetFeedSource(assets, "rt/")), tx)
@@ -77,12 +80,33 @@ class NativeMapActivity : ComponentActivity() {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 val ui by m.ui.collectAsStateWithLifecycle()
                 val card by m.card.collectAsStateWithLifecycle()
-                LiveMapScreen(ui, card, args.start, tx, mapAvailable, onSelect = m::select, onBack = { finish() })
+                val layers by m.layers.collectAsStateWithLifecycle()
+                var choice by remember { mutableStateOf(loadChoice()) }
+                LiveMapScreen(
+                    ui, card, layers, choice, args.start, args.sizeFactor, tx, mapAvailable,
+                    onSelect = m::select,
+                    onChoice = { choice = it; saveChoice(it) },
+                    onBack = { finish() },
+                )
             }
         }
     }
 
+    /** The Layers menu's choice, kept on the phone (its own preferences file). */
+    private fun loadChoice(): LayerChoice {
+        val p = getSharedPreferences(PREFS, MODE_PRIVATE)
+        return LayerChoice(p.getBoolean("track", true), p.getBoolean("lines", true), p.getBoolean("stations", true), p.getBoolean("satellite", false))
+    }
+
+    private fun saveChoice(c: LayerChoice) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean("track", c.track).putBoolean("lines", c.lines).putBoolean("stations", c.stations).putBoolean("satellite", c.satellite)
+            .apply()
+    }
+
     companion object {
+        private const val PREFS = "native-map"
+
         /** The web app's arguments, as JSON (NativeMapArgs). */
         const val EXTRA_ARGS = "args"
 

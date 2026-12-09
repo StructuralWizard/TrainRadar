@@ -1,8 +1,5 @@
 package com.metranos.trainradar.nativeapp.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,19 +37,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.model.BitmapDescriptor
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MapStyleOptions
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.metranos.trainradar.NativeTexts
-import com.metranos.trainradar.R
+import com.metranos.trainradar.Scene
+import com.metranos.trainradar.SceneMapView
+import com.metranos.trainradar.SceneTrain
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.text.DateFormat
 import java.util.Date
 
@@ -71,10 +73,14 @@ fun countsByClass(trains: List<MapTrain>): IntArray {
 fun LiveMapScreen(
     ui: MapUi,
     card: TrainCard?,
+    layers: List<Scene.Layer>,
+    choice: LayerChoice,
     start: CameraStart,
+    sizeFactor: Double,
     tx: NativeTexts,
     mapAvailable: Boolean,
     onSelect: (String?) -> Unit,
+    onChoice: (LayerChoice) -> Unit,
     onBack: () -> Unit,
 ) {
     Scaffold(
@@ -95,11 +101,12 @@ fun LiveMapScreen(
                         )
                     }
                 },
+                actions = { if (mapAvailable) LayersMenu(choice, tx, onChoice) },
             )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (mapAvailable) TrainMap(ui.trains, start, onSelect) else TrainList(ui.trains, tx)
+            if (mapAvailable) TrainMap(ui.trains, layers, choice, start, sizeFactor, onSelect) else TrainList(ui.trains, tx)
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
                 if (ui.offline || ui.failed) {
                     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
@@ -124,60 +131,58 @@ private fun subtitle(ui: MapUi, tx: NativeTexts): String = when {
         tx.updated(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(ui.updatedAtMs)))
 }
 
+/** Which of the map's layers show (the native map's Layers menu), kept between visits. */
+data class LayerChoice(val track: Boolean = true, val lines: Boolean = true, val stations: Boolean = true, val satellite: Boolean = false)
+
 @Composable
-private fun TrainMap(trains: List<MapTrain>, start: CameraStart, onSelect: (String?) -> Unit) {
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lon), start.zoom) }
-    val px = with(LocalDensity.current) { 14.dp.roundToPx() }
+private fun TrainMap(
+    trains: List<MapTrain>,
+    layers: List<Scene.Layer>,
+    choice: LayerChoice,
+    start: CameraStart,
+    sizeFactor: Double,
+    onSelect: (String?) -> Unit,
+) {
     val context = LocalContext.current
-    // As Google's map under the WebView (NativeMapPlugin, docs/android.md):
-    // styled from res/raw/google_map_style.json (no Map ID), no rotation.
-    val properties = remember { MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, R.raw.google_map_style)) }
-    GoogleMap(
-        modifier = Modifier.fillMaxSize().testTag("native-map"),
-        cameraPositionState = camera,
-        properties = properties,
-        uiSettings = MapUiSettings(
-            zoomControlsEnabled = false,
-            mapToolbarEnabled = false,
-            myLocationButtonEnabled = false,
-            rotationGesturesEnabled = false,
-            compassEnabled = false,
-        ),
-        onMapClick = { onSelect(null) },
-    ) {
-        // One icon per delay class, made once the map is ready (the
-        // factory needs Google's map initialised).
-        val icons = remember(px) { DELAY_COLORS.map { dot(it.toInt(), px) } }
-        for (t in trains) {
-            key(t.key) {
-                val marker = remember { MarkerState(LatLng(t.lat, t.lon)) }
-                marker.position = LatLng(t.lat, t.lon)
-                Marker(
-                    state = marker,
-                    icon = icons[t.delayClass.coerceIn(0, 3)],
-                    anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
-                    zIndex = t.delayClass.toFloat(),
-                    onClick = {
-                        onSelect(t.key)
-                        true
-                    },
-                )
-            }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Google's map with #255's renderers over it (SceneMapView): lines in
+    // tiles; trains, arrows, labels and stations on the canvas above.
+    val view = remember { SceneMapView(context, CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lon), start.zoom)) }
+    DisposableEffect(lifecycle) {
+        lifecycle.addObserver(view)
+        onDispose { lifecycle.removeObserver(view) }
+    }
+    SideEffect { view.onTrainTap = onSelect }
+    LaunchedEffect(layers, choice) { view.setStatic(layers, choice.track, choice.lines, choice.stations) }
+    LaunchedEffect(choice.satellite) { view.setSatellite(choice.satellite) }
+    LaunchedEffect(trains, sizeFactor) {
+        view.setTrains(trains.map { SceneTrain(it.key, it.lat, it.lon, it.delayClass, it.bearing, it.chip) }, sizeFactor)
+    }
+    AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag("native-map"))
+}
+
+/** The Layers menu: track, lines, stations, satellite. */
+@Composable
+private fun LayersMenu(choice: LayerChoice, tx: NativeTexts, onChoice: (LayerChoice) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            LayerItem(tx.track, choice.track) { onChoice(choice.copy(track = !choice.track)) }
+            LayerItem(tx.lines, choice.lines) { onChoice(choice.copy(lines = !choice.lines)) }
+            LayerItem(tx.stations, choice.stations) { onChoice(choice.copy(stations = !choice.stations)) }
+            LayerItem(tx.satellite, choice.satellite) { onChoice(choice.copy(satellite = !choice.satellite)) }
         }
     }
 }
 
-/** A disc in the delay's colour with a white rim, as the web map draws trains. */
-private fun dot(color: Int, px: Int): BitmapDescriptor {
-    val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-    val c = Canvas(b)
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    val r = px / 2f
-    p.color = android.graphics.Color.WHITE
-    c.drawCircle(r, r, r, p)
-    p.color = color
-    c.drawCircle(r, r, r * 0.72f, p)
-    return BitmapDescriptorFactory.fromBitmap(b)
+@Composable
+private fun LayerItem(label: String, on: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
+        onClick = onClick,
+    )
 }
 
 @Composable

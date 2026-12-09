@@ -160,6 +160,30 @@ bindings, over JNA) rather than hand-written JNI. As built in N1:
   train natively"; positions as a byte array rather than a list (fine at
   a few thousand trains a second).
 
+## Step N2 (the map's layers), first part
+
+- **Drawing:** Google's `MapView` with #255's renderers over it
+  (`SceneMapView`): lines into tiles (`SceneTiles`), points on a canvas
+  (`SceneOverlay`), in one `FrameLayout` so the canvas passes touches to the
+  map. `maps-compose` is gone: a Compose view over the map would have taken
+  its touches.
+- **Layers** (`NativeScene`, styled as `web/js/map.js`): the rail network by
+  kind of track with casings (out-of-use track faded), Cercanías lines in
+  their colours (dashed orange under a notice), stations by service (long
+  distance from zoom 6, all from 9, names from 8 or 11), and the trains as
+  the web draws them: a disc in the delay's colour with a white rim, a white
+  heading arrow from zoom 9, a dark label chip ("C5 · +3") from 11. Trains
+  glide between updates (by the engine's keys). Icons are exact
+  signed-distance fields (`NativeIcons`). "Train and line size" comes from
+  the web app.
+- **Layers menu:** track, lines, stations, satellite (Google's imagery with
+  labels), kept on the phone.
+- **Engine:** `replay_frame_json` (each train's key, label parts, position,
+  heading), `lines_geojson`, `track_geojson` exported; the rail network file
+  is now loaded (the track is drawn from it).
+- **Still to do in N2:** my location and "near you", "Am I on this train?",
+  stopped and selected rings, the layer matrix by service, line labels.
+
 ## Testing
 
 - **Pure logic in Kotlin** (feeds, rules, view-model state) is kept free of

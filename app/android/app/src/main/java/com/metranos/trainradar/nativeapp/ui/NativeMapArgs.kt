@@ -1,5 +1,6 @@
 package com.metranos.trainradar.nativeapp.ui
 
+import com.metranos.trainradar.NativeScene
 import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import org.json.JSONObject
@@ -23,10 +24,15 @@ data class NativeMapArgs(
     val remote: String,
     val lang: String,
     val start: CameraStart,
+    /** "Train and line size": small, medium or large (web/js/map.js TRAIN_SIZES). */
+    val size: String = "small",
 ) {
+    /** The size's factor on the trains' and lines' sizes. */
+    val sizeFactor: Double get() = NativeScene.TRAIN_SIZES[size] ?: 0.5
+
     fun toJson(): String = JSONObject()
         .put("country", country).put("live", live).put("status", status).put("data", data).put("remote", remote)
-        .put("lang", lang).put("lat", start.lat).put("lon", start.lon).put("zoom", (start.zoom - 0.5).toDouble())
+        .put("lang", lang).put("lat", start.lat).put("lon", start.lon).put("zoom", (start.zoom - 0.5).toDouble()).put("size", size)
         .toString()
 
     companion object {
@@ -62,6 +68,7 @@ data class NativeMapArgs(
                 remote = remote,
                 lang = lang,
                 start = start,
+                size = o.optString("size", "small").takeIf { it in NativeScene.TRAIN_SIZES } ?: "small",
             )
         }
     }

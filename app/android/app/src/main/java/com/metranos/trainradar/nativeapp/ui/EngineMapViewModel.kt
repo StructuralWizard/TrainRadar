@@ -2,7 +2,9 @@ package com.metranos.trainradar.nativeapp.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.metranos.trainradar.NativeScene
 import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.Scene
 import com.metranos.trainradar.nativeapp.engine.EngineFeeds
 import com.metranos.trainradar.nativeapp.engine.FeedSink
 import com.metranos.trainradar.nativeapp.engine.RefData
@@ -64,10 +66,12 @@ fun cardFromTrainJson(json: String, tx: NativeTexts): TrainCard? {
 }
 
 /**
- * The native map on the engine (step N1): the country's reference data
+ * The native map on the engine (steps N1, N2): the country's reference data
  * loaded once, the live feeds read while the screen is visible, and the
- * trains' positions every second, so they move along their track between
- * fixes as on the web map.
+ * trains every second from the engine's frame (key, position, heading,
+ * label), so they glide along their track between fixes. The track, the
+ * lines and the stations are built as layers (NativeScene) when the data
+ * has loaded, and the lines again every 5 minutes.
  *
  * The engine is only ever called from [engineThread].
  */
@@ -77,19 +81,28 @@ class EngineMapViewModel(
     private val data: RefDataLoader,
     private val feeds: FeedSource?,
     private val tx: NativeTexts,
-    /** No map: the list needs each train's texts. */
-    private val withLabels: Boolean,
+    /** "Train and line size" (NativeScene.TRAIN_SIZES). */
+    private val sizeFactor: Double = 0.5,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel(), TrainMapModel {
     private val engineThread = Dispatchers.IO.limitedParallelism(1)
     private val _ui = MutableStateFlow(MapUi())
     private val _card = MutableStateFlow<TrainCard?>(null)
+    private val _layers = MutableStateFlow<List<Scene.Layer>>(emptyList())
     override val ui: StateFlow<MapUi> = _ui
     override val card: StateFlow<TrainCard?> = _card
+    override val layers: StateFlow<List<Scene.Layer>> = _layers
 
     /** The selected train, by what survives the engine reordering its trains. */
     private var selectedId: Pair<String, String>? = null
     private var engine: RustEngine? = null
+
+    /** The last frame's trains' indexes by key (a tap gives a key). */
+    @Volatile
+    private var indexOf: Map<String, Int> = emptyMap()
+    private var track: List<Scene.Layer> = emptyList()
+    private var lines: List<Scene.Layer> = emptyList()
+    private var stations: List<Scene.Layer> = emptyList()
 
     private val ready = viewModelScope.async(engineThread) {
         val e = RustEngine(country)
@@ -99,11 +112,23 @@ class EngineMapViewModel(
         val order = RefData.loadOrder(m)
         val first = RefData.firstCount(m)
         for (r in order.take(first)) data.loadRegion(e, r)
-        // The rest (Cercanías núcleos, TER areas…) one by one, between frames.
+        stations = NativeScene.stations(e.stationsGeojson())
+        rebuildLines(e)
+        // The rest (Cercanías núcleos, TER areas…) one by one, between
+        // frames; then the rail network, which the track is drawn from.
         viewModelScope.launch(engineThread) {
             for (r in order.drop(first)) runCatching { data.loadRegion(e, r) }
+            runCatching { data.loadNetwork(e) }
+            rebuildLines(e)
         }
         e
+    }
+
+    /** Track and lines from the engine (on its thread), and the layers out. */
+    private fun rebuildLines(e: RustEngine) {
+        track = runCatching { NativeScene.track(e.trackGeojson(), sizeFactor) }.getOrDefault(track)
+        lines = runCatching { NativeScene.lines(e.linesGeojson(clock()), sizeFactor) }.getOrDefault(lines)
+        _layers.value = track + lines + stations
     }
 
     override fun select(key: String?) {
@@ -114,7 +139,8 @@ class EngineMapViewModel(
             return
         }
         viewModelScope.launch(engineThread) {
-            val json = e.trainJson(key.toInt(), clock())
+            val i = indexOf[key] ?: return@launch
+            val json = e.trainJson(i, clock())
             val o = runCatching { JSONObject(json) }.getOrNull()
             selectedId = o?.let { it.optString("trip_id") to it.optString("number") }
             _card.value = cardFromTrainJson(json, tx)
@@ -133,6 +159,12 @@ class EngineMapViewModel(
         coroutineScope {
             if (feeds != null) launch { feedLoop(e, feeds) }
             launch { tickLoop(e) }
+            launch {
+                while (true) {
+                    delay(LINES_EVERY_MS)
+                    withContext(engineThread) { rebuildLines(e) }
+                }
+            }
         }
     }
 
@@ -166,24 +198,21 @@ class EngineMapViewModel(
     }
 
     private suspend fun tickLoop(e: RustEngine) {
-        var tick = 0
-        var labels: Map<Int, Pair<String, String>> = emptyMap()
         while (true) {
             val now = clock()
             val trains = withContext(engineThread) {
                 val p = e.positions(now)
-                // The list's texts are a JSON each: every 10 s is enough.
-                if (withLabels && tick % 10 == 0) {
-                    labels = (0 until p.size / Positions.STRIDE).associateWith { i ->
-                        cardFromTrainJson(e.trainJson(i, now), tx)?.let { it.title to (it.lines.getOrNull(1) ?: "") } ?: ("" to "")
-                    }
-                }
-                val l = labels
-                Positions.trains(p, if (withLabels) { i -> l[i] ?: ("" to "") } else null)
+                val frame = e.replayFrameJson(now)
+                val n = p.size / Positions.STRIDE
+                val rows = NativeScene.trainsFromFrame(frame, tx.onTime) { i -> if (i < n) p[i * Positions.STRIDE + 2].toInt().coerceIn(0, 3) else null }
+                indexOf = rows.associate { it.key to it.index }
+                rows
             }
-            _ui.value = _ui.value.copy(trains = trains, loading = false)
+            _ui.value = _ui.value.copy(
+                trains = trains.map { MapTrain(it.key, it.lat, it.lon, it.delayClass, it.label ?: "", "", it.bearing, it.label) },
+                loading = false,
+            )
             refreshCard(e, now)
-            tick++
             delay(TICK_MS)
         }
     }
@@ -205,5 +234,8 @@ class EngineMapViewModel(
     companion object {
         /** How often the trains move on the map. */
         const val TICK_MS = 1_000L
+
+        /** How often the lines in service are drawn again. */
+        const val LINES_EVERY_MS = 5 * 60_000L
     }
 }

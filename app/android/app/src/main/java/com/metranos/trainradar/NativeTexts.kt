@@ -24,6 +24,12 @@ class NativeTexts(private val lang: String) {
         "この端末では Google マップを使えません。列車を一覧で表示します。",
     )
 
+    val layers get() = pick("Capas", "Layers", "Camadas", "レイヤー")
+    val track get() = pick("Vías", "Track", "Linhas férreas", "線路")
+    val lines get() = pick("Líneas", "Lines", "Linhas", "路線")
+    val stations get() = pick("Estaciones", "Stations", "Estações", "駅")
+    val satellite get() = pick("Satélite", "Satellite", "Satélite", "航空写真")
+
     fun trains(n: Int): String = pick("%d trenes", "%d trains", "%d comboios", "%d 本の列車").format(n)
     fun updated(time: String): String = pick("Actualizado %s", "Updated %s", "Atualizado %s", "%s 更新").format(time)
     fun late(minutes: Int): String = pick("%d min de retraso", "%d min late", "%d min de atraso", "%d 分遅れ").format(minutes)
