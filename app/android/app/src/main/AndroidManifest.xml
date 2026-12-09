@@ -17,6 +17,13 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${mapsApiKey}" />
+        <!-- Google Play services' older map modules use Apache's HTTP client,
+             which Android 9+ leaves out unless the app asks (Google's Maps SDK
+             setup): without it Google's map crashed the app on the Android 14
+             emulator's Play services 23.18. -->
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
 
         <!-- Every configuration change is handled in place: Android would
              otherwise rebuild the activity and the WebView would reload the

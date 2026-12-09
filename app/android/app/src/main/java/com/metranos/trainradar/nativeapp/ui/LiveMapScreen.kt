@@ -63,7 +63,7 @@ val DELAY_COLORS = longArrayOf(0xFF15803D, 0xFFB45309, 0xFFB91C1C, 0xFF64748B)
 
 /** Spain, as the web app opens it. */
 private val SPAIN = LatLng(40.2, -3.7)
-private const val SPAIN_ZOOM = 5.4f
+private const val SPAIN_ZOOM = 5.7f
 
 /** The text for a train's delay. */
 fun delayText(t: LiveTrain, tx: NativeTexts): String = when {
