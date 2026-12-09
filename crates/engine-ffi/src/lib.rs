@@ -1,0 +1,195 @@
+//! The TrainRadar engine for the native Android app (docs/plan-native-android.md,
+//! step N1), through UniFFI: the same [`Engine`] the browser runs as
+//! WebAssembly, with the same JSON out, so the web app's parsing (and its
+//! tests) carry over to Kotlin.
+//!
+//! One [`NativeEngine`] holds one engine behind a lock; Kotlin calls it from
+//! one background thread. Times are passed in (milliseconds since the Unix
+//! epoch), as in the browser: the engine reads no clock, no files and no
+//! network, and nothing here does either.
+
+use std::sync::{Mutex, MutexGuard};
+use trainradar_engine::{Engine, EngineError};
+
+uniffi::setup_scaffolding!();
+
+/// Why a call failed: data that doesn't parse, an unknown country or feed.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
+pub enum NativeEngineError {
+    Failed { reason: String },
+}
+
+impl std::fmt::Display for NativeEngineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed { reason } => f.write_str(reason),
+        }
+    }
+}
+
+impl std::error::Error for NativeEngineError {}
+
+impl From<EngineError> for NativeEngineError {
+    fn from(e: EngineError) -> Self {
+        Self::Failed { reason: e.0 }
+    }
+}
+
+type Res<T> = Result<T, NativeEngineError>;
+
+/// The engine's version (the crate's), as `version()` in the browser.
+#[uniffi::export]
+pub fn engine_version() -> String {
+    trainradar_engine::version()
+}
+
+/// One engine, as `new Engine()` in the browser. Method names follow
+/// `crates/engine/src/lib.rs` (snake case here, camel case in Kotlin).
+#[derive(Debug, Default, uniffi::Object)]
+pub struct NativeEngine {
+    inner: Mutex<Engine>,
+}
+
+impl NativeEngine {
+    fn engine(&self) -> MutexGuard<'_, Engine> {
+        // A panic aborts (the release profile), so a poisoned lock can't be
+        // seen; if it were, the engine's state is still whole.
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+#[uniffi::export]
+impl NativeEngine {
+    #[uniffi::constructor]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `"es"`, `"uk"`, … (see `Engine::set_country`). Before any ingest.
+    pub fn set_country(&self, code: String) -> Res<()> {
+        Ok(self.engine().set_country(&code)?)
+    }
+
+    /// `stations.<hash>.bin`; returns the number of stations.
+    pub fn load_stations(&self, bytes: Vec<u8>) -> Res<u32> {
+        Ok(self.engine().load_stations(&bytes)?)
+    }
+
+    /// A `tt-<region>.<hash>.bin`; returns the region code.
+    pub fn load_timetable(&self, bytes: Vec<u8>, now_ms: f64) -> Res<String> {
+        Ok(self.engine().load_timetable(&bytes, now_ms)?)
+    }
+
+    /// Region `code`'s time zone (the manifest's `tz`).
+    pub fn set_region_zone(&self, code: String, tz: String, now_ms: f64) -> Res<()> {
+        Ok(self.engine().set_region_zone(&code, &tz, now_ms)?)
+    }
+
+    pub fn set_region_hidden(&self, code: String, hidden: bool, now_ms: f64) {
+        self.engine().set_region_hidden(&code, hidden, now_ms);
+    }
+
+    /// A `geo-<region>.<hash>.bin`, after its timetable; returns the region code.
+    pub fn load_geometry(&self, bytes: Vec<u8>) -> Res<String> {
+        Ok(self.engine().load_geometry(&bytes)?)
+    }
+
+    /// The rail network (`rail.<hash>.bin`); returns its section count.
+    pub fn load_network(&self, bytes: Vec<u8>) -> Res<u64> {
+        Ok(self.engine().load_network(&bytes)? as u64)
+    }
+
+    /// The feeds to poll: `[{key, path, interval, commuter}]`.
+    pub fn feeds_json(&self) -> String {
+        self.engine().feeds_json()
+    }
+
+    /// One feed's bytes, by its key in [`Self::feeds_json`]; returns the records read.
+    pub fn ingest(&self, key: String, bytes: Vec<u8>, now_ms: f64) -> Res<u32> {
+        Ok(self.engine().ingest(&key, &bytes, now_ms)?)
+    }
+
+    /// The bucket's `fixes.tsv`: since when each frozen GPS fix has stayed put.
+    pub fn apply_fix_since(&self, text: String, now_ms: f64) -> u64 {
+        self.engine().apply_fix_since(&text, now_ms) as u64
+    }
+
+    /// Six numbers a train: lon, lat, delay class, bearing (NaN unknown),
+    /// fix age (s), flags. As `positions` in the browser.
+    pub fn positions(&self, now_ms: f64) -> Vec<f64> {
+        self.engine().positions(now_ms)
+    }
+
+    /// `{trains, scheduled, delayed, median_delay}`.
+    pub fn stats_json(&self, now_ms: f64) -> String {
+        self.engine().stats_json(now_ms)
+    }
+
+    /// The train at `index` in [`Self::positions`], as the browser's popup reads it.
+    pub fn train_json(&self, index: u64, now_ms: f64) -> String {
+        self.engine().train_json(index as usize, now_ms)
+    }
+
+    /// The index of a train by trip id or number, or -1.
+    pub fn find_train(&self, trip_id: String, number: String) -> i32 {
+        self.engine().find_train(&trip_id, &number)
+    }
+
+    pub fn search_json(&self, query: String, limit: u32) -> String {
+        self.engine().search_json(&query, limit as usize)
+    }
+
+    pub fn delayed_json(&self, now_ms: f64, limit: u32) -> String {
+        self.engine().delayed_json(now_ms, limit as usize)
+    }
+
+    pub fn incidents_json(&self, now_ms: f64) -> String {
+        self.engine().incidents_json(now_ms)
+    }
+
+    pub fn stations_geojson(&self) -> String {
+        self.engine().stations_geojson()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_are_native_not_javascript() {
+        let e = NativeEngine::new();
+        assert!(e.set_country("es".into()).is_ok());
+        let err = e.set_country("xx".into()).unwrap_err();
+        assert_eq!(err.to_string(), "unknown country xx");
+        let err = e.ingest("nope".into(), vec![], 0.0).unwrap_err();
+        assert_eq!(err.to_string(), "unknown feed nope");
+        assert!(e.load_stations(vec![1, 2, 3]).is_err());
+        assert!(e.load_timetable(vec![], 0.0).is_err());
+    }
+
+    #[test]
+    fn spain_reads_renfes_four_train_feeds_and_alerts() {
+        let e = NativeEngine::new();
+        e.set_country("es".into()).unwrap();
+        let feeds = e.feeds_json();
+        for path in [
+            "vehicle_positions_LD.pb",
+            "trip_updates_LD.pb",
+            "vehicle_positions.pb",
+            "trip_updates.pb",
+            "alerts.pb",
+        ] {
+            assert!(feeds.contains(path), "{path} in {feeds}");
+        }
+    }
+
+    #[test]
+    fn an_empty_engine_draws_nothing() {
+        let e = NativeEngine::new();
+        assert!(e.positions(1_765_222_800_000.0).is_empty());
+        assert!(e.stats_json(1_765_222_800_000.0).contains("\"trains\":0"));
+        assert_eq!(e.find_train("t".into(), "1".into()), -1);
+        assert!(!engine_version().is_empty());
+    }
+}

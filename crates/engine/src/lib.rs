@@ -121,6 +121,45 @@ pub const FLAG_MEDIUM_DISTANCE: u32 = 32;
 /// trains call there (a train's flags say so by having none of the others).
 pub const KIND_LONG_DISTANCE: u32 = 64;
 
+/// Why an [`Engine`] call failed. A plain Rust error, so the engine also
+/// runs outside the browser (the Android app, docs/plan-native-android.md:
+/// wasm-bindgen's `JsError` panics there); in the browser it is thrown as
+/// the same JavaScript `Error` as before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineError(pub String);
+
+impl std::fmt::Display for EngineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for EngineError {}
+
+impl From<String> for EngineError {
+    fn from(e: String) -> Self {
+        Self(e)
+    }
+}
+
+impl From<trainradar_proto::refdata::FormatError> for EngineError {
+    fn from(e: trainradar_proto::refdata::FormatError) -> Self {
+        Self(e.to_string())
+    }
+}
+
+impl From<source::DecodeError> for EngineError {
+    fn from(e: source::DecodeError) -> Self {
+        Self(e.to_string())
+    }
+}
+
+impl From<EngineError> for JsValue {
+    fn from(e: EngineError) -> Self {
+        JsError::new(&e.0).into()
+    }
+}
+
 /// Everything the browser needs, behind one handle.
 #[wasm_bindgen]
 #[derive(Debug, Default)]
@@ -194,13 +233,13 @@ impl Engine {
 
     /// Load `stations.<hash>.bin`. Returns the number of stations.
     #[wasm_bindgen(js_name = loadStations)]
-    pub fn load_stations(&mut self, bytes: &[u8]) -> Result<u32, JsError> {
+    pub fn load_stations(&mut self, bytes: &[u8]) -> Result<u32, EngineError> {
         Ok(self.net.load_stations(bytes)? as u32)
     }
 
     /// Load a `tt-<region>.<hash>.bin`. Returns the region code.
     #[wasm_bindgen(js_name = loadTimetable)]
-    pub fn load_timetable(&mut self, bytes: &[u8], now_ms: f64) -> Result<String, JsError> {
+    pub fn load_timetable(&mut self, bytes: &[u8], now_ms: f64) -> Result<String, EngineError> {
         let code = self.net.load_timetable(bytes)?;
         self.live.rebuild(&self.net, secs(now_ms));
         Ok(code)
@@ -209,10 +248,13 @@ impl Engine {
     /// Region `code`'s timetable is in time zone `tz` (the manifest's IANA
     /// name, e.g. "Europe/Dublin"). Call before or after loading it.
     #[wasm_bindgen(js_name = setRegionZone)]
-    pub fn set_region_zone(&mut self, code: &str, tz: &str, now_ms: f64) -> Result<(), JsError> {
-        self.net
-            .set_region_zone(code, tz)
-            .map_err(|e| JsError::new(&e))?;
+    pub fn set_region_zone(
+        &mut self,
+        code: &str,
+        tz: &str,
+        now_ms: f64,
+    ) -> Result<(), EngineError> {
+        self.net.set_region_zone(code, tz).map_err(EngineError)?;
         self.live.rebuild(&self.net, secs(now_ms));
         Ok(())
     }
@@ -231,14 +273,14 @@ impl Engine {
     /// Load a `geo-<region>.<hash>.bin` (track geometry). Returns the region
     /// code. Call after that region's timetable; trains redraw on track.
     #[wasm_bindgen(js_name = loadGeometry)]
-    pub fn load_geometry(&mut self, bytes: &[u8]) -> Result<String, JsError> {
+    pub fn load_geometry(&mut self, bytes: &[u8]) -> Result<String, EngineError> {
         Ok(self.net.load_geometry(bytes)?)
     }
 
     /// Load the rail network (`rail.<hash>.bin`); returns its section count.
     /// From then on [`Self::track_geojson`] draws it instead of the legs.
     #[wasm_bindgen(js_name = loadNetwork)]
-    pub fn load_network(&mut self, bytes: &[u8]) -> Result<usize, JsError> {
+    pub fn load_network(&mut self, bytes: &[u8]) -> Result<usize, EngineError> {
         Ok(self.net.load_network(bytes)?)
     }
 
@@ -249,7 +291,7 @@ impl Engine {
     /// yet). Set
     /// before ingesting anything.
     #[wasm_bindgen(js_name = setCountry)]
-    pub fn set_country(&mut self, code: &str) -> Result<(), JsError> {
+    pub fn set_country(&mut self, code: &str) -> Result<(), EngineError> {
         self.country = match code {
             "es" => Country::Spain,
             "uk" => Country::UnitedKingdom,
@@ -270,7 +312,7 @@ impl Engine {
             "nl" => Country::Netherlands,
             "ch" => Country::Switzerland,
             "pl" => Country::Poland,
-            _ => return Err(JsError::new(&format!("unknown country {code}"))),
+            _ => return Err(EngineError(format!("unknown country {code}"))),
         };
         Ok(())
     }
@@ -295,13 +337,13 @@ impl Engine {
     }
 
     /// Decode and apply one feed fetch. Returns the number of records.
-    pub fn ingest(&mut self, key: &str, bytes: &[u8], now_ms: f64) -> Result<u32, JsError> {
+    pub fn ingest(&mut self, key: &str, bytes: &[u8], now_ms: f64) -> Result<u32, EngineError> {
         let adapter = self.country.adapter();
         let spec = adapter
             .feeds()
             .iter()
             .find(|f| f.key == key)
-            .ok_or_else(|| JsError::new(&format!("unknown feed {key}")))?;
+            .ok_or_else(|| EngineError(format!("unknown feed {key}")))?;
         let data = adapter.decode(spec.kind, bytes)?;
         let n = match &data {
             source::FeedData::Vehicles(v) => v.len(),
