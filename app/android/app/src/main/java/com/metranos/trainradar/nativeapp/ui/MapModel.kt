@@ -2,6 +2,11 @@ package com.metranos.trainradar.nativeapp.ui
 
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.Scene
+import com.metranos.trainradar.nativeapp.search.PlaceHit
+import com.metranos.trainradar.nativeapp.search.SearchUi
+import com.metranos.trainradar.nativeapp.search.TrainHit
+import com.metranos.trainradar.nativeapp.sheets.StationSheet
+import com.metranos.trainradar.nativeapp.sheets.TrainSheet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -51,6 +56,26 @@ data class CameraStart(val lat: Double, val lon: Double, val zoom: Float) {
     }
 }
 
+/** The sheet over the map: a train's or a station's; [back] names where "Back" returns. */
+sealed interface Detail {
+    val back: String?
+
+    /** [key]: the train on the map (its ring), null when it isn't drawn. */
+    data class Train(val sheet: TrainSheet, val key: String?, val lat: Double, val lon: Double, override val back: String? = null) : Detail
+
+    /** [arriving]: the "on their way" tab rather than the departures. */
+    data class Station(val sheet: StationSheet, val arriving: Boolean = false, override val back: String? = null) : Detail
+}
+
+/** Where the map should go: a point at a Google zoom, or a box [south, west, north, east]. */
+data class Focus(val lat: Double, val lon: Double, val googleZoom: Float, val box: DoubleArray? = null, val seq: Int = 0) {
+    override fun equals(other: Any?) = other is Focus && other.seq == seq && other.lat == lat && other.lon == lon && other.googleZoom == googleZoom && (other.box?.contentEquals(box) ?: (box == null))
+    override fun hashCode() = seq
+}
+
+private val NO_DETAIL = MutableStateFlow<Detail?>(null)
+private val NO_SEARCH = MutableStateFlow<SearchUi?>(null)
+private val NO_FOCUS = MutableStateFlow<Focus?>(null)
 private val NO_LAYERS = MutableStateFlow<List<Scene.Layer>>(emptyList())
 private val NO_NEAR = MutableStateFlow<NearUi?>(null)
 
@@ -74,8 +99,43 @@ interface TrainMapModel {
     /** "My location" turned off: forget the fixes. */
     fun locationOff() {}
 
-    /** A train tapped (its [MapTrain.key]), or null to close the card. */
+    /** A train tapped (its [MapTrain.key]), or null to close the card and the sheet. */
     fun select(key: String?)
+
+    /** The train or station sheet (step N3). */
+    val detail: StateFlow<Detail?> get() = NO_DETAIL
+
+    /** The search box's results, null while it is closed. */
+    val search: StateFlow<SearchUi?> get() = NO_SEARCH
+
+    /** Where the map should go next (a search hit, a train opened from a sheet). */
+    val focus: StateFlow<Focus?> get() = NO_FOCUS
+
+    /** The search box's text, or null to close it. */
+    fun search(query: String?) {}
+
+    fun pickTrain(hit: TrainHit) {}
+
+    fun pickPlace(hit: PlaceHit) {}
+
+    /** A station tapped on the map, or picked near you. */
+    fun openStation(id: String) {}
+
+    /** A train by its engine index (the trains ahead and behind, on their way to a station). */
+    fun openTrain(index: Int) {}
+
+    /** A departure on a station's board. */
+    fun openDeparture(tripId: String, number: String) {}
+
+    /** A stop of the train's: its station. */
+    fun openStop(name: String, lat: Double, lon: Double) {}
+
+    fun showAllStops() {}
+
+    fun setArriving(arriving: Boolean) {}
+
+    /** "Back to …": the sheet this one was opened from. */
+    fun back() {}
 
     /** Reads data while the screen is visible; cancelled when it isn't. */
     suspend fun run()

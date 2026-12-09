@@ -26,6 +26,10 @@ data class NativeMapArgs(
     val start: CameraStart,
     /** "Train and line size": small, medium or large (web/js/map.js TRAIN_SIZES). */
     val size: String = "small",
+    /** The country's time zone (web/js/country.js `zone`): the sheets' times. */
+    val zone: String = "Europe/Madrid",
+    /** The site (https), for links to share, or "". */
+    val site: String = "",
 ) {
     /** The size's factor on the trains' and lines' sizes. */
     val sizeFactor: Double get() = NativeScene.TRAIN_SIZES[size] ?: 0.5
@@ -33,11 +37,17 @@ data class NativeMapArgs(
     fun toJson(): String = JSONObject()
         .put("country", country).put("live", live).put("status", status).put("data", data).put("remote", remote)
         .put("lang", lang).put("lat", start.lat).put("lon", start.lon).put("zoom", (start.zoom - 0.5).toDouble()).put("size", size)
+        .put("zone", zone).put("site", site)
         .toString()
 
     companion object {
         private val COUNTRY = Regex("^[a-z]{2}$")
         private val LANG = Regex("^[a-zA-Z-]{2,8}$")
+        private val ZONE = Regex("^[A-Za-z]+(/[A-Za-z_]+){1,2}$")
+
+        /** A time zone the phone knows, by its IANA name; else Madrid's. */
+        fun zoneOrDefault(z: String): String =
+            if (ZONE.matches(z) && runCatching { java.time.ZoneId.of(z) }.isSuccess) z else "Europe/Madrid"
 
         /** The web app's arguments, or null when any is not one the native map accepts. */
         fun parse(json: String?): NativeMapArgs? {
@@ -69,6 +79,8 @@ data class NativeMapArgs(
                 lang = lang,
                 start = start,
                 size = o.optString("size", "small").takeIf { it in NativeScene.TRAIN_SIZES } ?: "small",
+                zone = zoneOrDefault(o.optString("zone", "")),
+                site = o.optString("site", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
             )
         }
     }

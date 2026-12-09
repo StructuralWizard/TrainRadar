@@ -9,10 +9,19 @@ import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
 import com.metranos.trainradar.nativeapp.engine.EngineFeeds
 import com.metranos.trainradar.nativeapp.engine.FeedSink
+import com.metranos.trainradar.nativeapp.engine.Manifest
 import com.metranos.trainradar.nativeapp.engine.RefData
 import com.metranos.trainradar.nativeapp.engine.RefDataLoader
 import com.metranos.trainradar.nativeapp.engine.RustEngine
 import com.metranos.trainradar.nativeapp.live.FeedSource
+import com.metranos.trainradar.nativeapp.search.PlaceHit
+import com.metranos.trainradar.nativeapp.search.Places
+import com.metranos.trainradar.nativeapp.search.Search
+import com.metranos.trainradar.nativeapp.search.SearchUi
+import com.metranos.trainradar.nativeapp.search.Station
+import com.metranos.trainradar.nativeapp.search.TrainHit
+import com.metranos.trainradar.nativeapp.sheets.Sheets
+import com.metranos.trainradar.nativeapp.text.Format
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -143,6 +152,10 @@ class EngineMapViewModel(
     private val sizeFactor: Double = 0.5,
     matrix: LayerMatrix = LayerMatrix.full(LayerMatrix.rowsFor(country, true)),
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The sheets' texts and times (the web's texts, the country's time zone); none: no sheets. */
+    private val fmt: Format? = null,
+    /** The site, for links to share ("https://mytrainradar.com/"), or null. */
+    private val site: String? = null,
 ) : ViewModel(), TrainMapModel {
     private val engineThread = Dispatchers.IO.limitedParallelism(1)
     private val _ui = MutableStateFlow(MapUi())
@@ -153,6 +166,34 @@ class EngineMapViewModel(
     override val card: StateFlow<TrainCard?> = _card
     override val layers: StateFlow<List<Scene.Layer>> = _layers
     override val near: StateFlow<NearUi?> = _near
+    private val _detail = MutableStateFlow<Detail?>(null)
+    private val _search = MutableStateFlow<SearchUi?>(null)
+    private val _focus = MutableStateFlow<Focus?>(null)
+    override val detail: StateFlow<Detail?> = _detail
+    override val search: StateFlow<SearchUi?> = _search
+    override val focus: StateFlow<Focus?> = _focus
+
+    /** What the sheet shows, by what survives the engine reordering its trains. */
+    private sealed interface Open {
+        data class Train(val tripId: String, val number: String, val all: Boolean = false) : Open
+        data class Station(val id: String, val arriving: Boolean = false) : Open
+    }
+
+    // Only touched on the engine's thread.
+    private var open: Open? = null
+    private var backTo: Pair<Open, String>? = null
+    private var stationAt = 0L
+    private var tripCache: Triple<String, Int?, String>? = null
+    private var manifest: Manifest? = null
+
+    @Volatile
+    private var stationIndex: Map<String, Station> = emptyMap()
+
+    @Volatile
+    private var colors: Map<String, String> = emptyMap()
+
+    @Volatile
+    private var lastFix: Pair<Double, Double>? = null
 
     /** The selected train, by what survives the engine reordering its trains. */
     private var selectedId: Pair<String, String>? = null
@@ -180,11 +221,13 @@ class EngineMapViewModel(
         val e = RustEngine(country)
         engine = e
         val m = data.open()
+        manifest = m
         data.loadStations(e)
         val order = RefData.loadOrder(m)
         val first = RefData.firstCount(m)
         for (r in order.take(first)) data.loadRegion(e, r)
         stationsJson = e.stationsGeojson()
+        indexStations()
         readLines(e)
         // The rest (Cercanías núcleos, TER areas…) one by one, between
         // frames; then the rail network, which the track is drawn from.
@@ -192,6 +235,7 @@ class EngineMapViewModel(
             for (r in order.drop(first)) runCatching { data.loadRegion(e, r) }
             runCatching { data.loadNetwork(e) }
             stationsJson = e.stationsGeojson()
+            indexStations()
             readLines(e)
         }
         e
@@ -201,7 +245,22 @@ class EngineMapViewModel(
     private fun readLines(e: RustEngine) {
         trackJson = runCatching { e.trackGeojson() }.getOrDefault(trackJson)
         linesJson = runCatching { e.linesGeojson(clock()) }.getOrDefault(linesJson)
+        colors = runCatching { Sheets.lineColors(linesJson) }.getOrDefault(colors)
         rebuildLayers()
+    }
+
+    /** The stations by id, for the search and the sheets (stationsGeoJson). */
+    private fun indexStations() {
+        val fs = runCatching { JSONObject(stationsJson).optJSONArray("features") }.getOrNull() ?: return
+        val out = LinkedHashMap<String, Station>()
+        for (i in 0 until fs.length()) {
+            val f = fs.getJSONObject(i)
+            val p = f.optJSONObject("properties") ?: continue
+            val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+            val id = p.optString("id")
+            if (id.isNotEmpty()) out[id] = Station(id, p.optString("name"), c.optDouble(1), c.optDouble(0))
+        }
+        stationIndex = out
     }
 
     /** The static layers as the matrix shows them (main.js applyLayerVisibility, drawStations). */
@@ -229,18 +288,201 @@ class EngineMapViewModel(
         if (key == null || e == null) {
             selectedId = null
             _card.value = null
+            viewModelScope.launch(engineThread) {
+                open = null
+                backTo = null
+                _detail.value = null
+            }
             return
         }
         viewModelScope.launch(engineThread) {
             val i = indexOf[key] ?: return@launch
-            val json = e.trainJson(i, clock())
-            val o = runCatching { JSONObject(json) }.getOrNull()
-            selectedId = o?.let { it.optString("trip_id") to it.optString("number") }
+            showTrain(e, i, fly = false, from = null)
+        }
+    }
+
+    /** Open train [i]'s sheet (or, without texts, its card); [from]: the sheet it was opened from, for "Back". */
+    private fun showTrain(e: RustEngine, i: Int, fly: Boolean, from: Pair<Open, String>?) {
+        val now = clock()
+        val json = e.trainJson(i, now)
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return
+        val id = o.optString("trip_id") to o.optString("number")
+        selectedId = id
+        if (fmt == null) {
             _card.value = cardFromTrainJson(json, tx)
+        } else {
+            backTo = from
+            open = Open.Train(id.first, id.second)
+            render(e, now)
+        }
+        if (fly) focusOn(o.optDouble("lat"), o.optDouble("lon"), 12f)
+    }
+
+    private fun focusOn(lat: Double, lon: Double, zoom: Float, box: DoubleArray? = null) {
+        if (lat.isNaN() || lon.isNaN()) return
+        _focus.value = Focus(lat, lon, zoom, box, (_focus.value?.seq ?: 0) + 1)
+    }
+
+    /** The open sheet from the engine, now (on its thread). */
+    private fun render(e: RustEngine, now: Long) {
+        val f = fmt ?: return
+        val back = backTo?.second
+        when (val o = open) {
+            null -> _detail.value = null
+            is Open.Train -> {
+                val i = e.findTrain(o.tripId, o.number)
+                if (i < 0) {
+                    // Gone from the map (arrived, or the feed dropped it).
+                    open = null
+                    selectedId = null
+                    _detail.value = null
+                    return
+                }
+                val json = e.trainJson(i, now)
+                val info = JSONObject(json)
+                val delay = if (info.isNull("delay")) null else info.optInt("delay")
+                // The trip's stops change with its delay only.
+                val cached = tripCache
+                val trip = if (cached != null && cached.first == "${o.tripId}|${o.number}" && cached.second == delay) cached.third else e.tripJson(i)
+                tripCache = Triple("${o.tripId}|${o.number}", delay, trip)
+                val region = info.optString("region").takeIf { it.isNotEmpty() }?.let { manifest?.region(it)?.name }
+                val sheet = Sheets.train(f, json, trip, now, region, site, o.all) { colors[it] } ?: return
+                _detail.value = Detail.Train(sheet, keyAt[i], info.optDouble("lat"), info.optDouble("lon"), back)
+            }
+            is Open.Station -> {
+                val st = stationIndex[o.id] ?: return
+                stationAt = now
+                val region = manifest?.regions?.firstOrNull { it.code != "ld" && it.near(st.lat, st.lon, 0.05) }?.name
+                val away = lastFix?.let { (lat, lon) -> Places.km(lat, lon, st.lat, st.lon) * 1000 }
+                val sheet = Sheets.station(
+                    f, st.id, st.name, st.lat, st.lon,
+                    e.stationBoardJson(st.id, now, BOARD_HORIZON_SECS, 200),
+                    e.approachingJson(st.id, now, APPROACH_HORIZON_SECS),
+                    now, region, away, site,
+                ) { colors[it] }
+                // Departures open their train while it is on the map.
+                val rows = sheet.departures.map { r -> r.copy(index = e.findTrain(r.tripId, r.number).takeIf { it >= 0 }) }
+                _detail.value = Detail.Station(sheet.copy(departures = rows), o.arriving, back)
+            }
+        }
+    }
+
+    private fun currentLabel(): Pair<Open, String>? {
+        val o = open ?: return null
+        return when (val d = _detail.value) {
+            is Detail.Train -> o to d.sheet.share.title
+            is Detail.Station -> o to d.sheet.name
+            null -> null
+        }
+    }
+
+    override fun search(query: String?) {
+        if (query == null) {
+            _search.value = null
+            return
+        }
+        val e = engine ?: return run { _search.value = SearchUi(query) }
+        viewModelScope.launch(engineThread) {
+            val q = query.trim()
+            _search.value = if (q.isEmpty()) SearchUi(query) else Search.run(q, e.searchJson(q, 8), stationIndex.values.toList(), country == "es").copy(query = query)
+        }
+    }
+
+    override fun pickTrain(hit: TrainHit) {
+        val e = engine ?: return
+        _search.value = null
+        viewModelScope.launch(engineThread) {
+            // Indexes shift as feeds update: find it again by its ids.
+            val i = e.findTrain(hit.tripId, hit.number).takeIf { it >= 0 } ?: return@launch
+            showTrain(e, i, fly = true, from = null)
+        }
+    }
+
+    override fun pickPlace(hit: PlaceHit) {
+        _search.value = null
+        when (hit) {
+            is PlaceHit.OfStation -> openStationAt(hit.station.id, fly = true, from = null)
+            else -> {
+                val b = hit.box() ?: return
+                focusOn((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 10f, b)
+            }
+        }
+    }
+
+    override fun openStation(id: String) = openStationAt(id, fly = false, from = null)
+
+    private fun openStationAt(id: String, fly: Boolean, from: Pair<Open, String>?) {
+        val e = engine ?: return
+        if (fmt == null) return
+        viewModelScope.launch(engineThread) {
+            val st = stationIndex[id] ?: return@launch
+            selectedId = null
+            backTo = from
+            open = Open.Station(id)
+            render(e, clock())
+            if (fly) focusOn(st.lat, st.lon, 15f)
+        }
+    }
+
+    override fun openTrain(index: Int) {
+        val e = engine ?: return
+        viewModelScope.launch(engineThread) {
+            // The index came from a sheet drawn up to a second ago: check it is still that train.
+            showTrain(e, index, fly = true, from = currentLabel())
+        }
+    }
+
+    override fun openDeparture(tripId: String, number: String) {
+        val e = engine ?: return
+        viewModelScope.launch(engineThread) {
+            val i = e.findTrain(tripId, number).takeIf { it >= 0 } ?: return@launch
+            showTrain(e, i, fly = true, from = currentLabel())
+        }
+    }
+
+    override fun openStop(name: String, lat: Double, lon: Double) {
+        viewModelScope.launch(engineThread) {
+            val st = Sheets.stationForStop(name, lat, lon, stationIndex.values) ?: return@launch
+            val from = currentLabel()
+            openStationAt(st.id, fly = true, from = from)
+        }
+    }
+
+    override fun showAllStops() {
+        val e = engine ?: return
+        viewModelScope.launch(engineThread) {
+            val o = open as? Open.Train ?: return@launch
+            open = o.copy(all = true)
+            render(e, clock())
+        }
+    }
+
+    override fun setArriving(arriving: Boolean) {
+        val e = engine ?: return
+        viewModelScope.launch(engineThread) {
+            val o = open as? Open.Station ?: return@launch
+            open = o.copy(arriving = arriving)
+            render(e, clock())
+        }
+    }
+
+    override fun back() {
+        val e = engine ?: return
+        viewModelScope.launch(engineThread) {
+            val (o, _) = backTo ?: return@launch
+            backTo = null
+            when (o) {
+                is Open.Station -> openStationAt(o.id, fly = true, from = null)
+                is Open.Train -> {
+                    val i = e.findTrain(o.tripId, o.number).takeIf { it >= 0 } ?: return@launch
+                    showTrain(e, i, fly = true, from = null)
+                }
+            }
         }
     }
 
     override fun onFix(lat: Double, lon: Double, accuracyM: Double) {
+        lastFix = lat to lon
         val e = engine ?: return
         viewModelScope.launch(engineThread) {
             val now = clock()
@@ -257,6 +499,7 @@ class EngineMapViewModel(
 
     override fun locationOff() {
         _near.value = null
+        lastFix = null
         val e = engine ?: return
         viewModelScope.launch(engineThread) { e.onboardClear() }
     }
@@ -336,6 +579,17 @@ class EngineMapViewModel(
     private fun mapTrain(t: SceneTrain) = MapTrain(t.key, t.lat, t.lon, t.delayClass, t.label ?: "", "", t.bearing, t.label, t.flags)
 
     private suspend fun refreshCard(e: RustEngine, now: Long) {
+        if (fmt != null) {
+            // The train's sheet every second; a station's board every 15 s.
+            withContext(engineThread) {
+                when (open) {
+                    is Open.Train -> render(e, now)
+                    is Open.Station -> if (now - stationAt >= STATION_EVERY_MS) render(e, now)
+                    null -> {}
+                }
+            }
+            return
+        }
         val (trip, number) = selectedId ?: return
         _card.value = withContext(engineThread) {
             val i = e.findTrain(trip, number)
@@ -359,5 +613,12 @@ class EngineMapViewModel(
         /** Near you: as main.js (3 stations within 30 km). */
         const val NEAR_COUNT = 3
         const val NEAR_MAX_M = 30_000.0
+
+        /** A station's board: the next 3 hours; trains on their way: the next 90 minutes (main.js showStationSheet). */
+        const val BOARD_HORIZON_SECS = 3 * 3600
+        const val APPROACH_HORIZON_SECS = 90 * 60
+
+        /** How often an open station's board is read again. */
+        const val STATION_EVERY_MS = 15_000L
     }
 }

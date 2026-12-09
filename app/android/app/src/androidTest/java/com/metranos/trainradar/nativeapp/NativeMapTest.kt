@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,6 +54,41 @@ class NativeMapTest {
             val shown = compose.onAllNodesWithTag("native-map").fetchSemanticsNodes().size +
                 compose.onAllNodesWithTag("native-list").fetchSemanticsNodes().size
             assertTrue("neither the map nor the list", shown == 1)
+        }
+    }
+
+    private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * Step N3: the search finds a station and a train; each opens its
+     * sheet, the station's with its departures and trains on their way.
+     */
+    @Test
+    fun searchOpensAStationAndATrain() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
+            // A station by name: its board.
+            compose.onNodeWithTag("native-search").performClick()
+            compose.onNodeWithTag("search-q").performTextReplacement("atocha")
+            compose.waitUntil(10_000) { shown("search-place") }
+            compose.onAllNodesWithTag("search-place").onFirst().performClick()
+            compose.waitUntil(10_000) { shown("native-station-sheet") }
+            compose.onNodeWithTag("seg-arr").performClick()
+            compose.onNodeWithTag("seg-dep").performClick()
+            // A train by the first digit of its number: its sheet.
+            compose.onNodeWithTag("native-search").performClick()
+            var found = false
+            for (d in "123456789") {
+                compose.onNodeWithTag("search-q").performTextReplacement(d.toString())
+                found = runCatching { compose.waitUntil(3_000) { shown("search-train") }; true }.getOrDefault(false)
+                if (found) break
+            }
+            assertTrue("no train found by number", found)
+            compose.onAllNodesWithTag("search-train").onFirst().performClick()
+            compose.waitUntil(10_000) { shown("native-train-sheet") }
+            assertTrue(shown("train-number"))
         }
     }
 

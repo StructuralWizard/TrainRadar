@@ -37,6 +37,9 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
     /** A tap on a train (its key), or on the map elsewhere (null). */
     var onTrainTap: (String?) -> Unit = {}
 
+    /** A tap on a station (its id). */
+    var onStationTap: (String) -> Unit = {}
+
     init {
         val opts = GoogleMapOptions()
             .camera(start)
@@ -127,19 +130,44 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
         map?.mapType = if (on) GoogleMap.MAP_TYPE_HYBRID else GoogleMap.MAP_TYPE_NORMAL
     }
 
-    fun moveTo(lat: Double, lon: Double, googleZoom: Float) {
-        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), googleZoom))
+    /** Go to a point, at [googleZoom] or the zoom it is at (null). */
+    fun moveTo(lat: Double, lon: Double, googleZoom: Float?) {
+        val at = LatLng(lat, lon)
+        map?.animateCamera(if (googleZoom == null) CameraUpdateFactory.newLatLng(at) else CameraUpdateFactory.newLatLngZoom(at, googleZoom))
+    }
+
+    /** Show a box [south, west, north, east] (a city, a province). */
+    fun fitBox(box: DoubleArray) {
+        val m = map ?: return
+        val bounds = com.google.android.gms.maps.model.LatLngBounds(LatLng(box[0], box[1]), LatLng(box[2], box[3]))
+        val pad = (40 * resources.displayMetrics.density).toInt()
+        try {
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad))
+        } catch (e: IllegalStateException) {
+            // Before the map's first layout.
+            Log.w(TAG, "fit box", e)
+        }
     }
 
     private fun tapped(at: LatLng) {
         val m = map ?: return
         val p: Point = m.projection.toScreenLocation(at)
         val density = resources.displayMetrics.density
-        for (h in overlay.hits(p.x.toFloat(), p.y.toFloat(), 12 * density)) {
+        val hits = overlay.hits(p.x.toFloat(), p.y.toFloat(), 12 * density)
+        // Trains first, then stations (their discs; labels name them, they aren't targets).
+        for (h in hits) {
             if (h.layer !in TRAIN_LAYERS) continue
             val key = layers[h.layer]?.keys?.getOrNull(h.index)
             if (!key.isNullOrEmpty()) {
                 onTrainTap(key)
+                return
+            }
+        }
+        for (h in hits) {
+            if (h.layer !in NativeScene.STATION_LAYERS) continue
+            val id = layers[h.layer]?.keys?.getOrNull(h.index)
+            if (!id.isNullOrEmpty()) {
+                onStationTap(id)
                 return
             }
         }

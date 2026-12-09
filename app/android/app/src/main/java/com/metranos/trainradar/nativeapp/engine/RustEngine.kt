@@ -52,6 +52,20 @@ class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
 
     fun findTrain(tripId: String, number: String): Int = e.findTrain(tripId, number)
 
+    fun searchJson(query: String, limit: Int): String = e.searchJson(query, limit.toUInt())
+
+    fun tripJson(index: Int): String = e.tripJson(index.toULong())
+
+    fun profileJson(index: Int, nowMs: Long): String = e.profileJson(index.toULong(), nowMs.toDouble())
+
+    fun stationBoardJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
+        e.stationBoardJson(id, nowMs.toDouble(), horizonSecs, limit.toUInt())
+
+    fun stationArrivalsJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
+        e.stationArrivalsJson(id, nowMs.toDouble(), horizonSecs, limit.toUInt())
+
+    fun approachingJson(id: String, nowMs: Long, horizonSecs: Int): String = e.approachingJson(id, nowMs.toDouble(), horizonSecs)
+
     fun replayFrameJson(nowMs: Long): String = e.replayFrameJson(nowMs.toDouble())
 
     fun linesGeojson(nowMs: Long): String = e.linesGeojson(nowMs.toDouble())

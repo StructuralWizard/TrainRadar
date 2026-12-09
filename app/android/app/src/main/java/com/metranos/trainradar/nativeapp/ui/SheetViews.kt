@@ -1,0 +1,292 @@
+package com.metranos.trainradar.nativeapp.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metranos.trainradar.nativeapp.search.PlaceHit
+import com.metranos.trainradar.nativeapp.search.SearchUi
+import com.metranos.trainradar.nativeapp.search.TrainHit
+import com.metranos.trainradar.nativeapp.sheets.BoardRow
+import com.metranos.trainradar.nativeapp.sheets.Pill
+import com.metranos.trainradar.nativeapp.sheets.Sheets
+import com.metranos.trainradar.nativeapp.sheets.StationSheet
+import com.metranos.trainradar.nativeapp.sheets.StopKind
+import com.metranos.trainradar.nativeapp.sheets.TrainSheet
+import com.metranos.trainradar.nativeapp.text.WebTexts
+
+/** The sheets' actions, from the screen to the view model. */
+class SheetActions(
+    val onClose: () -> Unit,
+    val onBack: () -> Unit,
+    val onShare: (title: String, text: String) -> Unit,
+    val onLink: (url: String) -> Unit,
+    val onTrain: (index: Int) -> Unit,
+    val onDeparture: (tripId: String, number: String) -> Unit,
+    val onStop: (name: String, lat: Double, lon: Double) -> Unit,
+    val onAllStops: () -> Unit,
+    val onArriving: (Boolean) -> Unit,
+    val onFollow: () -> Unit,
+)
+
+private val BRAND = Color(0xFF2563EB)
+
+/** The delay's tone (sheetui.js tone-*): text colour for each band. */
+private fun toneColor(cls: Int): Color = Color(DELAY_COLORS[cls.coerceIn(0, 3)])
+
+/** A route's badge in its line colour (sheetui.js lineBadge). */
+@Composable
+fun LineBadge(route: String, color: String?) {
+    if (route.isEmpty()) return
+    val bg = color?.let { Color(android.graphics.Color.parseColor(it)) } ?: MaterialTheme.colorScheme.surfaceVariant
+    val fg = color?.let { Color(android.graphics.Color.parseColor(Sheets.textOn(it))) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Box(Modifier.background(bg, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+        Text(route, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+fun DelayPill(p: Pill) {
+    val c = toneColor(p.cls)
+    Box(Modifier.background(c.copy(alpha = 0.14f), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(p.text, color = c, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** The sheet's frame over the map: at most about half the screen, scrolling. */
+@Composable
+fun SheetFrame(tag: String, content: @Composable () -> Unit) {
+    val max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
+    Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().heightIn(max = max).testTag(tag)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun BackLink(back: String?, tx: WebTexts, onBack: () -> Unit) {
+    if (back == null) return
+    TextButton(onClick = onBack, modifier = Modifier.testTag("sheet-back")) { Text(tx.t("navBack", "name" to back)) }
+}
+
+/** The train sheet (sheetui.js trainSheet). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebTexts, a: SheetActions) {
+    SheetFrame("native-train-sheet") {
+        BackLink(back, tx, a.onBack)
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LineBadge(s.route, s.routeColor)
+                    Text(s.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("train-number"))
+                    if (s.destination.isNotEmpty()) Text("→ ${s.destination}", style = MaterialTheme.typography.titleMedium)
+                }
+                if (s.meta.isNotEmpty()) Text(s.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box(Modifier.padding(top = 6.dp)) { DelayPill(s.pill) }
+            IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        for (al in s.alerts) Text(al, color = toneColor(2), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = following, onClick = a.onFollow, label = { Text(tx.t(if (following) "following" else "follow")) }, modifier = Modifier.testTag("follow-btn"))
+            IconButton(onClick = { a.onShare(s.share.title, listOfNotNull(s.share.text, s.share.url).joinToString(" ")) }) {
+                Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
+            }
+        }
+        if (s.stopsTitle != null) {
+            SectionTitle(s.stopsTitle)
+            if (s.noStops) Text(tx.t("noStops"), style = MaterialTheme.typography.bodySmall)
+            for (r in s.stops) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (r.kind == StopKind.NOW) Modifier else Modifier.clickable { a.onStop(r.name, r.lat, r.lon) })
+                        .padding(vertical = 3.dp, horizontal = 0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(r.time, Modifier.width(48.dp), style = MaterialTheme.typography.bodyMedium, color = if (r.kind == StopKind.PASSED) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+                    val dot = when (r.kind) {
+                        StopKind.PASSED -> MaterialTheme.colorScheme.outline
+                        StopKind.NOW -> Color.Transparent
+                        StopKind.NEXT -> BRAND
+                        StopKind.LATER -> MaterialTheme.colorScheme.outlineVariant
+                    }
+                    Box(Modifier.size(10.dp).background(dot, CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        r.name,
+                        Modifier.weight(1f),
+                        style = if (r.kind == StopKind.NOW) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (r.kind == StopKind.NEXT) FontWeight.Bold else null,
+                        color = when (r.kind) {
+                            StopKind.PASSED, StopKind.NOW -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> Color.Unspecified
+                        },
+                    )
+                    r.late?.let { l ->
+                        Text(if (l > 0) "+$l" else "0", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium, color = toneColor(if (l >= 15) 2 else if (l >= 5) 1 else 0))
+                    }
+                }
+            }
+            s.showAll?.let { TextButton(onClick = a.onAllStops, modifier = Modifier.testTag("all-stops")) { Text(it) } }
+        }
+        if (s.gaps.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (g in s.gaps) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.weight(1f).then(if (g.index != null) Modifier.clickable { a.onTrain(g.index) } else Modifier),
+                    ) {
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Text(g.label, style = MaterialTheme.typography.labelSmall)
+                            Text(g.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+        if (s.details.isNotEmpty()) {
+            SectionTitle(tx.t("detailsTitle"))
+            for (d in s.details) {
+                Row(Modifier.padding(vertical = 2.dp, horizontal = 0.dp).padding(end = 12.dp)) {
+                    if (d.label.isNotEmpty()) Text(d.label, Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(d.value, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        s.sources?.let {
+            SectionTitle(tx.t("dataSources"))
+            Text(it, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        s.sourceLink?.let { (label, url) -> TextButton(onClick = { a.onLink(url) }) { Text(label) } }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(top = 10.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+}
+
+/** The station sheet (sheetui.js stationSheet): departures, and trains on their way. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebTexts, a: SheetActions) {
+    SheetFrame("native-station-sheet") {
+        BackLink(back, tx, a.onBack)
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                Text(s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("station-name"))
+                if (s.routes.isNotEmpty()) {
+                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for ((r, c) in s.routes) LineBadge(r, c)
+                    }
+                }
+                if (s.meta.isNotEmpty()) Text(s.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { a.onShare(s.share.title, listOfNotNull(s.share.text, s.share.url).joinToString(" ")) }) {
+                Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
+            }
+            IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        SecondaryTabRow(selectedTabIndex = if (arriving) 1 else 0, modifier = Modifier.padding(end = 12.dp, top = 4.dp)) {
+            Tab(selected = !arriving, onClick = { a.onArriving(false) }, text = { Text(tx.t("tabDepartures")) }, modifier = Modifier.testTag("seg-dep"))
+            Tab(selected = arriving, onClick = { a.onArriving(true) }, text = { Text(tx.t("tabArriving")) }, modifier = Modifier.testTag("seg-arr"))
+        }
+        val rows = if (arriving) s.arriving else s.departures
+        if (rows.isEmpty()) {
+            Text(tx.t(if (arriving) "noneApproaching" else "noTrainsSoon"), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+        }
+        for (r in rows) BoardRowView(r) {
+            val i = r.index
+            if (arriving && i != null) a.onTrain(i) else if (!arriving) a.onDeparture(r.tripId, r.number)
+        }
+    }
+}
+
+@Composable
+private fun BoardRowView(r: BoardRow, onClick: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().then(if (r.index != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 6.dp).padding(end = 12.dp).testTag("board-row"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(r.time, Modifier.width(52.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LineBadge(r.route, r.routeColor)
+                    Text(r.dest, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(r.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DelayPill(r.pill)
+        }
+        HorizontalDivider(Modifier.padding(end = 12.dp))
+    }
+}
+
+/** The search box's results (main.js renderSearch): trains on the map, then places. */
+@Composable
+fun SearchResults(s: SearchUi, tx: WebTexts, onTrain: (TrainHit) -> Unit, onPlace: (PlaceHit) -> Unit) {
+    if (s.query.isBlank()) return
+    Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("search-results")) {
+        Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 420.dp).padding(vertical = 4.dp)) {
+            if (s.none) Text(tx.t("searchNone"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+            for (h in s.trains) {
+                Row(Modifier.fillMaxWidth().clickable { onTrain(h) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("search-train")) {
+                    Text(h.title, fontWeight = FontWeight.Bold)
+                    if (h.destination.isNotEmpty()) Text(" → ${h.destination}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            for (p in s.places) {
+                val kind = when (p) {
+                    is PlaceHit.OfCity -> tx.t("placeCity")
+                    is PlaceHit.OfStation -> tx.t("searchStation")
+                    is PlaceHit.OfProvince -> tx.t("placeProvince")
+                    is PlaceHit.OfCommunity -> tx.t("placeCommunity")
+                }
+                Row(Modifier.fillMaxWidth().clickable { onPlace(p) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("search-place")) {
+                    Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (kind.isNotEmpty()) Text(" · $kind", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
+    }
+}
