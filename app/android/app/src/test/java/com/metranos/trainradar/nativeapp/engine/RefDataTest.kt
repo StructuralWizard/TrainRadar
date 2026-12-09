@@ -77,6 +77,7 @@ class RefDataTest {
             if (badGeometry) throw IllegalStateException("bad")
             calls += "geo ${String(bytes)}"
         }
+        override fun loadNetwork(bytes: ByteArray) { calls += "net ${String(bytes)}" }
     }
 
     private class Files(private val m: String?) : DataSource {
@@ -94,6 +95,8 @@ class RefDataTest {
         loader.loadStations(e)
         loader.loadRegion(e, m.region("ld")!!)
         assertEquals(listOf("stations stations.f27fb26907.bin", "zone ld Europe/Madrid", "tt tt-ld.e.bin", "geo geo-ld.f.bin"), e.calls)
+        assertTrue(loader.loadNetwork(e))
+        assertEquals("net rail.fc0f9970a9.bin", e.calls.last())
     }
 
     @Test

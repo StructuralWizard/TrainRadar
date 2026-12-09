@@ -365,6 +365,15 @@ time, with the WebView app kept as the default until the native one covers every
 - **Step N1 (the engine):** the native map follows the country the app shows and draws
   the engine's positions (the browser's engine, `crates/engine-ffi`, through UniFFI), so
   trains move along their track as on the web map; a tap opens the train's card.
+- **Step N2 (layers):** the native map draws the rail network, the lines in their
+  colours and the stations under the trains, and each train as on the web map (a disc in
+  its delay's colour, a heading arrow from zoom 9, its label from 11), through #255's
+  renderers (`SceneMapView`), with rings round stopped and selected trains. The Layers
+  sheet is the web's layer matrix (lines, stations and trains by kind of service, or the
+  UK's networks), the stopped and timetable-only switches and satellite. "My location"
+  (the bar's button) asks Android's permission when first tapped, reads the position only
+  while the screen shows, and gives it to the engine on the phone only: the blue dot,
+  near you (the nearest stations) and "Am I on this train?".
 - **Building it** needs, besides Java and the Android SDK: the NDK 28.2
   (`sdkmanager "ndk;28.2.13676358"`), Rust's Android targets (`rustup target add
   aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) and `cargo install

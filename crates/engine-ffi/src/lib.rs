@@ -150,6 +150,47 @@ impl NativeEngine {
     pub fn stations_geojson(&self) -> String {
         self.engine().stations_geojson()
     }
+
+    /// Each train in [`Self::positions`] order: `[key, route, number,
+    /// destination, lon, lat, bearing, delay, flags]` (the map's labels).
+    pub fn replay_frame_json(&self, now_ms: f64) -> String {
+        self.engine().replay_frame_json(now_ms)
+    }
+
+    /// The `k` nearest stations within `max_m` metres of a point:
+    /// `[{id, name, lat, lon, distance_m, services}]`. The point is the
+    /// user's own fix: it stays in this call, as in the browser.
+    pub fn nearest_stations_json(&self, lat: f64, lon: f64, k: u32, max_m: f64) -> String {
+        self.engine()
+            .nearest_stations_json(lat, lon, k as usize, max_m)
+    }
+
+    /// One of the user's fixes for "Am I on this train?" (kept in the engine
+    /// only, for the minutes the match needs).
+    pub fn onboard_add(&self, lat: f64, lon: f64, accuracy_m: f64, now_ms: f64) {
+        self.engine().onboard_add(lat, lon, accuracy_m, now_ms);
+    }
+
+    /// Forget every fix.
+    pub fn onboard_clear(&self) {
+        self.engine().onboard_clear();
+    }
+
+    /// The match: `{status, samples, span_secs, user_speed, candidates}`.
+    pub fn onboard_json(&self) -> String {
+        self.engine().onboard_json()
+    }
+
+    /// The lines in their colours (Cercanías), as GeoJSON.
+    pub fn lines_geojson(&self, now_ms: f64) -> String {
+        self.engine().lines_geojson(now_ms)
+    }
+
+    /// The rail network by kind of track (`av`, `ld`, `md`), as GeoJSON;
+    /// the trains' legs until the network is loaded.
+    pub fn track_geojson(&self) -> String {
+        self.engine().track_geojson()
+    }
 }
 
 #[cfg(test)]
@@ -191,5 +232,14 @@ mod tests {
         assert!(e.stats_json(1_765_222_800_000.0).contains("\"trains\":0"));
         assert_eq!(e.find_train("t".into(), "1".into()), -1);
         assert!(!engine_version().is_empty());
+        assert_eq!(e.replay_frame_json(0.0), "[]");
+        assert!(e.track_geojson().contains("FeatureCollection"));
+        assert!(e.lines_geojson(0.0).contains("FeatureCollection"));
+        assert!(e.stations_geojson().contains("FeatureCollection"));
+        assert_eq!(e.nearest_stations_json(40.4, -3.7, 3, 30_000.0), "[]");
+        e.onboard_add(40.4, -3.7, 10.0, 1_000.0);
+        assert!(e.onboard_json().contains("\"samples\":1"));
+        e.onboard_clear();
+        assert!(e.onboard_json().contains("\"samples\":0"));
     }
 }

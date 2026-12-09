@@ -4420,6 +4420,7 @@ function openNativeMap() {
     lon: CONFIG.center[0],
     lat: CONFIG.center[1],
     zoom: CONFIG.zoom,
+    size: trainSize(),
   });
 }
 

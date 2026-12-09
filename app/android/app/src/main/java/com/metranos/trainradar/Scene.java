@@ -18,13 +18,13 @@ import org.json.JSONObject;
  * 0–22 when they depend on the zoom) and items in Web Mercator: points
  * (trains, buses, stations, labels), lines, polygons or heat points.
  */
-final class Scene {
+public final class Scene {
     private Scene() {}
 
     static final int ZOOMS = 23;
 
     /** A number given once or for every zoom. */
-    static final class Num {
+    public static final class Num {
         final float one;
         final float[] by;
 
@@ -55,7 +55,7 @@ final class Scene {
     }
 
     /** An ARGB colour given once or for every zoom. */
-    static final class Colour {
+    public static final class Colour {
         final int one;
         final int[] by;
 
@@ -84,7 +84,7 @@ final class Scene {
 
     /** A style: what is set depends on its type t (c circle, s symbol, l line
      * label, ln line, f fill, h heat). */
-    static final class Style {
+    public static final class Style {
         String t = "";
         // circle
         Num r, sw;
@@ -177,7 +177,7 @@ final class Scene {
     }
 
     /** One layer of the page's, as drawn natively. */
-    static final class Layer {
+    public static final class Layer {
         String id = "";
         String kind = "points";
         String mode = "canvas";
