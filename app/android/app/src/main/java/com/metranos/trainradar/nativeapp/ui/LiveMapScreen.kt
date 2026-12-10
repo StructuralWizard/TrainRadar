@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +75,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metranos.trainradar.nativeapp.notices.NoticesButton
 import com.metranos.trainradar.nativeapp.notices.NoticesHooks
@@ -258,33 +261,27 @@ fun LiveMapScreen(
                 },
                 title = {
                     Column {
-                        Text(tx.title, style = MaterialTheme.typography.titleMedium)
+                        // One line each: a narrow phone must never wrap them (the bar would grow down the screen).
+                        Text(tx.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         Text(
                             subtitle(ui, tx),
                             style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("native-status"),
                         )
                     }
                 },
                 actions = {
-                    if (onCountry != null) {
-                        TextButton(onClick = onCountry, modifier = Modifier.testTag("native-country")) { Text(country.uppercase()) }
-                    }
+                    // (The country, the location and the layers float over the map: a
+                    // 360 dp phone has no room for seven buttons and the title.)
                     if (sheets != null && wtx != null) {
                         IconButton(onClick = { if (buses?.mode == true) buses.onSearch("") else sheets.onSearch("") }, modifier = Modifier.testTag("native-search")) {
                             Icon(Icons.Filled.Search, contentDescription = wtx.t("searchPlaceholderPhone"))
                         }
                     }
                     if (notices != null) NoticesButton(notices)
-                    IconButton(onClick = onLocation, modifier = Modifier.testTag("native-location")) {
-                        val on = location == LocationState.ON || location == LocationState.LOCATING
-                        Icon(
-                            Icons.Filled.LocationOn,
-                            contentDescription = if (on) tx.locationOff else tx.myLocation,
-                            tint = if (on) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    if (mapAvailable) TextButton(onClick = { sheet = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
                     if (onMore != null) {
                         IconButton(onClick = onMore, modifier = Modifier.testTag("native-more")) {
                             Icon(Icons.Filled.Menu, contentDescription = wtx?.t("moreTitle") ?: "More")
@@ -378,6 +375,31 @@ fun LiveMapScreen(
                 if (ui.trains.isNotEmpty() && detail == null) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
             if (buses != null && search == null && busSearch == null) BusModeSwitch(buses, Modifier.align(Alignment.TopStart).padding(8.dp))
+            // The map's own buttons, as the WebView app floats them on the right.
+            if (search == null && busSearch == null) {
+                Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onCountry != null) {
+                        Surface(shape = CircleShape, shadowElevation = 3.dp) {
+                            TextButton(onClick = onCountry, modifier = Modifier.testTag("native-country")) { Text(country.uppercase()) }
+                        }
+                    }
+                    if (mapAvailable) {
+                        Surface(shape = CircleShape, shadowElevation = 3.dp) {
+                            TextButton(onClick = { sheet = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
+                        }
+                    }
+                    Surface(shape = CircleShape, shadowElevation = 3.dp) {
+                        IconButton(onClick = onLocation, modifier = Modifier.testTag("native-location")) {
+                            val on = location == LocationState.ON || location == LocationState.LOCATING
+                            Icon(
+                                Icons.Filled.LocationOn,
+                                contentDescription = if (on) tx.locationOff else tx.myLocation,
+                                tint = if (on) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
             if (mapState == MapState.PINGING && ui.trains.isEmpty()) {
                 RadiPanel(mapState, tx.pinging, Modifier.align(Alignment.Center))
             }
@@ -537,6 +559,10 @@ private fun TrainMap(
 private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit, placeholder: String = tx.t("searchPlaceholderPhone")) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // What is typed is kept here: the query comes back from the model a
+    // moment later, and a field fed only from it drops letters typed fast.
+    var text by remember { mutableStateOf(query) }
+    LaunchedEffect(query) { if (query.isEmpty()) text = "" }
     // Brand step 4: the field grows to full width from the left (base).
     val motion = LocalMotion.current
     val grow = remember { Animatable(if (motion.reduced) 1f else 0.4f) }
@@ -550,16 +576,22 @@ private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit, 
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tx.t("close"))
         }
         TextField(
-            value = query,
-            onValueChange = { onSearch(it) },
+            value = text,
+            onValueChange = {
+                text = it
+                onSearch(it)
+            },
             placeholder = { Text(placeholder) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
             modifier = Modifier.weight(1f).focusRequester(focus).testTag("search-q"),
         )
-        if (query.isNotEmpty()) {
-            IconButton(onClick = { onSearch("") }) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        if (text.isNotEmpty()) {
+            IconButton(onClick = {
+                text = ""
+                onSearch("")
+            }) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
         }
     }
 }
@@ -673,18 +705,20 @@ private fun Card(card: TrainCard, onClose: () -> Unit) {
 }
 
 /** How many trains in each delay class, in the map's colours. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Legend(trains: List<MapTrain>, tx: NativeTexts) {
     val counts = remember(trains) { countsByClass(trains) }
     Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp, shadowElevation = 3.dp) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Wraps as whole entries on a narrow phone, never inside one.
+        FlowRow(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val labels = listOf(tx.onTime, "5–14′", "15′+", tx.noData)
             for (i in 0 until 4) {
                 if (counts[i] == 0) continue
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(Color(DELAY_COLORS[i]), CircleShape))
                     Spacer(Modifier.size(4.dp))
-                    Text("${labels[i]} ${counts[i]}", style = MaterialTheme.typography.labelMedium)
+                    Text("${labels[i]} ${counts[i]}", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                 }
             }
         }
