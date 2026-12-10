@@ -151,6 +151,12 @@ class NativeMapActivity : ComponentActivity() {
                     liveBase = args.live,
                     bikesStored = p.getString(Buses.BIKES_KEY, null),
                     storeBikes = { v -> p.edit().putString(Buses.BIKES_KEY, v).apply() },
+                    // The saved stops: where the WebView app and the bus stop widget read them.
+                    readStopFavs = { getSharedPreferences("CapacitorStorage", MODE_PRIVATE).getString(Buses.STOP_FAVS_KEY, null) },
+                    writeStopFavs = { v ->
+                        getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.STOP_FAVS_KEY, v).apply()
+                        WidgetRefresh.now(applicationContext)
+                    },
                 )
             }
         }
@@ -286,6 +292,7 @@ class NativeMapActivity : ComponentActivity() {
                     val busStop by bm.stop.collectAsStateWithLifecycle()
                     // Read the tiles only while the screen is visible.
                     LifecycleStartEffect(busMode) {
+                        bm.reloadStopFavs()
                         bm.start()
                         onStopOrDispose { bm.pause() }
                     }
@@ -298,7 +305,7 @@ class NativeMapActivity : ComponentActivity() {
                         search = bm.search.collectAsStateWithLifecycle().value, onSearch = bm::search, onPickStop = bm::pickStop, onPickRoute = bm::pickRoute,
                         focus = bm.focus.collectAsStateWithLifecycle().value,
                         journey = bm.journey.collectAsStateWithLifecycle().value, onJourneyEnd = bm::journeyEnd, onJourneyClose = bm::closeJourney,
-                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock,
+                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock, onStopFav = bm::toggleStopFav,
                     )
                 } else {
                     null

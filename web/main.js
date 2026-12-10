@@ -1813,6 +1813,19 @@ function showBusStop(id, open) {
 const BUS_STOP_FAVS_KEY = "bus-stop-favs";
 const BUS_ROUTE_FAVS_KEY = "bus-route-favs";
 let busStopFavs = parseBusStopFavs(store.get(BUS_STOP_FAVS_KEY));
+// Android: the native app (nativeapp/buses) saves stops in the copy this app
+// keeps for the widget; this app writes that copy on every change, so when
+// it differs the change was made there, and it is taken here.
+async function syncBusStopFavs() {
+  if (CONFIG.platform !== "android") return;
+  const shared = await prefs.get(BUS_STOP_FAVS_KEY).catch(() => null);
+  if (typeof shared !== "string") return;
+  // Compared as lists, not as text: the native side may write the same JSON differently.
+  const theirs = parseBusStopFavs(shared);
+  if (JSON.stringify(theirs) === JSON.stringify(busStopFavs)) return;
+  busStopFavs = theirs;
+  store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
+}
 let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
 function saveBusFavs() {
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
@@ -6294,6 +6307,8 @@ async function pullSharedSettings() {
 pullSharedSettings();
 onResume(() => pullSharedSettings());
 syncReports().catch(() => {});
+syncBusStopFavs().catch(() => {});
+onResume(() => syncBusStopFavs().catch(() => {}));
 onResume(() => syncReports().catch(() => {}));
 // Back from the native map with another country chosen there: show it here too.
 if (ANDROID)

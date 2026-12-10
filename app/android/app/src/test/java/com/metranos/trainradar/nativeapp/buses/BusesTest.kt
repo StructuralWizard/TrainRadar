@@ -292,6 +292,51 @@ class BusesTest {
     }
 
     @Test
+    fun savedStopsAsTheWebKeepsThem() {
+        // What the WebView app wrote (its mirror for the widget), with one that isn't a stop.
+        val web = """[{"id":"490S","key":"1023/681","name":"Trafalgar Square (Stop S)","lon":-0.1276,"lat":51.5074},{"id":"bad id!","lon":0,"lat":0},{"id":"x"}]"""
+        val favs = Buses.parseStopFavs(web)
+        assertEquals(listOf("490S"), favs.map { it.id })
+        assertEquals("1023/681", favs[0].key)
+        // A new one goes first; the same one again forgets it.
+        val other = BusStop("490X", "1023/681", "Whitehall", -0.127, 51.505, listOf(BusRoute("9", "TfL")))
+        val two = Buses.toggleStopFav(favs, other)
+        assertEquals(listOf("490X", "490S"), two.map { it.id })
+        assertEquals(listOf("490S"), Buses.toggleStopFav(two, other).map { it.id })
+        // Written with the web's fields, and it reads back the same.
+        val json = Buses.stopFavsJson(two)
+        assertEquals(setOf("id", "key", "name", "lon", "lat"), org.json.JSONArray(json).getJSONObject(0).keys().asSequence().toSet())
+        assertEquals(two.map { it.id to it.name }, Buses.parseStopFavs(json).map { it.id to it.name })
+        assertTrue(Buses.parseStopFavs("not json").isEmpty())
+        assertTrue(Buses.parseStopFavs(null).isEmpty())
+    }
+
+    @Test
+    fun theStarOnAStopSavesItWhereTheWidgetReads() {
+        var stored: String? = null
+        val w = Worker(tile, lines, board)
+        val m = BusModel(
+            "https://b.example/", w::fetch, f, "buses", {}, clock = { 1_797_060_000_000 }, io = UnconfinedTestDispatcher(),
+            readStopFavs = { stored }, writeStopFavs = { stored = it },
+        )
+        m.setView(london)
+        m.start()
+        m.tapStop("490S")
+        assertFalse(m.stop.value!!.fav)
+        m.toggleStopFav("490S")
+        assertTrue(m.stop.value!!.fav)
+        assertEquals(listOf("490S"), Buses.parseStopFavs(stored).map { it.id })
+        // Under the empty bus search.
+        m.search("")
+        assertEquals(listOf("490S"), m.search.value!!.saved.map { it.id })
+        // Forgotten in the WebView app meanwhile: taken on coming back.
+        stored = "[]"
+        m.reloadStopFavs()
+        assertFalse(m.stop.value!!.fav)
+        m.pause()
+    }
+
+    @Test
     fun saysWhenTheBusesAreNotArriving() {
         val w = Worker(tile, lines, board)
         w.down = true
