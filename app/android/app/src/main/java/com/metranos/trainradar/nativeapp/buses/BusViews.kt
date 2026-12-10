@@ -109,6 +109,7 @@ fun BusCardView(c: BusCard, tx: WebTexts, onRoute: (String) -> Unit, onClose: ()
                 for (n in next) Row3(n, n.stopId?.let { id -> { onStop(id) } })
             }
         }
+        BusNotices(c.notices, c.noticesSource, tx)
         c.tripNote?.let { Text(it, Modifier.padding(top = 4.dp, end = 12.dp).testTag("bus-trip-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(c.source, Modifier.padding(top = 4.dp, end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -146,6 +147,7 @@ fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: 
         Head(tx.t("busStopComing"))
         if (s.coming.isEmpty()) Text(tx.t("busStopNoneComing"), style = MaterialTheme.typography.bodySmall)
         for (c in s.coming) Row3(c, c.busId?.let { id -> { onBus(id) } })
+        BusNotices(s.notices, s.noticesSource, tx)
         Text(s.source, Modifier.padding(top = 8.dp, end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -218,4 +220,18 @@ fun BusJourneyView(j: BusJourneyUi, tx: WebTexts, onClose: () -> Unit) {
         }
         j.note?.let { Text(it, Modifier.padding(top = 6.dp, end = 12.dp).testTag("bus-journey-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
+}
+
+/** A route's or a stop's diversions and notices (web: "Diversions and notices"). */
+@Composable
+private fun BusNotices(rows: List<NoticeRow>, source: String, tx: WebTexts) {
+    if (rows.isEmpty()) return
+    Head(tx.t("busNoticesTitle"))
+    for (n in rows) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).padding(end = 12.dp).testTag("bus-notice")) {
+            Text(n.head, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(n.text, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (source.isNotEmpty()) Text(source, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

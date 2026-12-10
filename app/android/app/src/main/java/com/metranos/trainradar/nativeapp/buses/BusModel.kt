@@ -38,11 +38,17 @@ data class BusCard(
     val source: String,
     /** "towards Pimlico · +3 min", once its trip is known. */
     val trip: String = "",
+    /** Its route's diversions and notices here. */
+    val notices: List<NoticeRow> = emptyList(),
+    val noticesSource: String = "",
     /** Its next stops with their estimated times; null until its trip is known. */
     val next: List<StopRow>? = null,
     /** "Looking for its trip…", "The operator doesn't say which trip…", "Estimated from where the bus is…". */
     val tripNote: String? = null,
 )
+
+/** A notice on a card: "Diversion · 24 · until 14 Dec" and its text. */
+data class NoticeRow(val head: String, val text: String)
 
 /** A row of a stop's sheet. */
 data class StopRow(val time: String, val route: String, val text: String, val busId: String? = null, val stopId: String? = null)
@@ -69,6 +75,9 @@ data class StopSheet(
     val departuresNote: String?,
     val coming: List<StopRow>,
     val source: String,
+    /** The diversions and notices of its routes, and its own. */
+    val notices: List<NoticeRow> = emptyList(),
+    val noticesSource: String = "",
 )
 
 /**
@@ -107,6 +116,29 @@ class BusModel(
     private var loop: Job? = null
     private var stopJob: Job? = null
     private var tripJob: Job? = null
+    private var noticesDoc: org.json.JSONObject? = null
+    private var noticesAt = 0L
+    private val day = java.time.format.DateTimeFormatter.ofPattern("d MMM").withZone(fmt.zoneId).withLocale(fmt.tx.locale)
+
+    /** The notices at a place, as the cards show them, and whose they are. */
+    private fun noticeRows(routes: List<String>, lon: Double, lat: Double, stopId: String? = null): Pair<List<NoticeRow>, String> {
+        val list = Buses.routeNotices(noticesDoc, routes, lon, lat, stopId).take(6)
+        val rows = list.map { n ->
+            val kind = tx.t(when (n.kind) {
+                "diversion" -> "busNoticeDiversion"
+                "closure" -> "busNoticeClosure"
+                else -> "busNoticeOther"
+            })
+            val until = if (n.until > 0) tx.t("busNoticeUntil", "date" to day.format(java.time.Instant.ofEpochSecond(n.until))) else ""
+            NoticeRow(listOf(kind, n.route, until).filter { it.isNotEmpty() }.joinToString(" · "), n.text)
+        }
+        val source = when {
+            list.isEmpty() -> ""
+            list.all { it.tfl } -> tx.t("busNoticesSource")
+            else -> tx.t("busNoticesSourceEngland")
+        }
+        return rows to source
+    }
     private var searchJob: Job? = null
     private val trips = HashMap<String, BusTrip>()
 
@@ -179,6 +211,11 @@ class BusModel(
         failed = got.values.all { it == null }
         // A tile that failed keeps its last buses for this round.
         live = keys.mapNotNull { k -> (got[k] ?: live[k])?.let { k to it } }.toMap()
+        // The diversions and notices: every five minutes.
+        if (clock() - noticesAt >= Buses.NOTICES_EVERY_MS) {
+            noticesAt = clock()
+            withContext(io) { runCatching { org.json.JSONObject(fetch(Buses.noticesUrl(base))) }.getOrNull() }?.let { noticesDoc = it }
+        }
         // The weekly lines and stops: once per tile.
         val missing = keys.filter { asked.add(it) }
         if (missing.isNotEmpty()) {
@@ -263,6 +300,7 @@ class BusModel(
         val chosen = _ui.value.chosen
         val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
         val t = cardTrip
+        val notes = if (bus.route.isEmpty()) emptyList<NoticeRow>() to "" else noticeRows(listOf(bus.route), bus.lon, bus.lat)
         val progress = t?.let { Buses.tripProgress(it.first, bus, clock() / 1000) }
         return BusCard(
             id = bus.id,
@@ -284,6 +322,8 @@ class BusModel(
                 StopRow(fmt.clock(n.eta), "", Buses.stopName(lineTiles.values, n.id) ?: n.id, stopId = n.id.takeIf { id -> findStop(id) != null })
             },
             tripNote = cardNote,
+            notices = notes.first,
+            noticesSource = notes.second,
         )
     }
 
@@ -302,6 +342,7 @@ class BusModel(
         val st = findStop(id) ?: return
         _card.value = null
         _ui.value = _ui.value.copy(selectedStop = id, selectedBus = null)
+        val notes = noticeRows(st.routes.map { it.number }, st.lon, st.lat, st.id)
         val sheet = StopSheet(
             id = st.id,
             name = st.name,
@@ -310,6 +351,8 @@ class BusModel(
             departuresNote = null,
             coming = comingRows(st),
             source = tx.t("busStopSource"),
+            notices = notes.first,
+            noticesSource = notes.second,
         )
         _stop.value = sheet
         stopJob?.cancel()

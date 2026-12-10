@@ -448,7 +448,11 @@ Built in parts; the first is the map's Buses mode.
   "From here" and "To here" on a stop; the journeys between the two, with
   up to three changes in the next three hours, are worked out on the phone
   from the line tiles and the Worker's stop boards and trips.
-- **Not yet:** saved stops and routes (with favourites, N4), bus notices,
+- **Bus notices:** a bus's card and a stop's sheet list the diversions,
+  closures and notices of their routes there (TfL's inside London, the
+  Bus Open Data Service's elsewhere, each within its own distance), read
+  from the Worker every five minutes in Buses mode (`routeNotices`).
+- **Not yet:** saved stops and routes (with favourites, N4),
   bikes, the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 
