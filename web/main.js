@@ -1831,6 +1831,7 @@ async function syncBusStopFavs(first = false) {
   renderBusChips();
   renderFavourites();
 }
+let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
 function saveBusFavs() {
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
   store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
