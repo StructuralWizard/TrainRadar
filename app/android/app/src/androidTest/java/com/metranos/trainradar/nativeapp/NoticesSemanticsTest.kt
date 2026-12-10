@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -72,7 +74,7 @@ class NoticesSemanticsTest {
         compose.onAllNodesWithTag("notice-new").assertCountEquals(1)
         compose.onNodeWithTag("notices-sep").assertIsDisplayed()
         val texts = compose.onAllNodesWithTag("notice").fetchSemanticsNodes().map { n ->
-            n.children.flatMap { c -> c.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList() }.joinToString(" ")
+            n.children.flatMap { c -> if (SemanticsProperties.Text in c.config) c.config[SemanticsProperties.Text].map { it.text } else emptyList() }.joinToString(" ")
         }
         assertEquals(2, texts.size)
         assertTrue(texts.toString(), texts[0].contains("Delays on C5"))
@@ -119,7 +121,8 @@ class NoticesOnTheMapTest {
             compose.onNodeWithTag("native-notices").performClick()
             compose.waitUntil(10_000) { shown("native-notices-panel") }
             compose.onNodeWithText(WebTexts.fromAssets(context.assets, "en").t("incidentsTitle")).assertIsDisplayed()
-            androidx.test.espresso.Espresso.pressBack()
+            // Swiped down, the sheet goes.
+            compose.onNodeWithTag("native-notices-panel").performTouchInput { swipeDown(durationMillis = 300) }
             compose.waitUntil(10_000) { !shown("native-notices-panel") }
             compose.onNodeWithTag("native-delays").performClick()
             compose.waitUntil(10_000) { shown("native-delays-panel") }

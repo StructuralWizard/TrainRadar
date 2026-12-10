@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -101,10 +102,11 @@ fun dayFormatter(tx: WebTexts, zone: String): (Long) -> String {
 fun NoticesButton(h: NoticesHooks) {
     val tx = h.tx
     val label = if (h.unread > 0) "${tx.t("tabNotices")}: ${tx.t("noticesCount", "n" to h.unread)}" else tx.t("tabNotices")
-    IconButton(onClick = h.onNotices, modifier = Modifier.testTag("native-notices").semantics { contentDescription = label }) {
-        BadgedBox(badge = {
-            if (h.unread > 0) Badge(Modifier.testTag("native-notices-badge")) { Text(Notices.badge(h.unread)) }
-        }) {
+    // The badge outside the button: an IconButton clips what it holds.
+    BadgedBox(badge = {
+        if (h.unread > 0) Badge(Modifier.offset(x = (-10).dp, y = 10.dp).testTag("native-notices-badge")) { Text(Notices.badge(h.unread)) }
+    }) {
+        IconButton(onClick = h.onNotices, modifier = Modifier.testTag("native-notices").semantics { contentDescription = label }) {
             Icon(Icons.Filled.Warning, contentDescription = null)
         }
     }
