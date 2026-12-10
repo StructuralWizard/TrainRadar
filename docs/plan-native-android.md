@@ -452,6 +452,26 @@ Built in parts; the first is the map's Buses mode.
   bikes, the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 
+## Step N8: the long tail
+
+- **Cab-ride videos** (`nativeapp/cab/`; `web/js/cabrides.js` ported): a
+  station's sheet lists the videos filmed from the cab that pass it (three,
+  then "N more"), each opening on YouTube at that station's moment; a
+  train's sheet offers "Watch from the cab", a video of the stretch it is
+  on, opened at about where it is (≈: an estimate). The country's
+  `cabrides.json` is read the first time a sheet opens, the site's copy,
+  else the bundled one. Nothing is asked of YouTube until a video is
+  tapped. Not yet: the map's "Videos from the cab" layer.
+- **Offline, first part** (`engine/CachedDataSource.kt`; `web/js/downloads.js`
+  "opening a country keeps what was looked at"): the site's data is kept
+  in the app's own storage as the native map reads it. The manifest is
+  asked of the network each time and its last copy used when that fails;
+  the other files are named by their content's hash, so a kept one is
+  never asked for again, and a newer build drops the files it no longer
+  names. Without a connection the map opens from what was kept, by
+  timetable. Not yet: downloading a whole country on purpose, the list of
+  downloads with their sizes, "Wi-Fi only", the one-free-pack limit.
+
 ## Brand and motion, step by step
 
 The maintainer's decision of 9 December 2026: the native app takes the

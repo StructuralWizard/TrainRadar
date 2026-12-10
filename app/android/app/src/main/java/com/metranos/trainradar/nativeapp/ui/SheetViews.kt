@@ -32,6 +32,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -143,6 +145,10 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
             }
         }
         NoticeShareChip(s.tripId, s.number, tx)
+        s.video?.let { v ->
+            SectionTitle(tx.t("cabTrain"))
+            CabRow(v, a.onLink)
+        }
         if (s.stopsTitle != null) {
             SectionTitle(s.stopsTitle)
             if (s.noStops) Text(tx.t("noStops"), style = MaterialTheme.typography.bodySmall)
@@ -261,6 +267,7 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
             val i = r.index
             if (arriving && i != null) a.onTrain(i) else if (!arriving) a.onDeparture(r.tripId, r.number)
         }
+        CabVideos(s.id, s.videos, tx, a.onLink)
     }
 }
 
@@ -339,4 +346,29 @@ fun TrainDaySheetView(number: String, runs: List<DayRun>?, plan: When, back: Str
         WhenRow(plan, tx, a.onWhen)
         TrainDayList(number, runs, plan, tx, a.onDayStop)
     }
+}
+
+/** One cab-ride video: its title and channel, and the moment it opens at on YouTube. */
+@Composable
+private fun CabRow(v: com.metranos.trainradar.nativeapp.cab.CabVideo, onLink: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onLink(v.url) }.padding(vertical = 6.dp).padding(end = 12.dp).testTag("cab-row"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(v.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(v.channel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(v.label, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Cab-ride videos at a station (sheetui.js cabVideos): the first three, then "N more". */
+@Composable
+private fun CabVideos(stationId: String, videos: List<com.metranos.trainradar.nativeapp.cab.CabVideo>, tx: WebTexts, onLink: (String) -> Unit) {
+    if (videos.isEmpty()) return
+    var all by androidx.compose.runtime.saveable.rememberSaveable(stationId) { androidx.compose.runtime.mutableStateOf(false) }
+    SectionTitle(tx.t("cabTitle"))
+    for (v in if (all) videos else videos.take(3)) CabRow(v, onLink)
+    if (!all && videos.size > 3) {
+        TextButton(onClick = { all = true }, modifier = Modifier.testTag("cab-more")) { Text(tx.t("cabMore", "n" to videos.size - 3)) }
+    }
+    Text(tx.t("cabNote"), Modifier.padding(top = 4.dp, end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

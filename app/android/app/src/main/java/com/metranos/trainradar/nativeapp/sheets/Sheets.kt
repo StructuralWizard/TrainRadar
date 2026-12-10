@@ -55,6 +55,8 @@ data class TrainSheet(
     val sources: String?,
     val sourceLink: Pair<String, String>?,
     val share: Share,
+    /** "Watch from the cab": a video of the stretch the train is on, or null. */
+    val video: com.metranos.trainradar.nativeapp.cab.CabVideo? = null,
 )
 
 /** A row of a station's board: departures (or trains ending here), or trains on their way. */
@@ -83,6 +85,8 @@ data class StationSheet(
     val departures: List<BoardRow>,
     val arriving: List<BoardRow>,
     val share: Share,
+    /** Cab-ride videos that pass the station, best first. */
+    val videos: List<com.metranos.trainradar.nativeapp.cab.CabVideo> = emptyList(),
 )
 
 /** The engine's JSON as the native sheets show it. */
