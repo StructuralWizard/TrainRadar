@@ -55,7 +55,21 @@ data class RouteUi(
     /** The mixed search's orders ("fastest", "fewest"…), empty where it isn't offered, and the one chosen. */
     val options: List<String> = emptyList(),
     val option: String = "fastest",
+    /** A journey under way ("Start" on a mixed journey), or null. */
+    val go: GoUi? = null,
 )
+
+/** A leg of the journey under way: done, in hand, or still to come. */
+data class GoLeg(val text: String, val state: Int)
+
+/** "On the way" (sheetui.js journeyGo): what to do now, when, the legs, and what the get-off alerts are doing ("on", "location", ""). */
+data class GoUi(val what: String, val whenText: String, val legs: List<GoLeg>, val alerts: String = "")
+
+/** The phone's get-off alerts (TripService): started with a journey's description, "on" / "location" / "". */
+interface GoAlerts {
+    fun start(tripJson: String): String
+    fun stop()
+}
 
 /**
  * Origin → destination (web main.js renderRoute): how to get there in the
@@ -69,8 +83,81 @@ class RouteModel(
     private val fmt: Format,
     /** Spain: cities can be ends too. */
     private val cities: Boolean,
+    /** The get-off alerts; null: none (the journey under way is shown without them). */
+    private val alerts: GoAlerts? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+    private var going: com.metranos.trainradar.nativeapp.mixed.MJourney? = null
+    private var goAlerts = ""
+    private var goJob: Job? = null
+
+    /** "Start" on a mixed journey (its index in the list shown): it is followed by the clock, and the phone alerts before each stop to get off at. */
+    fun go(index: Int) {
+        val j = com.metranos.trainradar.nativeapp.mixed.Mixed.rank(mixedFound, _ui.value.option).getOrNull(index) ?: return
+        going = j
+        goAlerts = ""
+        startGoAlerts()
+        goJob?.cancel()
+        goJob = viewModelScope.launch {
+            while (true) {
+                drawGo()
+                delay(GO_EVERY_MS)
+            }
+        }
+    }
+
+    /** The alerts, tried (again): after "My location" was allowed, they can start. */
+    fun startGoAlerts() {
+        val j = going ?: return
+        val tx = fmt.tx
+        fun name(p: com.metranos.trainradar.nativeapp.mixed.MPlace) = p.name.ifEmpty { tx.t("busStopTitle") }
+        val trip = com.metranos.trainradar.nativeapp.mixed.Mixed.tripForAlerts(j, tx.t("goTitle")) { l ->
+            tx.t("goGetOff", "to" to name(l.to)) to tx.t("goGetOffSoon", "route" to l.route.ifEmpty { l.number }, "to" to name(l.to))
+        } ?: return
+        goAlerts = alerts?.start(trip) ?: ""
+        drawGo()
+    }
+
+    fun stopGo() {
+        goJob?.cancel()
+        goJob = null
+        going = null
+        goAlerts = ""
+        alerts?.stop()
+        _ui.value = _ui.value.copy(go = null)
+    }
+
+    private fun drawGo() {
+        val j = going ?: return
+        val tx = fmt.tx
+        val now = clock() / 1000
+        val step = com.metranos.trainradar.nativeapp.mixed.Mixed.journeyStep(j, now)
+        fun name(p: com.metranos.trainradar.nativeapp.mixed.MPlace) = p.name.ifEmpty { tx.t("busStopTitle") }
+        val l = step.leg
+        val what = when {
+            step.phase == "done" || l == null -> tx.t("goArrived")
+            step.phase == "walk" -> tx.t("goWalkTo", "to" to name(l.to))
+            step.phase == "wait" -> (l as com.metranos.trainradar.nativeapp.mixed.MLeg.Ride).let { tx.t("goBoard", "route" to it.route.ifEmpty { it.number }, "from" to name(it.from)) }
+            else -> tx.t("goGetOff", "to" to name(l.to))
+        }
+        val mins = maxOf(0L, Math.round((step.at - now) / 60.0))
+        val whenText = if (step.phase == "done") "" else "${fmt.clock(step.at)} · " + if (mins <= 0) tx.t("goNow") else tx.t("goIn", "min" to mins)
+        val legs = j.legs.mapIndexed { i, leg ->
+            val text = when (leg) {
+                is com.metranos.trainradar.nativeapp.mixed.MLeg.Walk -> tx.t("routeWalk", "to" to name(leg.to), "min" to maxOf(1L, Math.round(leg.secs / 60.0)))
+                is com.metranos.trainradar.nativeapp.mixed.MLeg.Ride ->
+                    "${leg.route.ifEmpty { leg.number }.ifEmpty { "?" }} ${fmt.clock(leg.dep)} ${name(leg.from)} → ${fmt.clock(leg.arr)} ${name(leg.to)}"
+            }
+            GoLeg(text, if (i < step.i) -1 else if (i == step.i) 0 else 1)
+        }
+        _ui.value = _ui.value.copy(go = GoUi(what, whenText, legs, goAlerts))
+    }
+
+    override fun onCleared() {
+        // The alerts go on without the screen (a foreground service); only "Stop" ends them.
+        goJob?.cancel()
+    }
+
     private val _ui = MutableStateFlow(RouteUi(plan = planWhen(null)))
     private val _suggest = MutableStateFlow<RouteSuggest?>(null)
     val ui: StateFlow<RouteUi> = _ui
@@ -241,6 +328,9 @@ class RouteModel(
         /** The live delays move: the search runs again each minute (main.js renderRoute). */
         const val REFRESH_MS = 60_000L
         const val PLACES_DEBOUNCE_MS = 350L
+
+        /** The journey under way is drawn again this often (main.js: fifteen seconds). */
+        const val GO_EVERY_MS = 15_000L
 
         /** The orders offered for mixed journeys (step-free waits for the stations' access data). */
         val MIXED_OPTIONS = listOf("fastest", "fewest", "walkless", "bus", "rail")

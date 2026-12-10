@@ -118,4 +118,42 @@ class MixedTest {
         assertEquals(listOf(fast, calm), Mixed.rank(best, "stepfree") { if (it == "A") 1 else null })
         assertFalse(Mixed.isStepFree(fast) { null })
     }
+
+    @Test
+    fun whereOneIsInAJourneyUnderWay() {
+        val stop = MPlace("s1", "High Street", -0.29, 51.50, "stop")
+        val walk1 = MLeg.Walk(home, stA, 300, 350)
+        val train = MLeg.Ride("rail", "R1", "100", "Beta", "t1", stA, stB, now + 900, now + 2100)
+        val walk2 = MLeg.Walk(stB, stop, 240, 300)
+        val bus = MLeg.Ride("bus", "7", "", "Town", "b7", stop, MPlace("s2", "Work Road", 0.01, 51.5, "stop"), now + 2700, now + 3300)
+        val j = Mixed.journeyOf(listOf(walk1, train, walk2, bus), now)
+        // The first walk ends when the train leaves; then waiting isn't a step of its own here.
+        assertEquals(Mixed.Step("walk", walk1, 0, now + 900), Mixed.journeyStep(j, now + 700))
+        assertEquals(Mixed.Step("ride", train, 1, now + 2100), Mixed.journeyStep(j, now + 1000))
+        // Off the train: the walk to the stop starts when it arrived.
+        assertEquals(Mixed.Step("walk", walk2, 2, now + 2340), Mixed.journeyStep(j, now + 2200))
+        assertEquals(Mixed.Step("wait", bus, 3, now + 2700), Mixed.journeyStep(j, now + 2400))
+        assertEquals("done", Mixed.journeyStep(j, now + 4000).phase)
+    }
+
+    @Test
+    fun theJourneyAsTheGetOffAlertsTakeIt() {
+        val train = MLeg.Ride("rail", "R1", "100", "Beta", "t1", stA, stB, now + 900, now + 2100)
+        val bus = MLeg.Ride("bus", "7", "", "Town", "b7", stB, MPlace("s2", "Work Road", 0.01, 51.5, "stop"), now + 2700, now + 3300)
+        val j = Mixed.journeyOf(listOf(MLeg.Walk(home, stA, 300, 350), train, bus), now)
+        val trip = org.json.JSONObject(Mixed.tripForAlerts(j, "On the way") { l -> "Get off at ${l.to.name}" to "Get ready to leave the ${l.route}" }!!)
+        assertEquals("On the way", trip.getString("ongoing"))
+        val legs = trip.getJSONArray("legs")
+        // A leg per ride, none for the walk; a station is announced from further away than a bus stop.
+        assertEquals(2, legs.length())
+        assertEquals("Beta", legs.getJSONObject(0).getString("name"))
+        assertEquals(1200, legs.getJSONObject(0).getInt("near"))
+        assertEquals(350, legs.getJSONObject(1).getInt("near"))
+        assertEquals(now + 3300, legs.getJSONObject(1).getLong("arr"))
+        assertEquals("Get off at Work Road", legs.getJSONObject(1).getString("title"))
+        // Only what the service needs: no ids, no origin.
+        assertEquals(setOf("name", "lat", "lon", "arr", "near", "title", "text"), legs.getJSONObject(0).keys().asSequence().toSet())
+        // A walk alone has nothing to alert for.
+        assertEquals(null, Mixed.tripForAlerts(Mixed.journeyOf(listOf(MLeg.Walk(home, stA, 300, 350)), now), "x") { "" to "" })
+    }
 }

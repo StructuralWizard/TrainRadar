@@ -52,7 +52,7 @@ import com.metranos.trainradar.nativeapp.ui.theme.ProvideMotion
 /** The planner over the map (step N6): a sheet while [open]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RouteHost(model: RouteModel, open: Boolean, tx: WebTexts, onClose: () -> Unit, onTrain: (tripId: String, number: String) -> Unit) {
+fun RouteHost(model: RouteModel, open: Boolean, tx: WebTexts, onClose: () -> Unit, onTrain: (tripId: String, number: String) -> Unit, onGoLocation: () -> Unit = {}) {
     if (!open) return
     DisposableEffect(Unit) { onDispose { model.close() } }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -61,7 +61,8 @@ fun RouteHost(model: RouteModel, open: Boolean, tx: WebTexts, onClose: () -> Uni
             val suggest by model.suggest.collectAsStateWithLifecycle()
             RoutePanel(
                 ui, suggest, tx,
-                onType = model::type, onPick = model::pick, onPickPlace = model::pickPlace, onOption = model::setOption, onSwap = model::swap, onWhen = model::setWhen, onClose = onClose,
+                onType = model::type, onPick = model::pick, onPickPlace = model::pickPlace, onOption = model::setOption,
+                onGo = model::go, onStopGo = model::stopGo, onGoLocation = onGoLocation, onSwap = model::swap, onWhen = model::setWhen, onClose = onClose,
                 onTrain = { t, n -> onClose(); onTrain(t, n) },
             )
         }
@@ -82,7 +83,14 @@ fun RoutePanel(
     onTrain: (tripId: String, number: String) -> Unit,
     onPickPlace: (RouteField, com.metranos.trainradar.nativeapp.mixed.MPlace) -> Unit = { _, _ -> },
     onOption: (String) -> Unit = {},
+    onGo: (Int) -> Unit = {},
+    onStopGo: () -> Unit = {},
+    onGoLocation: () -> Unit = {},
 ) {
+    ui.go?.let { go ->
+        GoView(go, tx, onStopGo, onGoLocation, onClose)
+        return
+    }
     Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).testTag("native-route-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tx.t("routeTitle"), style = BrandType.screenTitle.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize), modifier = Modifier.weight(1f))
@@ -117,7 +125,7 @@ fun RoutePanel(
                 var openKey by rememberSaveable { mutableStateOf<String?>(null) }
                 rows.forEachIndexed { i, j ->
                     val isOpen = if (openKey != null) openKey == j.key else i == 0 && rows.size == 1
-                    JourneyView(j, isOpen, tx, onToggle = { openKey = if (isOpen) "" else j.key }, onTrain = onTrain)
+                    JourneyView(j, isOpen, tx, onToggle = { openKey = if (isOpen) "" else j.key }, onTrain = onTrain, onGo = if (ui.options.isNotEmpty()) ({ onGo(i) }) else null)
                 }
             }
         }
@@ -157,7 +165,7 @@ private fun Suggestions(s: RouteSuggest, tx: WebTexts, onPick: (RouteField, Plac
 private fun tone(cls: Int) = Color(DELAY_COLORS[cls.coerceIn(0, 3)])
 
 @Composable
-private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: () -> Unit, onTrain: (String, String) -> Unit) {
+private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: () -> Unit, onTrain: (String, String) -> Unit, onGo: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().testTag("journey")) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp).testTag("journey-row"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -197,6 +205,34 @@ private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: ()
                 }
             }
         }
+        if (open && onGo != null) TextButton(onClick = onGo, modifier = Modifier.testTag("journey-go")) { Text(tx.t("journeyStart")) }
         HorizontalDivider()
+    }
+}
+
+/** A journey under way (sheetui.js journeyGo): what to do now and when, the legs, "Stop", and the get-off alerts. */
+@Composable
+fun GoView(go: GoUi, tx: WebTexts, onStop: () -> Unit, onLocation: () -> Unit, onClose: () -> Unit) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).testTag("native-go")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tx.t("goTitle"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        Text(go.what, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("go-now"))
+        if (go.whenText.isNotEmpty()) Text(go.whenText, Modifier.testTag("go-when"), style = MaterialTheme.typography.bodyLarge)
+        for (l in go.legs) {
+            Text(
+                l.text, Modifier.padding(top = 6.dp).testTag("go-leg"),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (l.state == 0) FontWeight.Bold else FontWeight.Normal,
+                color = if (l.state < 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        TextButton(onClick = onStop, modifier = Modifier.testTag("go-stop")) { Text(tx.t("journeyStop")) }
+        when (go.alerts) {
+            "on" -> Text(tx.t("goAlertsOn"), Modifier.testTag("go-alerts"), style = MaterialTheme.typography.bodySmall)
+            "location" -> TextButton(onClick = onLocation, modifier = Modifier.testTag("go-alerts-location")) { Text(tx.t("goAlertsLocation")) }
+        }
+        Text(tx.t("busJourneyNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
