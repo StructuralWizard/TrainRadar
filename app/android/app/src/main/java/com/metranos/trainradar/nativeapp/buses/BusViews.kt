@@ -63,6 +63,8 @@ class BusHooks(
     val bikes: BikesUi = BikesUi(),
     val onBikes: (Boolean) -> Unit = {},
     val onDock: (String?) -> Unit = {},
+    /** The star on a stop's sheet. */
+    val onStopFav: (String) -> Unit = {},
 )
 
 /** Trains or Buses (web: the mode toggle), and the routes chosen. */
@@ -126,7 +128,7 @@ fun BusCardView(c: BusCard, tx: WebTexts, onRoute: (String) -> Unit, onClose: ()
 /** A tapped stop: its routes, the next departures by timetable, and the live buses on their way. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: () -> Unit, onJourneyEnd: ((stopId: String, from: Boolean) -> Unit)? = null) {
+fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: () -> Unit, onJourneyEnd: ((stopId: String, from: Boolean) -> Unit)? = null, onFav: ((String) -> Unit)? = null) {
     SheetFrame("native-bus-stop") {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 6.dp)) {
@@ -139,6 +141,10 @@ fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: 
                 }
             }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        onFav?.let { star ->
+            val state = tx.t(if (s.fav) "favOn" else "favAdd")
+            FilterChip(s.fav, { star(s.id) }, { Text((if (s.fav) "★ " else "☆ ") + state) }, Modifier.testTag("bus-stop-fav"))
         }
         onJourneyEnd?.let { go ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -187,6 +193,14 @@ fun BusSearchResults(s: BusSearchUi, tx: WebTexts, onStop: (BusStop) -> Unit, on
     Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("bus-search-results")) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             s.note?.let { Text(it, Modifier.padding(16.dp).testTag("bus-search-note"), style = MaterialTheme.typography.bodyMedium) }
+            if (s.saved.isNotEmpty()) {
+                Text(tx.t("busSavedStops"), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (st in s.saved) {
+                    Row(Modifier.fillMaxWidth().clickable { onStop(st) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("bus-saved-stop")) {
+                        Text("★ " + st.name, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
             for (r in s.routes) {
                 Row(Modifier.fillMaxWidth().clickable { onRoute(r) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("bus-search-route"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LineBadge(r.route, "#dc2626")

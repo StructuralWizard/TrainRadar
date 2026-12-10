@@ -1813,11 +1813,36 @@ function showBusStop(id, open) {
 const BUS_STOP_FAVS_KEY = "bus-stop-favs";
 const BUS_ROUTE_FAVS_KEY = "bus-route-favs";
 let busStopFavs = parseBusStopFavs(store.get(BUS_STOP_FAVS_KEY));
+// Android: the native app (nativeapp/buses) saves stops in the copy this app
+// keeps for the widget, and says so (`bus-stop-favs-by`: "native"). Only
+// then is the copy taken here; this app's own saves mark it "web". A copy
+// this app wrote is never read back, so a stale one can't undo anything.
+const BUS_STOP_FAVS_BY = "bus-stop-favs-by";
+async function syncBusStopFavs(first = false) {
+  if (CONFIG.platform !== "android") return;
+  if ((await prefs.get(BUS_STOP_FAVS_BY).catch(() => null)) !== "native") {
+    // The copy is this app's own: written from here (stops saved before the
+    // widget existed), as before, and never read back.
+    if (first && busStopFavs.length) prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
+    return;
+  }
+  const shared = await prefs.get(BUS_STOP_FAVS_KEY).catch(() => null);
+  if (typeof shared !== "string") return;
+  busStopFavs = parseBusStopFavs(shared);
+  store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
+  prefs.set(BUS_STOP_FAVS_BY, "web").catch(() => {});
+  // The lists that show them, as after a save here.
+  renderBusChips();
+  renderFavourites();
+}
 let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
 function saveBusFavs() {
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
   store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
-  if (CONFIG.platform === "android") prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
+  if (CONFIG.platform === "android") {
+    prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
+    prefs.set(BUS_STOP_FAVS_BY, "web").catch(() => {});
+  }
   haptic?.();
   renderBusChips(); // the panel's list of saved stops
   renderFavourites();
@@ -6236,9 +6261,8 @@ $("settings-close").addEventListener("click", () => ($("settings").hidden = true
 $("downloads-close").addEventListener("click", () => ($("downloads").hidden = true));
 startBilling();
 writeWidgetConfig();
-// The saved bus stops where the bus stop widget reads them (stops saved
-// before the widget existed).
-if (CONFIG.platform === "android" && busStopFavs.length) prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
+// (The saved bus stops go where the bus stop widget reads them in
+// syncBusStopFavs, which first takes what the native app saved.)
 prefs
   .get(FAV_KEY)
   .then((v) => {
@@ -6294,6 +6318,8 @@ async function pullSharedSettings() {
 pullSharedSettings();
 onResume(() => pullSharedSettings());
 syncReports().catch(() => {});
+syncBusStopFavs(true).catch(() => {});
+onResume(() => syncBusStopFavs().catch(() => {}));
 onResume(() => syncReports().catch(() => {}));
 // Back from the native map with another country chosen there: show it here too.
 if (ANDROID)

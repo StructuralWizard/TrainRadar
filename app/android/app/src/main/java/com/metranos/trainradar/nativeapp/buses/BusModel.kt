@@ -60,7 +60,14 @@ data class NoticeRow(val head: String, val text: String)
 data class StopRow(val time: String, val route: String, val text: String, val busId: String? = null, val stopId: String? = null)
 
 /** The bus search (web main.js renderBusSearch): stops by name and routes by number. */
-data class BusSearchUi(val query: String = "", val note: String? = null, val stops: List<BusStop> = emptyList(), val routes: List<RouteHit> = emptyList())
+data class BusSearchUi(
+    val query: String = "",
+    val note: String? = null,
+    val stops: List<BusStop> = emptyList(),
+    val routes: List<RouteHit> = emptyList(),
+    /** The saved stops, shown while nothing is typed. */
+    val saved: List<BusStop> = emptyList(),
+)
 
 /** A journey in the bus journey panel: its times, how long and how many changes, and its legs in words. */
 data class BusJourneyRow(val times: String, val meta: String, val legs: List<String>)
@@ -81,6 +88,8 @@ data class StopSheet(
     val departuresNote: String?,
     val coming: List<StopRow>,
     val source: String,
+    /** The stop is saved (its star). */
+    val fav: Boolean = false,
     /** The diversions and notices of its routes, and its own. */
     val notices: List<NoticeRow> = emptyList(),
     val noticesSource: String = "",
@@ -105,6 +114,9 @@ class BusModel(
     private val liveBase: String = "",
     bikesStored: String? = null,
     private val storeBikes: (String) -> Unit = {},
+    /** The saved stops where the WebView app and the bus stop widget read them (Capacitor Preferences), read and written. */
+    private val readStopFavs: () -> String? = { null },
+    private val writeStopFavs: (String) -> Unit = {},
 ) : ViewModel() {
     private val _bikes = MutableStateFlow(BikesUi(offered = liveBase.startsWith("https://"), on = bikesStored == "1"))
 
@@ -399,6 +411,7 @@ class BusModel(
             departuresNote = null,
             coming = comingRows(st),
             source = tx.t("busStopSource"),
+            fav = stopFavs.any { it.id == st.id },
             notices = notes.first,
             noticesSource = notes.second,
         )
@@ -498,6 +511,23 @@ class BusModel(
         _journey.value = null
     }
 
+    private var stopFavs: List<BusStop> = emptyList()
+
+    /** The saved stops again (coming back to the screen: the WebView app may have changed them). */
+    fun reloadStopFavs() {
+        stopFavs = Buses.parseStopFavs(readStopFavs())
+        for (s in stopFavs) if (findStop(s.id) == null) found[s.id] = s
+        _stop.value?.let { _stop.value = it.copy(fav = stopFavs.any { f -> f.id == it.id }) }
+    }
+
+    /** The star on a stop's sheet: saved or forgotten. */
+    fun toggleStopFav(stopId: String) {
+        val st = findStop(stopId) ?: return
+        stopFavs = Buses.toggleStopFav(Buses.parseStopFavs(readStopFavs()), st)
+        writeStopFavs(Buses.stopFavsJson(stopFavs))
+        _stop.value?.takeIf { it.id == stopId }?.let { _stop.value = it.copy(fav = stopFavs.any { f -> f.id == stopId }) }
+    }
+
     /** The search box in Buses mode: null closes it; from two letters (or a route's number) the Worker is asked. */
     fun search(query: String?) {
         // The view's centre, which the Worker gets to a tenth of a degree only.
@@ -509,7 +539,7 @@ class BusModel(
         }
         val q = query.trim()
         if (q.length < Buses.SEARCH_MIN || !Buses.searchable(q)) {
-            _search.value = BusSearchUi(query, tx.t("busSearchHint"))
+            _search.value = BusSearchUi(query, tx.t("busSearchHint"), saved = stopFavs)
             return
         }
         _search.value = (_search.value ?: BusSearchUi()).copy(query = query, note = tx.t("busSearchLoading"))

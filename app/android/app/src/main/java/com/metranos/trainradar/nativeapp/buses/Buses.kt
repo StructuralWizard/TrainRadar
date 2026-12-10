@@ -463,6 +463,39 @@ object Buses {
         }
     }
 
+    // ---- Saved bus stops (the stop card's star), newest first, kept on the phone ----
+
+    const val STOP_FAVS_KEY = "bus-stop-favs"
+
+    /** Who wrote the saved stops last: "native" here, so the WebView app takes them; it writes "web". */
+    const val STOP_FAVS_BY = "bus-stop-favs-by"
+    const val FAVS_MAX = 30
+    private val FAV_ID = Regex("^[A-Za-z0-9_-]{1,40}$")
+
+    /** The saved stops as the web keeps them (`[{id, key, name, lon, lat}]`), malformed ones dropped, thirty at most. */
+    fun parseStopFavs(json: String?): List<BusStop> {
+        val a = runCatching { JSONArray(json ?: "[]") }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { f ->
+            val id = if (f.isNull("id")) "" else f.optString("id")
+            val lon = f.optDouble("lon")
+            val lat = f.optDouble("lat")
+            if (!FAV_ID.matches(id) || lon.isNaN() || lat.isNaN()) return@mapNotNull null
+            val (x, y) = tileXY(lon, lat)
+            BusStop(id, "$x/$y", (if (f.isNull("name")) "" else f.optString("name")).take(120), lon, lat, emptyList())
+        }.take(FAVS_MAX)
+    }
+
+    /** As the web writes them. */
+    fun stopFavsJson(list: List<BusStop>): String {
+        val a = JSONArray()
+        for (s in list) a.put(JSONObject().put("id", s.id).put("key", s.key).put("name", s.name).put("lon", s.lon).put("lat", s.lat))
+        return a.toString()
+    }
+
+    /** Save or forget a stop: a new one goes first; thirty at most. */
+    fun toggleStopFav(list: List<BusStop>, stop: BusStop): List<BusStop> =
+        if (list.any { it.id == stop.id }) list.filter { it.id != stop.id } else (listOf(stop.copy(routes = emptyList())) + list).take(FAVS_MAX)
+
     // ---- Search (the Worker's /v1/search) ----
 
     const val SEARCH_MIN = 2

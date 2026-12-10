@@ -406,8 +406,16 @@ already handles, since the engine does the per-country work.
   again on coming back to the screen. Free: two; Pro lifts the limit.
   The empty search lists them under its tiles, stations first: a station
   opens its sheet, a train is searched for.
+- **Saved bus stops** (the UK): a star on a stop's sheet; the saved stops
+  are listed under the empty bus search. They are kept where the WebView
+  app keeps its copy for the bus stop widget (Capacitor Preferences,
+  `bus-stop-favs`, the web's fields), and the widgets are refreshed. The
+  native app marks the copy as its own (`bus-stop-favs-by`: "native"),
+  and the WebView app then takes it at start and on resume
+  (`syncBusStopFavs`) and marks it "web", as it does on its own saves; a
+  copy the WebView app wrote itself is never read back.
 - **Not yet:** reordering, the favourites pager, home-screen shortcuts,
-  saved bus stops and routes, Radi's "yay" on the first favourite.
+  saved bus routes, Radi's "yay" on the first favourite.
 
 ## Step N6: the rail journey planner
 

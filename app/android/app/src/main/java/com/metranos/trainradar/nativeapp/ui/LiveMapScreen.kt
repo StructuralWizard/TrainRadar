@@ -343,7 +343,7 @@ fun LiveMapScreen(
                     BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.stop != null) {
-                    StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose, buses.onJourneyEnd)
+                    StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose, buses.onJourneyEnd, buses.onStopFav)
                     Spacer(Modifier.size(8.dp))
                 } else if (detail != null && sheets != null && wtx != null) {
                     val a = sheets.actions
