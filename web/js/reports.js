@@ -108,6 +108,37 @@ export function monthlyToken(saved, now = Date.now(), random = (n) => crypto.get
   return { month, token };
 }
 
+/**
+ * Android: one consent and one token for the WebView app and the native
+ * app (nativeapp/reports), which can't read this app's localStorage. Each
+ * keeps a copy in Capacitor Preferences. `local`: this app's { consent,
+ * token } (strings as stored, or null); `shared`: the copy's. Returns what
+ * to write: `local` and `shared`, each { consent?, token? } (only what
+ * changes). A consent the other app set ("yes" or "no") is taken; this
+ * app's goes to the copy when the copy has none. This month's valid token
+ * in the copy is taken; else this app's goes there.
+ */
+export function reconcileReports(local, shared, now = Date.now()) {
+  const out = { local: {}, shared: {} };
+  const ok = (c) => c === "yes" || c === "no";
+  if (ok(shared?.consent)) {
+    if (shared.consent !== local?.consent) out.local.consent = shared.consent;
+  } else if (ok(local?.consent)) out.shared.consent = local.consent;
+  const month = new Date(now).toISOString().slice(0, 7);
+  const valid = (json) => {
+    try {
+      const o = JSON.parse(json || "null");
+      return o?.month === month && /^[A-Za-z0-9_-]{22,64}$/.test(o.token || "");
+    } catch {
+      return false;
+    }
+  };
+  if (valid(shared?.token)) {
+    if (shared.token !== local?.token) out.local.token = shared.token;
+  } else if (valid(local?.token)) out.shared.token = local.token;
+  return out;
+}
+
 /** "Undo" is offered this long after sending a report. */
 export const UNDO_MS = 60_000;
 
