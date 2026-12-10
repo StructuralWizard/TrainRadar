@@ -462,6 +462,25 @@ Built in parts; the first is the map's Buses mode.
   trains where the engine proposes one. Chips order the answers: fastest,
   fewest changes, least walking, bus only, rail only. Dates stay with the
   rail-only search.
+- **Travellers' reports** (`nativeapp/reports/`; `web/js/reports.js` and
+  `main.js` reportAction ported; docs/plan-crowd-reports.md), the UK:
+  a train's sheet shows the counts once enough phones agree ("4 travellers
+  report a delay"), with the trust line and "Not right?", read from the
+  live bucket's `reports.json` every 30 s while the sheet is open. Where
+  the web app has a reports backend (it passes `CONFIG.reportsBase` as
+  `reports`), "Tell other travellers" sends one: the consent screen first
+  (Google Play's prominent disclosure, nothing pre-chosen), then one
+  location fix checked ON THE PHONE (on the train's track, or at one of
+  its stations around its time) and dropped there. What is sent is the
+  train, the kind, "train" or "station", two rough bands, the time, a
+  random token that changes each month and a Play Integrity token whose
+  nonce is the hash the backend rebuilds: byte for byte what the web
+  sends (the tests' expected values were computed with the web's code).
+  "Undo" for a minute. The consent and the token live in Capacitor
+  Preferences, and the WebView app keeps its own in step with them
+  (`reports.js` reconcileReports), so a phone has one consent and never
+  counts twice. Not yet: the step-free question on London's stations,
+  "Delete my reports" (still in the WebView app's settings).
 - **Not yet:** saved stops and routes (with favourites, N4),
   bikes, the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
