@@ -273,6 +273,7 @@ export const PT = {
   proUnavailable: "O Google Play não está disponível neste momento.",
   proRestore: "Restaurar compras",
   proManage: "Gerir subscrição",
+  proPending: "Compra pendente: o TrainRadar Pro fica ativo quando o Google Play confirmar o pagamento.",
   proThanks: "Obrigado! O TrainRadar Pro está ativo.",
   proError: "Não foi possível concluir: {error}",
   tipsTitle: "Gorjetas",

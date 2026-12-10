@@ -289,6 +289,7 @@ export const TL = {
   proUnavailable: "Hindi available ang Google Play sa ngayon.",
   proRestore: "I-restore ang mga binili",
   proManage: "Pamahalaan ang subscription",
+  proPending: "Nakabinbin ang pagbili: bubukas ang TrainRadar Pro kapag nakumpirma ng Google Play ang bayad.",
   proThanks: "Salamat! Naka-on na ang TrainRadar Pro.",
   proError: "Hindi makumpleto: {error}",
   tipsTitle: "Tip",
