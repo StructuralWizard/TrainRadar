@@ -8,6 +8,7 @@ import com.metranos.trainradar.SceneTrain
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
 import com.metranos.trainradar.nativeapp.country.AreaMap
+import com.metranos.trainradar.nativeapp.cab.CabRides
 import com.metranos.trainradar.nativeapp.engine.DataSource
 import com.metranos.trainradar.nativeapp.engine.EngineFeeds
 import com.metranos.trainradar.nativeapp.engine.FeedSink
@@ -164,6 +165,8 @@ class EngineMapViewModel(
     private val site: String? = null,
     /** The plan-ahead files (the site's `data/plan/`); null: no date field. */
     private val plan: DataSource? = null,
+    /** Reads the country's `cabrides.json` (null when there is none): the cab-ride videos, step N8. */
+    private val cab: (() -> String?)? = null,
 ) : ViewModel(), TrainMapModel, AreaMap {
     private val engineThread = Dispatchers.IO.limitedParallelism(1)
 
@@ -204,6 +207,24 @@ class EngineMapViewModel(
     private var backTo: Pair<Open, String>? = null
     private var stationAt = 0L
     private var planned: Planned? = null
+
+    /** The cab-ride videos, read the first time a sheet opens. */
+    @Volatile
+    private var rides: CabRides? = null
+    private var ridesAsked = false
+
+    private fun cabRides(): CabRides? {
+        val read = cab ?: return null
+        if (!ridesAsked) {
+            ridesAsked = true
+            viewModelScope.launch(Dispatchers.IO) {
+                rides = runCatching { read()?.let(CabRides::parse) }.getOrNull()?.takeIf { !it.isEmpty } ?: return@launch
+                // The open sheet again, with its videos.
+                withContext(engineThread) { engine?.let { render(it, clock()) } }
+            }
+        }
+        return rides
+    }
     private var tripCache: Triple<String, Int?, String>? = null
 
     @Volatile
@@ -384,7 +405,8 @@ class EngineMapViewModel(
                 tripCache = Triple("${o.tripId}|${o.number}", delay, trip)
                 val region = info.optString("region").takeIf { it.isNotEmpty() }?.let { manifest?.region(it)?.name }
                 val sheet = Sheets.train(f, json, trip, now, region, site, o.all) { colors[it] } ?: return
-                _detail.value = Detail.Train(sheet, keyAt[i], info.optDouble("lat"), info.optDouble("lon"), back)
+                val video = cabRides()?.videoForTrain(Sheets.tripStops(trip), info.optString("next_stop").takeIf { it.isNotEmpty() }, now / 1000)
+                _detail.value = Detail.Train(sheet.copy(video = video), keyAt[i], info.optDouble("lat"), info.optDouble("lon"), back)
             }
             is Open.Station -> {
                 val st = stationIndex[o.id] ?: return
@@ -395,6 +417,7 @@ class EngineMapViewModel(
                 if (whenMs != null) {
                     // A chosen date: that day's timetable from the plan-ahead engine.
                     val base = Sheets.station(f, st.id, st.name, st.lat, st.lon, "[]", "[]", now, region, away, site) { colors[it] }
+                        .copy(videos = cabRides()?.videosAt(st.name) ?: emptyList())
                     val key = "${st.id}|$whenMs"
                     val p = planned?.takeIf { it.key == key }
                     val noData = planner?.let { PlanSheets.beyond(whenMs, it.until, f.zoneId) } ?: false
@@ -418,7 +441,7 @@ class EngineMapViewModel(
                 ) { colors[it] }
                 // Departures open their train while it is on the map.
                 val rows = sheet.departures.map { r -> r.copy(index = e.findTrain(r.tripId, r.number).takeIf { it >= 0 }) }
-                _detail.value = Detail.Station(sheet.copy(departures = rows), o.arriving, back, planWhen(null))
+                _detail.value = Detail.Station(sheet.copy(departures = rows, videos = cabRides()?.videosAt(st.name) ?: emptyList()), o.arriving, back, planWhen(null))
             }
             is Open.TrainDay -> {
                 val key = "${o.number}|${o.whenMs}"

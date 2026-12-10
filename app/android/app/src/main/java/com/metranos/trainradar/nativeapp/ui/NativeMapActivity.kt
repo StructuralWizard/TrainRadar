@@ -87,6 +87,8 @@ class NativeMapActivity : ComponentActivity() {
                         fmt = Format(webTexts, args.zone),
                         site = args.site.ifEmpty { null },
                         // Plan ahead: the site's plan-ahead files, beside its data (web main.js getPlanner).
+                        // The cab-ride videos: the site's list, else the bundled one.
+                        cab = { listOfNotNull(far, own).firstNotNullOfOrNull { src -> runCatching { String(src.file("cabrides.json"), Charsets.UTF_8) }.getOrNull() } },
                         plan = if (args.remote.isNotEmpty()) runCatching { HttpDataSource(args.remote.trimEnd('/') + "/plan/") }.getOrNull() else null,
                     )
                 } else {
