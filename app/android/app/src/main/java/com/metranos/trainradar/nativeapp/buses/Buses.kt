@@ -225,4 +225,225 @@ object Buses {
             bus to m
         }.sortedBy { it.second }.take(max)
     }
+
+    // ---- Live estimates: a bus against its trip's timetable (buses.js tripProgress) ----
+
+    fun tripUrl(base: String, tripId: String) = "${base}v1/trip/${enc(tripId)}"
+
+    /** A stop's board with the departures of the last half hour too. */
+    fun pastStopUrl(base: String, stop: BusStop) = "${stopUrl(base, stop)}?past=1"
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    private val LONDON: java.time.ZoneId = java.time.ZoneId.of("Europe/London")
+
+    /** The unix seconds of a service day's "midnight" in London: noon less 12 h (right when the clocks change). */
+    fun serviceMidnightS(date: java.time.LocalDate): Long = date.atTime(12, 0).atZone(LONDON).toEpochSecond() - 12 * 3600
+
+    /** `{id, r: [number, operator], h, m: days, base, s: [[stop id, seconds after midnight, lon, lat]…]}` (1e-5 degrees). */
+    fun parseTrip(json: String): BusTrip? {
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val base = runCatching { java.time.LocalDate.parse(o.optString("base")) }.getOrNull() ?: return null
+        val a = o.optJSONArray("s") ?: return null
+        val stops = (0 until a.length()).mapNotNull { i ->
+            val r = a.optJSONArray(i) ?: return@mapNotNull null
+            if (r.length() < 4) null else TripStop(r.optString(0), r.optLong(1), r.optLong(2) / 1e5, r.optLong(3) / 1e5)
+        }
+        if (stops.size < 2) return null
+        return BusTrip(o.optString("id"), o.optJSONArray("r")?.optString(0) ?: "", o.optString("h", ""), o.optLong("m"), base, stops)
+    }
+
+    /** Further than this from every stretch between two stops: not on this trip. */
+    const val OFF_ROUTE_M = 400.0
+    private const val MAX_EARLY_S = 20 * 60
+    private const val MAX_LATE_S = 3 * 3600
+
+    /**
+     * Where a live bus is on its trip, at its fix ([Bus.seen], else [nowS]):
+     * its delay, the stop it last passed and every stop still ahead with its
+     * timetable time and estimate; null when the trip doesn't run now or the
+     * bus isn't on it. The bus is put on the nearest stretch between two
+     * consecutive stops; where the route passes a place twice, the stretch
+     * whose timetable is nearest the bus's time wins.
+     */
+    fun tripProgress(trip: BusTrip, bus: Bus, nowS: Long): TripProgress? {
+        val s = trip.stops
+        val fix = if (bus.seen > 0) bus.seen else nowS
+        val today = java.time.Instant.ofEpochSecond(fix).atZone(LONDON).toLocalDate()
+        var best: DoubleArray? = null // score, k, mid, delay
+        // Yesterday's service day too: trips past midnight.
+        for (date in listOf(today.minusDays(1), today)) {
+            val i = java.time.temporal.ChronoUnit.DAYS.between(trip.base, date)
+            if (i < 0 || i > 30 || (trip.days shr i.toInt()) and 1L == 0L) continue
+            val mid = serviceMidnightS(date)
+            for (k in 0 until s.size - 1) {
+                val a = s[k]
+                val b = s[k + 1]
+                val kx = cos(a.lat * PI / 180)
+                val dx = (b.lon - a.lon) * kx
+                val dy = b.lat - a.lat
+                val len2 = dx * dx + dy * dy
+                val f = if (len2 > 0) ((((bus.lon - a.lon) * kx) * dx + (bus.lat - a.lat) * dy) / len2).coerceIn(0.0, 1.0) else 0.0
+                val off = flat(bus.lon, bus.lat, a.lon + (b.lon - a.lon) * f, a.lat + (b.lat - a.lat) * f)
+                if (off > OFF_ROUTE_M) continue
+                val sched = mid + a.secs + f * (b.secs - a.secs)
+                val delay = fix - sched
+                if (delay < -MAX_EARLY_S || delay > MAX_LATE_S) continue
+                val score = off + abs(delay) / 60
+                if (best == null || score < best[0]) best = doubleArrayOf(score, k.toDouble(), mid.toDouble(), delay)
+            }
+        }
+        val b = best ?: return null
+        val at = b[1].toInt()
+        val mid = b[2].toLong()
+        val delayS = Math.round(b[3])
+        val next = (at + 1 until s.size).map { k ->
+            val sched = mid + s[k].secs
+            NextStop(s[k].id, s[k].lon, s[k].lat, sched, maxOf(fix, sched + delayS))
+        }
+        return TripProgress(delayS, at, next)
+    }
+
+    /** Metres between two points (equirectangular: fine over a bus route). */
+    private fun flat(lon1: Double, lat1: Double, lon2: Double, lat2: Double): Double {
+        val k = cos((lat1 + lat2) / 2 * (PI / 180))
+        return hypot((lon2 - lon1) * k, lat2 - lat1) * 111_320
+    }
+
+    // A bus whose trip the timetable doesn't know (most of London's): the
+    // trip of its route that fits where it is now, shown as a guess.
+    private const val GUESS_EARLY_S = 5 * 60
+    private const val GUESS_LATE_S = 25 * 60
+
+    /**
+     * Stops of a bus's route to ask for their departures: the two nearest
+     * and the two after them from 400 m on, within [maxM]; nearest first.
+     */
+    fun routeStopsNear(tiles: Collection<LinesTile>, bus: Bus, maxM: Double = 1500.0): List<BusStop> {
+        val seen = HashSet<String>()
+        val all = tiles.flatMap { it.stops }.filter { st -> st.routes.any { it.number == bus.route } && seen.add(st.id) }
+            .map { it to flat(bus.lon, bus.lat, it.lon, it.lat) }.filter { it.second <= maxM }.sortedBy { it.second }
+        fun band(from: Double) = all.filter { it.second >= from }.take(2).map { it.first }
+        return (band(0.0) + band(400.0)).distinct()
+    }
+
+    /** The trips of a route leaving a stop about now (its board with the past), nearest to now first. */
+    fun tripsAboutNow(boardJson: String, route: String, nowS: Long, max: Int = 8): List<String> {
+        val o = runCatching { JSONObject(boardJson) }.getOrNull() ?: return emptyList()
+        val r = o.optJSONArray("r") ?: return emptyList()
+        val d = o.optJSONArray("d") ?: return emptyList()
+        return (0 until d.length()).mapNotNull { d.optJSONArray(it) }
+            .filter { row -> r.optJSONArray(row.optInt(1))?.optString(0) == route && row.optString(3).isNotEmpty() && row.optLong(0) >= nowS - GUESS_LATE_S - 300 && row.optLong(0) <= nowS + GUESS_EARLY_S + 300 }
+            .sortedBy { abs(it.optLong(0) - nowS) }.take(max).map { it.optString(3) }
+    }
+
+    /**
+     * Among trips' timetables, the one a bus is most likely running: on its
+     * line, heading its way (within 135° when the bus says where it is
+     * heading; 0 counts as not said), nearest its timetable (5 minutes
+     * early to 25 late).
+     */
+    fun guessTrip(bus: Bus, trips: List<BusTrip>, nowS: Long): BusTrip? {
+        var best: Pair<Long, BusTrip>? = null
+        for (t in trips) {
+            val p = tripProgress(t, bus, nowS) ?: continue
+            if (p.delayS < -GUESS_EARLY_S || p.delayS > GUESS_LATE_S || p.next.isEmpty()) continue
+            val a = t.stops[p.at]
+            val b = t.stops.getOrNull(p.at + 1)
+            if (bus.bearing != null && bus.bearing > 0 && b != null) {
+                val way = bearingTo(a.lon, a.lat, b.lon, b.lat)
+                if (abs(((way - bus.bearing + 540) % 360) - 180) > 135) continue
+            }
+            val score = abs(p.delayS)
+            if (best == null || score < best.first) best = score to t
+        }
+        return best?.second
+    }
+
+    /** A stop's name by its id in the line tiles loaded, or null. */
+    fun stopName(tiles: Collection<LinesTile>, id: String): String? = tiles.firstNotNullOfOrNull { t -> t.stops.firstOrNull { it.id == id }?.name }
+
+    // ---- London's live arrivals (TfL, through the Worker) ----
+
+    private val LONDON_STOP = Regex("^490[0-9A-Z]{4,12}$")
+
+    fun isLondonStop(id: String) = LONDON_STOP.matches(id)
+
+    fun arrivalsUrl(base: String, id: String) = "${base}v1/arrivals/${enc(id)}"
+
+    /** The Worker's answer, checked: `{a: [[route, head, t, vehicle]]}`. */
+    fun parseArrivals(json: String): List<BusArrival> {
+        val a = runCatching { JSONObject(json).optJSONArray("a") }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val r = a.optJSONArray(i) ?: return@mapNotNull null
+            val t = r.optDouble(2)
+            if (r.isNull(0) || t.isNaN()) null else BusArrival(r.optString(0).take(12), (if (r.isNull(1)) "" else r.optString(1)).take(80), t.toLong())
+        }
+    }
+
+    /** Timetable rows this near a predicted arrival are that same bus. */
+    private const val SAME_BUS_S = 4 * 60
+
+    /**
+     * A London stop's board: TfL's predicted arrivals first-hand, and the
+     * timetable only where TfL says nothing (buses.js withArrivals). Each
+     * row with whether it is live. Soonest first.
+     */
+    fun withArrivals(list: List<BusDeparture>, arrivals: List<BusArrival>, nowS: Long): List<Pair<BusDeparture, Boolean>> {
+        val live = arrivals.filter { it.t >= nowS - 30 }
+        if (live.isEmpty()) return list.map { it to false }
+        val until = HashMap<String, Long>()
+        for (a in live) until[a.route] = maxOf(until[a.route] ?: 0, a.t + SAME_BUS_S)
+        val kept = list.filter { d -> until[d.route]?.let { d.t > it } ?: true }
+        return (live.map { BusDeparture(it.t, it.route, "", it.head, "") to true } + kept.map { it to false }).sortedBy { it.first.t }
+    }
+
+    // ---- Search (the Worker's /v1/search) ----
+
+    const val SEARCH_MIN = 2
+
+    /** [near]: the map's centre (lon, lat), sent to a tenth of a degree (some 10 km) so this town's "High Street" comes first. */
+    fun searchUrl(base: String, q: String, near: Pair<Double, Double>? = null): String =
+        "${base}v1/search?q=${enc(q.trim().take(60))}" + (near?.let { "&near=%.1f,%.1f".format(java.util.Locale.ROOT, it.first, it.second) } ?: "")
+
+    /** Whether a query is worth asking: a route's number ("38", "N29") or three letters of a stop's name. */
+    fun searchable(q: String): Boolean {
+        val words = Regex("[a-z0-9]+").findAll(q.lowercase()).map { it.value }.toList()
+        return words.any { it.length >= 3 } || (words.size == 1 && words[0].any(Char::isDigit)) || (words.size == 1 && words[0].length == 2)
+    }
+
+    /** The search's answer `{s: [[id, name, lon, lat]], r: [[route, operator, lon, lat]]}`, dropping anything malformed. */
+    fun parseSearch(json: String): BusSearch? {
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        fun rows(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONArray(it) } } ?: emptyList()
+        fun ok(r: JSONArray) = !r.isNull(0) && r.optString(0).length in 1..120 && !r.optDouble(2).isNaN() && !r.optDouble(3).isNaN()
+        val stops = rows("s").filter(::ok).map { r ->
+            val lon = r.optDouble(2)
+            val lat = r.optDouble(3)
+            val (x, y) = tileXY(lon, lat)
+            BusStop(r.optString(0), "$x/$y", r.optString(1).take(120), lon, lat, emptyList())
+        }
+        val routes = rows("r").filter(::ok).map { r -> RouteHit(r.optString(0), r.optString(1).take(80), r.optDouble(2), r.optDouble(3)) }
+        return BusSearch(stops, routes)
+    }
 }
+
+/** A stop of a trip: seconds after its service day's midnight. */
+data class TripStop(val id: String, val secs: Long, val lon: Double, val lat: Double)
+
+/** A trip's timetable: the days it runs ([days] bit i: [base] + i). */
+data class BusTrip(val id: String, val route: String, val head: String, val days: Long, val base: java.time.LocalDate, val stops: List<TripStop>)
+
+/** A stop still ahead of a bus: its timetable time and the estimate (unix seconds). */
+data class NextStop(val id: String, val lon: Double, val lat: Double, val sched: Long, val eta: Long)
+
+/** Where a bus is on its trip: its delay, the index of the stop it last passed, the stops ahead. */
+data class TripProgress(val delayS: Long, val at: Int, val next: List<NextStop>)
+
+/** TfL's prediction of a bus at a stop. */
+data class BusArrival(val route: String, val head: String, val t: Long)
+
+/** A route the search found, and a place on it. */
+data class RouteHit(val route: String, val operator: String, val lon: Double, val lat: Double)
+
+data class BusSearch(val stops: List<BusStop>, val routes: List<RouteHit>)

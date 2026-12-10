@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +49,12 @@ class BusHooks(
     val onStop: (String) -> Unit,
     val onRoute: (String) -> Unit,
     val onClose: () -> Unit,
+    /** The bus search (stops and routes), null while it is closed. */
+    val search: BusSearchUi? = null,
+    val onSearch: (String?) -> Unit = {},
+    val onPickStop: (BusStop) -> Unit = {},
+    val onPickRoute: (RouteHit) -> Unit = {},
+    val focus: BusFocus? = null,
 )
 
 /** Trains or Buses (web: the mode toggle), and the routes chosen. */
@@ -78,7 +87,7 @@ fun BusModeSwitch(h: BusHooks, modifier: Modifier = Modifier) {
 
 /** A tapped bus: its route, operator, heading and how old its position is. */
 @Composable
-fun BusCardView(c: BusCard, tx: WebTexts, onRoute: (String) -> Unit, onClose: () -> Unit) {
+fun BusCardView(c: BusCard, tx: WebTexts, onRoute: (String) -> Unit, onClose: () -> Unit, onStop: (String) -> Unit = {}) {
     SheetFrame("native-bus-card") {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 6.dp)) {
@@ -88,7 +97,15 @@ fun BusCardView(c: BusCard, tx: WebTexts, onRoute: (String) -> Unit, onClose: ()
             }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
         }
+        if (c.trip.isNotEmpty()) Text(c.trip, Modifier.testTag("bus-trip"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         c.routeAction?.let { a -> TextButton(onClick = { onRoute(c.route) }, modifier = Modifier.testTag("bus-only-route")) { Text(a) } }
+        c.next?.takeIf { it.isNotEmpty() }?.let { next ->
+            Head(tx.t("busNextStops"))
+            Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                for (n in next) Row3(n, n.stopId?.let { id -> { onStop(id) } })
+            }
+        }
+        c.tripNote?.let { Text(it, Modifier.padding(top = 4.dp, end = 12.dp).testTag("bus-trip-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(c.source, Modifier.padding(top = 4.dp, end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -137,9 +154,31 @@ private fun Row3(r: StopRow, onClick: (() -> Unit)?) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (r.time.isNotEmpty()) Text(r.time, Modifier.width(52.dp), fontWeight = FontWeight.Bold)
-            LineBadge(r.route, "#dc2626")
+            if (r.route.isNotEmpty()) LineBadge(r.route, "#dc2626")
             Text(r.text, style = MaterialTheme.typography.bodyMedium)
         }
         HorizontalDivider(Modifier.padding(end = 12.dp))
+    }
+}
+
+/** The bus search's results (web main.js renderBusSearch): routes by number, then stops by name. */
+@Composable
+fun BusSearchResults(s: BusSearchUi, tx: WebTexts, onStop: (BusStop) -> Unit, onRoute: (RouteHit) -> Unit) {
+    Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("bus-search-results")) {
+        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+            s.note?.let { Text(it, Modifier.padding(16.dp).testTag("bus-search-note"), style = MaterialTheme.typography.bodyMedium) }
+            for (r in s.routes) {
+                Row(Modifier.fillMaxWidth().clickable { onRoute(r) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("bus-search-route"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LineBadge(r.route, "#dc2626")
+                    Text(r.operator, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            for (st in s.stops) {
+                Row(Modifier.fillMaxWidth().clickable { onStop(st) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("bus-search-stop")) {
+                    Text(st.name, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    Text(" · ${tx.t("busStopTitle")}", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
     }
 }

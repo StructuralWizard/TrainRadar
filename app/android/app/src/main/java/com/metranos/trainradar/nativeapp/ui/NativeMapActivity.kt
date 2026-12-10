@@ -213,7 +213,10 @@ class NativeMapActivity : ComponentActivity() {
                         bm.start()
                         onStopOrDispose { bm.pause() }
                     }
-                    BusHooks(busMode, busUi, busCard, busStop, webTexts, onMode = { on -> if (on) m.select(null); bm.setMode(on) }, onView = bm::setView, onBus = bm::tapBus, onStop = bm::tapStop, onRoute = bm::toggleRoute, onClose = bm::close)
+                    BusHooks(busMode, busUi, busCard, busStop, webTexts, onMode = { on -> if (on) m.select(null); bm.setMode(on) }, onView = bm::setView, onBus = bm::tapBus, onStop = bm::tapStop, onRoute = bm::toggleRoute, onClose = bm::close,
+                        search = bm.search.collectAsStateWithLifecycle().value, onSearch = bm::search, onPickStop = bm::pickStop, onPickRoute = bm::pickRoute,
+                        focus = bm.focus.collectAsStateWithLifecycle().value,
+                    )
                 } else {
                     null
                 }

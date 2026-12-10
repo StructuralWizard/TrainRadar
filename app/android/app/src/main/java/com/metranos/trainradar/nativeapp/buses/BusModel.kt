@@ -36,10 +36,22 @@ data class BusCard(
     /** "Only route 73" / "Also route 73" / null when it has no route or is chosen already. */
     val routeAction: String?,
     val source: String,
+    /** "towards Pimlico · +3 min", once its trip is known. */
+    val trip: String = "",
+    /** Its next stops with their estimated times; null until its trip is known. */
+    val next: List<StopRow>? = null,
+    /** "Looking for its trip…", "The operator doesn't say which trip…", "Estimated from where the bus is…". */
+    val tripNote: String? = null,
 )
 
 /** A row of a stop's sheet. */
-data class StopRow(val time: String, val route: String, val text: String, val busId: String? = null)
+data class StopRow(val time: String, val route: String, val text: String, val busId: String? = null, val stopId: String? = null)
+
+/** The bus search (web main.js renderBusSearch): stops by name and routes by number. */
+data class BusSearchUi(val query: String = "", val note: String? = null, val stops: List<BusStop> = emptyList(), val routes: List<RouteHit> = emptyList())
+
+/** Where the map should go: a stop or a route the search found. */
+data class BusFocus(val lat: Double, val lon: Double, val seq: Int)
 
 /** The sheet of a tapped stop (web main.js showBusStop): its routes, next departures by timetable, buses on their way. */
 data class StopSheet(
@@ -88,6 +100,20 @@ class BusModel(
     private var failed = false
     private var loop: Job? = null
     private var stopJob: Job? = null
+    private var tripJob: Job? = null
+    private var searchJob: Job? = null
+    private val trips = HashMap<String, BusTrip>()
+
+    /** The open card's trip: the bus's own, or the one guessed for it. */
+    private var cardTrip: Pair<BusTrip, Boolean>? = null
+    private var cardNote: String? = null
+
+    /** Stops the search found, outside the tiles loaded. */
+    private val found = HashMap<String, BusStop>()
+    private val _search = MutableStateFlow<BusSearchUi?>(null)
+    private val _focus = MutableStateFlow<BusFocus?>(null)
+    val search: StateFlow<BusSearchUi?> = _search
+    val focus: StateFlow<BusFocus?> = _focus
 
     fun setMode(on: Boolean) {
         if (_mode.value == on) return
@@ -176,19 +202,57 @@ class BusModel(
         )
     }
 
-    private fun findStop(id: String): BusStop? = lineTiles.values.firstNotNullOfOrNull { t -> t.stops.firstOrNull { it.id == id } }
+    private fun findStop(id: String): BusStop? = lineTiles.values.firstNotNullOfOrNull { t -> t.stops.firstOrNull { it.id == id } } ?: found[id]
 
     fun tapBus(id: String) {
         val bus = Buses.all(live.values).firstOrNull { it.id == id } ?: return
         stopJob?.cancel()
+        tripJob?.cancel()
         _stop.value = null
+        cardTrip = null
+        cardNote = if (bus.route.isEmpty() && bus.trip.isEmpty()) null else tx.t("busTripLooking")
         _card.value = cardOf(bus)
         _ui.value = _ui.value.copy(selectedBus = id, selectedStop = null)
+        if (cardNote != null) tripJob = viewModelScope.launch { findTrip(bus) }
+    }
+
+    private suspend fun trip(id: String): BusTrip? = trips[id] ?: withContext(io) {
+        runCatching { Buses.parseTrip(fetch(Buses.tripUrl(base, id))) }.getOrNull()
+    }?.also { trips[id] = it }
+
+    /**
+     * The open card's trip (web main.js loadBusTrip): the one the bus
+     * names; else, or when the timetable doesn't know it, the trip of its
+     * route leaving the stops near it about now that best fits where it is.
+     */
+    private suspend fun findTrip(bus: Bus) {
+        val now = clock() / 1000
+        var own = if (bus.trip.isEmpty()) null else trip(bus.trip)?.takeIf { Buses.tripProgress(it, bus, now) != null }
+        var guessed = false
+        if (own == null && bus.route.isNotEmpty()) {
+            val stops = Buses.routeStopsNear(lineTiles.values, bus)
+            val ids = withContext(io) {
+                stops.flatMap { st -> runCatching { Buses.tripsAboutNow(fetch(Buses.pastStopUrl(base, st)), bus.route, now) }.getOrDefault(emptyList()) }
+            }.distinct().take(8)
+            own = Buses.guessTrip(bus, ids.mapNotNull { trip(it) }, now)
+            guessed = own != null
+        }
+        if (_card.value?.id != bus.id) return
+        cardTrip = own?.let { it to guessed }
+        cardNote = when {
+            own == null -> tx.t("busNoTrip")
+            guessed -> tx.t("busTripGuessed")
+            else -> tx.t("busEstimated")
+        }
+        val cur = Buses.all(live.values).firstOrNull { it.id == bus.id } ?: bus
+        _card.value = cardOf(cur)
     }
 
     private fun cardOf(bus: Bus): BusCard {
         val chosen = _ui.value.chosen
         val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val t = cardTrip
+        val progress = t?.let { Buses.tripProgress(it.first, bus, clock() / 1000) }
         return BusCard(
             id = bus.id,
             title = if (bus.route.isEmpty()) tx.t("busTitle") else "${tx.t("busTitle")} ${bus.route}",
@@ -204,6 +268,11 @@ class BusModel(
                 else -> null
             },
             source = if (bus.route.isEmpty()) tx.t("busNoRoute") else tx.t("busSource"),
+            trip = progress?.let { p -> listOf(t!!.first.head.takeIf { it.isNotEmpty() }?.let { tx.t("busTowards", "dest" to it) }, fmt.delay(p.delayS.toInt())).filterNotNull().joinToString(" · ") } ?: "",
+            next = progress?.next?.take(12)?.map { n ->
+                StopRow(fmt.clock(n.eta), "", Buses.stopName(lineTiles.values, n.id) ?: n.id, stopId = n.id.takeIf { id -> findStop(id) != null })
+            },
+            tripNote = cardNote,
         )
     }
 
@@ -236,14 +305,25 @@ class BusModel(
         stopJob = viewModelScope.launch {
             val now = clock() / 1000
             val deps = withContext(io) { runCatching { Buses.departures(fetch(Buses.stopUrl(base, st)), now) }.getOrNull() }
+            // London's stops: TfL's predictions first-hand, the timetable where it says nothing.
+            val arrivals = if (Buses.isLondonStop(st.id)) {
+                withContext(io) { runCatching { Buses.parseArrivals(fetch(Buses.arrivalsUrl(base, st.id))) }.getOrDefault(emptyList()) }
+            } else {
+                emptyList()
+            }
+            val rows = Buses.withArrivals(deps ?: emptyList(), arrivals, now).take(12)
             val cur = _stop.value?.takeIf { it.id == id } ?: return@launch
             _stop.value = cur.copy(
-                departures = deps?.map { d -> StopRow(fmt.clock(d.t), d.route, if (d.head.isEmpty()) "" else tx.t("busTowards", "dest" to d.head)) } ?: emptyList(),
-                departuresNote = when {
-                    deps == null -> tx.t("busStopNoTimes")
-                    deps.isEmpty() -> tx.t("busStopNoDepartures")
-                    else -> null
+                departures = rows.map { (d, isLive) ->
+                    val towards = if (d.head.isEmpty()) "" else tx.t("busTowards", "dest" to d.head)
+                    StopRow(fmt.clock(d.t), d.route, listOf(towards, if (isLive) tx.t("busDepLive") else "").filter { it.isNotEmpty() }.joinToString(" · "))
                 },
+                departuresNote = when {
+                    rows.isNotEmpty() -> null
+                    deps == null -> tx.t("busStopNoTimes")
+                    else -> tx.t("busStopNoDepartures")
+                },
+                source = if (rows.any { it.second }) tx.t("busStopSourceTfl") else cur.source,
             )
         }
     }
@@ -251,11 +331,60 @@ class BusModel(
     private fun comingRows(st: BusStop): List<StopRow> =
         Buses.coming(Buses.all(live.values), st).map { (bus, m) -> StopRow("", bus.route, fmt.distance(m), bus.id) }
 
+    /** The search box in Buses mode: null closes it; from two letters (or a route's number) the Worker is asked. */
+    fun search(query: String?) {
+        // The view's centre, which the Worker gets to a tenth of a degree only.
+        val near = view?.let { (it[0] + it[2]) / 2 to (it[1] + it[3]) / 2 }
+        searchJob?.cancel()
+        if (query == null) {
+            _search.value = null
+            return
+        }
+        val q = query.trim()
+        if (q.length < Buses.SEARCH_MIN || !Buses.searchable(q)) {
+            _search.value = BusSearchUi(query, tx.t("busSearchHint"))
+            return
+        }
+        _search.value = (_search.value ?: BusSearchUi()).copy(query = query, note = tx.t("busSearchLoading"))
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            val r = withContext(io) { runCatching { Buses.parseSearch(fetch(Buses.searchUrl(base, q, near))) }.getOrNull() }
+            _search.value = when {
+                r == null -> BusSearchUi(query, tx.t("busSearchError"))
+                r.stops.isEmpty() && r.routes.isEmpty() -> BusSearchUi(query, tx.t("busSearchNone"))
+                else -> BusSearchUi(query, null, r.stops.take(8), r.routes.take(6))
+            }
+        }
+    }
+
+    /** A stop from the search: the map goes there and its sheet opens. */
+    fun pickStop(stop: BusStop) {
+        _search.value = null
+        if (findStop(stop.id) == null) found[stop.id] = stop
+        _focus.value = BusFocus(stop.lat, stop.lon, (_focus.value?.seq ?: 0) + 1)
+        tapStop(stop.id)
+    }
+
+    /** A route from the search: it is chosen and the map goes to it. */
+    fun pickRoute(hit: RouteHit) {
+        _search.value = null
+        if (hit.route !in _ui.value.chosen) toggleRoute(hit.route)
+        _focus.value = BusFocus(hit.lat, hit.lon, (_focus.value?.seq ?: 0) + 1)
+    }
+
     /** The card or the stop's sheet closes. */
     fun close() {
+        tripJob?.cancel()
+        cardTrip = null
+        cardNote = null
         stopJob?.cancel()
         _card.value = null
         _stop.value = null
         _ui.value = _ui.value.copy(selectedBus = null, selectedStop = null)
+    }
+
+    companion object {
+        /** The Worker is asked once typing pauses. */
+        const val SEARCH_DEBOUNCE_MS = 300L
     }
 }
