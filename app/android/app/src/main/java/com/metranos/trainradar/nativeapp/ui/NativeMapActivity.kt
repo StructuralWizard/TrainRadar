@@ -33,6 +33,7 @@ import com.metranos.trainradar.nativeapp.country.AreaMap
 import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
 import com.metranos.trainradar.nativeapp.more.MoreHost
+import com.metranos.trainradar.nativeapp.pro.Pro
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
 import com.metranos.trainradar.nativeapp.ui.theme.BrandTheme
@@ -93,6 +94,7 @@ class NativeMapActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Pro.installMore() // More's Pro row (step N5)
         val parsed = NativeMapArgs.parse(intent.getStringExtra(EXTRA_ARGS))
         if (parsed == null) {
             finish()
