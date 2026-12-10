@@ -6270,13 +6270,19 @@ startBilling();
 writeWidgetConfig();
 // (The saved bus stops go where the bus stop widget reads them in
 // syncBusStopFavs, which first takes what the native app saved.)
-prefs
-  .get(FAV_KEY)
-  .then((v) => {
-    favs = parseFavourites(v);
-    renderFavourites();
-  })
-  .catch(() => {});
+const loadFavourites = () =>
+  prefs
+    .get(FAV_KEY)
+    .then((v) => {
+      favs = parseFavourites(v);
+      renderFavourites();
+    })
+    .catch(() => {});
+loadFavourites();
+// Again on coming back to the app: the native app (nativeapp/favs) saves
+// favourites in the same place, and a list read only at start would miss
+// them, then write over them at the next save here.
+onResume(() => loadFavourites().then(() => syncShortcuts()));
 prefs
   .get(COMMUTE_KEY)
   .then((v) => {
