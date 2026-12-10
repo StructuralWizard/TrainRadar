@@ -47,6 +47,12 @@ data class BusCard(
     val tripNote: String? = null,
 )
 
+/** A tapped dock's card: its name, bikes, free spaces and TfL's credit. */
+data class BikeCard(val id: String, val name: String, val bikes: String, val spaces: String, val source: String)
+
+/** London's cycle hire docks on the map. */
+data class BikesUi(val offered: Boolean = false, val on: Boolean = false, val docks: List<BikeDock> = emptyList(), val card: BikeCard? = null)
+
 /** A notice on a card: "Diversion · 24 · until 14 Dec" and its text. */
 data class NoticeRow(val head: String, val text: String)
 
@@ -95,7 +101,49 @@ class BusModel(
     private val store: (String) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The UK live bucket's base (https), where bikes.json is; "": no bike docks. */
+    private val liveBase: String = "",
+    bikesStored: String? = null,
+    private val storeBikes: (String) -> Unit = {},
 ) : ViewModel() {
+    private val _bikes = MutableStateFlow(BikesUi(offered = liveBase.startsWith("https://"), on = bikesStored == "1"))
+
+    /** London's cycle hire docks: a layer of its own, with trains or buses. */
+    val bikes: StateFlow<BikesUi> = _bikes
+    private var bikesJob: Job? = null
+
+    fun setBikes(on: Boolean) {
+        if (!_bikes.value.offered || _bikes.value.on == on) return
+        storeBikes(if (on) "1" else "0")
+        _bikes.value = _bikes.value.copy(on = on, docks = if (on) _bikes.value.docks else emptyList(), card = null)
+        if (on) startBikes() else stopBikes()
+    }
+
+    /** The screen is visible with the docks on: read them every two minutes until [stopBikes]. */
+    fun startBikes() {
+        if (!_bikes.value.on || !_bikes.value.offered || bikesJob != null) return
+        bikesJob = viewModelScope.launch {
+            while (true) {
+                val docks = withContext(io) { runCatching { Buses.parseBikes(fetch("${liveBase}bikes.json?t=${clock() / 60_000}")) }.getOrNull() }
+                if (docks != null) _bikes.value = _bikes.value.copy(docks = docks)
+                delay(Buses.BIKES_EVERY_MS)
+            }
+        }
+    }
+
+    fun stopBikes() {
+        bikesJob?.cancel()
+        bikesJob = null
+    }
+
+    /** A dock tapped (null closes its card): its bikes and free spaces. */
+    fun tapDock(id: String?) {
+        val d = id?.let { x -> _bikes.value.docks.firstOrNull { it.id == x } }
+        _bikes.value = _bikes.value.copy(
+            card = d?.let { BikeCard(it.id, it.name, tx.t("bikeDockBikes", "n" to it.bikes, "e" to it.ebikes), tx.t("bikeDockSpaces", "n" to it.spaces), tx.t("bikeDocksSource")) },
+        )
+    }
+
     private val _mode = MutableStateFlow(stored == "buses")
     private val _ui = MutableStateFlow(BusMapUi())
     private val _card = MutableStateFlow<BusCard?>(null)

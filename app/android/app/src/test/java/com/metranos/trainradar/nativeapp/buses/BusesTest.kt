@@ -261,6 +261,37 @@ class BusesTest {
     }
 
     @Test
+    fun londonsBikeDocks() {
+        val json = """{"d":[["BikePoints_1","River Street, Clerkenwell",-10960,5152916,5,2,14],["BikePoints_2","Empty Dock",-11000,5153000,0,0,20],["bad",null,null,null,1,1,1],["short"]]}"""
+        val docks = Buses.parseBikes(json)
+        assertEquals(listOf("BikePoints_1", "BikePoints_2"), docks.map { it.id })
+        assertEquals(-0.1096, docks[0].lon, 1e-9)
+        assertEquals(5, docks[0].bikes)
+        assertTrue(Buses.parseBikes("x").isEmpty())
+
+        val saved = ArrayList<String>()
+        val asked = ArrayList<String>()
+        val m = BusModel(
+            "https://b.example/", { url -> asked += url; json }, f, null, {}, clock = { 1_797_060_000_000 }, io = UnconfinedTestDispatcher(),
+            liveBase = "https://live.example/uk/rt/", bikesStored = null, storeBikes = { saved += it },
+        )
+        assertTrue(m.bikes.value.offered)
+        assertFalse(m.bikes.value.on)
+        m.setBikes(true)
+        assertEquals(listOf("1"), saved)
+        assertEquals("https://live.example/uk/rt/bikes.json?t=29951000", asked.single())
+        assertEquals(2, m.bikes.value.docks.size)
+        m.tapDock("BikePoints_1")
+        assertEquals("River Street, Clerkenwell", m.bikes.value.card!!.name)
+        m.tapDock(null)
+        assertNull(m.bikes.value.card)
+        m.setBikes(false)
+        assertTrue(m.bikes.value.docks.isEmpty())
+        // Not offered without a live bucket.
+        assertFalse(model(Worker(tile, lines, board)).bikes.value.offered)
+    }
+
+    @Test
     fun saysWhenTheBusesAreNotArriving() {
         val w = Worker(tile, lines, board)
         w.down = true

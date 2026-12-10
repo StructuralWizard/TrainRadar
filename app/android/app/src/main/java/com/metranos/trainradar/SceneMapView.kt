@@ -50,6 +50,9 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
     var onBusTap: (String) -> Unit = {}
     var onBusStopTap: (String) -> Unit = {}
 
+    /** A tap on a cycle hire dock (its id), while the docks are drawn. */
+    var onBikeTap: (String) -> Unit = {}
+
     /**
      * The camera stopped: the view's [west, south, east, north, zoom] (the
      * delays-now list and the buses follow it); the zoom on MapLibre's
@@ -135,6 +138,11 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
         setLayers(NativeScene.BUS_LAYERS, next)
     }
 
+    /** London's cycle hire docks (NativeScene.bikeDocks), or none. */
+    fun setBikes(next: List<Scene.Layer>) {
+        setLayers(NativeScene.BIKE_LAYERS, next)
+    }
+
     /** The user's position, or none. Drawn only. */
     fun setUser(lat: Double?, lon: Double?, accuracyM: Double) {
         setLayers(USER_LAYERS, if (lat == null || lon == null) emptyList() else NativeScene.user(lat, lon, accuracyM))
@@ -194,7 +202,7 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
         val density = resources.displayMetrics.density
         val hits = overlay.hits(p.x.toFloat(), p.y.toFloat(), 12 * density)
         // Buses and their stops first, while they are drawn.
-        for ((layer, tap) in listOf("buses" to onBusTap, "bus-stops" to onBusStopTap)) {
+        for ((layer, tap) in listOf("buses" to onBusTap, "bus-stops" to onBusStopTap, "bike-docks" to onBikeTap)) {
             for (h in hits) {
                 if (h.layer != layer) continue
                 val id = layers[layer]?.keys?.getOrNull(h.index)

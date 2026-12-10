@@ -59,6 +59,10 @@ class BusHooks(
     val journey: BusJourneyUi? = null,
     val onJourneyEnd: (stopId: String, from: Boolean) -> Unit = { _, _ -> },
     val onJourneyClose: () -> Unit = {},
+    /** London's cycle hire docks: the layer, its switch and a tapped dock. */
+    val bikes: BikesUi = BikesUi(),
+    val onBikes: (Boolean) -> Unit = {},
+    val onDock: (String?) -> Unit = {},
 )
 
 /** Trains or Buses (web: the mode toggle), and the routes chosen. */
@@ -71,6 +75,10 @@ fun BusModeSwitch(h: BusHooks, modifier: Modifier = Modifier) {
             Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(!h.mode, { h.onMode(false) }, { Text(h.tx.t("modeTrains")) }, Modifier.testTag("mode-trains"))
                 FilterChip(h.mode, { h.onMode(true) }, { Text(h.tx.t("modeBuses")) }, Modifier.testTag("mode-buses"))
+                if (h.bikes.offered) {
+                    val what = h.tx.t("bikeDocksSwitch")
+                    FilterChip(h.bikes.on, { h.onBikes(!h.bikes.on) }, { Text(h.tx.t("bikeDocksGroup")) }, Modifier.testTag("mode-bikes").semantics { contentDescription = what })
+                }
             }
         }
         if (h.mode && h.ui.chosen.isNotEmpty()) {
@@ -234,4 +242,20 @@ private fun BusNotices(rows: List<NoticeRow>, source: String, tx: WebTexts) {
         }
     }
     if (source.isNotEmpty()) Text(source, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A tapped cycle hire dock: its bikes and free spaces (web main.js showBikeDock). */
+@Composable
+fun BikeDockView(c: BikeCard, tx: WebTexts, onClose: () -> Unit) {
+    SheetFrame("native-bike-dock") {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("bike-dock-name"))
+                Text(c.bikes, style = MaterialTheme.typography.bodyMedium)
+                Text(c.spaces, style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        Text(c.source, Modifier.padding(top = 4.dp, end = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

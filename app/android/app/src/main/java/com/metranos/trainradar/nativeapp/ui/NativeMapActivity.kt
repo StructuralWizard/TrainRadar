@@ -137,6 +137,9 @@ class NativeMapActivity : ComponentActivity() {
                     args.bus, { url -> String(Https.get(url), Charsets.UTF_8) }, Format(webTexts, args.zone),
                     stored = p.getString(Buses.MODE_KEY, null),
                     store = { v -> p.edit().putString(Buses.MODE_KEY, v).apply() },
+                    liveBase = args.live,
+                    bikesStored = p.getString(Buses.BIKES_KEY, null),
+                    storeBikes = { v -> p.edit().putString(Buses.BIKES_KEY, v).apply() },
                 )
             }
         }
@@ -193,6 +196,7 @@ class NativeMapActivity : ComponentActivity() {
         settings = loadSettings()
         val m = model as TrainMapModel
         m.setMatrix(settings.matrix, settings.scheduled)
+        (m as? EngineMapViewModel)?.setCab(settings.cab)
         val tx = NativeTexts(args.lang)
         val mapAvailable = mapAvailable(this)
         enableEdgeToEdge()
@@ -247,10 +251,16 @@ class NativeMapActivity : ComponentActivity() {
                         bm.start()
                         onStopOrDispose { bm.pause() }
                     }
+                    val bikesUi by bm.bikes.collectAsStateWithLifecycle()
+                    LifecycleStartEffect(bikesUi.on) {
+                        bm.startBikes()
+                        onStopOrDispose { bm.stopBikes() }
+                    }
                     BusHooks(busMode, busUi, busCard, busStop, webTexts, onMode = { on -> if (on) m.select(null); bm.setMode(on) }, onView = bm::setView, onBus = bm::tapBus, onStop = bm::tapStop, onRoute = bm::toggleRoute, onClose = bm::close,
                         search = bm.search.collectAsStateWithLifecycle().value, onSearch = bm::search, onPickStop = bm::pickStop, onPickRoute = bm::pickRoute,
                         focus = bm.focus.collectAsStateWithLifecycle().value,
                         journey = bm.journey.collectAsStateWithLifecycle().value, onJourneyEnd = bm::journeyEnd, onJourneyClose = bm::closeJourney,
+                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock,
                     )
                 } else {
                     null
@@ -293,6 +303,7 @@ class NativeMapActivity : ComponentActivity() {
                         settings = it
                         saveSettings(it)
                         m.setMatrix(it.matrix, it.scheduled)
+                        (m as? EngineMapViewModel)?.setCab(it.cab)
                     },
                     onLocation = ::toggleLocation,
                     onBack = { finish() },
@@ -391,13 +402,14 @@ class NativeMapActivity : ComponentActivity() {
             stopped = p.getBoolean("stopped", true),
             scheduled = p.getBoolean("scheduled", true),
             satellite = p.getBoolean("satellite", false),
+            cab = p.getBoolean("cab", false),
         )
     }
 
     private fun saveSettings(s: MapSettings) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString(LayerMatrix.storeKey(args.country), s.matrix.store())
-            .putBoolean("stopped", s.stopped).putBoolean("scheduled", s.scheduled).putBoolean("satellite", s.satellite)
+            .putBoolean("stopped", s.stopped).putBoolean("scheduled", s.scheduled).putBoolean("satellite", s.satellite).putBoolean("cab", s.cab)
             .apply()
     }
 

@@ -85,6 +85,41 @@ class CabRides private constructor(
         return null
     }
 
+    /**
+     * The stretches the videos film, for the map's "Videos from the cab"
+     * layer (cabrides.js ridesGeoJson): a line `[lon, lat, lon, lat]`
+     * between consecutive filmed stations the app has. A station the app
+     * lacks is skipped over, but not a gap longer than [maxKm]: no line
+     * across the country. [stations]: (name, lon, lat).
+     */
+    fun stretches(stations: List<Triple<String, Double, Double>>, maxKm: Double = 40.0): List<DoubleArray> {
+        val place = HashMap<String, Pair<Double, Double>>()
+        for ((name, lon, lat) in stations) {
+            val k = stationKey(name) ?: continue
+            if (k !in place && !lon.isNaN() && !lat.isNaN()) place[k] = lon to lat
+        }
+        val segs = LinkedHashMap<String, DoubleArray>()
+        for (v in videos) {
+            var prev: Pair<String, Pair<Double, Double>>? = null
+            for (s in v.stops) {
+                val p = place[s.key] ?: continue
+                val was = prev
+                if (was != null && was.first != s.key && km(was.second, p) <= maxKm) {
+                    segs.getOrPut(listOf(was.first, s.key).sorted().joinToString("|")) { doubleArrayOf(was.second.first, was.second.second, p.first, p.second) }
+                }
+                prev = s.key to p
+            }
+        }
+        return segs.values.toList()
+    }
+
+    private fun km(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+        val r = Math.PI / 180
+        val x = (b.first - a.first) * r * kotlin.math.cos((a.second + b.second) / 2 * r)
+        val y = (b.second - a.second) * r
+        return 6371 * kotlin.math.hypot(x, y)
+    }
+
     companion object {
         /** A station name as the database's station_key. */
         fun norm(name: String): String {
