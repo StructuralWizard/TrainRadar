@@ -1,5 +1,6 @@
 package com.metranos.trainradar;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
@@ -7,6 +8,9 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
+import com.metranos.trainradar.nativeapp.start.NativeStart;
+import com.metranos.trainradar.nativeapp.ui.NativeMapActivity;
+import com.metranos.trainradar.nativeapp.ui.NativeMapArgs;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,6 +54,31 @@ public class MainActivity extends BridgeActivity {
             }
         });
         updates = new InAppUpdates(this);
+        openNativeFirst(savedInstanceState);
+    }
+
+    /**
+     * With "Native app (preview)" on, the app opens on the native map
+     * (docs/plan-native-android.md, step N4): started from its icon, not
+     * from a link or a widget, and not again when the screen is rebuilt.
+     * The native map works out its own arguments (NativeStart); this page
+     * loads underneath and is what Back returns to. Off by default.
+     */
+    private void openNativeFirst(Bundle savedInstanceState) {
+        Intent in = getIntent();
+        if (savedInstanceState != null || in == null) return;
+        if (!Intent.ACTION_MAIN.equals(in.getAction()) || !in.hasCategory(Intent.CATEGORY_LAUNCHER)) return;
+        try {
+            if (!NativeStart.INSTANCE.previewOn(this)) return;
+            NativeMapArgs args = NativeStart.INSTANCE.args(this);
+            Intent next = args == null ? null : NativeMapActivity.intent(this, args.toJson());
+            if (next == null) return;
+            startActivity(next);
+            event("opened the native map first");
+        } catch (RuntimeException e) {
+            // The WebView app opens as it always did.
+            Log.w(TAG, "native map first", e);
+        }
     }
 
     @Override

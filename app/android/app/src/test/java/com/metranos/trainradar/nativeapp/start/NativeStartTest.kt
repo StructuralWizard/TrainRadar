@@ -1,0 +1,118 @@
+package com.metranos.trainradar.nativeapp.start
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+/** The native map's arguments from the bundle's config.js, as main.js openNativeMap sends them. */
+class NativeStartTest {
+    /** A release build's config.js, as tools/build-web.sh leaves it (comments and other keys included). */
+    private val live = """
+        // The app's configuration.
+        export const CONFIG = {
+          // The live bucket.
+          liveBase: "https://live.example.com/rt/",
+          rtBase: "https://live.example.com/rt/",
+          apiBase: "https://api.example.com/",
+          dataBase: "data/",
+          countries: ["es", "uk", "lu"],
+          hiddenCountries: ["pt"],
+          remoteDataBase: "https://site.example.com/data/",
+          reportsBase: "https://reports.example.com/",
+          busBase: "https://bus.example.com/",
+          style: "https://tiles.example.com/styles/positron",
+          center: [-3.7, 40.2],
+          siteUrl: "https://site.example.com/",
+          platform: "android",
+        };
+    """.trimIndent()
+
+    /** A test build: bundled feeds, no live bucket. */
+    private val demo = """
+        export const CONFIG = {
+          liveBase: "",
+          rtBase: "rt/",
+          dataBase: "data/",
+          countries: ["es", "uk"],
+          hiddenCountries: [],
+          remoteDataBase: "",
+          reportsBase: "",
+          busBase: "",
+          siteUrl: "https://mytrainradar.com/",
+        };
+    """.trimIndent()
+
+    @Test
+    fun readsTheValuesTheBuildScriptWrites() {
+        assertEquals("https://live.example.com/rt/", NativeStart.text(live, "liveBase"))
+        assertEquals("data/", NativeStart.text(live, "dataBase"))
+        // A key that isn't there, and one that only starts the same.
+        assertEquals("", NativeStart.text(live, "coffeeUrl"))
+        assertEquals("https://site.example.com/data/", NativeStart.text(live, "remoteDataBase"))
+        assertEquals(listOf("es", "uk", "lu"), NativeStart.codes(live, "countries"))
+        assertEquals(listOf("pt"), NativeStart.codes(live, "hiddenCountries"))
+        assertEquals(emptyList<String>(), NativeStart.codes(demo, "hiddenCountries"))
+    }
+
+    @Test
+    fun spainAsThePageSendsIt() {
+        val a = NativeStart.fromConfig(live, "es", "es", "medium")!!
+        assertEquals("es", a.country)
+        assertEquals("https://live.example.com/rt/", a.live)
+        assertTrue(a.status)
+        assertEquals("data/", a.data)
+        assertEquals("https://site.example.com/data/", a.remote)
+        assertEquals("es", a.lang)
+        assertEquals("medium", a.size)
+        assertEquals("Europe/Madrid", a.zone)
+        assertEquals("https://bus.example.com/", a.bus)
+        assertEquals("https://reports.example.com/", a.reports)
+        assertNotNull(a.roots)
+        assertEquals(listOf("es", "uk", "lu"), a.roots!!.countries)
+    }
+
+    @Test
+    fun anotherCountryHasItsBasesMovedAsApplyCountryMovesThem() {
+        val a = NativeStart.fromConfig(live, "uk", "en", "small")!!
+        assertEquals("uk", a.country)
+        assertEquals("https://live.example.com/uk/rt/", a.live)
+        assertEquals("data/uk/", a.data)
+        assertEquals("https://site.example.com/data/uk/", a.remote)
+        assertEquals("Europe/London", a.zone)
+        // The same as the country picker makes from Spain's.
+        val viaPicker = NativeStart.fromConfig(live, "es", "en", "small")!!.roots!!.argsFor("uk", NativeStart.fromConfig(live, "es", "en", "small")!!)
+        assertEquals(viaPicker, a)
+    }
+
+    @Test
+    fun aCountryTheBuildDoesNotOfferOpensItsFirst() {
+        assertEquals("es", NativeStart.fromConfig(live, "jp", "en", "small")!!.country)
+        // A tester's hidden country is kept.
+        assertEquals("pt", NativeStart.fromConfig(live, "pt", "en", "small")!!.country)
+    }
+
+    @Test
+    fun aTestBuildReadsItsBundledFeeds() {
+        val a = NativeStart.fromConfig(demo, "es", "en", "small")!!
+        assertEquals("rt/", a.live)
+        assertTrue(!a.status)
+        assertEquals("", a.remote)
+    }
+
+    @Test
+    fun nothingToReadFromGivesNothing() {
+        assertNull(NativeStart.fromConfig("export const CONFIG = {};", "es", "en", "small"))
+    }
+
+    @Test
+    fun theCountryToOpenOn() {
+        assertEquals("uk", NativeStart.country("uk", Locale.forLanguageTag("es-ES")))
+        assertEquals("uk", NativeStart.country(null, Locale.forLanguageTag("en-GB")))
+        assertEquals("fr", NativeStart.country("", Locale.forLanguageTag("fr-FR")))
+        assertEquals("es", NativeStart.country(null, Locale.forLanguageTag("en-US")))
+        assertEquals("es", NativeStart.country("../x", Locale.forLanguageTag("en-US")))
+    }
+}
