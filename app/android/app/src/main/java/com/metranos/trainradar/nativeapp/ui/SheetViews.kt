@@ -43,6 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metranos.trainradar.nativeapp.notices.NoticeShareChip
+import com.metranos.trainradar.nativeapp.favs.FavChip
+import com.metranos.trainradar.nativeapp.favs.FavMessage
+import com.metranos.trainradar.nativeapp.favs.Favs
+import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
 import com.metranos.trainradar.nativeapp.plan.When
@@ -143,10 +147,12 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
         for (al in s.alerts) Text(al, color = toneColor(2), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(selected = following, onClick = a.onFollow, label = { Text(tx.t(if (following) "following" else "follow")) }, modifier = Modifier.testTag("follow-btn"))
+            LocalFavs.current?.let { favs -> FavChip(Favs.trainKey(s.number), tx) { favs.onTrain(s.number, s.title) } }
             IconButton(onClick = { a.onShare(s.share.title, listOfNotNull(s.share.text, s.share.url).joinToString(" ")) }) {
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }
         }
+        FavMessage()
         NoticeShareChip(s.tripId, s.number, tx)
         // Travellers' reports (the UK): the counts, and "Tell other travellers".
         ReportSection(s.tripId, s.number, tx)
@@ -253,6 +259,10 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }
             IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        LocalFavs.current?.let { favs ->
+            FavChip(Favs.stationKey(s.id), tx) { favs.onStation(s.id, s.name, s.lon, s.lat) }
+            FavMessage()
         }
         a.onRouteFrom?.let { go ->
             TextButton(onClick = { go(s.id) }, modifier = Modifier.testTag("station-route")) { Text(tx.t("routeFromHere")) }

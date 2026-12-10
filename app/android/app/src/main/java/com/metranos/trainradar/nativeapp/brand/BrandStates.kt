@@ -164,6 +164,8 @@ fun SearchStart(
     tiles: List<Pair<String, () -> Unit>>,
     hint: String,
     modifier: Modifier = Modifier,
+    /** More under the hint (the favourites, step N4). */
+    below: @Composable () -> Unit = {},
 ) {
     Surface(shape = RoundedCornerShape(20.dp), color = Brand.RadarBlue, modifier = modifier.fillMaxWidth().testTag("search-start")) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -176,6 +178,7 @@ fun SearchStart(
                 PoppingRadi(R.drawable.radi_hello_blue, 72.dp)
                 Text(hint, style = BrandType.tile, color = Color.White, modifier = Modifier.weight(1f).testTag("search-hint"))
             }
+            below()
         }
     }
 }

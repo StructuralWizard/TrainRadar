@@ -394,6 +394,21 @@ already handles, since the engine does the per-country work.
   the overview's live counts (`world/live.json`); the WebView reading the
   native app's area.
 
+## Step N4: favourites
+
+- **Favourites** (`nativeapp/favs/`; `web/js/favourites.js` ported, with
+  the parsing `more/Backup.kt` already had): a star on a train's and a
+  station's sheet ("☆ Save" / "★ Saved"), which pops and gives a haptic
+  tick when saved (brand step 8). The list is the WebView app's own, in
+  the same place and format (Capacitor Preferences: `favourites` for
+  Spain, `favourites-<country>` elsewhere), so both apps and the widgets
+  agree; the widgets are refreshed after a change, and the list is read
+  again on coming back to the screen. Free: two; Pro lifts the limit.
+  The empty search lists them under its tiles, stations first: a station
+  opens its sheet, a train is searched for.
+- **Not yet:** reordering, the favourites pager, home-screen shortcuts,
+  saved bus stops and routes, Radi's "yay" on the first favourite.
+
 ## Step N6: the rail journey planner
 
 - **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,
