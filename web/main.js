@@ -34,6 +34,7 @@ import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFa
 import { decodeView, encodeView } from "./js/lastview.js";
 import { GoogleMapView, HIDDEN_STYLE, nativeMapAvailable } from "./js/nativemap.js";
 import { MapView } from "./js/mapview.js";
+import { reconcileSeen, seenKey } from "./js/seen.js";
 import { appNative, busLinkId, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
 import { backupName, makeBackup, mergeFavourites, mergeTrips, parseBackup } from "./js/backup.js";
 import { Billing, ENTITLEMENT_KEY } from "./js/billing.js";
@@ -978,13 +979,26 @@ function openSheet(id) {
 function noticesSeen() {
   if (!noticesSeen.set) {
     try {
-      noticesSeen.set = new Set(JSON.parse(store.get(`trainradar.noticesSeen.${country}`) || "[]").map(String));
+      noticesSeen.set = new Set(JSON.parse(store.get(seenKey(country)) || "[]").map(String));
     } catch {
       noticesSeen.set = new Set();
     }
   }
   return noticesSeen.set;
 }
+/** Android: the read notices as the native app may have changed them (js/seen.js). */
+async function syncNoticesSeen() {
+  if (CONFIG.platform !== "android") return;
+  const key = seenKey(country);
+  const r = reconcileSeen(store.get(key), await prefs.get(key).catch(() => undefined));
+  if (r.mirror) prefs.set(key, r.mirror).catch(() => {});
+  if (r.adopt) {
+    store.set(key, r.adopt);
+    noticesSeen.set = null;
+    renderIncidents();
+  }
+}
+
 function unreadNotices(ids) {
   return ids.filter((id) => !noticesSeen().has(String(id))).length;
 }
@@ -1019,7 +1033,10 @@ function markReadButton(ids) {
         onclick: () => {
           const n = unreadNotices(ids);
           noticesSeen.set = new Set(ids.map(String));
-          store.set(`trainradar.noticesSeen.${country}`, JSON.stringify([...noticesSeen.set]));
+          const json = JSON.stringify([...noticesSeen.set]);
+          store.set(seenKey(country), json);
+          // Android: the native app reads (and writes) the same list (js/seen.js).
+          if (CONFIG.platform === "android") prefs.set(seenKey(country), json).catch(() => {});
           renderIncidents();
           toast(t(lang, "noticesMarkedRead", { n }));
         },
@@ -6207,6 +6224,8 @@ prefs
   })
   .catch(() => {});
 onResume(() => fillArrivals());
+syncNoticesSeen().catch(() => {});
+onResume(() => syncNoticesSeen().catch(() => {}));
 // Downloaded countries: renewed a little after the start, and on coming back.
 setTimeout(() => renewDownloads().catch(() => {}), 20_000);
 onResume(() => renewDownloads().catch(() => {}));

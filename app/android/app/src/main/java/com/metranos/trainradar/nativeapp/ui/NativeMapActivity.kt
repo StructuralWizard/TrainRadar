@@ -39,6 +39,14 @@ import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.FeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import com.metranos.trainradar.nativeapp.live.LiveFeed
+import com.metranos.trainradar.nativeapp.notices.EngineNotices
+import com.metranos.trainradar.nativeapp.notices.LocalNoticeShare
+import com.metranos.trainradar.nativeapp.notices.NoticesHooks
+import com.metranos.trainradar.nativeapp.notices.NoticesHost
+import com.metranos.trainradar.nativeapp.notices.NoticesModel
+import com.metranos.trainradar.nativeapp.notices.NoticesSheet
+import com.metranos.trainradar.nativeapp.notices.PrefsSeenStore
+import androidx.compose.runtime.CompositionLocalProvider
 import com.metranos.trainradar.nativeapp.text.Format
 import com.metranos.trainradar.nativeapp.text.WebTexts
 import kotlinx.coroutines.launch
@@ -75,6 +83,23 @@ class NativeMapActivity : ComponentActivity() {
 
     private lateinit var settings: MapSettings
 
+    /** Step N4: the notices and the delays-now list, on the engine's map only. */
+    private val notices: NoticesModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val map = model as EngineMapViewModel
+                val source = if (args.status) feedSource(this@NativeMapActivity, args.live, true) else null
+                NoticesModel(
+                    args.country, EngineNotices(map), PrefsSeenStore(this@NativeMapActivity),
+                    ukFetch = source?.let { s -> { now: Long -> String(s.feed("incidents.json", (now / 120_000).toString()), Charsets.UTF_8) } },
+                    live = args.live.isNotEmpty(),
+                    fmt = Format(webTexts, args.zone),
+                    site = args.site.ifEmpty { null },
+                )
+            }
+        }
+    }
+
     /** The web app's texts in its language (the sheets, the search). */
     private val webTexts by lazy { WebTexts.fromAssets(assets, args.lang) }
     private var location by mutableStateOf(LocationState.OFF)
@@ -100,6 +125,8 @@ class NativeMapActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
+        val n = if (m is EngineMapViewModel) notices else null
+        if (n != null) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { n.run() } }
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 val ui by m.ui.collectAsStateWithLifecycle()
@@ -130,7 +157,28 @@ class NativeMapActivity : ComponentActivity() {
                 } else {
                     null
                 }
-                LiveMapScreen(
+                var noticesOpen by remember { mutableStateOf<NoticesSheet?>(null) }
+                val unread = n?.unread?.collectAsStateWithLifecycle()?.value ?: 0
+                val hooks = if (n != null) {
+                    NoticesHooks(
+                        unread, webTexts,
+                        onNotices = { noticesOpen = NoticesSheet.NOTICES },
+                        onDelays = {
+                            noticesOpen = NoticesSheet.DELAYS
+                            n.setDelaysOpen(true)
+                        },
+                        onBounds = n::setBounds,
+                    )
+                } else {
+                    null
+                }
+                val shareNotice = n?.let { model ->
+                    { tripId: String, number: String, kind: String ->
+                        lifecycleScope.launch { model.noticeMessage(tripId, number, kind)?.let { (title, text) -> share(title, text) } }
+                        Unit
+                    }
+                }
+                CompositionLocalProvider(LocalNoticeShare provides shareNotice) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
                     onSelect = m::select,
                     onSettings = {
@@ -142,7 +190,20 @@ class NativeMapActivity : ComponentActivity() {
                     onLocation = ::toggleLocation,
                     onBack = { finish() },
                     sheets = sheets,
-                )
+                    notices = hooks,
+                ) }
+                if (n != null && m is EngineMapViewModel) {
+                    NoticesHost(
+                        n, noticesOpen, Format(webTexts, args.zone), args.zone, m::lineColor, m::regionName,
+                        onClose = {
+                            if (noticesOpen == NoticesSheet.DELAYS) n.setDelaysOpen(false)
+                            noticesOpen = null
+                        },
+                        onTrain = m::openDeparture,
+                        onStop = { s -> m.openStop(s.name, s.lat ?: Double.NaN, s.lon ?: Double.NaN) },
+                        onLink = ::openLink,
+                    )
+                }
             }
         }
     }

@@ -63,6 +63,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.metranos.trainradar.nativeapp.notices.NoticesButton
+import com.metranos.trainradar.nativeapp.notices.NoticesHooks
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
@@ -134,6 +136,8 @@ fun LiveMapScreen(
     onLocation: () -> Unit,
     onBack: () -> Unit,
     sheets: SheetState? = null,
+    /** Step N4: the notices' button and badge, the delays-now list. */
+    notices: NoticesHooks? = null,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<CameraTarget?>(null) }
@@ -207,6 +211,7 @@ fun LiveMapScreen(
                             Icon(Icons.Filled.Search, contentDescription = wtx.t("searchPlaceholderPhone"))
                         }
                     }
+                    if (notices != null) NoticesButton(notices)
                     IconButton(onClick = onLocation, modifier = Modifier.testTag("native-location")) {
                         val on = location == LocationState.ON || location == LocationState.LOCATING
                         Icon(
@@ -222,7 +227,7 @@ fun LiveMapScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (mapAvailable) {
-                TrainMap(ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select, onStation = { id -> sheets?.onStation?.invoke(id) })
+                TrainMap(ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select, onStation = { id -> sheets?.onStation?.invoke(id) }, onBounds = { b -> notices?.onBounds?.invoke(b) })
             } else {
                 TrainList(ui.trains, tx)
             }
@@ -266,7 +271,8 @@ fun LiveMapScreen(
                     )
                     Spacer(Modifier.size(8.dp))
                 }
-                if (ui.trains.isNotEmpty() && detail == null) Legend(ui.trains, tx)
+                // The legend opens the delays-now list (web: the delay buckets).
+                if (ui.trains.isNotEmpty() && detail == null) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
             if (search != null && wtx != null && sheets != null) {
                 Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -301,6 +307,7 @@ private fun TrainMap(
     sizeFactor: Double,
     onSelect: (String?) -> Unit,
     onStation: (String) -> Unit,
+    onBounds: (DoubleArray) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -314,6 +321,7 @@ private fun TrainMap(
     SideEffect {
         view.onTrainTap = onSelect
         view.onStationTap = onStation
+        view.onViewBounds = onBounds
     }
     LaunchedEffect(layers) { view.setStatic(layers) }
     LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }

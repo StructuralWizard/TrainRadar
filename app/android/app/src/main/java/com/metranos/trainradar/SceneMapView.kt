@@ -40,6 +40,9 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
     /** A tap on a station (its id). */
     var onStationTap: (String) -> Unit = {}
 
+    /** The camera stopped: the view's [west, south, east, north] (the delays-now list follows it). */
+    var onViewBounds: (DoubleArray) -> Unit = {}
+
     init {
         val opts = GoogleMapOptions()
             .camera(start)
@@ -72,6 +75,8 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
                 overlay.cameraIdle()
                 tiles?.zoomed(m.cameraPosition.zoom.toDouble())
                 overlay.invalidate()
+                val b = m.projection.visibleRegion.latLngBounds
+                onViewBounds(doubleArrayOf(b.southwest.longitude, b.southwest.latitude, b.northeast.longitude, b.northeast.latitude))
             }
             m.setOnMapClickListener(::tapped)
         }

@@ -525,8 +525,27 @@ class EngineMapViewModel(
         }
     }
 
+    /** The feeds' poller, for their Last-Modified (the notices' age). */
+    @Volatile
+    private var poller: EngineFeeds? = null
+
+    /** Step N4 (nativeapp/notices): [read] on the engine's thread, null before it exists or when it fails. */
+    suspend fun <T> readEngine(read: (RustEngine) -> T): T? = withContext(engineThread) {
+        engine?.let { e -> runCatching { read(e) }.getOrNull() }
+    }
+
+    /** A feed's Last-Modified as status.json gave it, null when unknown. */
+    fun feedLastModified(key: String): String? = poller?.lastModified(key)
+
+    /** A line's colour on the map ("#RRGGBB"), null when it has none. */
+    fun lineColor(route: String): String? = colors[route]
+
+    /** A region's name (a Cercanías núcleo's), null when unknown. */
+    fun regionName(code: String): String? = manifest?.region(code)?.name
+
     private suspend fun feedLoop(e: RustEngine, source: FeedSource) {
         val poller = withContext(engineThread) { EngineFeeds(source, EngineFeeds.parse(e.feedsJson())) }
+        this.poller = poller
         var failures = 0
         while (true) {
             try {

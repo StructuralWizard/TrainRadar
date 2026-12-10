@@ -82,6 +82,15 @@ class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
 
     fun onboardJson(): String = e.onboardJson()
 
+    // Step N4: the notices and the delays-now list.
+    fun incidentsJson(nowMs: Long): String = e.incidentsJson(nowMs.toDouble())
+
+    fun upcomingIncidentsJson(nowMs: Long): String = e.upcomingIncidentsJson(nowMs.toDouble())
+
+    fun stoppedJson(nowMs: Long): String = e.stoppedJson(nowMs.toDouble())
+
+    fun delayedJson(nowMs: Long, limit: Int): String = e.delayedJson(nowMs.toDouble(), limit.toUInt())
+
     override fun close() = e.close()
 
     companion object {

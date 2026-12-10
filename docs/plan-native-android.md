@@ -162,7 +162,10 @@ bindings, over JNA) rather than hand-written JNI. As built in N1:
   shared preferences keys (`favourites`, `commute`, `trips`,
   `alert-config`, `pro-entitlement`, `widget-config`, `bus-stop-favs`…), in
   the same JSON, so favourites, trips and widgets carry over both ways
-  while the two coexist, and the widgets and workers don't change. Settings
+  while the two coexist, and the widgets and workers don't change. The
+  notices read (`trainradar.noticesSeen.<country>`, in the WebView's
+  `localStorage`) are mirrored there by the WebView app on Android
+  (`web/js/seen.js`, N4), so both apps agree on the unread badge. Settings
   that live only in the WebView's `localStorage` today (language, last
   view, lefty mode, train size) are read once through the bridge when the
   native app first opens.
