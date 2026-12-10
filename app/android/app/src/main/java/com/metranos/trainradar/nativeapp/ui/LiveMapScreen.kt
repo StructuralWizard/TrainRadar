@@ -372,7 +372,8 @@ fun LiveMapScreen(
                     Spacer(Modifier.size(8.dp))
                 }
                 // The legend opens the delays-now list (web: the delay buckets).
-                if (ui.trains.isNotEmpty() && detail == null) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
+                // (Not in Buses mode: the trains are hidden there, and so are their counts.)
+                if (ui.trains.isNotEmpty() && detail == null && buses?.mode != true) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
             if (buses != null && search == null && busSearch == null) BusModeSwitch(buses, Modifier.align(Alignment.TopStart).padding(8.dp))
             // The map's own buttons, as the WebView app floats them on the right.
