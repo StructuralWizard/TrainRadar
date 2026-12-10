@@ -36,6 +36,7 @@ import com.metranos.trainradar.nativeapp.more.MoreHost
 import com.metranos.trainradar.nativeapp.pro.Pro
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
+import com.metranos.trainradar.nativeapp.engine.CachedDataSource
 import com.metranos.trainradar.nativeapp.ui.theme.BrandTheme
 import com.metranos.trainradar.nativeapp.engine.HttpDataSource
 import com.metranos.trainradar.nativeapp.engine.RefDataLoader
@@ -81,7 +82,9 @@ class NativeMapActivity : ComponentActivity() {
                 val feeds = feedSource(this@NativeMapActivity, args.live, args.status)
                 if (RustEngine.available()) {
                     val own = if (args.data.isNotEmpty()) AssetDataSource(assets, args.data) else null
-                    val far = if (args.remote.isNotEmpty()) HttpDataSource(args.remote) else null
+                    // The site's data, kept on the phone as it is read: the map opens offline, by timetable (step N8).
+                    val kept = java.io.File(filesDir, "native-data")
+                    val far = if (args.remote.isNotEmpty()) CachedDataSource(HttpDataSource(args.remote), CachedDataSource.dirFor(kept, args.remote)) else null
                     EngineMapViewModel(
                         args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor, settings.matrix,
                         fmt = Format(webTexts, args.zone),
