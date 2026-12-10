@@ -64,7 +64,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
     val actions = MoreActions(
         onRow = { a ->
             when (a) {
-                MoreAction.PRO -> activity?.let { entry?.open?.invoke(it) }
+                MoreAction.PRO -> activity?.let { entry?.open?.invoke(it, settings.lang) }
                 MoreAction.LEFTY -> {
                     settings = settings.copy(lefty = !settings.lefty)
                     store.save(mapOf("lefty" to if (settings.lefty) "1" else ""))

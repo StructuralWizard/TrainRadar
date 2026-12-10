@@ -23,8 +23,8 @@ object MorePro {
 class ProEntry(
     /** Whether Pro is on now. */
     val isPro: (Context) -> Boolean,
-    /** Opens the Pro screen. */
-    val open: (Activity) -> Unit,
+    /** Opens the Pro screen, in the app's language (web/js/i18n.js code). */
+    val open: (Activity, lang: String) -> Unit,
     /**
      * The Pro card at the top of More, in place of the plain "TrainRadar Pro"
      * row (brand step 5: the navy card and its shine, the year on the rails);
