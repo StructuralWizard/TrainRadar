@@ -292,4 +292,21 @@ class RoutesTest {
         assertEquals("stop", started.last())
         m.close()
     }
+
+    @Test
+    fun theStepFreeOptionWhereTheStationsAccessIsKnown() = kotlinx.coroutines.test.runTest(UnconfinedTestDispatcher()) {
+        val mixed = FakeMixed()
+        val data = object : RouteData by Fake(stations, "[]") {
+            override val mixed get() = mixed
+        }
+        val texts = en.dropLast(1) + ""","busTitle":"Bus"}"""
+        // Alpha, where the train is boarded, has no lift: the train journey is out, the bus stays.
+        val m = RouteModel(data, Format(WebTexts("en") { if (it == "en") texts else null }, "Europe/London"), cities = false, stepFree = { id -> if (id == "A") 0 else null }) { 1_797_059_000_000 }
+        m.open(from = End.OfStation(atocha))
+        m.pickPlace(RouteField.TO, mStop)
+        assertEquals(listOf("fastest", "fewest", "walkless", "stepfree", "bus", "rail"), m.ui.value.options)
+        m.setOption("stepfree")
+        assertEquals(listOf("7"), m.ui.value.journeys!!.map { it.trains })
+        m.close()
+    }
 }

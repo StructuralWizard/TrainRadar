@@ -57,6 +57,8 @@ import com.metranos.trainradar.nativeapp.notices.EngineNotices
 import com.metranos.trainradar.nativeapp.route.GoAlerts
 import com.metranos.trainradar.nativeapp.reports.AndroidReports
 import com.metranos.trainradar.nativeapp.reports.LocalReports
+import com.metranos.trainradar.nativeapp.reports.LocalStepFree
+import com.metranos.trainradar.nativeapp.reports.StepFree
 import com.metranos.trainradar.nativeapp.reports.PrefsReportsStore
 import com.metranos.trainradar.nativeapp.reports.ReportHooks
 import com.metranos.trainradar.nativeapp.reports.ReportsConsent
@@ -178,7 +180,7 @@ class NativeMapActivity : ComponentActivity() {
 
                     override fun stop() = NativeTrips.stop(applicationContext)
                 }
-                RouteModel(EngineRoutes(map, mixed), Format(webTexts, args.zone), cities = args.country == "es", alerts = go)
+                RouteModel(EngineRoutes(map, mixed), Format(webTexts, args.zone), cities = args.country == "es", stepFree = stepFree?.let { it::of }, alerts = go)
             }
         }
     }
@@ -195,6 +197,11 @@ class NativeMapActivity : ComponentActivity() {
 
     /** The get-off alerts are notifications (Android 13+ asks). */
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    /** London's step-free stations (the UK, where there are buses and a live bucket): read-only. */
+    private val stepFree: StepFree? by lazy {
+        if (Buses.offered(args.country, args.bus) && args.live.startsWith("https://")) StepFree({ name -> String(Https.get(args.live + name), Charsets.UTF_8) }) else null
+    }
 
     /** A report needs one fix: the permission is asked, and "My location" stays as it was. */
     private val askForReport = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
@@ -310,7 +317,19 @@ class NativeMapActivity : ComponentActivity() {
                 } else {
                     null
                 }
-                CompositionLocalProvider(LocalNoticeShare provides shareNotice, LocalReports provides reportHooks) { LiveMapScreen(
+                stepFree?.let { sf ->
+                    // Read now and every five minutes while the screen shows (TfL's own file every six hours).
+                    LifecycleStartEffect(sf) {
+                        val job = lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            while (true) {
+                                sf.refresh()
+                                kotlinx.coroutines.delay(StepFree.TRAVELLERS_EVERY_MS)
+                            }
+                        }
+                        onStopOrDispose { job.cancel() }
+                    }
+                }
+                CompositionLocalProvider(LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
                     onSelect = m::select,
                     onSettings = {
