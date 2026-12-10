@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -257,7 +258,12 @@ class EngineMapViewModel(
         // The rest (Cercanías núcleos, TER areas…) one by one, between
         // frames; then the rail network, which the track is drawn from.
         viewModelScope.launch(engineThread) {
-            for (r in order.drop(first)) runCatching { data.loadRegion(e, r) }
+            for (r in order.drop(first)) {
+                runCatching { data.loadRegion(e, r) }
+                // Let the frames, the search and the sheets in between regions:
+                // the engine has one thread, and all of Spain's núcleos take a while.
+                yield()
+            }
             runCatching { data.loadNetwork(e) }
             stationsJson = e.stationsGeojson()
             indexStations()
