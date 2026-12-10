@@ -69,6 +69,13 @@ class RustEngine(country: String) : EngineLoader, FeedSink, PlanEngine, AutoClos
     fun journeysJson(from: String, to: String, nowMs: Long, maxChanges: Int, limit: Int, windowSecs: Int): String =
         e.journeysJson(from, to, nowMs.toDouble(), maxChanges.toUInt(), limit.toUInt(), windowSecs)
 
+    /** [journeysJson] with rides from outside the timetables: one link per line, tab-separated (from, to, leave, arrive). */
+    fun journeysLinksJson(from: String, to: String, nowMs: Long, maxChanges: Int, limit: Int, windowSecs: Int, links: String): String =
+        e.journeysLinksJson(from, to, nowMs.toDouble(), maxChanges.toUInt(), limit.toUInt(), windowSecs, links)
+
+    /** Pairs of stations a bus between might shorten the journey by. */
+    fun bridgesJson(from: String, to: String, nowMs: Long, max: Int): String = e.bridgesJson(from, to, nowMs.toDouble(), max.toUInt())
+
     override fun trainOnDateJson(number: String, atMs: Long): String = e.trainOnDateJson(number, atMs.toDouble())
 
     fun approachingJson(id: String, nowMs: Long, horizonSecs: Int): String = e.approachingJson(id, nowMs.toDouble(), horizonSecs)

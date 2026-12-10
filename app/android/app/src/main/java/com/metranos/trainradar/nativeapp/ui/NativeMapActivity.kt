@@ -50,6 +50,7 @@ import com.metranos.trainradar.nativeapp.buses.BusHooks
 import com.metranos.trainradar.nativeapp.buses.BusModel
 import com.metranos.trainradar.nativeapp.buses.Buses
 import com.metranos.trainradar.nativeapp.live.Https
+import com.metranos.trainradar.nativeapp.mixed.EngineMixed
 import com.metranos.trainradar.nativeapp.notices.EngineNotices
 import com.metranos.trainradar.nativeapp.route.End
 import com.metranos.trainradar.nativeapp.route.EngineRoutes
@@ -138,7 +139,12 @@ class NativeMapActivity : ComponentActivity() {
     /** Step N6: the journey planner, on the engine's map only. */
     private val routes: RouteModel by viewModels {
         viewModelFactory {
-            initializer { RouteModel(EngineRoutes(model as EngineMapViewModel), Format(webTexts, args.zone), cities = args.country == "es") }
+            initializer {
+                val map = model as EngineMapViewModel
+                // The UK, where there are buses: trains and buses together, with walks (step N7).
+                val mixed = if (Buses.offered(args.country, args.bus)) EngineMixed(map, args.bus, { url -> String(Https.get(url), Charsets.UTF_8) }) else null
+                RouteModel(EngineRoutes(map, mixed), Format(webTexts, args.zone), cities = args.country == "es")
+            }
         }
     }
 

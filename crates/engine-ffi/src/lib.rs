@@ -198,6 +198,38 @@ impl NativeEngine {
         )
     }
 
+    /// [`Self::journeys_json`] with rides from outside the timetables (a
+    /// bus between two stations), as the browser's `journeysLinksJson`.
+    /// `links`: one per line, tab-separated: station from, station to,
+    /// leave (unix seconds), arrive.
+    #[allow(clippy::too_many_arguments)]
+    pub fn journeys_links_json(
+        &self,
+        from: String,
+        to: String,
+        now_ms: f64,
+        max_changes: u32,
+        limit: u32,
+        window_secs: i32,
+        links: String,
+    ) -> String {
+        self.engine().journeys_links_json(
+            &from,
+            &to,
+            now_ms,
+            max_changes as usize,
+            limit as usize,
+            window_secs,
+            &links,
+        )
+    }
+
+    /// Pairs of stations a bus between might shorten the journey by, as
+    /// the browser's `bridgesJson`: `[{from, from_name, to, to_name, ready}]`.
+    pub fn bridges_json(&self, from: String, to: String, now_ms: f64, max: u32) -> String {
+        self.engine().bridges_json(&from, &to, now_ms, max as usize)
+    }
+
     /// Train `number`'s runs on the day of `at_ms`, by the timetable only
     /// (plan ahead): `[{trip_id, route, number, operator, stops: [{id, name,
     /// arr, dep}]}]` (unix seconds); `[]` when it doesn't run that day.
@@ -337,6 +369,11 @@ mod tests {
         assert_eq!(e.stopped_json(0.0), "[]");
         assert_eq!(e.delayed_json(0.0, 50), "[]");
         assert_eq!(e.train_on_date_json("3045".into(), 0.0), "[]");
+        assert_eq!(
+            e.journeys_links_json("a".into(), "b".into(), 0.0, 3, 6, 14_400, String::new()),
+            "[]"
+        );
+        assert_eq!(e.bridges_json("a".into(), "b".into(), 0.0, 3), "[]");
         assert_eq!(
             e.journeys_json("17000".into(), "71801".into(), 0.0, 3, 10, 21_600),
             "[]"

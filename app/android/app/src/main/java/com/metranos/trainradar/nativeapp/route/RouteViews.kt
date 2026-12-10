@@ -14,7 +14,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +61,7 @@ fun RouteHost(model: RouteModel, open: Boolean, tx: WebTexts, onClose: () -> Uni
             val suggest by model.suggest.collectAsStateWithLifecycle()
             RoutePanel(
                 ui, suggest, tx,
-                onType = model::type, onPick = model::pick, onSwap = model::swap, onWhen = model::setWhen, onClose = onClose,
+                onType = model::type, onPick = model::pick, onPickPlace = model::pickPlace, onOption = model::setOption, onSwap = model::swap, onWhen = model::setWhen, onClose = onClose,
                 onTrain = { t, n -> onClose(); onTrain(t, n) },
             )
         }
@@ -78,6 +80,8 @@ fun RoutePanel(
     onWhen: (Long?) -> Unit,
     onClose: () -> Unit,
     onTrain: (tripId: String, number: String) -> Unit,
+    onPickPlace: (RouteField, com.metranos.trainradar.nativeapp.mixed.MPlace) -> Unit = { _, _ -> },
+    onOption: (String) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).testTag("native-route-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,14 +91,20 @@ fun RoutePanel(
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
         }
         EndField(RouteField.FROM, tx.t("routeFrom"), ui.fromText, "route-from", onType)
-        if (suggest?.field == RouteField.FROM) Suggestions(suggest, tx, onPick)
+        if (suggest?.field == RouteField.FROM) Suggestions(suggest, tx, onPick, onPickPlace)
         EndField(RouteField.TO, tx.t("routeTo"), ui.toText, "route-to", onType)
-        if (suggest?.field == RouteField.TO) Suggestions(suggest, tx, onPick)
+        if (suggest?.field == RouteField.TO) Suggestions(suggest, tx, onPick, onPickPlace)
         if (ui.from == null || ui.to == null) {
             Text(tx.t("routeHelp"), Modifier.padding(top = 12.dp).testTag("route-help"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
-        ui.plan?.let { WhenRow(it, tx, onWhen) }
+        if (ui.options.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (o in ui.options) FilterChip(ui.option == o, { onOption(o) }, { Text(tx.t("journeyOpt_$o")) }, Modifier.testTag("route-opt-$o"))
+            }
+        } else {
+            ui.plan?.let { WhenRow(it, tx, onWhen) }
+        }
         val rows = ui.journeys
         when {
             rows == null -> if (ui.loading && ui.plan?.valueMs == null) {
@@ -126,13 +136,19 @@ private fun EndField(field: RouteField, label: String, text: String, tag: String
 }
 
 @Composable
-private fun Suggestions(s: RouteSuggest, tx: WebTexts, onPick: (RouteField, PlaceHit) -> Unit) {
+private fun Suggestions(s: RouteSuggest, tx: WebTexts, onPick: (RouteField, PlaceHit) -> Unit, onPickPlace: (RouteField, com.metranos.trainradar.nativeapp.mixed.MPlace) -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("route-sugg")) {
         for (h in s.hits) {
             val kind = if (h is PlaceHit.OfCity) tx.t("placeCity") else tx.t("searchStation")
             Row(Modifier.fillMaxWidth().clickable { onPick(s.field, h) }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("route-sugg-row")) {
                 Text(h.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(" · $kind", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        for (p in s.places) {
+            Row(Modifier.fillMaxWidth().clickable { onPickPlace(s.field, p) }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("route-sugg-place")) {
+                Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (p.kind == "stop") Text(" · ${tx.t("busStopTitle")}", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }

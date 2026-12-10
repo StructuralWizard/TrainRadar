@@ -196,4 +196,54 @@ class RoutesTest {
         assertNull(RouteModel(Fake(stations, "[]", plan = false), f, cities = true).ui.value.plan)
         m.close()
     }
+
+    // ---- The UK: trains and buses together ----
+
+    private val mAlpha = com.metranos.trainradar.nativeapp.mixed.MPlace("A", "Alpha", -0.30, 51.50, "station")
+    private val mStop = com.metranos.trainradar.nativeapp.mixed.MPlace("sB", "Beta Road", 0.0, 51.5, "stop", "1/1")
+
+    private inner class FakeMixed : com.metranos.trainradar.nativeapp.mixed.MixedSearch {
+        val asked = ArrayList<String>()
+        override suspend fun places(query: String) = listOf(mStop).also { asked += "places $query" }
+        override suspend fun plan(from: com.metranos.trainradar.nativeapp.mixed.MPlace, to: com.metranos.trainradar.nativeapp.mixed.MPlace, nowS: Long, onStage: (String) -> Unit): List<com.metranos.trainradar.nativeapp.mixed.MJourney> {
+            asked += "plan ${from.name}>${to.name}"
+            val walk = com.metranos.trainradar.nativeapp.mixed.MLeg.Walk(from, mAlpha, 300, 400)
+            val train = com.metranos.trainradar.nativeapp.mixed.MLeg.Ride("rail", "R1", "100", "Beta", "t1", mAlpha, to, 1_797_060_000, 1_797_061_200, 420)
+            val bus = com.metranos.trainradar.nativeapp.mixed.MLeg.Ride("bus", "7", "", "Town", "b7", from, to, 1_797_060_300, 1_797_062_400)
+            return listOf(
+                com.metranos.trainradar.nativeapp.mixed.Mixed.journeyOf(listOf(walk, train), nowS),
+                com.metranos.trainradar.nativeapp.mixed.Mixed.journeyOf(listOf(bus), nowS),
+            )
+        }
+    }
+
+    @Test
+    fun inTheUkThePlannerSearchesTrainsAndBusesTogether() = kotlinx.coroutines.test.runTest(UnconfinedTestDispatcher()) {
+        val mixed = FakeMixed()
+        val data = object : RouteData by Fake(stations, "[]") {
+            override val mixed get() = mixed
+        }
+        val m = RouteModel(data, Format(WebTexts("en") { if (it == "en") en.dropLast(1) + ""","busTitle":"Bus","journeyOpt_fastest":"Fastest"}""" else null }, "Europe/London"), cities = false) { 1_797_059_000_000 }
+        m.open(from = End.OfStation(atocha))
+        m.type(RouteField.TO, "beta")
+        kotlinx.coroutines.delay(RouteModel.PLACES_DEBOUNCE_MS + 50)
+        // A bus stop by name, from the Worker's search.
+        assertEquals(listOf("Beta Road"), m.suggest.value!!.places.map { it.name })
+        m.pickPlace(RouteField.TO, m.suggest.value!!.places[0])
+        assertEquals("plan Madrid-Atocha Cercanías>Beta Road", mixed.asked.last())
+        val ui = m.ui.value
+        assertEquals(RouteModel.MIXED_OPTIONS, ui.options)
+        assertEquals(2, ui.journeys!!.size)
+        // The train with its walk first (it arrives sooner), seven minutes late; the bus has no delay to show.
+        assertEquals("R1 100", ui.journeys!![0].trains)
+        assertEquals("+7", ui.journeys!![0].delay)
+        assertTrue(ui.journeys!![0].legs.first() is LegRow.Walk)
+        assertEquals("7", ui.journeys!![1].trains)
+        assertEquals("", ui.journeys!![1].delay)
+        m.setOption("bus")
+        assertEquals(listOf("7"), m.ui.value.journeys!!.map { it.trains })
+        m.setOption("rail")
+        assertEquals(listOf("R1 100"), m.ui.value.journeys!!.map { it.trains })
+        m.close()
+    }
 }
