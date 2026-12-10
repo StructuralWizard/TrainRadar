@@ -7,6 +7,7 @@ import com.metranos.trainradar.NativeScene
 import com.metranos.trainradar.SceneTrain
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
+import com.metranos.trainradar.nativeapp.country.AreaMap
 import com.metranos.trainradar.nativeapp.engine.EngineFeeds
 import com.metranos.trainradar.nativeapp.engine.FeedSink
 import com.metranos.trainradar.nativeapp.engine.Manifest
@@ -156,7 +157,7 @@ class EngineMapViewModel(
     private val fmt: Format? = null,
     /** The site, for links to share ("https://mytrainradar.com/"), or null. */
     private val site: String? = null,
-) : ViewModel(), TrainMapModel {
+) : ViewModel(), TrainMapModel, AreaMap {
     private val engineThread = Dispatchers.IO.limitedParallelism(1)
     private val _ui = MutableStateFlow(MapUi())
     private val _card = MutableStateFlow<TrainCard?>(null)
@@ -184,6 +185,8 @@ class EngineMapViewModel(
     private var backTo: Pair<Open, String>? = null
     private var stationAt = 0L
     private var tripCache: Triple<String, Int?, String>? = null
+
+    @Volatile
     private var manifest: Manifest? = null
 
     @Volatile
@@ -317,6 +320,12 @@ class EngineMapViewModel(
         }
         if (fly) focusOn(o.optDouble("lat"), o.optDouble("lon"), 12f)
     }
+
+    /** The country picker's areas (nativeapp/country): the manifest and stations, once loaded. */
+    override fun areaData(): Pair<Manifest, List<Station>>? = manifest?.let { it to stationIndex.values.toList() }
+
+    /** An area picked in the country picker. */
+    override fun goTo(lat: Double, lon: Double, googleZoom: Float, box: DoubleArray?) = focusOn(lat, lon, googleZoom, box)
 
     private fun focusOn(lat: Double, lon: Double, zoom: Float, box: DoubleArray? = null) {
         if (lat.isNaN() || lon.isNaN()) return
