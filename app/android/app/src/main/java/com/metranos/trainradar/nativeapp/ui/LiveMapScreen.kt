@@ -74,6 +74,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.metranos.trainradar.nativeapp.notices.NoticesButton
+import com.metranos.trainradar.nativeapp.notices.NoticesHooks
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
@@ -147,6 +149,8 @@ fun LiveMapScreen(
     onLocation: () -> Unit,
     onBack: () -> Unit,
     sheets: SheetState? = null,
+    /** Step N4: the notices' button and badge, the delays-now list. */
+    notices: NoticesHooks? = null,
     /** Opens More (step N4); null: no button. */
     onMore: (() -> Unit)? = null,
     /** Opens the country picker (nativeapp/country); null: no button. */
@@ -240,6 +244,7 @@ fun LiveMapScreen(
                             Icon(Icons.Filled.Search, contentDescription = wtx.t("searchPlaceholderPhone"))
                         }
                     }
+                    if (notices != null) NoticesButton(notices)
                     IconButton(onClick = onLocation, modifier = Modifier.testTag("native-location")) {
                         val on = location == LocationState.ON || location == LocationState.LOCATING
                         Icon(
@@ -263,6 +268,7 @@ fun LiveMapScreen(
                 TrainMap(
                     ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
                     onStation = { id -> sheets?.onStation?.invoke(id) },
+                    onBounds = { b -> notices?.onBounds?.invoke(b) },
                     pingLoops = LocalMotion.current.loops,
                 )
             } else {
@@ -314,7 +320,8 @@ fun LiveMapScreen(
                     )
                     Spacer(Modifier.size(8.dp))
                 }
-                if (ui.trains.isNotEmpty() && detail == null) Legend(ui.trains, tx)
+                // The legend opens the delays-now list (web: the delay buckets).
+                if (ui.trains.isNotEmpty() && detail == null) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
             if (mapState == MapState.PINGING && ui.trains.isEmpty()) {
                 RadiPanel(mapState, tx.pinging, Modifier.align(Alignment.Center))
@@ -327,12 +334,19 @@ fun LiveMapScreen(
                 Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (search.query.isBlank()) {
                         SearchStart(
-                            tiles = listOf(
+                            tiles = listOfNotNull(
                                 tx.tileTrains to { searchMode = SearchMode.TRAINS },
                                 tx.stations to { searchMode = SearchMode.PLACES },
                                 tx.tileNearby to {
                                     sheets.onSearch(null)
                                     if (location != LocationState.ON && location != LocationState.LOCATING) onLocation()
+                                },
+                                // Step N4: the notices.
+                                notices?.let { n ->
+                                    wtx.t("tabNotices") to {
+                                        sheets.onSearch(null)
+                                        n.onNotices()
+                                    }
                                 },
                             ),
                             hint = tx.searchTry(country == "es"),
@@ -378,6 +392,7 @@ private fun TrainMap(
     sizeFactor: Double,
     onSelect: (String?) -> Unit,
     onStation: (String) -> Unit,
+    onBounds: (DoubleArray) -> Unit,
     /** The selected train pings (brand step 8); false with "Remove animations". */
     pingLoops: Boolean = false,
 ) {
@@ -393,6 +408,7 @@ private fun TrainMap(
     SideEffect {
         view.onTrainTap = onSelect
         view.onStationTap = onStation
+        view.onViewBounds = onBounds
     }
     LaunchedEffect(layers) { view.setStatic(layers) }
     LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }

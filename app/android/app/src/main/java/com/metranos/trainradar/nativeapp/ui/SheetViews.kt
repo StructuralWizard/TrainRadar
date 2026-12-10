@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metranos.trainradar.nativeapp.notices.NoticeShareChip
 import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
 import com.metranos.trainradar.nativeapp.plan.When
@@ -139,6 +140,7 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }
         }
+        NoticeShareChip(s.tripId, s.number, tx)
         if (s.stopsTitle != null) {
             SectionTitle(s.stopsTitle)
             if (s.noStops) Text(tx.t("noStops"), style = MaterialTheme.typography.bodySmall)

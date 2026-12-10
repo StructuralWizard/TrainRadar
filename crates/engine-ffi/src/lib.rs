@@ -198,6 +198,18 @@ impl NativeEngine {
         self.engine().incidents_json(now_ms)
     }
 
+    /// Notices that haven't started yet ("Próximas obras"), soonest first,
+    /// in the same shape as [`Self::incidents_json`].
+    pub fn upcoming_incidents_json(&self, now_ms: f64) -> String {
+        self.engine().upcoming_incidents_json(now_ms)
+    }
+
+    /// Trains stopped between stations, longest first (the notices panel's
+    /// "stopped trains"): each train's view with its `stopped` section.
+    pub fn stopped_json(&self, now_ms: f64) -> String {
+        self.engine().stopped_json(now_ms)
+    }
+
     pub fn stations_geojson(&self) -> String {
         self.engine().stations_geojson()
     }
@@ -298,6 +310,10 @@ mod tests {
         assert_eq!(e.station_board_json("17000".into(), 0.0, 3600, 10), "[]");
         assert_eq!(e.station_arrivals_json("17000".into(), 0.0, 3600, 10), "[]");
         assert_eq!(e.approaching_json("17000".into(), 0.0, 3600), "[]");
+        assert_eq!(e.incidents_json(0.0), "[]");
+        assert_eq!(e.upcoming_incidents_json(0.0), "[]");
+        assert_eq!(e.stopped_json(0.0), "[]");
+        assert_eq!(e.delayed_json(0.0, 50), "[]");
         assert_eq!(e.train_on_date_json("3045".into(), 0.0), "[]");
     }
 }

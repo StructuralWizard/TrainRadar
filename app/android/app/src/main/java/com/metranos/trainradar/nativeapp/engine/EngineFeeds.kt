@@ -23,7 +23,7 @@ interface FeedSink {
  * Not thread-safe: one coroutine calls [poll].
  */
 class EngineFeeds(private val source: FeedSource, private val feeds: List<EngineFeed>) {
-    private val seen = HashMap<String, String>()
+    private val seen = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val lastRead = HashMap<String, Long>()
     private var fixesAt: Long? = null
 
@@ -57,6 +57,9 @@ class EngineFeeds(private val source: FeedSource, private val feeds: List<Engine
         }
         return changed
     }
+
+    /** A feed's Last-Modified as status.json last gave it (the notices' age), null when unknown. Any thread. */
+    fun lastModified(key: String): String? = feeds.firstOrNull { it.key == key }?.let { seen[it.path] }
 
     companion object {
         const val STATUS_EVERY_MS = 10_000L
