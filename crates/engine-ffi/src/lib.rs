@@ -176,6 +176,13 @@ impl NativeEngine {
             .station_arrivals_json(&station_id, now_ms, horizon_secs, limit as usize)
     }
 
+    /// Train `number`'s runs on the day of `at_ms`, by the timetable only
+    /// (plan ahead): `[{trip_id, route, number, operator, stops: [{id, name,
+    /// arr, dep}]}]` (unix seconds); `[]` when it doesn't run that day.
+    pub fn train_on_date_json(&self, number: String, at_ms: f64) -> String {
+        self.engine().train_on_date_json(&number, at_ms)
+    }
+
     /// Trains on the map heading for a station: each train's JSON plus
     /// `eta` and `distance_m`.
     pub fn approaching_json(&self, station_id: String, now_ms: f64, horizon_secs: i32) -> String {
@@ -291,5 +298,6 @@ mod tests {
         assert_eq!(e.station_board_json("17000".into(), 0.0, 3600, 10), "[]");
         assert_eq!(e.station_arrivals_json("17000".into(), 0.0, 3600, 10), "[]");
         assert_eq!(e.approaching_json("17000".into(), 0.0, 3600), "[]");
+        assert_eq!(e.train_on_date_json("3045".into(), 0.0), "[]");
     }
 }
