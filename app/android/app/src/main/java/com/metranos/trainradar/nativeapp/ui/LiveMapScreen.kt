@@ -87,6 +87,16 @@ import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
 import com.metranos.trainradar.SceneMapView
 import com.metranos.trainradar.SceneTrain
+import com.metranos.trainradar.NativeScene
+import com.metranos.trainradar.SceneBus
+import com.metranos.trainradar.SceneBusLine
+import com.metranos.trainradar.SceneBusStop
+import com.metranos.trainradar.nativeapp.buses.BusCardView
+import com.metranos.trainradar.nativeapp.buses.BusHooks
+import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.buses.BusJourneyView
+import com.metranos.trainradar.nativeapp.buses.BusSearchResults
+import com.metranos.trainradar.nativeapp.buses.StopSheetView
 import java.text.DateFormat
 import java.util.Date
 
@@ -155,6 +165,8 @@ fun LiveMapScreen(
     onMore: (() -> Unit)? = null,
     /** Opens the country picker (nativeapp/country); null: no button. */
     onCountry: (() -> Unit)? = null,
+    /** Step N7: Buses mode (the UK), null where there are no buses. */
+    buses: BusHooks? = null,
     /** Step N6: the journey planner, from a station (its id) or with no end chosen (null). */
     onRoute: ((stationId: String?) -> Unit)? = null,
 ) {
@@ -200,8 +212,17 @@ fun LiveMapScreen(
     }
     LaunchedEffect((detail as? Detail.Train)?.sheet?.tripId) { if (detail !is Detail.Train) following = false }
     // Back: the search, then "Back to …", then the sheet, then the screen.
-    BackHandler(enabled = search != null || detail != null) {
+    val busSearch = buses?.takeIf { it.mode }?.search
+    // The bus search's picks: the map goes to the stop or the route.
+    LaunchedEffect(buses?.focus?.seq) {
+        val f = buses?.focus ?: return@LaunchedEffect
+        target = CameraTarget(f.lat, f.lon, 17f, (target?.seq ?: 0) + 1)
+    }
+    BackHandler(enabled = busSearch != null || buses?.card != null || buses?.stop != null || buses?.journey != null || search != null || detail != null) {
         when {
+            busSearch != null -> buses.onSearch(null)
+            buses?.card != null || buses?.stop != null -> buses.onClose()
+            buses?.journey != null -> buses.onJourneyClose()
             search != null -> sheets.onSearch(null)
             detail?.back != null -> sheets.actions.onBack()
             else -> select(null)
@@ -218,7 +239,9 @@ fun LiveMapScreen(
     }
     Scaffold(
         topBar = {
-            if (search != null && sheets != null && wtx != null) {
+            if (busSearch != null) {
+                SearchBar(busSearch.query, buses.tx, buses.onSearch, placeholder = buses.tx.t("busSearchPlaceholder"))
+            } else if (search != null && sheets != null && wtx != null) {
                 SearchBar(search.query, wtx, sheets.onSearch)
                 LaunchedEffect(Unit) { searchMode = SearchMode.ALL }
             } else TopAppBar(
@@ -242,7 +265,7 @@ fun LiveMapScreen(
                         TextButton(onClick = onCountry, modifier = Modifier.testTag("native-country")) { Text(country.uppercase()) }
                     }
                     if (sheets != null && wtx != null) {
-                        IconButton(onClick = { sheets.onSearch("") }, modifier = Modifier.testTag("native-search")) {
+                        IconButton(onClick = { if (buses?.mode == true) buses.onSearch("") else sheets.onSearch("") }, modifier = Modifier.testTag("native-search")) {
                             Icon(Icons.Filled.Search, contentDescription = wtx.t("searchPlaceholderPhone"))
                         }
                     }
@@ -268,9 +291,13 @@ fun LiveMapScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (mapAvailable) {
                 TrainMap(
-                    ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
+                    if (buses?.mode == true) emptyList() else ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
                     onStation = { id -> sheets?.onStation?.invoke(id) },
-                    onBounds = { b -> notices?.onBounds?.invoke(b) },
+                    onBounds = { b ->
+                        notices?.onBounds?.invoke(b)
+                        buses?.onView?.invoke(b)
+                    },
+                    buses = buses,
                     pingLoops = LocalMotion.current.loops,
                 )
             } else {
@@ -294,7 +321,22 @@ fun LiveMapScreen(
                     }
                     Spacer(Modifier.size(8.dp))
                 }
-                if (detail != null && sheets != null && wtx != null) {
+                if (buses != null && buses.mode && buses.ui.status.isNotEmpty() && buses.card == null && buses.stop == null) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(buses.ui.status, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("bus-status"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.size(8.dp))
+                }
+                if (buses != null && buses.mode && buses.journey != null && buses.stop == null && buses.card == null) {
+                    BusJourneyView(buses.journey, buses.tx, buses.onJourneyClose)
+                    Spacer(Modifier.size(8.dp))
+                } else if (buses != null && buses.mode && buses.card != null) {
+                    BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop)
+                    Spacer(Modifier.size(8.dp))
+                } else if (buses != null && buses.mode && buses.stop != null) {
+                    StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose, buses.onJourneyEnd)
+                    Spacer(Modifier.size(8.dp))
+                } else if (detail != null && sheets != null && wtx != null) {
                     val a = sheets.actions
                     val withFollow = SheetActions(
                         onClose = { select(null) }, onBack = a.onBack, onShare = a.onShare, onLink = a.onLink, onTrain = a.onTrain,
@@ -326,14 +368,19 @@ fun LiveMapScreen(
                 // The legend opens the delays-now list (web: the delay buckets).
                 if (ui.trains.isNotEmpty() && detail == null) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
+            if (buses != null && search == null && busSearch == null) BusModeSwitch(buses, Modifier.align(Alignment.TopStart).padding(8.dp))
             if (mapState == MapState.PINGING && ui.trains.isEmpty()) {
                 RadiPanel(mapState, tx.pinging, Modifier.align(Alignment.Center))
             }
             // Brand step 4: the map dims while the search is open.
             val motion = LocalMotion.current
-            val dim by animateFloatAsState(if (search != null) 0.6f else 0f, motion.base(), label = "dim")
+            val dim by animateFloatAsState(if (search != null || busSearch != null) 0.6f else 0f, motion.base(), label = "dim")
             if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
-            if (search != null && wtx != null && sheets != null) {
+            if (busSearch != null) {
+                Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    BusSearchResults(busSearch, buses.tx, buses.onPickStop, buses.onPickRoute)
+                }
+            } else if (search != null && wtx != null && sheets != null) {
                 Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (search.query.isBlank()) {
                         SearchStart(
@@ -403,6 +450,7 @@ private fun TrainMap(
     onSelect: (String?) -> Unit,
     onStation: (String) -> Unit,
     onBounds: (DoubleArray) -> Unit,
+    buses: BusHooks? = null,
     /** The selected train pings (brand step 8); false with "Remove animations". */
     pingLoops: Boolean = false,
 ) {
@@ -419,8 +467,22 @@ private fun TrainMap(
         view.onTrainTap = onSelect
         view.onStationTap = onStation
         view.onViewBounds = onBounds
+        view.onBusTap = { id -> buses?.onBus?.invoke(id) }
+        view.onBusStopTap = { id -> buses?.onStop?.invoke(id) }
     }
     LaunchedEffect(layers) { view.setStatic(layers) }
+    // Buses mode: the buses, their routes' lines and stops instead of the trains.
+    val busUi = buses?.takeIf { it.mode }?.ui
+    LaunchedEffect(busUi) {
+        view.setBuses(
+            if (busUi == null) emptyList() else NativeScene.buses(
+                busUi.lines.map { SceneBusLine(it.first, it.second) },
+                busUi.stops.map { SceneBusStop(it.id, it.name, it.lat, it.lon) },
+                busUi.buses.map { SceneBus(it.id, it.route, it.lat, it.lon, it.bearing?.toFloat()) },
+                busUi.chosen, busUi.selectedBus, busUi.selectedStop,
+            ),
+        )
+    }
     LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }
     LaunchedEffect(trains, sizeFactor, selected, settings.stopped, pingLoops) {
         view.setTrains(
@@ -443,7 +505,7 @@ private fun TrainMap(
 
 /** The search box in the bar (web: "Find a train, station or city"). */
 @Composable
-private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit) {
+private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit, placeholder: String = tx.t("searchPlaceholderPhone")) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     // Brand step 4: the field grows to full width from the left (base).
@@ -461,7 +523,7 @@ private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit) 
         TextField(
             value = query,
             onValueChange = { onSearch(it) },
-            placeholder = { Text(tx.t("searchPlaceholderPhone")) },
+            placeholder = { Text(placeholder) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),

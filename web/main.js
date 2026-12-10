@@ -4449,6 +4449,8 @@ function openNativeMap() {
     status: !!CONFIG.liveBase,
     data: CONFIG.dataBase,
     remote: CONFIG.remoteDataBase || "",
+    // The buses Worker, for the native map's Buses mode (the UK).
+    bus: CONFIG.busBase || "",
     lang,
     lon: CONFIG.center[0],
     lat: CONFIG.center[1],
