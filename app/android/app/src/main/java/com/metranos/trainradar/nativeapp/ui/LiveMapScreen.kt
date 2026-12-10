@@ -149,6 +149,8 @@ fun LiveMapScreen(
     sheets: SheetState? = null,
     /** Opens More (step N4); null: no button. */
     onMore: (() -> Unit)? = null,
+    /** Opens the country picker (nativeapp/country); null: no button. */
+    onCountry: (() -> Unit)? = null,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<CameraTarget?>(null) }
@@ -230,6 +232,9 @@ fun LiveMapScreen(
                     }
                 },
                 actions = {
+                    if (onCountry != null) {
+                        TextButton(onClick = onCountry, modifier = Modifier.testTag("native-country")) { Text(country.uppercase()) }
+                    }
                     if (sheets != null && wtx != null) {
                         IconButton(onClick = { sheets.onSearch("") }, modifier = Modifier.testTag("native-search")) {
                             Icon(Icons.Filled.Search, contentDescription = wtx.t("searchPlaceholderPhone"))

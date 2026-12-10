@@ -29,6 +29,8 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.nativeapp.country.AreaMap
+import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
 import com.metranos.trainradar.nativeapp.more.MoreHost
 import kotlinx.coroutines.Job
@@ -81,6 +83,7 @@ class NativeMapActivity : ComponentActivity() {
 
     /** The web app's texts in its language (the sheets, the search). */
     private val webTexts by lazy { WebTexts.fromAssets(assets, args.lang) }
+    private val countries by lazy { CountrySwitch(this, args, { webTexts }) }
     private var location by mutableStateOf(LocationState.OFF)
     private var locationJob: Job? = null
     private val reader by lazy { LocationReader(this) }
@@ -151,7 +154,9 @@ class NativeMapActivity : ComponentActivity() {
                     onBack = { finish() },
                     sheets = sheets,
                     onMore = { more = true },
+                    onCountry = countries::open,
                 )
+                countries.Host(mapAvailable, m as? AreaMap)
                 // More (step N4), over the map: settings shared with the WebView app, backup, About.
                 if (more) MoreHost(args, ui.trains.size.takeIf { !ui.loading && !ui.offline && !ui.failed }, onDismiss = { more = false })
             }
