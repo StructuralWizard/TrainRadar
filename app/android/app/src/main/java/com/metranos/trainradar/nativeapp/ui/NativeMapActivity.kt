@@ -30,6 +30,7 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.nativeapp.location.LocationReader
+import com.metranos.trainradar.nativeapp.more.MoreHost
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
 import com.metranos.trainradar.nativeapp.engine.HttpDataSource
@@ -110,6 +111,7 @@ class NativeMapActivity : ComponentActivity() {
                 val search by m.search.collectAsStateWithLifecycle()
                 val focus by m.focus.collectAsStateWithLifecycle()
                 var current by remember { mutableStateOf(settings) }
+                var more by remember { mutableStateOf(false) }
                 val actions = remember {
                     SheetActions(
                         onClose = { m.select(null) },
@@ -142,7 +144,10 @@ class NativeMapActivity : ComponentActivity() {
                     onLocation = ::toggleLocation,
                     onBack = { finish() },
                     sheets = sheets,
+                    onMore = { more = true },
                 )
+                // More (step N4), over the map: settings shared with the WebView app, backup, About.
+                if (more) MoreHost(args, ui.trains.size.takeIf { !ui.loading && !ui.offline && !ui.failed }, onDismiss = { more = false })
             }
         }
     }
