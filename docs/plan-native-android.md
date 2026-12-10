@@ -493,6 +493,16 @@ Built in parts; the first is the map's Buses mode.
   the WebView app starts, called directly with the same journey
   description. Where "My location" isn't allowed yet it offers to turn it
   on and tries again. "Stop" ends both. The position stays on the phone.
+- **Step-free** (`reports/StepFree.kt`; main.js loadStepFree, reports.js
+  stepFreeState), London: a station's sheet says "Step-free access (lift
+  or ramp), per TfL", "TfL lists no lift at this station", or what
+  travellers agree, from the live bucket's `stepfree.json` and
+  `stepfree-reports.json`; nothing where it isn't known (National Rail).
+  The mixed search gains the "Step-free" chip: journeys whose stations
+  aren't known to lack a lift and of which at least one is known to have
+  one; buses and walks don't count against it. Read-only: the question
+  "Street to platform without steps here?" (an answer sent to the reports
+  backend) isn't built.
 - **Not yet:** saved stops and routes (with favourites, N4), the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 

@@ -83,6 +83,8 @@ class RouteModel(
     private val fmt: Format,
     /** Spain: cities can be ends too. */
     private val cities: Boolean,
+    /** A station's step-free state (1, 0 or null: not known), for the mixed search's "Step-free" option; null: not offered. */
+    private val stepFree: ((String?) -> Int?)? = null,
     /** The get-off alerts; null: none (the journey under way is shown without them). */
     private val alerts: GoAlerts? = null,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -93,7 +95,7 @@ class RouteModel(
 
     /** "Start" on a mixed journey (its index in the list shown): it is followed by the clock, and the phone alerts before each stop to get off at. */
     fun go(index: Int) {
-        val j = com.metranos.trainradar.nativeapp.mixed.Mixed.rank(mixedFound, _ui.value.option).getOrNull(index) ?: return
+        val j = ranked(mixedFound, _ui.value.option).getOrNull(index) ?: return
         going = j
         goAlerts = ""
         startGoAlerts()
@@ -169,11 +171,16 @@ class RouteModel(
     private var placesJob: Job? = null
     private var mixedFound: List<com.metranos.trainradar.nativeapp.mixed.MJourney> = emptyList()
 
+    private fun ranked(list: List<com.metranos.trainradar.nativeapp.mixed.MJourney>, option: String) =
+        com.metranos.trainradar.nativeapp.mixed.Mixed.rank(list, option, stepFree ?: { null })
+
+    private fun mixedOptions() = if (stepFree != null) MIXED_OPTIONS.take(3) + "stepfree" + MIXED_OPTIONS.drop(3) else MIXED_OPTIONS
+
     /** The mixed search's order: the journeys found are shown again that way. */
     fun setOption(option: String) {
         val u = _ui.value
         if (option !in u.options) return
-        val rows = Routes.mixedRows(fmt, com.metranos.trainradar.nativeapp.mixed.Mixed.rank(mixedFound, option))
+        val rows = Routes.mixedRows(fmt, ranked(mixedFound, option))
         _ui.value = u.copy(option = option, journeys = if (u.journeys == null) null else rows, count = if (rows.isEmpty()) "" else Routes.count(fmt, rows))
     }
 
@@ -282,14 +289,14 @@ class RouteModel(
         val pa = asPlace(from)
         val pb = asPlace(to)
         if (mixed != null && ms == null && pa != null && pb != null) {
-            if (!quiet) _ui.value = u.copy(plan = planWhen(null), loading = true, journeys = null, none = null, options = MIXED_OPTIONS)
+            if (!quiet) _ui.value = u.copy(plan = planWhen(null), loading = true, journeys = null, none = null, options = mixedOptions())
             viewModelScope.launch {
                 val list = mixed.plan(pa, pb, clock() / 1000)
                 if (mine != seq) return@launch
                 mixedFound = list
-                val rows = Routes.mixedRows(fmt, com.metranos.trainradar.nativeapp.mixed.Mixed.rank(list, _ui.value.option))
+                val rows = Routes.mixedRows(fmt, ranked(list, _ui.value.option))
                 _ui.value = _ui.value.copy(
-                    plan = planWhen(null), loading = false, journeys = rows, options = MIXED_OPTIONS,
+                    plan = planWhen(null), loading = false, journeys = rows, options = mixedOptions(),
                     count = if (rows.isEmpty()) "" else Routes.count(fmt, rows),
                     none = if (list.isEmpty()) fmt.tx.t("routeNone", "from" to from.name, "to" to to.name) else null,
                 )
@@ -332,7 +339,7 @@ class RouteModel(
         /** The journey under way is drawn again this often (main.js: fifteen seconds). */
         const val GO_EVERY_MS = 15_000L
 
-        /** The orders offered for mixed journeys (step-free waits for the stations' access data). */
+        /** The orders offered for mixed journeys; "stepfree" is added where the stations' access data is. */
         val MIXED_OPTIONS = listOf("fastest", "fewest", "walkless", "bus", "rail")
     }
 }

@@ -47,7 +47,9 @@ import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
 import com.metranos.trainradar.nativeapp.plan.When
 import com.metranos.trainradar.nativeapp.plan.WhenRow
+import com.metranos.trainradar.nativeapp.reports.LocalStepFree
 import com.metranos.trainradar.nativeapp.reports.ReportSection
+import com.metranos.trainradar.nativeapp.reports.StepFree
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
@@ -242,6 +244,10 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
                     }
                 }
                 if (s.meta.isNotEmpty()) Text(s.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // London: step-free or not, per TfL or travellers (nothing where it isn't known).
+                StepFree.lineKey(LocalStepFree.current?.state(s.id))?.let { key ->
+                    Text(tx.t(key), Modifier.testTag("station-stepfree"), style = MaterialTheme.typography.bodySmall)
+                }
             }
             IconButton(onClick = { a.onShare(s.share.title, listOfNotNull(s.share.text, s.share.url).joinToString(" ")) }) {
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
