@@ -34,6 +34,7 @@ import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFa
 import { decodeView, encodeView } from "./js/lastview.js";
 import { GoogleMapView, HIDDEN_STYLE, nativeMapAvailable } from "./js/nativemap.js";
 import { MapView } from "./js/mapview.js";
+import { SHARED_SETTINGS, SHARED_SETTINGS_KEY, parseShared, sharedChanges, sharedSnapshot } from "./js/sharedsettings.js";
 import { appNative, busLinkId, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
 import { backupName, makeBackup, mergeFavourites, mergeTrips, parseBackup } from "./js/backup.js";
 import { Billing, ENTITLEMENT_KEY } from "./js/billing.js";
@@ -100,8 +101,11 @@ const store = {
     } catch {
       /* private mode: language just isn't remembered */
     }
+    // The native app's copy (js/sharedsettings.js).
+    if (CONFIG.platform === "android" && SHARED_SETTINGS.includes(k)) writeSharedSettings();
   },
 };
+const writeSharedSettings = () => prefs.set(SHARED_SETTINGS_KEY, sharedSnapshot((k) => store.get(k))).catch(() => {});
 
 // Which country (plan 3): Spain or the UK, one at a time; CONFIG then
 // points at that country's data and feeds, times show in its time zone.
@@ -6207,6 +6211,29 @@ prefs
   })
   .catch(() => {});
 onResume(() => fillArrivals());
+// Settings changed in the native app (More, language, train size): taken
+// here on start and on coming back; the first start writes the copy.
+async function pullSharedSettings() {
+  if (CONFIG.platform !== "android") return;
+  const shared = parseShared(await prefs.get(SHARED_SETTINGS_KEY).catch(() => null));
+  if (!shared) return writeSharedSettings();
+  for (const [k, v] of sharedChanges(shared, (key) => store.get(key))) {
+    if (k === "lang") {
+      if (LANGS.includes(v)) setLang(v);
+    } else if (k === "lefty") {
+      setLefty(v === "1");
+    } else if (k === "train-size") {
+      if (!(v in TRAIN_SIZES)) continue;
+      store.set(TRAIN_SIZE_KEY, v);
+      if (map) setTrainSize(map.model, v);
+    } else {
+      store.set(k, v); // basemap: at the next start, as an imported backup's
+    }
+  }
+  renderMore();
+}
+pullSharedSettings();
+onResume(() => pullSharedSettings());
 // Downloaded countries: renewed a little after the start, and on coming back.
 setTimeout(() => renewDownloads().catch(() => {}), 20_000);
 onResume(() => renewDownloads().catch(() => {}));
