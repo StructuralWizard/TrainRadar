@@ -55,6 +55,19 @@ class NativeTexts(private val lang: String) {
     // My location, near you, am I on this train (web/js/i18n.js).
     val myLocation get() = pick("Mi ubicación", "My location", "A minha localização", "現在地")
     val locationOff get() = pick("Desactivar mi ubicación", "Turn off my location", "Desligar a minha localização", "現在地をオフにする")
+    // Brand states and the search panel (docs/design/brand/PROMPT_BRAND_MOTION.md, steps 4 and 7).
+    val pinging get() = pick("Buscando los trenes…", "Pinging the trains…", "A procurar os comboios…", "列車を探しています…")
+    val noSignal get() = pick("Sin señal. Mostrando el horario.", "No signal. Showing the timetable.", "Sem sinal. A mostrar o horário.", "電波がありません。時刻表で表示しています。")
+    val tileTrains get() = pick("Trenes", "Trains", "Comboios", "列車")
+    val tileNearby get() = pick("Cerca ahora", "Nearby now", "Perto agora", "近くの列車")
+
+    /** The empty search's hint: Spain's has a train and a station to try. */
+    fun searchTry(spain: Boolean): String = if (spain) {
+        pick("Prueba «AVE 03063» o «Atocha»", "Try ‘AVE 03063’ or ‘Atocha’", "Experimente «AVE 03063» ou «Atocha»", "「AVE 03063」や「Atocha」で検索")
+    } else {
+        pick("Prueba un número de tren o una estación", "Try a train number or a station", "Experimente um número de comboio ou uma estação", "列車番号や駅名で検索")
+    }
+
     val locating get() = pick("Buscando tu ubicación…", "Finding your location…", "A obter a sua localização…", "現在地を取得中…")
     val locationDenied get() = pick(
         "Permiso de ubicación denegado. Puedes activarlo en los ajustes del teléfono. El resto del mapa funciona igual.",

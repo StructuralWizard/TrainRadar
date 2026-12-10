@@ -393,6 +393,11 @@ splash.
 | 8 Micro-interactions, the rest | with their screens | favourite star pop, burst and haptic tick (N4); pull to refresh as a radar sweep (N4's lists); Trains/Buses toggle (N7) |
 | 9 Play Store screenshots | after N8 | only once the native app replaces the WebView one |
 
+Brand steps 4, 7 (the map's) and 8 (the ping) are built with plan ahead. Two parts wait:
+the search's Recent rows come with favourites (N4, which stores them), and Radi's
+magnifier with its drawing, which the brand kit doesn't have yet (the empty search shows
+`radi_hello_blue` meanwhile).
+
 Each step's PR also carries the acceptance checks that apply to it: no
 loops and transitions ≤ 80 ms with "Remove animations"; no jank frames
 (JankStats) in its transitions; TalkBack (illustrations decorative unless
