@@ -29,12 +29,15 @@ interface RouteData {
 
     /** journeysJson by timetable from [whenMs], the plan loaded for [points] (lat, lon); null on failure. */
     suspend fun planned(points: List<Pair<Double, Double>>, from: String, to: String, whenMs: Long): String?
+
+    /** Trains and buses together, with walks (the UK): null where there are no buses. */
+    val mixed: com.metranos.trainradar.nativeapp.mixed.MixedSearch? get() = null
 }
 
 enum class RouteField { FROM, TO }
 
 /** The suggestions under the field being typed in. */
-data class RouteSuggest(val field: RouteField, val hits: List<PlaceHit>)
+data class RouteSuggest(val field: RouteField, val hits: List<PlaceHit>, val places: List<com.metranos.trainradar.nativeapp.mixed.MPlace> = emptyList())
 
 /** The planner's sheet. [journeys] null: nothing to show yet (an end missing, or loading). */
 data class RouteUi(
@@ -49,6 +52,9 @@ data class RouteUi(
     val count: String = "",
     /** "No way found from A to B…", when the search found nothing. */
     val none: String? = null,
+    /** The mixed search's orders ("fastest", "fewest"…), empty where it isn't offered, and the one chosen. */
+    val options: List<String> = emptyList(),
+    val option: String = "fastest",
 )
 
 /**
@@ -73,6 +79,34 @@ class RouteModel(
     private var whenMs: Long? = null
     private var seq = 0
     private var ticking: Job? = null
+    private var placesJob: Job? = null
+    private var mixedFound: List<com.metranos.trainradar.nativeapp.mixed.MJourney> = emptyList()
+
+    /** The mixed search's order: the journeys found are shown again that way. */
+    fun setOption(option: String) {
+        val u = _ui.value
+        if (option !in u.options) return
+        val rows = Routes.mixedRows(fmt, com.metranos.trainradar.nativeapp.mixed.Mixed.rank(mixedFound, option))
+        _ui.value = u.copy(option = option, journeys = if (u.journeys == null) null else rows, count = if (rows.isEmpty()) "" else Routes.count(fmt, rows))
+    }
+
+    /** A bus stop or a place from the suggestions (the UK). */
+    fun pickPlace(field: RouteField, place: com.metranos.trainradar.nativeapp.mixed.MPlace) {
+        val end = End.OfPlace(place)
+        _ui.value = when (field) {
+            RouteField.FROM -> _ui.value.copy(from = end, fromText = end.name)
+            RouteField.TO -> _ui.value.copy(to = end, toText = end.name)
+        }
+        placesJob?.cancel()
+        _suggest.value = null
+        search()
+    }
+
+    private fun asPlace(end: End): com.metranos.trainradar.nativeapp.mixed.MPlace? = when (end) {
+        is End.OfStation -> com.metranos.trainradar.nativeapp.mixed.MPlace(end.station.id, end.station.name, end.station.lon, end.station.lat, "station")
+        is End.OfPlace -> end.place
+        is End.OfCity -> null
+    }
 
     /** The sheet opens; an end given here ("Trains to…" on a station) replaces the one chosen before. */
     fun open(from: End? = null, to: End? = null) {
@@ -106,6 +140,14 @@ class RouteModel(
         }
         val hits = Places.search(text, data.stations(), 8, setOf(Places.Kind.CITY, Places.Kind.STATION), areas = cities)
         _suggest.value = if (hits.isEmpty()) null else RouteSuggest(field, hits)
+        // The UK: bus stops and places by name too, once typing pauses.
+        placesJob?.cancel()
+        val mixed = data.mixed ?: return
+        placesJob = viewModelScope.launch {
+            delay(PLACES_DEBOUNCE_MS)
+            val places = mixed.places(text)
+            if (places.isNotEmpty()) _suggest.value = RouteSuggest(field, hits.take(4), places)
+        }
     }
 
     fun pick(field: RouteField, hit: PlaceHit) {
@@ -149,6 +191,24 @@ class RouteModel(
             _ui.value = u.copy(plan = planWhen(ms), journeys = null, none = null, loading = false)
             return
         }
+        val mixed = data.mixed
+        val pa = asPlace(from)
+        val pb = asPlace(to)
+        if (mixed != null && ms == null && pa != null && pb != null) {
+            if (!quiet) _ui.value = u.copy(plan = planWhen(null), loading = true, journeys = null, none = null, options = MIXED_OPTIONS)
+            viewModelScope.launch {
+                val list = mixed.plan(pa, pb, clock() / 1000)
+                if (mine != seq) return@launch
+                mixedFound = list
+                val rows = Routes.mixedRows(fmt, com.metranos.trainradar.nativeapp.mixed.Mixed.rank(list, _ui.value.option))
+                _ui.value = _ui.value.copy(
+                    plan = planWhen(null), loading = false, journeys = rows, options = MIXED_OPTIONS,
+                    count = if (rows.isEmpty()) "" else Routes.count(fmt, rows),
+                    none = if (list.isEmpty()) fmt.tx.t("routeNone", "from" to from.name, "to" to to.name) else null,
+                )
+            }
+            return
+        }
         val stations = data.stations()
         val a = Routes.endStations(from, stations)
         val b = Routes.endStations(to, stations)
@@ -180,5 +240,9 @@ class RouteModel(
     companion object {
         /** The live delays move: the search runs again each minute (main.js renderRoute). */
         const val REFRESH_MS = 60_000L
+        const val PLACES_DEBOUNCE_MS = 350L
+
+        /** The orders offered for mixed journeys (step-free waits for the stations' access data). */
+        val MIXED_OPTIONS = listOf("fastest", "fewest", "walkless", "bus", "rail")
     }
 }

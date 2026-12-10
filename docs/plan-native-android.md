@@ -452,8 +452,18 @@ Built in parts; the first is the map's Buses mode.
   closures and notices of their routes there (TfL's inside London, the
   Bus Open Data Service's elsewhere, each within its own distance), read
   from the Worker every five minutes in Buses mode (`routeNotices`).
+- **Mixed journeys** (`nativeapp/mixed/`; `web/js/mixed.js` ported): in
+  the UK, where there are buses, the journey planner's From and To also
+  take a bus stop or a place by name (the Worker's search and places), and
+  one search puts together the engine's journeys between stations
+  (`journeysLinksJson`, `bridgesJson`, exported by `crates/engine-ffi`)
+  and the bus planner's between stops: a walk at each end, a bus to or
+  from the railway where no station is within a walk, a bus between two
+  trains where the engine proposes one. Chips order the answers: fastest,
+  fewest changes, least walking, bus only, rail only. Dates stay with the
+  rail-only search.
 - **Not yet:** saved stops and routes (with favourites, N4),
-  bikes, the coverage shade when zoomed out; mixed rail-and-bus journeys
+  bikes, the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 
 ## Step N8: the long tail

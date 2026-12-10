@@ -4,7 +4,7 @@ import com.metranos.trainradar.nativeapp.search.Station
 import com.metranos.trainradar.nativeapp.ui.EngineMapViewModel
 
 /** The planner's reads, from the native map's engine and its plan-ahead engine. */
-class EngineRoutes(private val map: EngineMapViewModel) : RouteData {
+class EngineRoutes(private val map: EngineMapViewModel, override val mixed: com.metranos.trainradar.nativeapp.mixed.MixedSearch? = null) : RouteData {
     override fun stations(): List<Station> = map.stations()
 
     override val planOffered: Boolean get() = map.planOffered

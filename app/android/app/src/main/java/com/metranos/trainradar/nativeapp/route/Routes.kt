@@ -19,6 +19,11 @@ sealed interface End {
     data class OfCity(val city: City) : End {
         override val name get() = city.name
     }
+
+    /** A bus stop or a place by name (the UK's mixed search). */
+    data class OfPlace(val place: com.metranos.trainradar.nativeapp.mixed.MPlace) : End {
+        override val name get() = place.name
+    }
 }
 
 /** A row inside an opened journey: a train to ride, a change, or a walk. */
@@ -91,6 +96,7 @@ object Routes {
     fun endStations(end: End?, stations: Collection<Station>, max: Int = MAX_ENDS): List<Station> = when (end) {
         null -> emptyList()
         is End.OfStation -> listOf(end.station)
+        is End.OfPlace -> emptyList()
         is End.OfCity -> {
             val list = cityStations(end.city, stations)
             (list.filter { it.services and 1 != 0 } + list.filter { it.services and 1 == 0 }).take(max)
@@ -170,6 +176,61 @@ object Routes {
             trains = rides.joinToString(" → ", transform = ::trainLabel),
             changes = changes,
             atRisk = tightest != null && tightest < CHANGE_RISK_SECS,
+            delay = if (anyDelay) f.delayShort(worst) else "",
+            delayClass = Format.delayClass(if (anyDelay) worst else null),
+            legs = legs,
+        )
+    }
+
+    /** The mixed search's journeys (trains, buses and walks) as the sheet's rows. */
+    fun mixedRows(f: Format, list: List<com.metranos.trainradar.nativeapp.mixed.MJourney>): List<JourneyRow> = list.map { j ->
+        val tx = f.tx
+        val rides = j.legs.filterIsInstance<com.metranos.trainradar.nativeapp.mixed.MLeg.Ride>()
+        fun label(r: com.metranos.trainradar.nativeapp.mixed.MLeg.Ride) = listOf(r.route, r.number).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { tx.t("busTitle") }
+        val worst = rides.maxOfOrNull { it.delay ?: 0 } ?: 0
+        val anyDelay = rides.any { it.delay != null }
+        val changes = when (j.changes) {
+            0 -> tx.t("routeDirect")
+            1 -> tx.t("routeChange1")
+            else -> tx.t("routeChanges", "n" to j.changes)
+        }
+        var risk = false
+        var prevArr: Long? = null
+        var walked = 0L
+        val legs = ArrayList<LegRow>()
+        for (l in j.legs) when (l) {
+            is com.metranos.trainradar.nativeapp.mixed.MLeg.Walk -> {
+                walked += l.secs
+                legs += LegRow.Walk(tx.t("routeWalk", "to" to l.to.name, "min" to maxOf(1L, (l.secs / 60.0).roundHalfUp())))
+            }
+            is com.metranos.trainradar.nativeapp.mixed.MLeg.Ride -> {
+                prevArr?.let { p ->
+                    val margin = l.dep - p - walked
+                    risk = risk || margin < CHANGE_RISK_SECS
+                    legs += LegRow.Change(tx.t("routeChangeAt", "station" to l.from.name, "min" to maxOf(0L, (margin / 60.0).roundHalfUp())), margin < CHANGE_RISK_SECS)
+                }
+                legs += LegRow.Ride(
+                    times = "${f.clock(l.dep)} – ${f.clock(l.arr)}",
+                    train = label(l),
+                    towards = l.head.takeIf { it.isNotEmpty() }?.let { tx.t("routeTowards", "to" to it) } ?: "",
+                    stations = "${l.from.name} → ${l.to.name}",
+                    delay = if (l.delay == null) "" else f.delayShort(l.delay),
+                    delayClass = Format.delayClass(l.delay),
+                    live = l.mode == "rail" && l.trip.isNotEmpty() && l.delay != null,
+                    tripId = l.trip,
+                    number = l.number,
+                )
+                prevArr = l.arr
+                walked = 0
+            }
+        }
+        JourneyRow(
+            key = rides.joinToString(">") { "${it.mode}:${it.route} ${it.number}@${it.from.name}" }.ifEmpty { "walk" },
+            times = "${f.clock(j.dep)} → ${f.clock(j.arr)}",
+            meta = "${f.duration((j.arr - j.dep).toDouble())} · " + if (rides.isEmpty()) tx.t("routeWalk", "to" to j.legs.last().to.name, "min" to maxOf(1L, (j.walkS / 60.0).roundHalfUp())) else changes,
+            trains = rides.joinToString(" → ", transform = ::label),
+            changes = j.changes,
+            atRisk = risk,
             delay = if (anyDelay) f.delayShort(worst) else "",
             delayClass = Format.delayClass(if (anyDelay) worst else null),
             legs = legs,
