@@ -55,6 +55,10 @@ class BusHooks(
     val onPickStop: (BusStop) -> Unit = {},
     val onPickRoute: (RouteHit) -> Unit = {},
     val focus: BusFocus? = null,
+    /** The bus journey panel, null while closed; an end from a stop ([from]: its origin). */
+    val journey: BusJourneyUi? = null,
+    val onJourneyEnd: (stopId: String, from: Boolean) -> Unit = { _, _ -> },
+    val onJourneyClose: () -> Unit = {},
 )
 
 /** Trains or Buses (web: the mode toggle), and the routes chosen. */
@@ -113,7 +117,7 @@ fun BusCardView(c: BusCard, tx: WebTexts, onRoute: (String) -> Unit, onClose: ()
 /** A tapped stop: its routes, the next departures by timetable, and the live buses on their way. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: () -> Unit) {
+fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: () -> Unit, onJourneyEnd: ((stopId: String, from: Boolean) -> Unit)? = null) {
     SheetFrame("native-bus-stop") {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 6.dp)) {
@@ -126,6 +130,12 @@ fun StopSheetView(s: StopSheet, tx: WebTexts, onBus: (String) -> Unit, onClose: 
                 }
             }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        onJourneyEnd?.let { go ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { go(s.id, true) }, modifier = Modifier.testTag("bus-journey-from")) { Text(tx.t("busJourneyFrom")) }
+                TextButton(onClick = { go(s.id, false) }, modifier = Modifier.testTag("bus-journey-to")) { Text(tx.t("busJourneyTo")) }
+            }
         }
         Head(tx.t("busStopDepartures"))
         when {
@@ -180,5 +190,32 @@ fun BusSearchResults(s: BusSearchUi, tx: WebTexts, onStop: (BusStop) -> Unit, on
                 }
             }
         }
+    }
+}
+
+/** The bus journey panel: its two stops and the journeys between them, by the timetable. */
+@Composable
+fun BusJourneyView(j: BusJourneyUi, tx: WebTexts, onClose: () -> Unit) {
+    SheetFrame("native-bus-journey") {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                Text(tx.t("busJourneyTitle"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("${j.from?.name ?: "…"} → ${j.to?.name ?: "…"}", Modifier.testTag("bus-journey-ends"), style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+            for (row in j.journeys) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("bus-journey-row")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(row.times, fontWeight = FontWeight.Bold)
+                        Text(row.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    for (l in row.legs) Text(l, style = MaterialTheme.typography.bodySmall)
+                }
+                HorizontalDivider(Modifier.padding(end = 12.dp))
+            }
+        }
+        j.note?.let { Text(it, Modifier.padding(top = 6.dp, end = 12.dp).testTag("bus-journey-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

@@ -50,6 +50,12 @@ data class StopRow(val time: String, val route: String, val text: String, val bu
 /** The bus search (web main.js renderBusSearch): stops by name and routes by number. */
 data class BusSearchUi(val query: String = "", val note: String? = null, val stops: List<BusStop> = emptyList(), val routes: List<RouteHit> = emptyList())
 
+/** A journey in the bus journey panel: its times, how long and how many changes, and its legs in words. */
+data class BusJourneyRow(val times: String, val meta: String, val legs: List<String>)
+
+/** The bus journey panel (web main.js renderBusJourney): two stops, then the journeys between them. */
+data class BusJourneyUi(val from: BusStop? = null, val to: BusStop? = null, val note: String? = null, val journeys: List<BusJourneyRow> = emptyList())
+
 /** Where the map should go: a stop or a route the search found. */
 data class BusFocus(val lat: Double, val lon: Double, val seq: Int)
 
@@ -113,6 +119,11 @@ class BusModel(
     private val _search = MutableStateFlow<BusSearchUi?>(null)
     private val _focus = MutableStateFlow<BusFocus?>(null)
     val search: StateFlow<BusSearchUi?> = _search
+    private val _journey = MutableStateFlow<BusJourneyUi?>(null)
+
+    /** The bus journey panel, null while it is closed. */
+    val journey: StateFlow<BusJourneyUi?> = _journey
+    private var journeyJob: Job? = null
     val focus: StateFlow<BusFocus?> = _focus
 
     fun setMode(on: Boolean) {
@@ -330,6 +341,71 @@ class BusModel(
 
     private fun comingRows(st: BusStop): List<StopRow> =
         Buses.coming(Buses.all(live.values), st).map { (bus, m) -> StopRow("", bus.route, fmt.distance(m), bus.id) }
+
+    /** "From here" / "To here" on a stop: an end of the bus journey; with both, it is planned. */
+    fun journeyEnd(stopId: String, from: Boolean) {
+        val st = findStop(stopId) ?: return
+        val cur = _journey.value ?: BusJourneyUi()
+        val next = if (from) cur.copy(from = st, to = cur.to?.takeIf { it.id != st.id }) else cur.copy(to = st, from = cur.from?.takeIf { it.id != st.id })
+        stopJob?.cancel()
+        _stop.value = null
+        _ui.value = _ui.value.copy(selectedStop = null)
+        journeyJob?.cancel()
+        val a = next.from
+        val b = next.to
+        if (a == null || b == null) {
+            _journey.value = next.copy(note = tx.t("busJourneyHelp"), journeys = emptyList())
+            return
+        }
+        val keys = BusJourneys.journeyTiles(a.key, b.key)
+        if (keys == null) {
+            _journey.value = next.copy(note = tx.t("busJourneyFar"), journeys = emptyList())
+            return
+        }
+        _journey.value = next.copy(note = tx.t("busJourneyLooking"), journeys = emptyList())
+        journeyJob = viewModelScope.launch {
+            // The lines tiles around both ends: the stops and which routes meet.
+            val missing = keys.filter { it !in lineTiles && asked.add(it) }
+            if (missing.isNotEmpty()) {
+                val got = withContext(io) { missing.associateWith { k -> runCatching { Buses.parseLines(fetch(Buses.linesUrl(base, k)), k) }.getOrNull() } }
+                for ((k, t) in got) if (t != null) lineTiles[k] = t else asked.remove(k)
+            }
+            val graph = BusGraph(keys.mapNotNull { k -> lineTiles[k]?.let { k to it } }.toMap())
+            val reader = object : JourneyIo {
+                override suspend fun board(stop: GStop) = withContext(io) {
+                    runCatching { org.json.JSONObject(fetch(Buses.stopUrl(base, BusStop(stop.id, stop.key, stop.name, stop.lon, stop.lat, emptyList())))) }.getOrNull()
+                }
+
+                override suspend fun trip(id: String) = withContext(io) {
+                    runCatching { org.json.JSONObject(fetch(Buses.tripUrl(base, id))).optJSONArray("s") }.getOrNull()
+                }
+            }
+            val list = BusJourneys.plan(graph, a.id, b.id, clock() / 1000, reader)
+            if (_journey.value?.from?.id != a.id || _journey.value?.to?.id != b.id) return@launch
+            _journey.value = next.copy(note = tx.t(if (list.isEmpty()) "busJourneyNone" else "busJourneyNote"), journeys = list.map(::journeyRow))
+        }
+    }
+
+    private fun journeyRow(j: BusJourney): BusJourneyRow = BusJourneyRow(
+        times = "${fmt.clock(j.dep)} → ${fmt.clock(j.arr)}",
+        meta = fmt.duration((j.arr - j.dep).toDouble()) + " · " + when (j.changes) {
+            0 -> tx.t("routeDirect")
+            1 -> tx.t("routeChange1")
+            else -> tx.t("routeChanges", "n" to j.changes)
+        },
+        legs = j.legs.map { l ->
+            when (l) {
+                is JLeg.Walk -> tx.t("routeWalk", "to" to l.to.name, "min" to maxOf(1L, Math.round(l.secs / 60.0)))
+                is JLeg.Ride -> "${fmt.clock(l.dep)} – ${fmt.clock(l.arr)} · ${l.route}" +
+                    (if (l.head.isEmpty()) "" else " " + tx.t("busTowards", "dest" to l.head)) + " · ${l.from.name} → ${l.to.name}"
+            }
+        },
+    )
+
+    fun closeJourney() {
+        journeyJob?.cancel()
+        _journey.value = null
+    }
 
     /** The search box in Buses mode: null closes it; from two letters (or a route's number) the Worker is asked. */
     fun search(query: String?) {

@@ -94,6 +94,7 @@ import com.metranos.trainradar.SceneBusStop
 import com.metranos.trainradar.nativeapp.buses.BusCardView
 import com.metranos.trainradar.nativeapp.buses.BusHooks
 import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.buses.BusJourneyView
 import com.metranos.trainradar.nativeapp.buses.BusSearchResults
 import com.metranos.trainradar.nativeapp.buses.StopSheetView
 import java.text.DateFormat
@@ -217,10 +218,11 @@ fun LiveMapScreen(
         val f = buses?.focus ?: return@LaunchedEffect
         target = CameraTarget(f.lat, f.lon, 17f, (target?.seq ?: 0) + 1)
     }
-    BackHandler(enabled = busSearch != null || buses?.card != null || buses?.stop != null || search != null || detail != null) {
+    BackHandler(enabled = busSearch != null || buses?.card != null || buses?.stop != null || buses?.journey != null || search != null || detail != null) {
         when {
             busSearch != null -> buses.onSearch(null)
             buses?.card != null || buses?.stop != null -> buses.onClose()
+            buses?.journey != null -> buses.onJourneyClose()
             search != null -> sheets.onSearch(null)
             detail?.back != null -> sheets.actions.onBack()
             else -> select(null)
@@ -325,11 +327,14 @@ fun LiveMapScreen(
                     }
                     Spacer(Modifier.size(8.dp))
                 }
-                if (buses != null && buses.mode && buses.card != null) {
+                if (buses != null && buses.mode && buses.journey != null && buses.stop == null && buses.card == null) {
+                    BusJourneyView(buses.journey, buses.tx, buses.onJourneyClose)
+                    Spacer(Modifier.size(8.dp))
+                } else if (buses != null && buses.mode && buses.card != null) {
                     BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.stop != null) {
-                    StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose)
+                    StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose, buses.onJourneyEnd)
                     Spacer(Modifier.size(8.dp))
                 } else if (detail != null && sheets != null && wtx != null) {
                     val a = sheets.actions
