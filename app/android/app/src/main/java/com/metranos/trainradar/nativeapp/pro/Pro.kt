@@ -3,6 +3,8 @@ package com.metranos.trainradar.nativeapp.pro
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.VisibleForTesting
+import com.metranos.trainradar.nativeapp.more.MorePro
+import com.metranos.trainradar.nativeapp.more.ProEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +43,19 @@ object Pro {
             val intent = ProActivity.intent(app, lang, feature).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(intent)
         }
+    }
+
+    /**
+     * Gives More (step N4) its Pro row: Pro now and the Pro screen. Called
+     * once when the native app starts, before More can open; Play is asked
+     * only when More first asks whether Pro is on.
+     */
+    fun installMore() {
+        if (MorePro.entry != null) return
+        MorePro.entry = ProEntry(
+            isPro = { ctx -> billing(ctx).entitlement.value.pro },
+            open = { act, lang -> act.startActivity(ProActivity.intent(act, lang)) },
+        )
     }
 
     /** Forgets the billing (tests, after swapping the factories). */

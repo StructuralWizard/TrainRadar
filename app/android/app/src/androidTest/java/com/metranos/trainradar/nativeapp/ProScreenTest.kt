@@ -23,6 +23,7 @@ import com.metranos.trainradar.nativeapp.pro.ProProduct
 import com.metranos.trainradar.nativeapp.pro.PurchaseHost
 import com.metranos.trainradar.nativeapp.pro.PurchaseState
 import com.metranos.trainradar.nativeapp.pro.PurchaseUpdate
+import com.metranos.trainradar.nativeapp.ui.NativeMapActivity
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -76,6 +77,22 @@ class ProScreenTest {
             compose.waitUntil(5_000) { shown("pro-radi-yay") }
             compose.onNodeWithTag("pro-manage").assertExists()
             assertEquals(listOf("t"), play.acknowledged)
+        }
+    }
+
+    /** More's "TrainRadar Pro" row (step N4's hook, set by Pro.installMore) opens this screen. */
+    @Test
+    fun moreOpensTheProScreen() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(30_000) { shown("native-more") }
+            compose.onNodeWithTag("native-more").performClick()
+            compose.waitUntil(10_000) { shown("more-pro") }
+            compose.onNodeWithTag("more-pro").performScrollTo().performClick()
+            compose.waitUntil(10_000) { shown("pro-screen") }
+            compose.waitUntil(10_000) { shown("pro-buy") }
+            assertEquals(emptyList<String>(), play.sheets)
         }
     }
 

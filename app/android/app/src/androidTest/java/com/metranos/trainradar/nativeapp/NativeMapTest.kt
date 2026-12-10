@@ -60,6 +60,18 @@ class NativeMapTest {
     private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     /**
+     * Type into the search field once it is there and the screen is idle.
+     * On CI's slower emulator the field could be reached while the search
+     * bar was still coming in, when only the unmerged tree had it ("Failed
+     * to perform text input"); the field's own node takes the text either way.
+     */
+    private fun typeInSearch(text: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("search-q", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("search-q", useUnmergedTree = true).performTextReplacement(text)
+    }
+
+    /**
      * Step N3: the search finds a station and a train; each opens its
      * sheet, the station's with its departures and trains on their way.
      */
@@ -71,7 +83,7 @@ class NativeMapTest {
             compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
             // A station by name: its board.
             compose.onNodeWithTag("native-search").performClick()
-            compose.onNodeWithTag("search-q").performTextReplacement("atocha")
+            typeInSearch("atocha")
             compose.waitUntil(10_000) { shown("search-place") }
             compose.onAllNodesWithTag("search-place").onFirst().performClick()
             compose.waitUntil(10_000) { shown("native-station-sheet") }
@@ -81,7 +93,7 @@ class NativeMapTest {
             compose.onNodeWithTag("native-search").performClick()
             var found = false
             for (d in "123456789") {
-                compose.onNodeWithTag("search-q").performTextReplacement(d.toString())
+                typeInSearch(d.toString())
                 found = runCatching { compose.waitUntil(3_000) { shown("search-train") }; true }.getOrDefault(false)
                 if (found) break
             }
@@ -104,7 +116,7 @@ class NativeMapTest {
         ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
             compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
             compose.onNodeWithTag("native-search").performClick()
-            compose.onNodeWithTag("search-q").performTextReplacement("atocha")
+            typeInSearch("atocha")
             compose.waitUntil(10_000) { shown("search-place") }
             compose.onAllNodesWithTag("search-place").onFirst().performClick()
             compose.waitUntil(10_000) { shown("station-when") }
@@ -114,7 +126,7 @@ class NativeMapTest {
             compose.waitUntil(10_000) { !shown("station-planned") }
             // A train number: its timetable on another day.
             compose.onNodeWithTag("native-search").performClick()
-            compose.onNodeWithTag("search-q").performTextReplacement("3045")
+            typeInSearch("3045")
             compose.waitUntil(10_000) { shown("search-trainday") }
             compose.onNodeWithTag("search-trainday").performClick()
             compose.waitUntil(10_000) { shown("native-trainday-sheet") }
