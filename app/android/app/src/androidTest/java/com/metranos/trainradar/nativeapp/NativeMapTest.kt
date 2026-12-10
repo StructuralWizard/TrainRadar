@@ -57,6 +57,9 @@ class NativeMapTest {
         }
     }
 
+    /** How long a sheet or the search may take on CI's slower emulator, while regions still load. */
+    private val UI_WAIT_MS = 30_000L
+
     private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     /**
@@ -66,7 +69,7 @@ class NativeMapTest {
      * to perform text input"); the field's own node takes the text either way.
      */
     private fun typeInSearch(text: String) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("search-q", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(UI_WAIT_MS) { compose.onAllNodesWithTag("search-q", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         compose.onNodeWithTag("search-q", useUnmergedTree = true).performTextReplacement(text)
     }
@@ -84,9 +87,9 @@ class NativeMapTest {
             // A station by name: its board.
             compose.onNodeWithTag("native-search").performClick()
             typeInSearch("atocha")
-            compose.waitUntil(10_000) { shown("search-place") }
+            compose.waitUntil(UI_WAIT_MS) { shown("search-place") }
             compose.onAllNodesWithTag("search-place").onFirst().performClick()
-            compose.waitUntil(10_000) { shown("native-station-sheet") }
+            compose.waitUntil(UI_WAIT_MS) { shown("native-station-sheet") }
             compose.onNodeWithTag("seg-arr").performClick()
             compose.onNodeWithTag("seg-dep").performClick()
             // A train by the first digit of its number: its sheet.
@@ -99,7 +102,7 @@ class NativeMapTest {
             }
             assertTrue("no train found by number", found)
             compose.onAllNodesWithTag("search-train").onFirst().performClick()
-            compose.waitUntil(10_000) { shown("native-train-sheet") }
+            compose.waitUntil(UI_WAIT_MS) { shown("native-train-sheet") }
             assertTrue(shown("train-number"))
         }
     }
@@ -117,19 +120,19 @@ class NativeMapTest {
             compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
             compose.onNodeWithTag("native-search").performClick()
             typeInSearch("atocha")
-            compose.waitUntil(10_000) { shown("search-place") }
+            compose.waitUntil(UI_WAIT_MS) { shown("search-place") }
             compose.onAllNodesWithTag("search-place").onFirst().performClick()
-            compose.waitUntil(10_000) { shown("station-when") }
+            compose.waitUntil(UI_WAIT_MS) { shown("station-when") }
             compose.onNodeWithTag("when-tomorrow").performClick()
             compose.waitUntil(20_000) { shown("station-planned") }
             compose.onNodeWithTag("when-now").performClick()
-            compose.waitUntil(10_000) { !shown("station-planned") }
+            compose.waitUntil(UI_WAIT_MS) { !shown("station-planned") }
             // A train number: its timetable on another day.
             compose.onNodeWithTag("native-search").performClick()
             typeInSearch("3045")
-            compose.waitUntil(10_000) { shown("search-trainday") }
+            compose.waitUntil(UI_WAIT_MS) { shown("search-trainday") }
             compose.onNodeWithTag("search-trainday").performClick()
-            compose.waitUntil(10_000) { shown("native-trainday-sheet") }
+            compose.waitUntil(UI_WAIT_MS) { shown("native-trainday-sheet") }
             compose.waitUntil(20_000) { shown("trainday-none") }
             assertTrue(shown("trainday-title"))
         }
