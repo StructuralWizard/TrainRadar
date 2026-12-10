@@ -434,10 +434,23 @@ Built in parts; the first is the map's Buses mode.
   their way, nearest first.
 - Only tile coordinates and stop ids are sent to the Worker, as on the web;
   nothing about the user.
-- **Not yet (next parts):** a bus's trip and next stops with estimates,
-  TfL's live arrivals, bus search, saved stops and routes, bus notices,
-  bikes, the coverage shade when zoomed out; mixed journeys and "Go" mode;
-  travellers' reports.
+- **A bus's trip:** the card finds the trip the bus names, or (most of
+  London's name none the timetable knows) the trip of its route leaving
+  the stops near it about now that best fits where it is, said as a guess.
+  It shows how late the bus is and its next stops with estimated times
+  (`buses.js` tripProgress, guessTrip).
+- **London's stops:** TfL's predicted arrivals, marked live, with the
+  timetable where TfL says nothing (`withArrivals`).
+- **Bus search:** in Buses mode the bar's search asks the Worker for stops
+  by name and routes by number; the map's centre goes to a tenth of a
+  degree only. A stop opens its sheet; a route is chosen.
+- **Bus journeys** (`BusJourneys.kt`; `web/js/busjourney.js` ported):
+  "From here" and "To here" on a stop; the journeys between the two, with
+  up to three changes in the next three hours, are worked out on the phone
+  from the line tiles and the Worker's stop boards and trips.
+- **Not yet:** saved stops and routes (with favourites, N4), bus notices,
+  bikes, the coverage shade when zoomed out; mixed rail-and-bus journeys
+  and "Go" mode; travellers' reports.
 
 ## Brand and motion, step by step
 
