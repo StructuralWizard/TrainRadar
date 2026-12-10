@@ -430,7 +430,7 @@ private fun SettingsPage(ui: MoreUi, tx: WebTexts, actions: MoreActions) {
             color = MaterialTheme.colorScheme.secondaryContainer,
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp).fillMaxWidth()
-                .semantics { liveRegion = LiveRegionMode.Polite }.testTag("settings-msg"),
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("settings-msg"),
         ) { Text(ui.message, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
     }
     if (confirm) {
