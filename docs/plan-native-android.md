@@ -508,8 +508,17 @@ Built in parts; the first is the map's Buses mode.
   the other files are named by their content's hash, so a kept one is
   never asked for again, and a newer build drops the files it no longer
   names. Without a connection the map opens from what was kept, by
-  timetable. Not yet: downloading a whole country on purpose, the list of
-  downloads with their sizes, "Wi-Fi only", the one-free-pack limit.
+  timetable.
+- **Downloads** (`nativeapp/downloads/`; `web/js/downloads.js` ported):
+  More → Downloads lists the countries kept on the phone and the others.
+  "Download" fetches all of a country's files (stations, network, each
+  region's timetable and track) into the folder the map reads, the
+  manifest last, so a download cut short leaves the old one working; a
+  newer build fetches only what changed. Each kept country shows its size
+  and the last day its timetables cover, or that they ran out. "Download
+  on Wi-Fi only" (on by default) refuses on a metered connection. Without
+  Pro one country is kept; with Pro any number. "Delete" removes its
+  files. Plain downloads: nothing is sent anywhere.
 
 ## Brand and motion, step by step
 

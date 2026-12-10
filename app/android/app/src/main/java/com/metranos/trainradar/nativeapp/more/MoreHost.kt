@@ -9,6 +9,8 @@ import android.webkit.WebStorage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import com.metranos.trainradar.nativeapp.downloads.DownloadsDialog
+import com.metranos.trainradar.nativeapp.downloads.PackCountry
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
     val tx = remember(settings.lang) { WebTexts.fromAssets(context.assets, settings.lang) }
     val names = remember { HashMap<String, String>() }
     val entry = MorePro.entry
+    var downloads by remember { mutableStateOf(false) }
     val pro = remember(entry) { entry?.isPro?.invoke(context) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -80,6 +83,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
                     activity?.finish()
                 }
                 MoreAction.FEEDBACK -> openLink(context, MoreModel.ISSUES_URL)
+                MoreAction.DOWNLOADS -> downloads = true
                 else -> Unit
             }
         },
@@ -111,6 +115,17 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
             langName = { code -> names.getOrPut(code) { WebTexts.fromAssets(context.assets, code).t("moreLanguageValue") } },
             proCard = entry?.card,
         )
+        if (downloads) {
+            // Step N8: each country the picker offers, with the site's data address for it.
+            val countries = remember(settings.lang) {
+                val codes = (listOf(args.country) + (args.roots?.countries ?: emptyList())).distinct()
+                codes.map { code ->
+                    val base = if (code == args.country) args.remote else args.roots?.argsFor(code, args)?.remote.orEmpty()
+                    PackCountry(code, MoreModel.countryName(tx, code), base)
+                }
+            }
+            DownloadsDialog(countries, pro == true, tx, onClose = { downloads = false })
+        }
     }
 }
 
