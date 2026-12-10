@@ -1,7 +1,12 @@
 package com.metranos.trainradar
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Point
+import android.view.View
+import android.view.animation.LinearInterpolator
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -29,6 +34,7 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
     private val images = SceneImages().also(NativeIcons::install)
     private val mapView: MapView
     private val overlay = SceneOverlay(context, images)
+    private val ping = PingView(context)
     private var map: GoogleMap? = null
     private var tiles: SceneTiles? = null
     private val layers = LinkedHashMap<String, Scene.Layer>()
@@ -53,6 +59,7 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
         mapView.onCreate(null)
         addView(mapView, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         addView(overlay, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(ping, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         mapView.getMapAsync { m ->
             map = m
             // As NativeMapPlugin: styled from JSON, not a cloud Map ID.
@@ -66,8 +73,12 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
             m.uiSettings.isIndoorLevelPickerEnabled = false
             m.mapType = if (satellite) GoogleMap.MAP_TYPE_HYBRID else GoogleMap.MAP_TYPE_NORMAL
             overlay.setMap(m)
+            ping.map = m
             tiles = SceneTiles(m).also { t -> layers.values.filter { it.mode == "tile" }.forEach(t::put) }
-            m.setOnCameraMoveListener { overlay.invalidate() }
+            m.setOnCameraMoveListener {
+                overlay.invalidate()
+                ping.invalidate()
+            }
             m.setOnCameraIdleListener {
                 overlay.cameraIdle()
                 tiles?.zoomed(m.cameraPosition.zoom.toDouble())
@@ -94,6 +105,16 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
      */
     fun setTrains(trains: List<SceneTrain>, k: Double, selected: String?, stopped: Boolean) {
         setLayers(TRAIN_LAYERS, NativeScene.trains(trains, k, selected, stopped))
+    }
+
+    /**
+     * The brand's ping (docs/design/brand/PROMPT_BRAND_MOTION.md, step 8): a
+     * ring growing from the selected live train and fading, every 1.2 s.
+     * None at [lat] null, or when animations are off ([loops] false): the
+     * selected train keeps its still blue ring.
+     */
+    fun setPing(lat: Double?, lon: Double?, k: Double, loops: Boolean) {
+        ping.set(if (lat == null || lon == null || !loops) null else LatLng(lat, lon), k)
     }
 
     /** The user's position, or none. Drawn only. */
@@ -184,11 +205,74 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
 
     override fun onStop(owner: LifecycleOwner) = mapView.onStop()
 
-    override fun onDestroy(owner: LifecycleOwner) = mapView.onDestroy()
+    override fun onDestroy(owner: LifecycleOwner) {
+        ping.set(null, 1.0)
+        mapView.onDestroy()
+    }
 
     companion object {
         private const val TAG = "TrainRadarMap"
         private val TRAIN_LAYERS = setOf("selected-ring", "stopped-ring", "trains", "trains-ring", "train-labels")
         private val USER_LAYERS = setOf("user-accuracy", "user")
+    }
+}
+
+/** The selected train's ping ring, over the overlay; it takes no touches. */
+private class PingView(context: Context) : View(context) {
+    var map: GoogleMap? = null
+    private var at: LatLng? = null
+    private var k = 1.0
+    private var phase = 0f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0xFF2563EB.toInt() // Radar Blue
+    }
+    private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = PING_MS
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener {
+            phase = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    init {
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun set(point: LatLng?, scale: Double) {
+        at = point
+        k = scale
+        if (point == null) {
+            animator.cancel()
+            invalidate()
+        } else if (!animator.isStarted) {
+            animator.start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val p = at ?: return
+        val m = map ?: return
+        val s = m.projection.toScreenLocation(p)
+        val density = resources.displayMetrics.density
+        // Scale 0 → 1.8 of the train's ring, alpha 1 → 0.
+        val r = (BASE_DP * (0.6 + k) * density * 1.8f * phase).toFloat()
+        paint.strokeWidth = 2.5f * density
+        paint.alpha = (255 * (1f - phase)).toInt().coerceIn(0, 255)
+        canvas.drawCircle(s.x.toFloat(), s.y.toFloat(), r, paint)
+    }
+
+    companion object {
+        const val PING_MS = 1_200L
+        const val BASE_DP = 12.0
     }
 }
