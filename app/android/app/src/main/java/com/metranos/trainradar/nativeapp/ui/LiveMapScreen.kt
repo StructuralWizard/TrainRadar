@@ -96,6 +96,8 @@ import com.metranos.trainradar.SceneBusStop
 import com.metranos.trainradar.nativeapp.buses.BusCardView
 import com.metranos.trainradar.nativeapp.buses.BusHooks
 import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.favs.FavRows
+import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.buses.BusJourneyView
 import com.metranos.trainradar.nativeapp.buses.BusSearchResults
 import com.metranos.trainradar.nativeapp.buses.StopSheetView
@@ -414,6 +416,20 @@ fun LiveMapScreen(
                                 },
                             ),
                             hint = tx.searchTry(country == "es"),
+                            below = {
+                                // The favourites (step N4): a tap opens the station, or finds the train.
+                                LocalFavs.current?.let { favs ->
+                                    FavRows(favs.ui.items, wtx) { f ->
+                                        if (f.station) {
+                                            sheets.onSearch(null)
+                                            sheets.onStation(f.id)
+                                            if (!f.lat.isNaN()) target = CameraTarget(f.lat, f.lon, 15f, (target?.seq ?: 0) + 1)
+                                        } else {
+                                            sheets.onSearch(f.id)
+                                        }
+                                    }
+                                }
+                            },
                         )
                     } else {
                         // Results cross-fade as they change (quick), not a full re-animation.

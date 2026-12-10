@@ -53,6 +53,12 @@ import com.metranos.trainradar.nativeapp.buses.Buses
 import com.metranos.trainradar.nativeapp.live.Https
 import com.metranos.trainradar.nativeapp.mixed.EngineMixed
 import com.metranos.trainradar.NativeTrips
+import com.metranos.trainradar.WidgetRefresh
+import com.metranos.trainradar.nativeapp.favs.FavHooks
+import com.metranos.trainradar.nativeapp.favs.FavModel
+import com.metranos.trainradar.nativeapp.favs.LocalFavs
+import com.metranos.trainradar.nativeapp.more.MorePro
+import com.metranos.trainradar.nativeapp.more.PrefsKeyValues
 import com.metranos.trainradar.nativeapp.notices.EngineNotices
 import com.metranos.trainradar.nativeapp.route.GoAlerts
 import com.metranos.trainradar.nativeapp.reports.AndroidReports
@@ -160,6 +166,16 @@ class NativeMapActivity : ComponentActivity() {
                     store = PrefsReportsStore(applicationContext),
                     fmt = Format(webTexts, args.zone),
                 )
+            }
+        }
+    }
+
+    /** Step N4: favourite trains and stations, the list the WebView app and the widgets keep. */
+    private val favs: FavModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                FavModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext) })
             }
         }
     }
@@ -329,7 +345,14 @@ class NativeMapActivity : ComponentActivity() {
                         onStopOrDispose { job.cancel() }
                     }
                 }
-                CompositionLocalProvider(LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
+                val favUi by favs.ui.collectAsStateWithLifecycle()
+                // Coming back from the WebView app: it may have changed them.
+                LifecycleStartEffect(Unit) {
+                    favs.reload()
+                    onStopOrDispose {}
+                }
+                val favHooks = if (m is EngineMapViewModel) FavHooks(favUi, favs::toggleStation, favs::toggleTrain) else null
+                CompositionLocalProvider(LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
                     onSelect = m::select,
                     onSettings = {
