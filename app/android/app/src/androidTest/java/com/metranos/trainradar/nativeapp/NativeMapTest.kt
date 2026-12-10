@@ -92,6 +92,37 @@ class NativeMapTest {
         }
     }
 
+    /**
+     * Plan ahead: a station's date field and a train number on another
+     * day. The plan's site is unreachable here, so each sheet says it is
+     * by timetable and shows no trains, without the network.
+     */
+    @Test
+    fun planAheadOffersADateAndATrainOnAnotherDay() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"https://plan.invalid/data/\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
+            compose.onNodeWithTag("native-search").performClick()
+            compose.onNodeWithTag("search-q").performTextReplacement("atocha")
+            compose.waitUntil(10_000) { shown("search-place") }
+            compose.onAllNodesWithTag("search-place").onFirst().performClick()
+            compose.waitUntil(10_000) { shown("station-when") }
+            compose.onNodeWithTag("when-tomorrow").performClick()
+            compose.waitUntil(20_000) { shown("station-planned") }
+            compose.onNodeWithTag("when-now").performClick()
+            compose.waitUntil(10_000) { !shown("station-planned") }
+            // A train number: its timetable on another day.
+            compose.onNodeWithTag("native-search").performClick()
+            compose.onNodeWithTag("search-q").performTextReplacement("3045")
+            compose.waitUntil(10_000) { shown("search-trainday") }
+            compose.onNodeWithTag("search-trainday").performClick()
+            compose.waitUntil(10_000) { shown("native-trainday-sheet") }
+            compose.waitUntil(20_000) { shown("trainday-none") }
+            assertTrue(shown("trainday-title"))
+        }
+    }
+
     @Test
     fun refusesBasesItDoesNotKnow() {
         val context = ApplicationProvider.getApplicationContext<Context>()

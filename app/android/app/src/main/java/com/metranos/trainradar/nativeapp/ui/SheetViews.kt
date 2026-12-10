@@ -41,6 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metranos.trainradar.nativeapp.notices.NoticeShareChip
+import com.metranos.trainradar.nativeapp.plan.DayRun
+import com.metranos.trainradar.nativeapp.plan.TrainDayList
+import com.metranos.trainradar.nativeapp.plan.When
+import com.metranos.trainradar.nativeapp.plan.WhenRow
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
@@ -64,6 +68,10 @@ class SheetActions(
     val onAllStops: () -> Unit,
     val onArriving: (Boolean) -> Unit,
     val onFollow: () -> Unit,
+    /** The sheet's date (plan ahead): unix ms, or null for now. */
+    val onWhen: (Long?) -> Unit = {},
+    /** A stop of a train on a date: its station's board then. */
+    val onDayStop: (id: String, depSecs: Long) -> Unit = { _, _ -> },
 )
 
 private val BRAND = Color(0xFF2563EB)
@@ -210,7 +218,8 @@ private fun SectionTitle(text: String) {
 /** The station sheet (sheetui.js stationSheet): departures, and trains on their way. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebTexts, a: SheetActions) {
+fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebTexts, a: SheetActions, plan: When? = null) {
+    val planned = plan?.valueMs != null
     SheetFrame("native-station-sheet") {
         BackLink(back, tx, a.onBack)
         Row(verticalAlignment = Alignment.Top) {
@@ -228,13 +237,20 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
             }
             IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
         }
+        if (plan != null) WhenRow(plan, tx, a.onWhen)
         SecondaryTabRow(selectedTabIndex = if (arriving) 1 else 0, modifier = Modifier.padding(end = 12.dp, top = 4.dp)) {
             Tab(selected = !arriving, onClick = { a.onArriving(false) }, text = { Text(tx.t("tabDepartures")) }, modifier = Modifier.testTag("seg-dep"))
-            Tab(selected = arriving, onClick = { a.onArriving(true) }, text = { Text(tx.t("tabArriving")) }, modifier = Modifier.testTag("seg-arr"))
+            Tab(selected = arriving, onClick = { a.onArriving(true) }, text = { Text(tx.t(if (planned) "tabArrivals" else "tabArriving")) }, modifier = Modifier.testTag("seg-arr"))
         }
         val rows = if (arriving) s.arriving else s.departures
-        if (rows.isEmpty()) {
-            Text(tx.t(if (arriving) "noneApproaching" else "noTrainsSoon"), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+        if (rows.isEmpty() && !(planned && plan?.loading == true)) {
+            val empty = when {
+                planned && plan?.noData == true -> "planNoData"
+                planned -> "noTrainsPlanned"
+                arriving -> "noneApproaching"
+                else -> "noTrainsSoon"
+            }
+            Text(tx.t(empty), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
         }
         for (r in rows) BoardRowView(r) {
             val i = r.index
@@ -258,7 +274,7 @@ private fun BoardRowView(r: BoardRow, onClick: () -> Unit) {
                 }
                 Text(r.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DelayPill(r.pill)
+            if (r.pill.text.isNotEmpty()) DelayPill(r.pill)
         }
         HorizontalDivider(Modifier.padding(end = 12.dp))
     }
@@ -266,11 +282,19 @@ private fun BoardRowView(r: BoardRow, onClick: () -> Unit) {
 
 /** The search box's results (main.js renderSearch): trains on the map, then places. */
 @Composable
-fun SearchResults(s: SearchUi, tx: WebTexts, onTrain: (TrainHit) -> Unit, onPlace: (PlaceHit) -> Unit) {
+fun SearchResults(s: SearchUi, tx: WebTexts, onTrain: (TrainHit) -> Unit, onPlace: (PlaceHit) -> Unit, onTrainDay: (String) -> Unit = {}) {
     if (s.query.isBlank()) return
     Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("search-results")) {
         Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = 420.dp).padding(vertical = 4.dp)) {
             if (s.none) Text(tx.t("searchNone"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+            // Any train number: its timetable on another day (plan ahead).
+            s.trainDay?.let { n ->
+                Text(
+                    tx.t("trainDayOpen", "n" to n),
+                    Modifier.fillMaxWidth().clickable { onTrainDay(n) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("search-trainday"),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             for (h in s.trains) {
                 Row(Modifier.fillMaxWidth().clickable { onTrain(h) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("search-train")) {
                     Text(h.title, fontWeight = FontWeight.Bold)
@@ -290,5 +314,24 @@ fun SearchResults(s: SearchUi, tx: WebTexts, onTrain: (TrainHit) -> Unit, onPlac
                 }
             }
         }
+    }
+}
+
+/** Train [number] on a date, by timetable (main.js renderTrainDay). */
+@Composable
+fun TrainDaySheetView(number: String, runs: List<DayRun>?, plan: When, back: String?, tx: WebTexts, a: SheetActions) {
+    SheetFrame("native-trainday-sheet") {
+        BackLink(back, tx, a.onBack)
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                tx.t("trainDayTitle", "n" to number),
+                Modifier.weight(1f).padding(top = 6.dp).testTag("trainday-title"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        WhenRow(plan, tx, a.onWhen)
+        TrainDayList(number, runs, plan, tx, a.onDayStop)
     }
 }
