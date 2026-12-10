@@ -29,6 +29,8 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.nativeapp.country.AreaMap
+import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
@@ -80,6 +82,7 @@ class NativeMapActivity : ComponentActivity() {
 
     /** The web app's texts in its language (the sheets, the search). */
     private val webTexts by lazy { WebTexts.fromAssets(assets, args.lang) }
+    private val countries by lazy { CountrySwitch(this, args, { webTexts }) }
     private var location by mutableStateOf(LocationState.OFF)
     private var locationJob: Job? = null
     private val reader by lazy { LocationReader(this) }
@@ -148,7 +151,9 @@ class NativeMapActivity : ComponentActivity() {
                     onLocation = ::toggleLocation,
                     onBack = { finish() },
                     sheets = sheets,
+                    onCountry = countries::open,
                 )
+                countries.Host(mapAvailable, m as? AreaMap)
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.metranos.trainradar.nativeapp.ui
 
 import com.metranos.trainradar.NativeScene
+import com.metranos.trainradar.nativeapp.country.CountryRoots
 import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import org.json.JSONObject
@@ -30,6 +31,8 @@ data class NativeMapArgs(
     val zone: String = "Europe/Madrid",
     /** The site (https), for links to share, or "". */
     val site: String = "",
+    /** The web's bases before applyCountry and the countries offered (the country picker), or null. */
+    val roots: CountryRoots? = null,
 ) {
     /** The size's factor on the trains' and lines' sizes. */
     val sizeFactor: Double get() = NativeScene.TRAIN_SIZES[size] ?: 0.5
@@ -38,6 +41,7 @@ data class NativeMapArgs(
         .put("country", country).put("live", live).put("status", status).put("data", data).put("remote", remote)
         .put("lang", lang).put("lat", start.lat).put("lon", start.lon).put("zoom", (start.zoom - 0.5).toDouble()).put("size", size)
         .put("zone", zone).put("site", site)
+        .apply { roots?.let { put("roots", it.toJson()) } }
         .toString()
 
     companion object {
@@ -81,6 +85,7 @@ data class NativeMapArgs(
                 size = o.optString("size", "small").takeIf { it in NativeScene.TRAIN_SIZES } ?: "small",
                 zone = zoneOrDefault(o.optString("zone", "")),
                 site = o.optString("site", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
+                roots = CountryRoots.parse(o.optJSONObject("roots")),
             )
         }
     }

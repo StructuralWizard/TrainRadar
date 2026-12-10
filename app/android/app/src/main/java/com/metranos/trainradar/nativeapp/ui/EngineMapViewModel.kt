@@ -7,6 +7,7 @@ import com.metranos.trainradar.NativeScene
 import com.metranos.trainradar.SceneTrain
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
+import com.metranos.trainradar.nativeapp.country.AreaMap
 import com.metranos.trainradar.nativeapp.engine.DataSource
 import com.metranos.trainradar.nativeapp.engine.EngineFeeds
 import com.metranos.trainradar.nativeapp.engine.FeedSink
@@ -162,7 +163,7 @@ class EngineMapViewModel(
     private val site: String? = null,
     /** The plan-ahead files (the site's `data/plan/`); null: no date field. */
     private val plan: DataSource? = null,
-) : ViewModel(), TrainMapModel {
+) : ViewModel(), TrainMapModel, AreaMap {
     private val engineThread = Dispatchers.IO.limitedParallelism(1)
 
     /** Plan ahead's engine: its own thread, so loading a date's files never holds up the map. */
@@ -203,6 +204,8 @@ class EngineMapViewModel(
     private var stationAt = 0L
     private var planned: Planned? = null
     private var tripCache: Triple<String, Int?, String>? = null
+
+    @Volatile
     private var manifest: Manifest? = null
 
     @Volatile
@@ -339,6 +342,12 @@ class EngineMapViewModel(
         }
         if (fly) focusOn(o.optDouble("lat"), o.optDouble("lon"), 12f)
     }
+
+    /** The country picker's areas (nativeapp/country): the manifest and stations, once loaded. */
+    override fun areaData(): Pair<Manifest, List<Station>>? = manifest?.let { it to stationIndex.values.toList() }
+
+    /** An area picked in the country picker. */
+    override fun goTo(lat: Double, lon: Double, googleZoom: Float, box: DoubleArray?) = focusOn(lat, lon, googleZoom, box)
 
     private fun focusOn(lat: Double, lon: Double, zoom: Float, box: DoubleArray? = null) {
         if (lat.isNaN() || lon.isNaN()) return

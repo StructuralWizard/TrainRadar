@@ -107,10 +107,14 @@ const store = {
 // points at that country's data and feeds, times show in its time zone.
 // The app's first start opens on the phone's own country (its SIM's, else its
 // network's or its language's region); asked only when nothing is saved.
-const firstStart = !store.get(COUNTRY_KEY) && !new URLSearchParams(location.search).get("country");
+// The Android app: the country chosen last in either app, the WebView or the
+// native map's picker (nativeapp/country), kept in Preferences.
+const ANDROID = CONFIG.platform === "android";
+const savedCountry = (ANDROID ? await prefs.get(COUNTRY_KEY).catch(() => null) : null) || store.get(COUNTRY_KEY);
+const firstStart = !savedCountry && !new URLSearchParams(location.search).get("country");
 const country = pickCountry({
   search: location.search,
-  saved: store.get(COUNTRY_KEY),
+  saved: savedCountry,
   device: firstStart && CONFIG.platform !== "web" ? await appNative.deviceCountry() : "",
   languages: navigator.languages || [],
   zone: (() => {
@@ -144,7 +148,12 @@ const MULTI_COUNTRY = COUNTRY_LIST.length > 1;
 // The Android app's widgets and background alerts follow Spain (Renfe), in
 // either country: they read Spain's servers, favourites and commutes.
 const NATIVE_BASES = { apiBase: CONFIG.apiBase, liveBase: CONFIG.liveBase };
+// The bases before applyCountry: the native map's country picker points them
+// at another country the same way.
+const COUNTRY_ROOTS = { liveBase: CONFIG.liveBase, rtBase: CONFIG.rtBase, data: CONFIG.dataBase, remote: CONFIG.remoteDataBase || "" };
 applyCountry(CONFIG, country);
+// Both apps show the country shown here until one of them changes it.
+if (ANDROID) prefs.set(COUNTRY_KEY, country).catch(() => {});
 setTimeZone(CONFIG.timeZone);
 const UK = country === "uk";
 // Spain is where the delay history, the replay, Renfe's links, the núcleos
@@ -329,7 +338,10 @@ function switchCountry(code) {
   u.searchParams.delete("country");
   u.searchParams.delete("train");
   u.searchParams.delete("station");
-  location.replace(u.toString());
+  const go = () => location.replace(u.toString());
+  // The Android app starts from Preferences' country: written before the reload.
+  if (ANDROID) prefs.set(COUNTRY_KEY, code).then(go, go);
+  else go();
 }
 
 let lang = pickLang(store.get("lang"), navigator.languages || []);
@@ -4423,6 +4435,8 @@ function openNativeMap() {
     size: trainSize(),
     zone: CONFIG.timeZone,
     site: CONFIG.siteUrl,
+    // For the native map's country picker: the bases and the countries offered.
+    roots: { ...COUNTRY_ROOTS, countries: COUNTRY_LIST, hidden: HIDDEN },
   });
 }
 
@@ -6207,6 +6221,14 @@ prefs
   })
   .catch(() => {});
 onResume(() => fillArrivals());
+// Back from the native map with another country chosen there: show it here too.
+if (ANDROID)
+  onResume(() =>
+    prefs
+      .get(COUNTRY_KEY)
+      .then((c) => c && c !== country && COUNTRY_LIST.includes(c) && switchCountry(c))
+      .catch(() => {}),
+  );
 // Downloaded countries: renewed a little after the start, and on coming back.
 setTimeout(() => renewDownloads().catch(() => {}), 20_000);
 onResume(() => renewDownloads().catch(() => {}));
