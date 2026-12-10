@@ -417,6 +417,23 @@ already handles, since the engine does the per-country work.
 - **Not yet:** reordering, the favourites pager, home-screen shortcuts,
   saved bus routes, Radi's "yay" on the first favourite.
 
+## Step N4: deep links
+
+- **Links** (`NativeMapArgs.open`, `EngineMapViewModel.openLink`): with
+  the native preview on, a train's or a station's link
+  (`trainradar://train/…`, `trainradar://station/…`, the site's `?train=`
+  and `?station=`, the widgets' and shortcuts' links) opens on the native
+  map. The WebView app still receives the link and parses it
+  (`native.js` parseLink, unchanged); its `openLink` then opens the
+  native map with the target as `open` ("train:03020", "station:18000"),
+  since only it knows the data addresses the native map needs. The
+  native map opens the station's sheet, or the train's once the trains
+  are in (looked for every half second for 20 s, as the web waits). With
+  the preview off nothing changes.
+- **Not yet:** the last view restored natively; the native app's own
+  launcher entry, icon and splash (brand steps 2 and 3), which need the
+  native map to start without the WebView.
+
 ## Step N6: the rail journey planner
 
 - **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,

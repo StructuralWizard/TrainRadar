@@ -3752,6 +3752,11 @@ function openLink(link) {
     else u.searchParams.set("commute", String(link.index));
     return location.replace(u.toString());
   }
+  // The native app's preview is on (off by default): a train's or a station's
+  // link opens on the native map, which finds it once its trains are in.
+  if (nativePreviewOn() && (link.type === "train" || link.type === "station")) {
+    return openNativeMap(link.type === "train" ? `train:${link.number}` : `station:${link.id}`);
+  }
   // A saved bus stop or route: Buses mode, the map on it (no trains needed).
   if (link.type === "busstop") return goToBusStop({ id: link.id, key: tileKeyOf(link.lon, link.lat), name: "", lon: link.lon, lat: link.lat });
   if (link.type === "busroute") return goToBusRoute({ route: link.id, operator: "", lon: link.lon, lat: link.lat });
@@ -4486,7 +4491,7 @@ function setNativePreview(on) {
   store.set(NATIVE_PREVIEW_KEY, on ? "1" : "");
   renderMore();
 }
-function openNativeMap() {
+function openNativeMap(open = "") {
   // This country's bases (applyCountry): the live bucket with its
   // status.json, else the pass-through or a test build's bundled feeds; the
   // bundled data and the site's.
@@ -4507,6 +4512,8 @@ function openNativeMap() {
     size: trainSize(),
     zone: CONFIG.timeZone,
     site: CONFIG.siteUrl,
+    // A link's train or station to open there ("train:03020", "station:18000"), or "".
+    open: typeof open === "string" ? open : "",
     // For the native map's country picker: the bases and the countries offered.
     roots: { ...COUNTRY_ROOTS, countries: COUNTRY_LIST, hidden: HIDDEN },
   });

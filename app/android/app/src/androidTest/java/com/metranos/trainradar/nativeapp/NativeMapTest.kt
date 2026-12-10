@@ -2,6 +2,7 @@ package com.metranos.trainradar.nativeapp
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -163,6 +164,17 @@ class NativeMapTest {
             compose.waitUntil(UI_WAIT_MS) { shown("route-count") || shown("route-none") }
             compose.onNodeWithTag("route-swap").performClick()
             compose.waitUntil(UI_WAIT_MS) { shown("route-count") || shown("route-none") }
+        }
+    }
+
+    /** Step N4: a link's station opens its sheet once the map is ready (the web sends it as `open`). */
+    @Test
+    fun aLinkToAStationOpensItsSheet() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\",\"open\":\"station:60000\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { shown("native-station-sheet") }
+            compose.onNodeWithTag("station-name").assertTextEquals("Madrid-Puerta de Atocha")
         }
     }
 
