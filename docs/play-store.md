@@ -14,7 +14,7 @@ Default language **Spanish (es-ES)**, translations **English (en-GB)**, **Portug
 **Dutch (nl-NL)**, **Danish (da-DK)**, **Swedish (sv-SE)**, **Norwegian (no-NO)**, **Finnish
 (fi-FI)**, **Polish (pl-PL)**, **Czech (cs-CZ)**, **Slovak (sk)**, **Hungarian (hu-HU)**,
 **Estonian (et)**, **Chinese, Simplified (zh-CN)**, **Chinese, Traditional (zh-TW)** (Taiwan) , **Chinese, Traditional (zh-HK)** (Hong Kong) and **Filipino (fil)** (Tagalog): Play Console → Grow → Store presence →
-Main store listing → Manage translations → Add your own translations. From 3.3 the app covers 25 countries: in Play Console
+Main store listing → Manage translations → Add your own translations. The app covers 26 countries (Taiwan since 3.8): in Play Console
 → Production → Countries/regions, select at least Spain, the United Kingdom, Ireland,
 France, Luxembourg, Belgium, the Netherlands, Germany, Switzerland, Austria, Italy,
 Portugal, Denmark, Sweden, Norway, Finland, Estonia, Poland, Czechia, Slovakia, Hungary,
@@ -26,13 +26,14 @@ appears in the description as the data source.
 ### es-ES
 
 - **App name** (≤ 30): `TrainRadar: trenes en directo`
-- **Short description** (≤ 80): `Mapa en directo de los trenes de España y 24 países más, con retrasos y avisos.`
+- **Short description** (≤ 80): `Mapa en directo de los trenes de España y 25 países más, con retrasos y avisos.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=KBBkOePfx3k`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar muestra en un mapa, en directo, dónde están los trenes de Renfe en toda España (Cercanías, AVE, Avlo, Alvia y Media Distancia) y los de OUIGO según su horario, coloreados por su retraso: verde, a su hora; ámbar, 5 minutos o más; rojo, 15 o más.
 
-Y en otros 24 países: Reino Unido, Irlanda, Francia, Alemania, Italia, Portugal, Suiza, Países Bajos, Japón y más. Un toque cambia de país.
+Y en otros 25 países: Reino Unido, Irlanda, Francia, Alemania, Italia, Portugal, Suiza, Países Bajos, Japón y más. Un toque cambia de país.
 
 EN EL MAPA
 • Cada tren con su dirección, velocidad, próxima parada y retraso, según Renfe o estimado por GPS.
@@ -44,6 +45,9 @@ EN EL MAPA
 • ¿Voy en este tren?: con tu ubicación, la app adivina en qué tren vas (tu ubicación no sale del teléfono).
 • Compartir aviso: cuenta a tus grupos que tu tren va con retraso, está parado o no ha pasado.
 • Vídeos desde la cabina: en cada estación, vídeos de YouTube grabados desde la cabina.
+• En Inglaterra: todos los autobuses en directo en el mapa, con las próximas salidas de cada parada y, en Londres, las llegadas en directo de TfL.
+• En Gran Bretaña: viajes puerta a puerta en tren, metro y autobús, con los tramos a pie, opción sin escalones en Londres y un aviso antes de la parada en la que te bajas.
+• Descargas: guarda los horarios de un país en el teléfono y busca viajes sin conexión (un país gratis; más con Pro).
 
 GRATIS
 • Todo lo anterior, sin cuentas y sin anuncios.
@@ -71,14 +75,14 @@ Datos abiertos de cada país; todas las fuentes y licencias están en la app, en
 ### en-GB
 
 - **App name** (≤ 30): `TrainRadar: live train map`
-- **Short description** (≤ 80): `Live map of trains in the UK and 24 more countries, with delays and notices.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=X8P2nlJyFmQ`
+- **Short description** (≤ 80): `Live map of trains in the UK and 25 more countries, with delays and notices.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=4fGNzvkHbCE`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar shows on a map where every National Rail train in Great Britain is, with its live delay from Network Rail (each train is placed by its timetable and its live delay), plus the London Underground, DLR and London Trams with live delays from TfL, and Northern Ireland Railways by timetable. Trains are coloured by delay: green, on time; amber, 5 minutes or more late; red, 15 or more.
 
-And in 24 other countries, including Spain, Ireland, France, Germany, Italy, Portugal, Switzerland, the Netherlands, Japan and more. One tap switches country.
+And in 25 other countries, including Spain, Ireland, France, Germany, Italy, Portugal, Switzerland, the Netherlands, Japan and more. One tap switches country.
 
 ON THE MAP
 • Every train with its direction, speed, next stop and delay.
@@ -90,6 +94,9 @@ ON THE MAP
 • Am I on this train?: with your location, the app works out which train you're on (your location never leaves the phone).
 • Share a heads-up: tell your groups that your train is running late, has stopped or hasn't turned up.
 • Videos from the cab: at stations across Great Britain, YouTube cab-ride videos that open as the train passes.
+• Buses across England, live on the map, with each stop's next departures and, in London, TfL's live arrival times.
+• Door-to-door journeys by train, Underground and bus, with the walks, a step-free option in London and an alert before the stop where you get off.
+• Downloads: keep a country's timetables on your phone and plan journeys offline (one country free; more with Pro).
 
 FREE
 • All of the above, no accounts, no ads.
@@ -113,14 +120,14 @@ Open data from each country; every source and licence is in the app under "Data 
 ### en-AU
 
 - **App name** (≤ 30): `TrainRadar: live train map`
-- **Short description** (≤ 80): `Live map of trains in Sydney, NSW and Melbourne, and in 24 more countries.`
+- **Short description** (≤ 80): `Live map of trains in Sydney, NSW and Melbourne, and in 25 more countries.`
 - **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=XnDIKazfBFM`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar shows on a map where the trains of New South Wales and Victoria are, live: Sydney Trains, Sydney Metro and NSW TrainLink, and Metro Trains Melbourne and V/Line, with live delays from Transport for NSW and Transport Victoria. Trains that send their GPS position are shown where they are; the rest are placed by their timetable and live delay. Trains are coloured by delay: green, on time; amber, 5 minutes or more late; red, 15 or more.
 
-And in 24 other countries, including the United Kingdom, Ireland, New Zealand, Japan, Singapore, Spain, France, Germany, Italy and more. One tap switches country.
+And in 25 other countries, including the United Kingdom, Ireland, New Zealand, Japan, Singapore, Spain, France, Germany, Italy and more. One tap switches country.
 
 ON THE MAP
 • Every train with its direction, speed, next stop and delay.
@@ -131,6 +138,8 @@ ON THE MAP
 • Journeys direct or with changes, and timetables up to 9 weeks ahead.
 • Am I on this train?: with your location, the app works out which train you're on (your location never leaves the phone).
 • Share a heads-up: tell your groups that your train is running late, has stopped or hasn't turned up.
+• In the UK: buses across England live on the map, and door-to-door journeys by train, Underground and bus, with an alert before the stop where you get off.
+• Downloads: keep a country's timetables on your phone and plan journeys offline (one country free; more with Pro).
 
 FREE
 • All of the above, no accounts, no ads.
@@ -154,13 +163,13 @@ Open data from each country; every source and licence is in the app under "Data 
 ### pt-PT
 
 - **App name** (≤ 30): `TrainRadar: comboios ao vivo`
-- **Short description** (≤ 80): `Comboios de Portugal num mapa, e de mais 24 países, muitos com atrasos ao vivo.`
+- **Short description** (≤ 80): `Comboios de Portugal num mapa, e de mais 25 países, muitos com atrasos ao vivo.`
 - **Full description** (≤ 4000):
 
 ```
 O TrainRadar mostra num mapa os comboios da CP em todo o país (Alfa Pendular, Intercidades, Regionais e os urbanos de Lisboa, Porto e Coimbra), a Fertagus e o Metropolitano de Lisboa. Em Portugal os operadores não publicam dados ao vivo, por isso cada comboio é posicionado pelo seu horário e assinalado como tal. Nos países com dados ao vivo, os comboios têm a cor do atraso: verde, a horas; âmbar, 5 minutos ou mais; vermelho, 15 ou mais.
 
-E em mais 24 países: Espanha, Reino Unido, Irlanda, França, Alemanha, Itália, Suíça, Países Baixos, Polónia, Japão e outros. Um toque muda de país.
+E em mais 25 países: Espanha, Reino Unido, Irlanda, França, Alemanha, Itália, Suíça, Países Baixos, Polónia, Japão e outros. Um toque muda de país.
 
 NO MAPA
 • Cada comboio com o sentido, a velocidade, a próxima paragem e, onde há dados ao vivo, o atraso.
@@ -172,6 +181,9 @@ NO MAPA
 • Estou neste comboio?: com a sua localização, a app descobre em que comboio vai (a sua localização nunca sai do telemóvel).
 • Partilhar aviso: diga aos seus grupos que o seu comboio vai atrasado, está parado ou ainda não passou.
 • Vídeos da cabina: em muitas estações portuguesas, vídeos do YouTube filmados da cabina, que abrem no momento em que o comboio lá passa.
+• Em Inglaterra: todos os autocarros em direto no mapa, com as próximas partidas de cada paragem e, em Londres, as chegadas em direto da TfL.
+• Na Grã-Bretanha: viagens porta a porta de comboio, metro e autocarro, com os percursos a pé, opção sem degraus em Londres e um aviso antes da paragem em que deve sair.
+• Transferências: guarde os horários de um país no telemóvel e planeie viagens sem ligação (um país grátis; mais com Pro).
 
 GRÁTIS
 • Tudo o que está acima, sem contas nem anúncios.
@@ -196,13 +208,14 @@ Dados abertos de cada país; todas as fontes e licenças estão na app, em “Li
 ### ja-JP
 
 - **App name** (≤ 30): `TrainRadar: リアルタイム列車マップ`
-- **Short description** (≤ 80): `東京の都営線をリアルタイムで地図に表示。地方の路線とほか 24 か国の列車、遅延とお知らせも。`
+- **Short description** (≤ 80): `東京の都営線をリアルタイムで地図に表示。地方の路線とほか 25 か国の列車、遅延とお知らせも。`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=N7hZ3D9Bgm0`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar は、東京の都営地下鉄（浅草線・三田線・新宿線・大江戸線）、都電荒川線、日暮里・舎人ライナーの列車の現在位置をリアルタイムで地図上に表示し、遅延に応じて色分けします：定刻は緑、5 分以上の遅れは黄、15 分以上は赤。高知のとさでん交通の路面電車と、弘南鉄道、山形鉄道、富山地方鉄道の市内電車、明知鉄道、伊勢鉄道、阿佐海岸鉄道、熊本市電、熊本電気鉄道は、時刻表に基づいて列車を配置し、その旨を表示します。JR や東京メトロなどは、オープンデータが公開されていないため現在は対象外です。
 
-さらにほか 24 か国：スペイン、イギリス、アイルランド、フランス、ドイツ、イタリア、スイス、オランダ、オーストラリア、ニュージーランド、シンガポールなど。ワンタップで国を切り替えられます。
+さらにほか 25 か国：スペイン、イギリス、アイルランド、フランス、ドイツ、イタリア、スイス、オランダ、オーストラリア、ニュージーランド、シンガポールなど。ワンタップで国を切り替えられます。
 
 地図で
 • 各列車の進行方向、速度、次の停車駅、遅延（リアルタイムのデータがある場合）。
@@ -214,6 +227,9 @@ TrainRadar は、東京の都営地下鉄（浅草線・三田線・新宿線・
 • この列車に乗っていますか？：位置情報から、乗っている列車をアプリが判定します（位置情報が端末の外に出ることはありません）。
 • 状況を共有：列車が遅れている、止まっている、まだ来ないことをグループに知らせます。
 • 運転席からの動画：ヨーロッパなどの対応する国の駅で、YouTube の前面展望動画を再生（日本は未対応）。
+• イングランド:すべてのバスを地図にリアルタイム表示。各停留所の次の発車と、ロンドンではTfLのリアルタイム到着時刻も。
+• イギリス:列車・地下鉄・バスを組み合わせたドア・ツー・ドアの経路。徒歩区間、ロンドンの段差なしオプション、降車前のお知らせ付き。
+• ダウンロード:国の時刻表を端末に保存し、オフラインで経路を検索(1か国は無料、Proでさらに)。
 
 無料
 • 上記のすべてを、アカウント不要・広告なしで。
@@ -238,14 +254,14 @@ TrainRadar はオープンソースですが、サーバーには費用がかか
 ### fr-FR
 
 - **App name** (≤ 30): `TrainRadar : trains en direct`
-- **Short description** (≤ 80): `Carte en direct des trains en France et 24 autres pays, retards et infos trafic.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=hvfX2autcXk`
+- **Short description** (≤ 80): `Carte en direct des trains en France et 25 autres pays, retards et infos trafic.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=G91JWptp7R0`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar montre sur une carte les trains de la SNCF dans toute la France (TGV INOUI, OUIGO, Intercités, TER dans 11 régions, ainsi que Lyria et ICE), placés selon leur horaire et leur retard en direct, et colorés selon ce retard : vert, à l’heure ; orange, 5 minutes ou plus ; rouge, 15 ou plus.
 
-Et dans 24 autres pays, dont la Belgique, le Luxembourg, la Suisse, l’Espagne, l’Allemagne, l’Italie, le Royaume-Uni, les Pays-Bas et le Japon. Une touche suffit pour changer de pays.
+Et dans 25 autres pays, dont la Belgique, le Luxembourg, la Suisse, l’Espagne, l’Allemagne, l’Italie, le Royaume-Uni, les Pays-Bas et le Japon. Une touche suffit pour changer de pays.
 
 SUR LA CARTE
 • Chaque train avec son sens, sa vitesse, son prochain arrêt et son retard en direct, d’après la SNCF.
@@ -257,6 +273,9 @@ SUR LA CARTE
 • Suis-je dans ce train ? : grâce à votre position, l’appli trouve dans quel train vous êtes (votre position ne quitte jamais le téléphone).
 • Partager une alerte : prévenez vos groupes que votre train est en retard, à l’arrêt ou toujours pas là.
 • Vidéos en cabine : à chaque gare, des vidéos YouTube filmées depuis la cabine, en France comme dans 20 autres pays (environ 2 500 vidéos).
+• En Angleterre : tous les bus en direct sur la carte, avec les prochains départs de chaque arrêt et, à Londres, les arrivées en direct de TfL.
+• En Grande-Bretagne : trajets de porte à porte en train, métro et bus, avec les marches à pied, une option sans marches à Londres et une alerte avant l'arrêt où descendre.
+• Téléchargements : gardez les horaires d'un pays sur le téléphone et cherchez des trajets hors ligne (un pays gratuit ; davantage avec Pro).
 
 GRATUIT
 • Tout ce qui précède, sans compte ni publicité.
@@ -281,14 +300,14 @@ Données ouvertes de chaque pays ; chaque source et licence est indiquée dans l
 ### de-DE
 
 - **App name** (≤ 30): `TrainRadar: Live-Zugkarte`
-- **Short description** (≤ 80): `Live-Karte der Züge in Deutschland und 24 weiteren Ländern, mit Verspätungen.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=pc4FEfiNKfU`
+- **Short description** (≤ 80): `Live-Karte der Züge in Deutschland und 25 weiteren Ländern, mit Verspätungen.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=NYT2hOP1e-M`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar zeigt dir auf einer Karte die Züge in ganz Deutschland, vom ICE und IC bis zu RE und RB, von der DB und den anderen Bahnen: nach Fahrplan platziert, mit den Live-Verspätungen aus den Abfahrtstafeln der DB, und eingefärbt nach Verspätung: grün pünktlich; gelb ab 5 Minuten; rot ab 15.
 
-Und in 24 weiteren Ländern, darunter Österreich, die Schweiz, Spanien, Frankreich, Italien, die Niederlande, das Vereinigte Königreich und Japan. Ein Tippen wechselt das Land.
+Und in 25 weiteren Ländern, darunter Österreich, die Schweiz, Spanien, Frankreich, Italien, die Niederlande, das Vereinigte Königreich und Japan. Ein Tippen wechselt das Land.
 
 AUF DER KARTE
 • Jeder Zug mit Richtung, Geschwindigkeit, nächstem Halt und Verspätung, wo Live-Daten vorliegen.
@@ -300,6 +319,9 @@ AUF DER KARTE
 • Bin ich in diesem Zug?: Mit deinem Standort erkennt die App, in welchem Zug du sitzt (dein Standort verlässt nie das Handy).
 • Hinweis teilen: Sag deinen Gruppen, dass dein Zug verspätet ist, stillsteht oder nicht gekommen ist.
 • Führerstandsmitfahrten: an jedem Bahnhof YouTube-Videos aus dem Führerstand, in Deutschland und 20 weiteren Ländern (rund 2.500 Videos).
+• In England: alle Busse live auf der Karte, mit den nächsten Abfahrten jeder Haltestelle und in London den Live-Ankünften von TfL.
+• In Großbritannien: Verbindungen von Tür zu Tür mit Zug, U-Bahn und Bus, mit Fußwegen, einer stufenlosen Option in London und einem Hinweis vor der Haltestelle, an der Sie aussteigen.
+• Downloads: Fahrpläne eines Landes auf dem Telefon speichern und Verbindungen offline suchen (ein Land kostenlos; mehr mit Pro).
 
 KOSTENLOS
 • Alles oben Genannte, ohne Konto, ohne Werbung.
@@ -324,14 +346,14 @@ Offene Daten aus jedem Land; alle Quellen und Lizenzen stehen in der App unter �
 ### it-IT
 
 - **App name** (≤ 30): `TrainRadar: treni in diretta`
-- **Short description** (≤ 80): `Mappa dei treni in Italia e altri 24 paesi, con ritardi e avvisi dove ci sono.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=dfgieWTAn0o`
+- **Short description** (≤ 80): `Mappa dei treni in Italia e altri 25 paesi, con ritardi e avvisi dove ci sono.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=TphYd18V9Fg`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar mostra su una mappa i treni di tutta Italia: Frecce, Intercity e regionali di Trenitalia, Italo e, in Lombardia, Trenord. L'Italia non pubblica ancora dati aperti in tempo reale, quindi qui i treni sono posizionati in base all'orario, e segnalati come tali. Nei paesi con dati in tempo reale, i treni sono colorati in base al ritardo: verde, in orario; ambra, 5 minuti o più; rosso, 15 o più.
 
-E in altri 24 paesi, tra cui Svizzera, Francia, Austria, Germania, Spagna, Regno Unito, Paesi Bassi e Giappone. Basta un tocco per cambiare paese.
+E in altri 25 paesi, tra cui Svizzera, Francia, Austria, Germania, Spagna, Regno Unito, Paesi Bassi e Giappone. Basta un tocco per cambiare paese.
 
 SULLA MAPPA
 • Ogni treno con direzione, velocità e prossima fermata, e il ritardo dove ci sono dati in tempo reale.
@@ -343,6 +365,9 @@ SULLA MAPPA
 • Sono su questo treno?: con la tua posizione, l'app capisce su quale treno sei (la tua posizione non lascia mai il telefono).
 • Condividi una segnalazione: avvisa i tuoi gruppi che il tuo treno è in ritardo, è fermo o non è arrivato.
 • Video dalla cabina: in ogni stazione, video YouTube girati dalla cabina, in Italia e in altri 20 paesi (circa 2.500 video).
+• In Inghilterra: tutti gli autobus in tempo reale sulla mappa, con le prossime partenze di ogni fermata e, a Londra, gli arrivi in tempo reale di TfL.
+• In Gran Bretagna: viaggi porta a porta in treno, metropolitana e autobus, con i tratti a piedi, un'opzione senza gradini a Londra e un avviso prima della fermata a cui scendere.
+• Download: conserva gli orari di un paese sul telefono e cerca viaggi offline (un paese gratis; altri con Pro).
 
 GRATIS
 • Tutto quanto sopra, senza account né pubblicità.
@@ -367,13 +392,14 @@ Dati aperti di ogni paese; ogni fonte e licenza è elencata nell'app, in "Licenz
 ### nl-NL
 
 - **App name** (≤ 30): `TrainRadar: live treinkaart`
-- **Short description** (≤ 80): `Live kaart van de treinen in Nederland en 24 andere landen, met vertragingen.`
+- **Short description** (≤ 80): `Live kaart van de treinen in Nederland en 25 andere landen, met vertragingen.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=A_ygISflrfo`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar laat op een kaart zien waar de treinen in heel Nederland zijn, van NS, Arriva, Keolis en de andere vervoerders op het spoor: volgens de dienstregeling plus hun actuele vertraging, en gekleurd naar die vertraging: groen, op tijd; oranje, 5 minuten of meer; rood, 15 of meer.
 
-En in 24 andere landen, waaronder België, Duitsland, Luxemburg, Frankrijk, Spanje, het Verenigd Koninkrijk, Zwitserland en Japan. Met één tik wissel je van land.
+En in 25 andere landen, waaronder België, Duitsland, Luxemburg, Frankrijk, Spanje, het Verenigd Koninkrijk, Zwitserland en Japan. Met één tik wissel je van land.
 
 OP DE KAART
 • Elke trein met zijn richting, snelheid, volgende halte en live vertraging.
@@ -385,6 +411,9 @@ OP DE KAART
 • Zit ik in deze trein?: met je locatie bepaalt de app in welke trein je zit (je locatie verlaat nooit je telefoon).
 • Seintje geven: laat je groepen weten dat je trein vertraging heeft, stilstaat of niet is gekomen.
 • Video's uit de cabine: bij elk station YouTube-video's vanuit de cabine, in Nederland en 20 andere landen (zo'n 2.500 video's).
+• In Engeland: alle bussen live op de kaart, met de volgende vertrekken per halte en in Londen de live aankomsttijden van TfL.
+• In Groot-Brittannië: reizen van deur tot deur met trein, metro en bus, met de looproutes, een drempelvrije optie in Londen en een melding vóór de halte waar je uitstapt.
+• Downloads: bewaar de dienstregelingen van een land op je telefoon en plan reizen offline (één land gratis; meer met Pro).
 
 GRATIS
 • Alles hierboven, zonder account, zonder advertenties.
@@ -409,14 +438,14 @@ Open data uit elk land; elke bron en licentie staat in de app onder ‘Datalicen
 ### da-DK
 
 - **App name** (≤ 30): `TrainRadar: live togkort`
-- **Short description** (≤ 80): `Live kort over tog i Danmark og 24 andre lande, med deres forsinkelser.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=cH_jIr-BXM0`
+- **Short description** (≤ 80): `Live kort over tog i Danmark og 25 andre lande, med deres forsinkelser.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=x4vL5D97TMk`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar viser live på et kort, hvor togene i Danmark kører: DSB's fjern- og regionaltog, S-tog, Lokaltog, Nordjyske Jernbaner og Øresundståg. Togene placeres efter køreplanen og flyttes med deres live forsinkelser fra Rejseplanen, farvet efter forsinkelse: grøn til tiden; gul 5 minutter eller mere; rød 15 eller mere.
 
-Og i 24 andre lande: Spanien, Sverige, Norge, Finland, Tyskland, Storbritannien, Nederlandene, Schweiz, Japan og flere. Ét tryk skifter land.
+Og i 25 andre lande: Spanien, Sverige, Norge, Finland, Tyskland, Storbritannien, Nederlandene, Schweiz, Japan og flere. Ét tryk skifter land.
 
 PÅ KORTET
 • Hvert tog med retning, hastighed, næste stop og forsinkelse.
@@ -428,6 +457,9 @@ PÅ KORTET
 • Er jeg med dette tog?: ud fra din placering gætter appen, hvilket tog du er med (din placering forlader ikke telefonen).
 • Giv besked: fortæl dine grupper, at dit tog er forsinket, holder stille eller ikke er kommet.
 • Videoer fra førerrummet: ved stationerne YouTube-videoer optaget fra førerrummet, også på danske strækninger.
+• I England: alle busser live på kortet, med næste afgange fra hvert stoppested og i London TfL's liveankomster.
+• I Storbritannien: rejser fra dør til dør med tog, undergrundsbane og bus, med gåture, en trinfri mulighed i London og en besked før det stoppested, hvor du skal af.
+• Downloads: gem et lands køreplaner på telefonen og planlæg rejser offline (ét land gratis; flere med Pro).
 
 GRATIS
 • Alt ovenstående, uden konto og uden reklamer.
@@ -452,13 +484,13 @@ DATA
 ### sv-SE
 
 - **App name** (≤ 30): `TrainRadar: tågkarta i realtid`
-- **Short description** (≤ 80): `Karta över tåg i Sverige och 24 andra länder i realtid, med förseningar.`
+- **Short description** (≤ 80): `Karta över tåg i Sverige och 25 andra länder i realtid, med förseningar.`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar visar i realtid på en karta var tågen i Sverige är: SJ, pendeltågen i Stockholm, Mälartåg, Västtågen, Pågatåg, Öresundståg, Norrtåg och de andra operatörerna. Tågen placeras enligt tidtabellen och flyttas med sina förseningar i realtid från Trafikverket och Trafiklab, färgade efter försening: grönt i tid; gult 5 minuter eller mer; rött 15 eller mer.
 
-Och i 24 andra länder: Spanien, Norge, Danmark, Finland, Tyskland, Storbritannien, Nederländerna, Schweiz, Japan med flera. Ett tryck byter land.
+Och i 25 andra länder: Spanien, Norge, Danmark, Finland, Tyskland, Storbritannien, Nederländerna, Schweiz, Japan med flera. Ett tryck byter land.
 
 PÅ KARTAN
 • Varje tåg med riktning, hastighet, nästa stopp och försening.
@@ -470,6 +502,9 @@ PÅ KARTAN
 • Är jag på det här tåget?: med din position räknar appen ut vilket tåg du sitter på (din position lämnar aldrig telefonen).
 • Tipsa om läget: berätta för dina grupper att ditt tåg är försenat, står still eller inte har kommit.
 • Videor från förarhytten: vid stationerna YouTube-videor filmade från förarhytten, även på svenska banor.
+• I England: alla bussar i realtid på kartan, med nästa avgångar från varje hållplats och i London TfL:s ankomster i realtid.
+• I Storbritannien: resor från dörr till dörr med tåg, tunnelbana och buss, med gångsträckor, ett stegfritt alternativ i London och en avisering före hållplatsen där du ska av.
+• Nedladdningar: spara ett lands tidtabeller på telefonen och planera resor offline (ett land gratis; fler med Pro).
 
 GRATIS
 • Allt ovan, utan konto och utan reklam.
@@ -494,13 +529,14 @@ DATA
 ### no-NO
 
 - **App name** (≤ 30): `TrainRadar: togkart i sanntid`
-- **Short description** (≤ 80): `Sanntidskart over tog i Norge og 24 andre land, med forsinkelser og meldinger.`
+- **Short description** (≤ 80): `Sanntidskart over tog i Norge og 25 andre land, med forsinkelser og meldinger.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=hpH5zssvg2I`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar viser i sanntid på et kart hvor togene i Norge er: Vy, SJ Norge, Go-Ahead Nordic og Flytoget. Tog med GPS vises der de faktisk er; de andre plasseres etter rutetabellen og forsinkelsen fra Entur. Alle er farget etter forsinkelse: grønn i rute; gul 5 minutter eller mer; rød 15 eller mer.
 
-Og i 24 andre land: Spania, Sverige, Danmark, Finland, Tyskland, Storbritannia, Nederland, Sveits, Japan og flere. Ett trykk bytter land.
+Og i 25 andre land: Spania, Sverige, Danmark, Finland, Tyskland, Storbritannia, Nederland, Sveits, Japan og flere. Ett trykk bytter land.
 
 PÅ KARTET
 • Hvert tog med retning, fart, neste stopp og forsinkelse.
@@ -512,6 +548,9 @@ PÅ KARTET
 • Er jeg på dette toget?: ut fra posisjonen din finner appen ut hvilket tog du sitter på (posisjonen din forlater aldri telefonen).
 • Gi beskjed: fortell gruppene dine at toget ditt er forsinket, står stille eller ikke har kommet.
 • Videoer fra førerhuset: ved stasjonene YouTube-videoer filmet fra førerhuset, også på norske strekninger.
+• I England: alle busser i sanntid på kartet, med neste avganger fra hver holdeplass og i London TfLs sanntidsankomster.
+• I Storbritannia: reiser fra dør til dør med tog, T-bane og buss, med gangstrekninger, et trinnfritt valg i London og et varsel før holdeplassen der du skal av.
+• Nedlastinger: lagre et lands rutetabeller på telefonen og planlegg reiser uten nett (ett land gratis; flere med Pro).
 
 GRATIS
 • Alt det ovenfor, uten konto og uten reklame.
@@ -536,14 +575,14 @@ DATA
 ### fi-FI
 
 - **App name** (≤ 30): `TrainRadar: junat kartalla`
-- **Short description** (≤ 80): `Suomen ja 24 muun maan junat reaaliajassa kartalla, myöhästymiset mukana.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=mgnfhlMsAm0`
+- **Short description** (≤ 80): `Suomen ja 25 muun maan junat reaaliajassa kartalla, myöhästymiset mukana.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=9oZtBhhjhWA`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar näyttää kartalla reaaliajassa, missä Suomen junat ovat: VR:n kaukojunat (InterCity, Pendolino, yöjunat ja taajamajunat) ja Helsingin seudun lähijunat. Jokainen liikkuva juna näkyy GPS-sijaintinsa mukaan, väritettynä myöhästymisen mukaan: vihreä ajallaan; keltainen vähintään 5 minuuttia; punainen vähintään 15.
 
-Ja 24 muussa maassa: Espanja, Ruotsi, Norja, Tanska, Viro, Saksa, Yhdistynyt kuningaskunta, Alankomaat, Sveitsi, Japani ja muita. Yksi napautus vaihtaa maata.
+Ja 25 muussa maassa: Espanja, Ruotsi, Norja, Tanska, Viro, Saksa, Yhdistynyt kuningaskunta, Alankomaat, Sveitsi, Japani ja muita. Yksi napautus vaihtaa maata.
 
 KARTALLA
 • Jokainen juna suuntineen, nopeuksineen, seuraavine pysähdyksineen ja myöhästymisineen.
@@ -555,6 +594,9 @@ KARTALLA
 • Olenko tässä junassa?: sijaintisi avulla sovellus päättelee, missä junassa olet (sijaintisi ei lähde puhelimesta).
 • Kerro tilanne: kerro ryhmillesi, että junasi on myöhässä, pysähtynyt tai ei ole tullut.
 • Videot ohjaamosta: asemilla ohjaamosta kuvattuja YouTube-videoita, myös Suomen radoilta.
+• Englannissa: kaikki bussit reaaliajassa kartalla, jokaisen pysäkin seuraavat lähdöt ja Lontoossa TfL:n reaaliaikaiset saapumisajat.
+• Isossa-Britanniassa: matkat ovelta ovelle junalla, metrolla ja bussilla, kävelyosuuksineen, esteetön vaihtoehto Lontoossa ja ilmoitus ennen pysäkkiä, jolla jäät pois.
+• Lataukset: säilytä maan aikataulut puhelimessa ja suunnittele matkoja offline-tilassa (yksi maa ilmaiseksi; lisää Prolla).
 
 ILMAINEN
 • Kaikki edellä mainittu, ilman tiliä ja ilman mainoksia.
@@ -579,13 +621,14 @@ Kunkin maan avointa dataa; kaikki lähteet ja lisenssit löytyvät sovelluksesta
 ### pl-PL
 
 - **App name** (≤ 30): `TrainRadar: pociągi na żywo`
-- **Short description** (≤ 80): `Mapa pociągów w Polsce i 24 innych krajach, z opóźnieniami i komunikatami.`
+- **Short description** (≤ 80): `Mapa pociągów w Polsce i 25 innych krajach, z opóźnieniami i komunikatami.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=Y_1KGOK6bdk`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar pokazuje na mapie pociągi wszystkich przewoźników na sieci PKP PLK w całej Polsce (PKP Intercity, Polregio, Koleje Mazowieckie, SKM w Trójmieście, Koleje Śląskie, Koleje Dolnośląskie, ŁKA i inni), z opóźnieniami na żywo od PKP PLK: pozycja każdego pociągu wynika z rozkładu i aktualnego opóźnienia. Kolory opóźnienia: zielony – punktualnie, bursztynowy – 5 minut lub więcej, czerwony – 15 lub więcej.
 
-A także w 24 innych krajach: Hiszpania, Czechy, Niemcy, Wielka Brytania, Irlandia, Francja, Włochy, Szwajcaria, Holandia, Japonia i inne. Jedno dotknięcie zmienia kraj.
+A także w 25 innych krajach: Hiszpania, Czechy, Niemcy, Wielka Brytania, Irlandia, Francja, Włochy, Szwajcaria, Holandia, Japonia i inne. Jedno dotknięcie zmienia kraj.
 
 NA MAPIE
 • Każdy pociąg z kierunkiem, prędkością, następnym przystankiem i opóźnieniem.
@@ -597,6 +640,9 @@ NA MAPIE
 • Czy jadę tym pociągiem?: na podstawie Twojej lokalizacji aplikacja ustala, którym pociągiem jedziesz (Twoja lokalizacja nigdy nie opuszcza telefonu).
 • Daj znać: powiedz swoim grupom, że Twój pociąg ma opóźnienie, stoi albo jeszcze nie przyjechał.
 • Filmy z kabiny: przy wielu polskich stacjach filmy z YouTube nagrane z kabiny, otwierane w chwili, gdy pociąg mija stację.
+• W Anglii: wszystkie autobusy na żywo na mapie, z najbliższymi odjazdami z każdego przystanku, a w Londynie z przyjazdami na żywo od TfL.
+• W Wielkiej Brytanii: podróże od drzwi do drzwi pociągiem, metrem i autobusem, z odcinkami pieszo, opcją bez schodów w Londynie i powiadomieniem przed przystankiem, na którym wysiadasz.
+• Pobrane: zachowaj rozkłady jazdy kraju w telefonie i planuj podróże offline (jeden kraj za darmo; więcej z Pro).
 
 ZA DARMO
 • Wszystko powyższe, bez kont i bez reklam.
@@ -621,13 +667,14 @@ Otwarte dane z każdego kraju; wszystkie źródła i licencje są w aplikacji, w
 ### cs-CZ
 
 - **App name** (≤ 30): `TrainRadar: živá mapa vlaků`
-- **Short description** (≤ 80): `Mapa vlaků v Česku a 24 dalších zemích, živě v Praze a Středočeském kraji.`
+- **Short description** (≤ 80): `Mapa vlaků v Česku a 25 dalších zemích, živě v Praze a Středočeském kraji.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=8M7gGAbAo2Y`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar ukazuje na mapě vlaky všech dopravců v celém Česku (České dráhy, RegioJet, Leo Express, Arriva a regionální dopravci) podle celostátního jízdního řádu a takto je označuje. Vlaky PID v Praze a ve Středočeském kraji ukazuje živě, s polohou a zpožděním, obarvené podle zpoždění: zelená načas, oranžová 5 minut a více, červená 15 a více.
 
-A v 24 dalších zemích: Španělsko, Slovensko, Polsko, Německo, Rakousko, Spojené království, Francie, Itálie, Švýcarsko, Japonsko a další. Jedno klepnutí přepne zemi.
+A v 25 dalších zemích: Španělsko, Slovensko, Polsko, Německo, Rakousko, Spojené království, Francie, Itálie, Švýcarsko, Japonsko a další. Jedno klepnutí přepne zemi.
 
 NA MAPĚ
 • Každý vlak se směrem, rychlostí, příští zastávkou a zpožděním (kde jsou živá data).
@@ -639,6 +686,9 @@ NA MAPĚ
 • Jedu tímto vlakem?: podle vaší polohy aplikace zjistí, kterým vlakem jedete (vaše poloha nikdy neopustí telefon).
 • Dát vědět: řekněte svým skupinám, že váš vlak má zpoždění, stojí nebo ještě nepřijel.
 • Videa z kabiny: u mnoha českých stanic videa z YouTube natočená z kabiny, která se otevřou ve chvíli, kdy vlak stanicí projíždí.
+• V Anglii: všechny autobusy živě na mapě, s nejbližšími odjezdy z každé zastávky a v Londýně s živými příjezdy od TfL.
+• Ve Velké Británii: spojení ode dveří ke dveřím vlakem, metrem a autobusem, s pěšími úseky, bezbariérovou volbou v Londýně a upozorněním před zastávkou, na které vystupujete.
+• Stažené: uložte si jízdní řády země do telefonu a hledejte spojení offline (jedna země zdarma; další s Pro).
 
 ZDARMA
 • Vše výše uvedené, bez účtů a bez reklam.
@@ -663,13 +713,14 @@ Otevřená data z každé země; všechny zdroje a licence jsou v aplikaci v č�
 ### sk
 
 - **App name** (≤ 30): `TrainRadar: mapa vlakov naživo`
-- **Short description** (≤ 80): `Mapa vlakov na Slovensku a v 24 ďalších krajinách, s meškaním a oznamami.`
+- **Short description** (≤ 80): `Mapa vlakov na Slovensku a v 25 ďalších krajinách, s meškaním a oznamami.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=fcCGmUrYH6M`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar ukazuje na mape všetky osobné vlaky na Slovensku: ZSSK, RegioJet a Leo Express, od osobných vlakov a REX až po rýchliky, EC a RJ, podľa cestovného poriadku Železníc Slovenskej republiky. Na Slovensku zatiaľ nie sú otvorené živé údaje, preto sú vlaky umiestnené podľa cestovného poriadku a sú tak aj označené; meškanie tu nesľubujeme. V krajinách so živými údajmi sú vlaky zafarbené podľa meškania: zelená načas, oranžová 5 minút a viac, červená 15 a viac.
 
-A v 24 ďalších krajinách vrátane Španielska, Česka, Maďarska, Rakúska, Poľska, Nemecka, Spojeného kráľovstva, Švajčiarska a Japonska. Jedno ťuknutie prepne krajinu.
+A v 25 ďalších krajinách vrátane Španielska, Česka, Maďarska, Rakúska, Poľska, Nemecka, Spojeného kráľovstva, Švajčiarska a Japonska. Jedno ťuknutie prepne krajinu.
 
 NA MAPE
 • Každý vlak so smerom, rýchlosťou, ďalšou zastávkou a meškaním tam, kde ho dopravcovia zverejňujú.
@@ -681,6 +732,9 @@ NA MAPE
 • Som v tomto vlaku?: podľa vašej polohy aplikácia zistí, v ktorom vlaku ste (vaša poloha neopustí telefón).
 • Dať vedieť: povedzte svojim skupinám, že váš vlak mešká, stojí alebo neprišiel.
 • Videá zo stanovišťa rušňovodiča: pri staniciach videá z YouTube natočené z kabíny, aj na slovenských tratiach (asi 2 500 videí v 21 krajinách).
+• V Anglicku: všetky autobusy naživo na mape, s najbližšími odchodmi z každej zastávky a v Londýne so živými príchodmi od TfL.
+• Vo Veľkej Británii: spojenia od dverí k dverám vlakom, metrom a autobusom, s pešími úsekmi, bezbariérovou voľbou v Londýne a upozornením pred zastávkou, na ktorej vystupujete.
+• Stiahnuté: uložte si cestovné poriadky krajiny do telefónu a hľadajte spojenia offline (jedna krajina zadarmo; ďalšie s Pro).
 
 ZADARMO
 • Všetko uvedené, bez účtov a bez reklám.
@@ -705,14 +759,14 @@ Otvorené údaje z každej krajiny; všetky zdroje a licencie sú v aplikácii v
 ### hu-HU
 
 - **App name** (≤ 30): `TrainRadar: élő vonattérkép`
-- **Short description** (≤ 80): `Vonatok térképe Magyarországon és 24 további országban, késésekkel, hírekkel.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=dlLir8YUEfY`
+- **Short description** (≤ 80): `Vonatok térképe Magyarországon és 25 további országban, késésekkel, hírekkel.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=XkQWFiK_ioM`
 - **Full description** (≤ 4000):
 
 ```
 A TrainRadar térképen mutatja a MÁV-START és a GYSEV vonatait egész Magyarországon: InterCity, EuroCity, gyors- és személyvonatok, valamint a budapesti elővárosi S, Z, G és IR vonalak, sőt a Gyermekvasút is, a MÁV-csoport menetrendje alapján. Magyarországon egyelőre nincsenek nyílt élő adatok, ezért a vonatok menetrend szerint jelennek meg, és ezt jelöljük is; itt nem ígérünk élő késéseket. Az élő adatokkal rendelkező országokban a vonatok késés szerint színeződnek: zöld, ha pontos; borostyánsárga, ha legalább 5 percet késik; piros, ha 15-öt vagy többet.
 
-És 24 további országban, köztük Spanyolországban, Ausztriában, Szlovákiában, Csehországban, Németországban, Olaszországban, az Egyesült Királyságban, Svájcban és Japánban. Egy koppintás, és országot vált.
+És 25 további országban, köztük Spanyolországban, Ausztriában, Szlovákiában, Csehországban, Németországban, Olaszországban, az Egyesült Királyságban, Svájcban és Japánban. Egy koppintás, és országot vált.
 
 A TÉRKÉPEN
 • Minden vonat iránnyal, sebességgel, következő megállóval, és késéssel ott, ahol a vasúttársaságok közzéteszik.
@@ -724,6 +778,9 @@ A TÉRKÉPEN
 • Ezen a vonaton ülök?: a helyzeted alapján az alkalmazás kitalálja, melyik vonaton utazol (a helyzeted nem hagyja el a telefont).
 • Helyzet megosztása: szólj a csoportjaidnak, hogy a vonatod késik, áll, vagy meg sem jött.
 • Videók a vezetőállásból: az állomásoknál a vezetőállásból felvett YouTube-videók, magyar vonalakon is (mintegy 2500 videó 21 országból).
+• Angliában: minden busz élőben a térképen, az egyes megállók következő indulásaival, Londonban a TfL élő érkezési idejeivel.
+• Nagy-Britanniában: háztól házig tartó utazások vonattal, metróval és busszal, gyaloglással, lépcsőmentes lehetőséggel Londonban és értesítéssel a leszállás előtt.
+• Letöltések: tárolja egy ország menetrendjeit a telefonon, és tervezzen utat offline (egy ország ingyen; több a Pro-val).
 
 INGYENES
 • Mindez fiók és hirdetések nélkül.
@@ -748,14 +805,14 @@ Nyílt adatok minden országból; minden forrás és licenc megtalálható az al
 ### et
 
 - **App name** (≤ 30): `TrainRadar: rongid kaardil`
-- **Short description** (≤ 80): `Eesti ja veel 24 riigi rongid kaardil, koos hilinemiste ja teadetega.`
-- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=ZRCxhDmVqao`
+- **Short description** (≤ 80): `Eesti ja veel 25 riigi rongid kaardil, koos hilinemiste ja teadetega.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=m7T35Pd48ME`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar näitab kaardil kõiki Elroni ronge üle Eesti: Tallinnast Tartusse, Narva, Viljandisse ja Valka ning Tartust edasi Riiga, Elroni sõiduplaani järgi. Eestis pole veel avatud reaalajaandmeid, seega paigutatakse rongid sõiduplaani järgi ja märgitakse sellisena; hilinemisi me siin ei luba. Reaalajaandmetega riikides on rongid värvitud hilinemise järgi: roheline õigel ajal, kollane 5 minutit või rohkem, punane 15 või rohkem.
 
-Ja veel 24 riigis, sealhulgas Hispaanias, Soomes, Rootsis, Norras, Poolas, Saksamaal, Ühendkuningriigis, Šveitsis ja Jaapanis. Üks puudutus vahetab riiki.
+Ja veel 25 riigis, sealhulgas Hispaanias, Soomes, Rootsis, Norras, Poolas, Saksamaal, Ühendkuningriigis, Šveitsis ja Jaapanis. Üks puudutus vahetab riiki.
 
 KAARDIL
 • Iga rong koos suuna, kiiruse, järgmise peatusega ning hilinemisega seal, kus vedajad seda avaldavad.
@@ -767,6 +824,9 @@ KAARDIL
 • Kas olen selles rongis?: sinu asukoha abil leiab rakendus, millises rongis sa oled (sinu asukoht ei lahku telefonist).
 • Anna teada: ütle oma gruppidele, et sinu rong hilineb, seisab või pole tulnud.
 • Videod juhikabiinist: jaamades juhikabiinist filmitud YouTube'i videod, ka Eesti liinidel (umbes 2500 videot 21 riigist).
+• Inglismaal: kõik bussid reaalajas kaardil, iga peatuse järgmised väljumised ja Londonis TfL-i reaalajas saabumisajad.
+• Suurbritannias: reisid uksest ukseni rongi, metroo ja bussiga, koos jalutuskäikudega, astmeteta valik Londonis ja teavitus enne peatust, kus maha lähed.
+• Allalaadimised: hoia riigi sõiduplaane telefonis ja kavanda reise võrguühenduseta (üks riik tasuta; rohkem Pro-ga).
 
 TASUTA
 • Kõik ülaltoodu, ilma kontode ja reklaamideta.
@@ -791,13 +851,14 @@ Iga riigi avaandmed; kõik allikad ja litsentsid on rakenduses jaotises „Andme
 ### zh-CN
 
 - **App name** (≤ 30): `TrainRadar：实时列车地图`
-- **Short description** (≤ 80): `英国及另外 24 个国家的列车实时地图，显示误点和通告。`
+- **Short description** (≤ 80): `英国及另外 25 个国家的列车实时地图，显示误点和通告。`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=76OUi8lVOSM`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar 在地图上显示英国大不列颠所有 National Rail 列车的位置，以及来自 Network Rail 的实时误点（每趟列车根据时刻表和实时误点定位）；还有伦敦地铁、DLR 和伦敦有轨电车，实时误点来自 TfL；北爱尔兰铁路则按时刻表显示。列车按误点着色：绿色为准点；琥珀色为误点 5 分钟或以上；红色为 15 分钟或以上。
 
-另外还有 24 个国家，包括西班牙、爱尔兰、法国、德国、意大利、葡萄牙、瑞士、荷兰、日本等。轻点一下即可切换国家。
+另外还有 25 个国家，包括西班牙、爱尔兰、法国、德国、意大利、葡萄牙、瑞士、荷兰、日本等。轻点一下即可切换国家。
 
 地图功能
 • 每趟列车的方向、速度、下一站和误点。
@@ -809,6 +870,9 @@ TrainRadar 在地图上显示英国大不列颠所有 National Rail 列车的位
 • 我在这趟车上吗？：根据您的位置，应用会判断您乘坐的是哪趟列车（您的位置绝不会离开手机）。
 • 分享动态：告诉您的群组，您的列车误点了、停下了或者还没来。
 • 驾驶室视频：在大不列颠各地的车站，可观看从驾驶室拍摄的 YouTube 视频，从列车经过该站的时刻开始播放。
+• 英格兰:所有公交车实时显示在地图上,附各站点的下一班发车时间,伦敦还有 TfL 的实时到站时间。
+• 英国:火车、地铁和公交的门到门行程,含步行路段、伦敦无台阶选项,以及下车前的提醒。
+• 下载:把一个国家的时刻表保存在手机上,离线规划行程(一个国家免费,Pro 可保存更多)。
 
 免费
 • 以上所有功能，无需账户，无广告。
@@ -832,13 +896,14 @@ TrainRadar 是开源软件，但服务器需要花钱：订阅 Pro 可以帮助�
 ### zh-TW
 
 - **App name** (≤ 30): `TrainRadar：即時列車地圖`
-- **Short description** (≤ 80): `英國及另外 24 個國家的列車即時地圖，顯示誤點和通告。`
+- **Short description** (≤ 80): `英國及另外 25 個國家的列車即時地圖，顯示誤點和通告。`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=fpDm2KqTpmk`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar 在地圖上顯示英國大不列顛所有 National Rail 列車的位置，以及來自 Network Rail 的即時誤點（每班列車依時刻表和即時誤點定位）；還有倫敦地鐵、DLR 和倫敦輕軌電車，即時誤點來自 TfL；北愛爾蘭鐵路則依時刻表顯示。列車依誤點著色：綠色為準點；琥珀色為誤點 5 分鐘以上；紅色為 15 分鐘以上。
 
-另外還有 24 個國家，包括西班牙、愛爾蘭、法國、德國、義大利、葡萄牙、瑞士、荷蘭、日本等。輕點一下即可切換國家。
+另外還有 25 個國家，包括西班牙、愛爾蘭、法國、德國、義大利、葡萄牙、瑞士、荷蘭、日本等。輕點一下即可切換國家。
 
 地圖功能
 • 每班列車的方向、速度、下一站和誤點。
@@ -850,6 +915,9 @@ TrainRadar 在地圖上顯示英國大不列顛所有 National Rail 列車的位
 • 我在這班車上嗎？：根據您的位置，App 會判斷您搭乘的是哪班列車（您的位置絕不會離開手機）。
 • 分享動態：告訴您的群組，您的列車誤點了、停住了或還沒來。
 • 駕駛室影片：在大不列顛各地的車站，可觀看從駕駛室拍攝的 YouTube 影片，從列車經過該站的那一刻開始播放。
+• 英格蘭:所有公車即時顯示在地圖上,附各站牌的下一班發車時間,倫敦還有 TfL 的即時到站時間。
+• 英國:火車、地鐵和公車的門到門行程,含步行路段、倫敦無階梯選項,以及下車前的提醒。
+• 下載:把一個國家的時刻表存在手機上,離線規劃行程(一個國家免費,Pro 可儲存更多)。
 
 免費
 • 以上所有功能，不需帳號，沒有廣告。
@@ -873,13 +941,14 @@ TrainRadar 是開源軟體，但伺服器要花錢：訂閱 Pro 能幫助它繼�
 ### zh-HK
 
 - **App name** (≤ 30): `TrainRadar：實時列車地圖`
-- **Short description** (≤ 80): `英國及另外 24 個國家的列車實時地圖，顯示延誤和通告。`
+- **Short description** (≤ 80): `英國及另外 25 個國家的列車實時地圖，顯示延誤和通告。`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=e56Pk26EqpI`
 - **Full description** (≤ 4000):
 
 ```
 TrainRadar 在地圖上顯示英國大不列顛所有 National Rail 列車的位置，以及來自 Network Rail 的實時延誤資料（每班列車按時間表和實時延誤定位）；還有倫敦地鐵、DLR 和倫敦電車，實時延誤資料來自 TfL；北愛爾蘭鐵路則按時間表顯示。列車按延誤情況顯示顏色：綠色為準時；琥珀色為延誤 5 分鐘或以上；紅色為 15 分鐘或以上。
 
-另外還有 24 個國家，包括西班牙、愛爾蘭、法國、德國、意大利、葡萄牙、瑞士、荷蘭、日本等。輕按一下即可切換國家。
+另外還有 25 個國家，包括西班牙、愛爾蘭、法國、德國、意大利、葡萄牙、瑞士、荷蘭、日本等。輕按一下即可切換國家。
 
 地圖功能
 • 每班列車的方向、速度、下一站和延誤。
@@ -891,6 +960,9 @@ TrainRadar 在地圖上顯示英國大不列顛所有 National Rail 列車的位
 • 我在這班車上嗎？：根據您的位置，應用程式會判斷您乘搭的是哪班列車（您的位置絕不會離開手機）。
 • 分享動態：告訴您的群組，您的列車延誤、停了下來或仍未到站。
 • 駕駛室影片：在大不列顛各地的車站，可觀看從駕駛室拍攝的 YouTube 影片，由列車經過該站的一刻開始播放。
+• 英格蘭:所有巴士實時顯示在地圖上,附各巴士站的下一班開出時間,倫敦還有 TfL 的實時到站時間。
+• 英國:火車、地鐵和巴士的門到門行程,包括步行路段、倫敦無梯級選項,以及下車前的提示。
+• 下載:把一個國家的時刻表儲存在手機上,離線規劃行程(一個國家免費,Pro 可儲存更多)。
 
 免費
 • 以上所有功能，毋須帳戶，沒有廣告。
@@ -914,13 +986,14 @@ TrainRadar 是開源軟件，但伺服器需要錢：訂閱 Pro 有助它繼續�
 ### fil
 
 - **App name** (≤ 30): `TrainRadar: live mapa ng tren`
-- **Short description** (≤ 80): `Live na mapa ng mga tren sa UK at 24 pang bansa, may pagkaantala at abiso.`
+- **Short description** (≤ 80): `Live na mapa ng mga tren sa UK at 25 pang bansa, may pagkaantala at abiso.`
+- **Video** (YouTube, public or unlisted, no ads): `https://www.youtube.com/watch?v=vTAxwhAuaKE`
 - **Full description** (≤ 4000):
 
 ```
 Ipinapakita ng TrainRadar sa mapa kung nasaan ang bawat tren ng National Rail sa Great Britain, kasama ang live na pagkaantala mula sa Network Rail (nakapuwesto ang bawat tren ayon sa iskedyul nito at sa live na pagkaantala), pati ang London Underground, DLR at London Trams na may live na pagkaantala mula sa TfL, at ang Northern Ireland Railways ayon sa iskedyul. May kulay ang mga tren ayon sa pagkaantala: berde, nasa oras; amber, huli nang 5 minuto o higit pa; pula, 15 o higit pa.
 
-At sa 24 pang bansa, kabilang ang Spain, Ireland, France, Germany, Italy, Portugal, Switzerland, Netherlands, Japan at iba pa. Isang tap lang para lumipat ng bansa.
+At sa 25 pang bansa, kabilang ang Spain, Ireland, France, Germany, Italy, Portugal, Switzerland, Netherlands, Japan at iba pa. Isang tap lang para lumipat ng bansa.
 
 SA MAPA
 • Bawat tren kasama ang direksyon, bilis, susunod na hintuan at pagkaantala nito.
@@ -932,6 +1005,9 @@ SA MAPA
 • Nasa tren ba ako na ito?: gamit ang iyong lokasyon, inaalam ng app kung aling tren ang sinasakyan mo (hindi kailanman lumalabas sa telepono ang iyong lokasyon).
 • Magbahagi ng paalala: sabihin sa iyong mga grupo na huli ang tren mo, nakahinto ito o hindi pa dumarating.
 • Mga video mula sa cab: sa mga istasyon sa buong Great Britain, mga cab-ride video sa YouTube na nagbubukas sa sandaling dumaan doon ang tren.
+• Sa England: lahat ng bus, live sa mapa, at sa London ang live na dating mula sa TfL.
+• Sa Great Britain: biyaheng door-to-door sa tren, Underground at bus, may abiso bago ka bumaba.
+• Mga Download: itago ang mga timetable ng isang bansa at magplano offline (isang bansa libre; higit pa sa Pro).
 
 LIBRE
 • Lahat ng nasa itaas, walang account, walang ad.

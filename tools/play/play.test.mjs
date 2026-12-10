@@ -34,7 +34,8 @@ test("production releases: staged below 100 %, complete at 100 %", () => {
 test("the en-GB listing carries its YouTube video; a bad video link is refused", () => {
   const list = parseListings(readFileSync(new URL("../../docs/play-store.md", import.meta.url), "utf8"));
   assert.match(list.find((l) => l.language === "en-GB").video, /^https:\/\/www\.youtube\.com\/watch\?v=/);
-  assert.equal(list.find((l) => l.language === "es-ES").video, undefined);
+  // A listing without one (Portuguese, Swedish) has none.
+  assert.equal(list.find((l) => l.language === "pt-PT").video, undefined);
   const md = "### en-GB\n- **App name**: `A`\n- **Short description**: `B`\n- **Video**: `https://youtube.com/shorts/x`\n- **Full description**:\n```\nC\n```\n";
   assert.throws(() => parseListings(md), /video/);
 });
