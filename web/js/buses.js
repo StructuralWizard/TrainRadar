@@ -597,6 +597,32 @@ export function parseBusRouteFavs(json) {
     return [];
   }
 }
+/** Who wrote the shared copy of the saved stops last (Capacitor Preferences): "native" or "web". */
+export const BUS_STOP_FAVS_BY = "bus-stop-favs-by";
+/**
+ * Android: what the WebView app does with the shared copy of the saved
+ * stops (the bus stop widget reads it; the native app saves stops there
+ * and marks it "native"). `by`: the marker; `shared`: the copy's text or
+ * null; `local`: this app's list; `first`: the call at start. Returns
+ * { adopt, write, mark }:
+ *  - the copy is the native app's ("native") and reads as a list: `adopt`
+ *    is that list, to make this app's own, and `mark` is "web";
+ *  - otherwise nothing is read back, and at start a list this app has is
+ *    written to the copy (`write`: its JSON), as it always was.
+ * A copy this app wrote is never adopted, so a stale one undoes nothing.
+ */
+export function reconcileBusStopFavs({ by, shared, local, first = false }) {
+  const none = { adopt: null, write: null, mark: null };
+  if (by !== "native") return first && local.length ? { ...none, write: JSON.stringify(local) } : none;
+  if (typeof shared !== "string") return none;
+  // A copy that doesn't read as a list is left alone: never taken as "no stops".
+  try {
+    if (!Array.isArray(JSON.parse(shared))) return none;
+  } catch {
+    return none;
+  }
+  return { adopt: parseBusStopFavs(shared), write: null, mark: "web" };
+}
 export const sameBusRoute = (a, b) => a.route === b.route && (a.operator || "") === (b.operator || "");
 
 /** Places by name for a journey's ends (the Worker's /v1/places,
