@@ -751,6 +751,7 @@ export const ET = {
   bucketMinor: "5–14 min",
   bucketOnTime: "Graafikus",
   moreTitle: "Veel",
+  moreHello: "Tere, rändur!",
   moreLanguage: "Keel",
   moreLanguageValue: "Eesti",
   moreAbout: "TrainRadarist",

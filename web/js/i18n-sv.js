@@ -751,6 +751,7 @@ export const SV = {
   bucketMinor: "5–14 min",
   bucketOnTime: "I tid",
   moreTitle: "Mer",
+  moreHello: "Hej, resenär!",
   moreLanguage: "Språk",
   moreLanguageValue: "Svenska",
   moreAbout: "Om TrainRadar",

@@ -749,6 +749,7 @@ export const JA = {
   bucketMinor: "5–14分",
   bucketOnTime: "定刻",
   moreTitle: "その他",
+  moreHello: "こんにちは、旅人さん！",
   moreLanguage: "言語",
   moreLanguageValue: "日本語",
   moreAbout: "TrainRadarについて",

@@ -32,6 +32,7 @@ import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.nativeapp.country.AreaMap
 import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
+import com.metranos.trainradar.nativeapp.more.MoreHost
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
 import com.metranos.trainradar.nativeapp.ui.theme.BrandTheme
@@ -144,6 +145,7 @@ class NativeMapActivity : ComponentActivity() {
                 val search by m.search.collectAsStateWithLifecycle()
                 val focus by m.focus.collectAsStateWithLifecycle()
                 var current by remember { mutableStateOf(settings) }
+                var more by remember { mutableStateOf(false) }
                 val actions = remember {
                     SheetActions(
                         onClose = { m.select(null) },
@@ -200,6 +202,7 @@ class NativeMapActivity : ComponentActivity() {
                     onBack = { finish() },
                     sheets = sheets,
                     notices = hooks,
+                    onMore = { more = true },
                     onCountry = countries::open,
                 ) }
                 if (n != null && m is EngineMapViewModel) {
@@ -215,6 +218,8 @@ class NativeMapActivity : ComponentActivity() {
                     )
                 }
                 countries.Host(mapAvailable, m as? AreaMap)
+                // More (step N4), over the map: settings shared with the WebView app, backup, About.
+                if (more) MoreHost(args, ui.trains.size.takeIf { !ui.loading && !ui.offline && !ui.failed }, onDismiss = { more = false })
             }
         }
     }

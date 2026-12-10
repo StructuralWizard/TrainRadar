@@ -751,6 +751,7 @@ export const HU = {
   bucketMinor: "5–14 perc",
   bucketOnTime: "Pontos",
   moreTitle: "Továbbiak",
+  moreHello: "Szia, utazó!",
   moreLanguage: "Nyelv",
   moreLanguageValue: "Magyar",
   moreAbout: "A TrainRadarról",
