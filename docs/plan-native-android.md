@@ -410,9 +410,10 @@ already handles, since the engine does the per-country work.
   are listed under the empty bus search. They are kept where the WebView
   app keeps its copy for the bus stop widget (Capacitor Preferences,
   `bus-stop-favs`, the web's fields), and the widgets are refreshed. The
-  WebView app, which writes that copy on each of its own changes, now
-  takes it back at start and on resume when it differs
-  (`syncBusStopFavs`), so both apps show the same stops.
+  native app marks the copy as its own (`bus-stop-favs-by`: "native"),
+  and the WebView app then takes it at start and on resume
+  (`syncBusStopFavs`) and marks it "web", as it does on its own saves; a
+  copy the WebView app wrote itself is never read back.
 - **Not yet:** reordering, the favourites pager, home-screen shortcuts,
   saved bus routes, Radi's "yay" on the first favourite.
 

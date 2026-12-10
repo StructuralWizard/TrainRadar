@@ -154,7 +154,7 @@ class NativeMapActivity : ComponentActivity() {
                     // The saved stops: where the WebView app and the bus stop widget read them.
                     readStopFavs = { getSharedPreferences("CapacitorStorage", MODE_PRIVATE).getString(Buses.STOP_FAVS_KEY, null) },
                     writeStopFavs = { v ->
-                        getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.STOP_FAVS_KEY, v).apply()
+                        getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.STOP_FAVS_KEY, v).putString(Buses.STOP_FAVS_BY, "native").apply()
                         WidgetRefresh.now(applicationContext)
                     },
                 )

@@ -466,6 +466,9 @@ object Buses {
     // ---- Saved bus stops (the stop card's star), newest first, kept on the phone ----
 
     const val STOP_FAVS_KEY = "bus-stop-favs"
+
+    /** Who wrote the saved stops last: "native" here, so the WebView app takes them; it writes "web". */
+    const val STOP_FAVS_BY = "bus-stop-favs-by"
     const val FAVS_MAX = 30
     private val FAV_ID = Regex("^[A-Za-z0-9_-]{1,40}$")
 
