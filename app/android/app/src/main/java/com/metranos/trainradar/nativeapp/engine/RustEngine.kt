@@ -2,13 +2,14 @@ package com.metranos.trainradar.nativeapp.engine
 
 import com.metranos.trainradar.engine.NativeEngine
 import com.metranos.trainradar.engine.engineVersion
+import com.metranos.trainradar.nativeapp.plan.PlanEngine
 
 /**
  * The engine (crates/engine-ffi, the browser's engine built for Android)
  * behind the interfaces the loader and the feeds use. Call it from one
  * thread at a time (the view model's engine dispatcher).
  */
-class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
+class RustEngine(country: String) : EngineLoader, FeedSink, PlanEngine, AutoCloseable {
     private val e = NativeEngine()
     private val clock: () -> Long = System::currentTimeMillis
 
@@ -58,11 +59,13 @@ class RustEngine(country: String) : EngineLoader, FeedSink, AutoCloseable {
 
     fun profileJson(index: Int, nowMs: Long): String = e.profileJson(index.toULong(), nowMs.toDouble())
 
-    fun stationBoardJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
+    override fun stationBoardJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
         e.stationBoardJson(id, nowMs.toDouble(), horizonSecs, limit.toUInt())
 
-    fun stationArrivalsJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
+    override fun stationArrivalsJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
         e.stationArrivalsJson(id, nowMs.toDouble(), horizonSecs, limit.toUInt())
+
+    override fun trainOnDateJson(number: String, atMs: Long): String = e.trainOnDateJson(number, atMs.toDouble())
 
     fun approachingJson(id: String, nowMs: Long, horizonSecs: Int): String = e.approachingJson(id, nowMs.toDouble(), horizonSecs)
 

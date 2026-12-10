@@ -8,6 +8,7 @@ import com.metranos.trainradar.SceneTrain
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
 import com.metranos.trainradar.nativeapp.country.AreaMap
+import com.metranos.trainradar.nativeapp.engine.DataSource
 import com.metranos.trainradar.nativeapp.engine.EngineFeeds
 import com.metranos.trainradar.nativeapp.engine.FeedSink
 import com.metranos.trainradar.nativeapp.engine.Manifest
@@ -15,6 +16,9 @@ import com.metranos.trainradar.nativeapp.engine.RefData
 import com.metranos.trainradar.nativeapp.engine.RefDataLoader
 import com.metranos.trainradar.nativeapp.engine.RustEngine
 import com.metranos.trainradar.nativeapp.live.FeedSource
+import com.metranos.trainradar.nativeapp.plan.PlanSheets
+import com.metranos.trainradar.nativeapp.plan.Planner
+import com.metranos.trainradar.nativeapp.plan.When
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.Places
 import com.metranos.trainradar.nativeapp.search.Search
@@ -157,8 +161,14 @@ class EngineMapViewModel(
     private val fmt: Format? = null,
     /** The site, for links to share ("https://mytrainradar.com/"), or null. */
     private val site: String? = null,
+    /** The plan-ahead files (the site's `data/plan/`); null: no date field. */
+    private val plan: DataSource? = null,
 ) : ViewModel(), TrainMapModel, AreaMap {
     private val engineThread = Dispatchers.IO.limitedParallelism(1)
+
+    /** Plan ahead's engine: its own thread, so loading a date's files never holds up the map. */
+    private val planThread = Dispatchers.IO.limitedParallelism(1)
+    private val planner = plan?.let { src -> Planner(src) { RustEngine(country) } }
     private val _ui = MutableStateFlow(MapUi())
     private val _card = MutableStateFlow<TrainCard?>(null)
     private val _layers = MutableStateFlow<List<Scene.Layer>>(emptyList())
@@ -177,13 +187,22 @@ class EngineMapViewModel(
     /** What the sheet shows, by what survives the engine reordering its trains. */
     private sealed interface Open {
         data class Train(val tripId: String, val number: String, val all: Boolean = false) : Open
-        data class Station(val id: String, val arriving: Boolean = false) : Open
+
+        /** [whenMs]: the board from that date and time (plan ahead), null for now. */
+        data class Station(val id: String, val arriving: Boolean = false, val whenMs: Long? = null) : Open
+
+        /** Train [number] on the day of [whenMs], by timetable. */
+        data class TrainDay(val number: String, val whenMs: Long) : Open
     }
+
+    /** A plan-ahead answer for [key] (station|when, or number|when); null JSON while loading. */
+    private data class Planned(val key: String, val a: String?, val b: String? = null)
 
     // Only touched on the engine's thread.
     private var open: Open? = null
     private var backTo: Pair<Open, String>? = null
     private var stationAt = 0L
+    private var planned: Planned? = null
     private var tripCache: Triple<String, Int?, String>? = null
 
     @Volatile
@@ -197,6 +216,9 @@ class EngineMapViewModel(
 
     @Volatile
     private var lastFix: Pair<Double, Double>? = null
+
+    /** The last station opened: where plan ahead loads its núcleo for a train on a date. */
+    private var lastStation: Pair<Double, Double>? = null
 
     /** The selected train, by what survives the engine reordering its trains. */
     private var selectedId: Pair<String, String>? = null
@@ -363,6 +385,25 @@ class EngineMapViewModel(
                 stationAt = now
                 val region = manifest?.regions?.firstOrNull { it.code != "ld" && it.near(st.lat, st.lon, 0.05) }?.name
                 val away = lastFix?.let { (lat, lon) -> Places.km(lat, lon, st.lat, st.lon) * 1000 }
+                val whenMs = o.whenMs
+                if (whenMs != null) {
+                    // A chosen date: that day's timetable from the plan-ahead engine.
+                    val base = Sheets.station(f, st.id, st.name, st.lat, st.lon, "[]", "[]", now, region, away, site) { colors[it] }
+                    val key = "${st.id}|$whenMs"
+                    val p = planned?.takeIf { it.key == key }
+                    val noData = planner?.let { PlanSheets.beyond(whenMs, it.until, f.zoneId) } ?: false
+                    if (p == null && !noData) loadPlan(key, listOf(st.lat to st.lon), 0.05) { pl ->
+                        pl.stationBoardJson(st.id, whenMs, BOARD_HORIZON_SECS, 300) to pl.stationArrivalsJson(st.id, whenMs, BOARD_HORIZON_SECS, 300)
+                    }
+                    val board = p?.a ?: "[]"
+                    val sheet = base.copy(
+                        routes = PlanSheets.routes(board) { colors[it] },
+                        departures = PlanSheets.departures(f, board) { colors[it] },
+                        arriving = PlanSheets.arrivals(f, p?.b ?: "[]") { colors[it] },
+                    )
+                    _detail.value = Detail.Station(sheet, o.arriving, back, planWhen(whenMs, loading = p?.a == null && !noData, noData = noData))
+                    return
+                }
                 val sheet = Sheets.station(
                     f, st.id, st.name, st.lat, st.lon,
                     e.stationBoardJson(st.id, now, BOARD_HORIZON_SECS, 200),
@@ -371,7 +412,49 @@ class EngineMapViewModel(
                 ) { colors[it] }
                 // Departures open their train while it is on the map.
                 val rows = sheet.departures.map { r -> r.copy(index = e.findTrain(r.tripId, r.number).takeIf { it >= 0 }) }
-                _detail.value = Detail.Station(sheet.copy(departures = rows), o.arriving, back)
+                _detail.value = Detail.Station(sheet.copy(departures = rows), o.arriving, back, planWhen(null))
+            }
+            is Open.TrainDay -> {
+                val key = "${o.number}|${o.whenMs}"
+                val p = planned?.takeIf { it.key == key }
+                val noData = planner?.let { PlanSheets.beyond(o.whenMs, it.until, f.zoneId) } ?: false
+                if (p == null && !noData) {
+                    // Long distance everywhere, and the núcleos near the user or the last station.
+                    val near = listOfNotNull(lastFix, lastStation)
+                    loadPlan(key, near, 0.5) { pl -> pl.trainOnDateJson(o.number, o.whenMs) to null }
+                }
+                val runs = when {
+                    noData -> emptyList()
+                    p?.a == null -> null
+                    else -> PlanSheets.trainDay(f, p.a)
+                }
+                _detail.value = Detail.TrainDay(o.number, runs, planWhen(o.whenMs, loading = runs == null, noData = noData) ?: return, back)
+            }
+        }
+    }
+
+    /** The date field's state, or null where plan ahead isn't offered. */
+    private fun planWhen(whenMs: Long?, loading: Boolean = false, noData: Boolean = false): When? {
+        val p = planner ?: return null
+        return When(whenMs, p.until, fmt?.zoneId?.id ?: "Europe/Madrid", loading, noData)
+    }
+
+    /**
+     * Ask the plan-ahead engine (on its own thread) for [key]'s answer, then
+     * draw the open sheet again; a failure shows an empty board, as the web.
+     */
+    private fun loadPlan(key: String, points: List<Pair<Double, Double>>, d: Double, ask: (RustEngine) -> Pair<String, String?>) {
+        val pl = planner ?: return
+        if (planned?.key == key) return
+        planned = Planned(key, null)
+        viewModelScope.launch(planThread) {
+            val answer = runCatching { ask(pl.ready(points, d)) }
+                .onFailure { android.util.Log.w("TrainRadarNative", "plan ahead", it) }
+                .getOrDefault("[]" to "[]")
+            withContext(engineThread) {
+                if (planned?.key != key) return@withContext
+                planned = Planned(key, answer.first, answer.second ?: "[]")
+                engine?.let { render(it, clock()) }
             }
         }
     }
@@ -381,6 +464,7 @@ class EngineMapViewModel(
         return when (val d = _detail.value) {
             is Detail.Train -> o to d.sheet.share.title
             is Detail.Station -> o to d.sheet.name
+            is Detail.TrainDay -> o to (fmt?.tx?.t("trainDayTitle", "n" to d.number) ?: d.number)
             null -> null
         }
     }
@@ -393,7 +477,12 @@ class EngineMapViewModel(
         val e = engine ?: return run { _search.value = SearchUi(query) }
         viewModelScope.launch(engineThread) {
             val q = query.trim()
-            _search.value = if (q.isEmpty()) SearchUi(query) else Search.run(q, e.searchJson(q, 8), stationIndex.values.toList(), country == "es").copy(query = query)
+            _search.value = if (q.isEmpty()) {
+                SearchUi(query)
+            } else {
+                val day = if (planner != null) PlanSheets.dayNumber(q) else null
+                Search.run(q, e.searchJson(q, 8), stationIndex.values.toList(), country == "es").copy(query = query, trainDay = day)
+            }
         }
     }
 
@@ -420,14 +509,15 @@ class EngineMapViewModel(
 
     override fun openStation(id: String) = openStationAt(id, fly = false, from = null)
 
-    private fun openStationAt(id: String, fly: Boolean, from: Pair<Open, String>?) {
+    private fun openStationAt(id: String, fly: Boolean, from: Pair<Open, String>?, whenMs: Long? = null) {
         val e = engine ?: return
         if (fmt == null) return
         viewModelScope.launch(engineThread) {
             val st = stationIndex[id] ?: return@launch
             selectedId = null
             backTo = from
-            open = Open.Station(id)
+            lastStation = st.lat to st.lon
+            open = Open.Station(id, whenMs = whenMs)
             render(e, clock())
             if (fly) focusOn(st.lat, st.lon, 15f)
         }
@@ -444,6 +534,15 @@ class EngineMapViewModel(
     override fun openDeparture(tripId: String, number: String) {
         val e = engine ?: return
         viewModelScope.launch(engineThread) {
+            // From a board on a date: the train that day, by timetable.
+            val whenMs = (open as? Open.Station)?.whenMs
+            if (whenMs != null) {
+                backTo = currentLabel()
+                selectedId = null
+                open = Open.TrainDay(number, whenMs)
+                render(e, clock())
+                return@launch
+            }
             val i = e.findTrain(tripId, number).takeIf { it >= 0 } ?: return@launch
             showTrain(e, i, fly = true, from = currentLabel())
         }
@@ -475,13 +574,48 @@ class EngineMapViewModel(
         }
     }
 
+    override fun setWhen(ms: Long?) {
+        val e = engine ?: return
+        viewModelScope.launch(engineThread) {
+            open = when (val o = open) {
+                is Open.Station -> o.copy(whenMs = ms)
+                is Open.TrainDay -> o.copy(whenMs = ms ?: clock())
+                else -> return@launch
+            }
+            render(e, clock())
+        }
+    }
+
+    override fun openTrainDay(number: String) {
+        val e = engine ?: return
+        if (planner == null || fmt == null) return
+        _search.value = null
+        viewModelScope.launch(engineThread) {
+            selectedId = null
+            backTo = null
+            // Tomorrow at this time, as the web.
+            open = Open.TrainDay(number, clock() + DAY_MS)
+            render(e, clock())
+        }
+    }
+
+    override fun openDayStop(id: String, depSecs: Long) {
+        val from = currentLabel()
+        // Its board from five minutes before the train leaves (main.js renderTrainDay).
+        openStationAt(id, fly = true, from = from, whenMs = depSecs * 1000 - 5 * 60_000)
+    }
+
     override fun back() {
         val e = engine ?: return
         viewModelScope.launch(engineThread) {
             val (o, _) = backTo ?: return@launch
             backTo = null
             when (o) {
-                is Open.Station -> openStationAt(o.id, fly = true, from = null)
+                is Open.Station -> openStationAt(o.id, fly = true, from = null, whenMs = o.whenMs)
+                is Open.TrainDay -> {
+                    open = o
+                    render(e, clock())
+                }
                 is Open.Train -> {
                     val i = e.findTrain(o.tripId, o.number).takeIf { it >= 0 } ?: return@launch
                     showTrain(e, i, fly = true, from = null)
@@ -593,8 +727,8 @@ class EngineMapViewModel(
             withContext(engineThread) {
                 when (open) {
                     is Open.Train -> render(e, now)
-                    is Open.Station -> if (now - stationAt >= STATION_EVERY_MS) render(e, now)
-                    null -> {}
+                    is Open.Station -> if (open.let { it is Open.Station && it.whenMs == null } && now - stationAt >= STATION_EVERY_MS) render(e, now)
+                    is Open.TrainDay, null -> {}
                 }
             }
             return
@@ -610,6 +744,7 @@ class EngineMapViewModel(
         // UniFFI frees the engine once the calls in flight have returned.
         engine?.close()
         engine = null
+        planner?.close()
     }
 
     companion object {
@@ -629,5 +764,7 @@ class EngineMapViewModel(
 
         /** How often an open station's board is read again. */
         const val STATION_EVERY_MS = 15_000L
+
+        private const val DAY_MS = 86_400_000L
     }
 }

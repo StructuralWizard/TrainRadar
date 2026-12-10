@@ -2,6 +2,8 @@ package com.metranos.trainradar.nativeapp.ui
 
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.Scene
+import com.metranos.trainradar.nativeapp.plan.DayRun
+import com.metranos.trainradar.nativeapp.plan.When
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
@@ -63,8 +65,15 @@ sealed interface Detail {
     /** [key]: the train on the map (its ring), null when it isn't drawn. */
     data class Train(val sheet: TrainSheet, val key: String?, val lat: Double, val lon: Double, override val back: String? = null) : Detail
 
-    /** [arriving]: the "on their way" tab rather than the departures. */
-    data class Station(val sheet: StationSheet, val arriving: Boolean = false, override val back: String? = null) : Detail
+    /**
+     * [arriving]: the "on their way" tab rather than the departures (with a
+     * date: the timetable's arrivals). [plan]: the date field, null where
+     * plan ahead isn't offered.
+     */
+    data class Station(val sheet: StationSheet, val arriving: Boolean = false, override val back: String? = null, val plan: When? = null) : Detail
+
+    /** Train [number] on a date, by timetable (plan ahead); [runs] null while loading. */
+    data class TrainDay(val number: String, val runs: List<DayRun>?, val plan: When, override val back: String? = null) : Detail
 }
 
 /** Where the map should go: a point at a Google zoom, or a box [south, west, north, east]. */
@@ -136,6 +145,15 @@ interface TrainMapModel {
 
     /** "Back to …": the sheet this one was opened from. */
     fun back() {}
+
+    /** The sheet's date and time (plan ahead), or null for now. */
+    fun setWhen(ms: Long?) {}
+
+    /** Train [number]'s timetable on another day (from the search). */
+    fun openTrainDay(number: String) {}
+
+    /** A stop of a train on a date: its station's board from just before [depSecs]. */
+    fun openDayStop(id: String, depSecs: Long) {}
 
     /** Reads data while the screen is visible; cancelled when it isn't. */
     suspend fun run()

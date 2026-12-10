@@ -15,6 +15,8 @@ data class Region(
     val name: String = code,
     /** [south, west, north, east], or null. */
     val bbox: List<Double>? = null,
+    /** The last day (YYYY-MM-DD) any of its trains runs in the file's window (plan ahead), or null. */
+    val until: String? = null,
 ) {
     /** Whether its box holds the point, give or take [d] degrees. */
     fun near(lat: Double, lon: Double, d: Double): Boolean {
@@ -54,6 +56,7 @@ data class Manifest(
                         tz = r.optString("tz", "").takeIf { it.isNotEmpty() && !r.isNull("tz") },
                         name = r.optString("name", "").ifEmpty { r.getString("code") },
                         bbox = r.optJSONArray("bbox")?.let { b -> (0 until b.length()).map { b.getDouble(it) } }?.takeIf { it.size == 4 },
+                        until = r.optString("until", "").takeIf { it.isNotEmpty() && !r.isNull("until") },
                     )
                 }
             }

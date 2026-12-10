@@ -49,6 +49,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.metranos.trainradar.nativeapp.ui.theme.LocalMotion
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.metranos.trainradar.nativeapp.brand.BrandStates
+import com.metranos.trainradar.nativeapp.brand.MapState
+import com.metranos.trainradar.nativeapp.brand.RadiPanel
+import com.metranos.trainradar.nativeapp.brand.SearchStart
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -113,6 +123,8 @@ class SheetState(
     val onPickTrain: (TrainHit) -> Unit,
     val onPickPlace: (PlaceHit) -> Unit,
     val onStation: (String) -> Unit,
+    /** A train number's timetable on another day (plan ahead). */
+    val onTrainDay: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -141,6 +153,18 @@ fun LiveMapScreen(
     var target by remember { mutableStateOf<CameraTarget?>(null) }
     var sheet by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(false) }
+    // Brand step 7: Radi pings when loading takes over a second.
+    var longLoad by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.loading) {
+        longLoad = false
+        if (ui.loading) {
+            kotlinx.coroutines.delay(BrandStates.PINGING_AFTER_MS)
+            longLoad = true
+        }
+    }
+    val mapState = BrandStates.mapState(ui.loading, ui.offline, ui.failed, if (longLoad) BrandStates.PINGING_AFTER_MS else 0L)
+    // Brand step 4: the search's mode tiles narrow the results to trains or to places.
+    var searchMode by remember { mutableStateOf(SearchMode.ALL) }
     val detail = sheets?.detail
     val search = sheets?.search
     val wtx = sheets?.tx
@@ -152,7 +176,7 @@ fun LiveMapScreen(
     // The selected train: the sheet's when one is open, else the tapped one.
     val ringed = when (detail) {
         is Detail.Train -> detail.key
-        is Detail.Station -> null
+        is Detail.Station, is Detail.TrainDay -> null
         null -> selected
     }
     // The view model's moves (a search hit, a train opened from a sheet).
@@ -187,6 +211,7 @@ fun LiveMapScreen(
         topBar = {
             if (search != null && sheets != null && wtx != null) {
                 SearchBar(search.query, wtx, sheets.onSearch)
+                LaunchedEffect(Unit) { searchMode = SearchMode.ALL }
             } else TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -227,13 +252,21 @@ fun LiveMapScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (mapAvailable) {
-                TrainMap(ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select, onStation = { id -> sheets?.onStation?.invoke(id) })
+                TrainMap(
+                    ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
+                    onStation = { id -> sheets?.onStation?.invoke(id) },
+                    pingLoops = LocalMotion.current.loops,
+                )
             } else {
                 TrainList(ui.trains, tx)
             }
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)) {
+                if (mapState == MapState.OFFLINE) {
+                    // Brand step 7: offline, with Radi (the engine keeps the timetable's trains).
+                    RadiPanel(mapState, if (ui.failed) tx.offline else tx.noSignal, Modifier.fillMaxWidth(), compact = true)
+                    Spacer(Modifier.size(8.dp))
+                }
                 val note = when {
-                    ui.offline || ui.failed -> tx.offline
                     location == LocationState.LOCATING -> tx.locating
                     location == LocationState.DENIED -> tx.locationDenied
                     location == LocationState.PHONE_OFF -> tx.locationPhoneOff
@@ -251,10 +284,12 @@ fun LiveMapScreen(
                         onClose = { select(null) }, onBack = a.onBack, onShare = a.onShare, onLink = a.onLink, onTrain = a.onTrain,
                         onDeparture = a.onDeparture, onStop = { n, la, lo -> following = false; a.onStop(n, la, lo) }, onAllStops = a.onAllStops,
                         onArriving = a.onArriving, onFollow = { following = !following },
+                        onWhen = a.onWhen, onDayStop = a.onDayStop,
                     )
                     when (detail) {
                         is Detail.Train -> TrainSheetView(detail.sheet, detail.back, following, wtx, withFollow)
-                        is Detail.Station -> StationSheetView(detail.sheet, detail.arriving, detail.back, wtx, withFollow)
+                        is Detail.Station -> StationSheetView(detail.sheet, detail.arriving, detail.back, wtx, withFollow, detail.plan)
+                        is Detail.TrainDay -> TrainDaySheetView(detail.number, detail.runs, detail.plan, detail.back, wtx, withFollow)
                     }
                     Spacer(Modifier.size(8.dp))
                 } else if (card != null) {
@@ -273,9 +308,38 @@ fun LiveMapScreen(
                 }
                 if (ui.trains.isNotEmpty() && detail == null) Legend(ui.trains, tx)
             }
+            if (mapState == MapState.PINGING && ui.trains.isEmpty()) {
+                RadiPanel(mapState, tx.pinging, Modifier.align(Alignment.Center))
+            }
+            // Brand step 4: the map dims while the search is open.
+            val motion = LocalMotion.current
+            val dim by animateFloatAsState(if (search != null) 0.6f else 0f, motion.base(), label = "dim")
+            if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
             if (search != null && wtx != null && sheets != null) {
                 Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    SearchResults(search, wtx, sheets.onPickTrain, sheets.onPickPlace)
+                    if (search.query.isBlank()) {
+                        SearchStart(
+                            tiles = listOf(
+                                tx.tileTrains to { searchMode = SearchMode.TRAINS },
+                                tx.stations to { searchMode = SearchMode.PLACES },
+                                tx.tileNearby to {
+                                    sheets.onSearch(null)
+                                    if (location != LocationState.ON && location != LocationState.LOCATING) onLocation()
+                                },
+                            ),
+                            hint = tx.searchTry(country == "es"),
+                        )
+                    } else {
+                        // Results cross-fade as they change (quick), not a full re-animation.
+                        val shown = when (searchMode) {
+                            SearchMode.ALL -> search
+                            SearchMode.TRAINS -> search.copy(places = emptyList())
+                            SearchMode.PLACES -> search.copy(trains = emptyList(), trainDay = null)
+                        }
+                        Crossfade(shown, animationSpec = motion.quick(), label = "results") { s ->
+                            SearchResults(s, wtx, sheets.onPickTrain, sheets.onPickPlace, sheets.onTrainDay)
+                        }
+                    }
                 }
             }
         }
@@ -306,6 +370,8 @@ private fun TrainMap(
     sizeFactor: Double,
     onSelect: (String?) -> Unit,
     onStation: (String) -> Unit,
+    /** The selected train pings (brand step 8); false with "Remove animations". */
+    pingLoops: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -322,13 +388,16 @@ private fun TrainMap(
     }
     LaunchedEffect(layers) { view.setStatic(layers) }
     LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }
-    LaunchedEffect(trains, sizeFactor, selected, settings.stopped) {
+    LaunchedEffect(trains, sizeFactor, selected, settings.stopped, pingLoops) {
         view.setTrains(
             trains.map { SceneTrain(it.key, it.lat, it.lon, it.delayClass, it.bearing, it.chip, flags = it.flags) },
             sizeFactor,
             selected,
             settings.stopped,
         )
+        // Only a live train pings: a timetable-only one (no feed) keeps its still ring.
+        val live = trains.firstOrNull { it.key == selected }?.takeIf { it.flags and com.metranos.trainradar.NativeScene.FLAG_SCHEDULED == 0 }
+        view.setPing(live?.lat, live?.lon, sizeFactor, pingLoops)
     }
     LaunchedEffect(near?.lat, near?.lon, near?.accuracyM) { view.setUser(near?.lat, near?.lon, near?.accuracyM ?: 0.0) }
     LaunchedEffect(target?.seq) {
@@ -343,7 +412,15 @@ private fun TrainMap(
 private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Brand step 4: the field grows to full width from the left (base).
+    val motion = LocalMotion.current
+    val grow = remember { Animatable(if (motion.reduced) 1f else 0.4f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, motion.base()) }
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp)
+            .graphicsLayer { scaleX = grow.value; transformOrigin = TransformOrigin(0f, 0.5f) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         IconButton(onClick = { onSearch(null) }) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tx.t("close"))
         }
@@ -487,3 +564,6 @@ private fun Legend(trains: List<MapTrain>, tx: NativeTexts) {
         }
     }
 }
+
+/** What the search shows, after a mode tile (brand step 4). */
+private enum class SearchMode { ALL, TRAINS, PLACES }
