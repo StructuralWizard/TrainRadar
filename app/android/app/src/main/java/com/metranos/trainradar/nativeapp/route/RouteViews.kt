@@ -1,6 +1,7 @@
 package com.metranos.trainradar.nativeapp.route
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -145,16 +146,24 @@ private fun EndField(field: RouteField, label: String, text: String, tag: String
 
 @Composable
 private fun Suggestions(s: RouteSuggest, tx: WebTexts, onPick: (RouteField, PlaceHit) -> Unit, onPickPlace: (RouteField, com.metranos.trainradar.nativeapp.mixed.MPlace) -> Unit) {
+    // A pick puts the keyboard away: it covered the journeys found.
+    val focus = LocalFocusManager.current
     Column(Modifier.fillMaxWidth().testTag("route-sugg")) {
         for (h in s.hits) {
             val kind = if (h is PlaceHit.OfCity) tx.t("placeCity") else tx.t("searchStation")
-            Row(Modifier.fillMaxWidth().clickable { onPick(s.field, h) }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("route-sugg-row")) {
+            Row(Modifier.fillMaxWidth().clickable {
+                focus.clearFocus()
+                onPick(s.field, h)
+            }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("route-sugg-row")) {
                 Text(h.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(" · $kind", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
         for (p in s.places) {
-            Row(Modifier.fillMaxWidth().clickable { onPickPlace(s.field, p) }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("route-sugg-place")) {
+            Row(Modifier.fillMaxWidth().clickable {
+                focus.clearFocus()
+                onPickPlace(s.field, p)
+            }.padding(horizontal = 8.dp, vertical = 10.dp).testTag("route-sugg-place")) {
                 Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (p.kind == "stop") Text(" · ${tx.t("busStopTitle")}", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
