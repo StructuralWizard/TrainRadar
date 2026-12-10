@@ -225,7 +225,8 @@ public class AppSmokeTest {
             assertTrue("UK trains: " + trains, trains.matches("[1-9]\\d* GB \\([1-9]\\d* with a delay\\), [1-9]\\d* NI; chip UK; saved uk"));
         } finally {
             try {
-                eval("localStorage.setItem('country', 'es'); return true;");
+                // Both places the app keeps the country (the native map's picker reads Preferences).
+                eval("localStorage.setItem('country', 'es'); window.Capacitor.Plugins.Preferences.set({ key: 'country', value: 'es' }); return true;");
             } catch (RuntimeException e) {
                 // the next test starts from the saved view anyway
             }
