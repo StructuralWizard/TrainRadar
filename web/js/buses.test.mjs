@@ -351,3 +351,37 @@ test("London stops: TfL's predicted arrivals come first-hand; the timetable only
   // Nothing from TfL: the timetable as it is.
   assert.deepEqual(withArrivals(list, [], now), list);
 });
+
+test("the WebView app takes only the saved stops the native app wrote", async () => {
+  const { reconcileBusStopFavs, parseBusStopFavs } = await import("./buses.js");
+  const stop = (id, name) => ({ id, name, lon: -0.1276, lat: 51.5074 });
+  const local = parseBusStopFavs(JSON.stringify([stop("490S", "Trafalgar Square")]));
+  const native = JSON.stringify([stop("490X", "Whitehall"), stop("490S", "Trafalgar Square")]);
+  const none = { adopt: null, write: null, mark: null };
+
+  // The native app saved a stop: its list is taken, and the copy marked as read.
+  const taken = reconcileBusStopFavs({ by: "native", shared: native, local, first: true });
+  assert.deepEqual(taken.adopt.map((s) => s.id), ["490X", "490S"]);
+  assert.equal(taken.mark, "web");
+  // …and nothing is written over it first: the old startup write would have lost "490X".
+  assert.equal(taken.write, null);
+  // The same on coming back to the app.
+  assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: native, local }).adopt.map((s) => s.id), ["490X", "490S"]);
+  // The native app forgot every stop: an empty list is a list, and is taken.
+  assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: "[]", local }).adopt, []);
+
+  // The copy is this app's own, or nobody's yet: never read back, even when it differs (a stale copy undoes nothing).
+  assert.deepEqual(reconcileBusStopFavs({ by: "web", shared: native, local }), none);
+  assert.deepEqual(reconcileBusStopFavs({ by: null, shared: native, local }), none);
+  // At start it is written from here, as before (stops saved before the widget existed)…
+  assert.deepEqual(reconcileBusStopFavs({ by: "web", shared: null, local, first: true }), { ...none, write: JSON.stringify(local) });
+  assert.deepEqual(reconcileBusStopFavs({ by: null, shared: null, local, first: true }), { ...none, write: JSON.stringify(local) });
+  // …unless there is nothing to write.
+  assert.deepEqual(reconcileBusStopFavs({ by: null, shared: null, local: [], first: true }), none);
+
+  // Marked native but the copy is missing: nothing happens, and nothing is written over it.
+  assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: null, local, first: true }), none);
+  // Rubbish in a native-marked copy is left alone: never taken as "no stops".
+  assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: "{not json", local }), none);
+  assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: '{"id":"490X"}', local }), none);
+});

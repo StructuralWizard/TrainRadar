@@ -19,7 +19,7 @@ import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo,
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks, tripForAlerts } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, BUS_STOP_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1817,25 +1817,20 @@ let busStopFavs = parseBusStopFavs(store.get(BUS_STOP_FAVS_KEY));
 // keeps for the widget, and says so (`bus-stop-favs-by`: "native"). Only
 // then is the copy taken here; this app's own saves mark it "web". A copy
 // this app wrote is never read back, so a stale one can't undo anything.
-const BUS_STOP_FAVS_BY = "bus-stop-favs-by";
 async function syncBusStopFavs(first = false) {
   if (CONFIG.platform !== "android") return;
-  if ((await prefs.get(BUS_STOP_FAVS_BY).catch(() => null)) !== "native") {
-    // The copy is this app's own: written from here (stops saved before the
-    // widget existed), as before, and never read back.
-    if (first && busStopFavs.length) prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
-    return;
-  }
-  const shared = await prefs.get(BUS_STOP_FAVS_KEY).catch(() => null);
-  if (typeof shared !== "string") return;
-  busStopFavs = parseBusStopFavs(shared);
+  const by = await prefs.get(BUS_STOP_FAVS_BY).catch(() => null);
+  const shared = by === "native" ? await prefs.get(BUS_STOP_FAVS_KEY).catch(() => null) : null;
+  const r = reconcileBusStopFavs({ by, shared, local: busStopFavs, first });
+  if (r.write) prefs.set(BUS_STOP_FAVS_KEY, r.write).catch(() => {});
+  if (!r.adopt) return;
+  busStopFavs = r.adopt;
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
-  prefs.set(BUS_STOP_FAVS_BY, "web").catch(() => {});
+  if (r.mark) prefs.set(BUS_STOP_FAVS_BY, r.mark).catch(() => {});
   // The lists that show them, as after a save here.
   renderBusChips();
   renderFavourites();
 }
-let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
 function saveBusFavs() {
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
   store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
