@@ -45,6 +45,10 @@ import com.metranos.trainradar.nativeapp.live.FeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import com.metranos.trainradar.nativeapp.live.LiveFeed
 import com.metranos.trainradar.nativeapp.notices.EngineNotices
+import com.metranos.trainradar.nativeapp.route.End
+import com.metranos.trainradar.nativeapp.route.EngineRoutes
+import com.metranos.trainradar.nativeapp.route.RouteHost
+import com.metranos.trainradar.nativeapp.route.RouteModel
 import com.metranos.trainradar.nativeapp.notices.LocalNoticeShare
 import com.metranos.trainradar.nativeapp.notices.NoticesHooks
 import com.metranos.trainradar.nativeapp.notices.NoticesHost
@@ -104,6 +108,13 @@ class NativeMapActivity : ComponentActivity() {
                     site = args.site.ifEmpty { null },
                 )
             }
+        }
+    }
+
+    /** Step N6: the journey planner, on the engine's map only. */
+    private val routes: RouteModel by viewModels {
+        viewModelFactory {
+            initializer { RouteModel(EngineRoutes(model as EngineMapViewModel), Format(webTexts, args.zone), cities = args.country == "es") }
         }
     }
 
@@ -171,6 +182,7 @@ class NativeMapActivity : ComponentActivity() {
                     null
                 }
                 var noticesOpen by remember { mutableStateOf<NoticesSheet?>(null) }
+                var routeOpen by remember { mutableStateOf(false) }
                 val unread = n?.unread?.collectAsStateWithLifecycle()?.value ?: 0
                 val hooks = if (n != null) {
                     NoticesHooks(
@@ -206,7 +218,19 @@ class NativeMapActivity : ComponentActivity() {
                     notices = hooks,
                     onMore = { more = true },
                     onCountry = countries::open,
+                    onRoute = if (m is EngineMapViewModel) {
+                        { id: String? ->
+                            routes.open(from = id?.let { sid -> m.stations().firstOrNull { it.id == sid } }?.let(End::OfStation))
+                            m.select(null)
+                            routeOpen = true
+                        }
+                    } else {
+                        null
+                    },
                 ) }
+                if (m is EngineMapViewModel) {
+                    RouteHost(routes, routeOpen, webTexts, onClose = { routeOpen = false }, onTrain = m::openDeparture)
+                }
                 if (n != null && m is EngineMapViewModel) {
                     NoticesHost(
                         n, noticesOpen, Format(webTexts, args.zone), args.zone, m::lineColor, m::regionName,

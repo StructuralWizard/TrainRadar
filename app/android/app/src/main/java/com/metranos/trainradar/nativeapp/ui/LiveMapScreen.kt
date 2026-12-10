@@ -155,6 +155,8 @@ fun LiveMapScreen(
     onMore: (() -> Unit)? = null,
     /** Opens the country picker (nativeapp/country); null: no button. */
     onCountry: (() -> Unit)? = null,
+    /** Step N6: the journey planner, from a station (its id) or with no end chosen (null). */
+    onRoute: ((stationId: String?) -> Unit)? = null,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<CameraTarget?>(null) }
@@ -299,6 +301,7 @@ fun LiveMapScreen(
                         onDeparture = a.onDeparture, onStop = { n, la, lo -> following = false; a.onStop(n, la, lo) }, onAllStops = a.onAllStops,
                         onArriving = a.onArriving, onFollow = { following = !following },
                         onWhen = a.onWhen, onDayStop = a.onDayStop,
+                        onRouteFrom = onRoute?.let { go -> { id: String -> go(id) } },
                     )
                     when (detail) {
                         is Detail.Train -> TrainSheetView(detail.sheet, detail.back, following, wtx, withFollow)
@@ -340,6 +343,13 @@ fun LiveMapScreen(
                                 tx.tileNearby to {
                                     sheets.onSearch(null)
                                     if (location != LocationState.ON && location != LocationState.LOCATING) onLocation()
+                                },
+                                // Step N6: from A to B.
+                                onRoute?.let { go ->
+                                    "A → B" to {
+                                        sheets.onSearch(null)
+                                        go(null)
+                                    }
                                 },
                                 // Step N4: the notices.
                                 notices?.let { n ->

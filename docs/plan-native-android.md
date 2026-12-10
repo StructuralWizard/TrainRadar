@@ -394,6 +394,26 @@ already handles, since the engine does the per-country work.
   the overview's live counts (`world/live.json`); the WebView reading the
   native app's area.
 
+## Step N6: the rail journey planner
+
+- **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,
+  `main.js` renderRoute and `sheetui.js` journeyResults ported): a sheet
+  with From and To (a station anywhere; in Spain a city too, which stands
+  for its main stations, long-distance ones first, at most 10), a swap
+  button and suggestions from two letters. Both chosen, the engine's
+  `journeysJson` (exported by `crates/engine-ffi`) answers with up to 10
+  journeys in the next 6 hours, direct or with up to 3 changes, with the
+  live delays; each opens into its trains, changes (with the minutes left;
+  under 5 is "at risk") and walks. A train on the map opens its sheet.
+  The search runs again each minute while the sheet is open, and the
+  journey the user opened stays open.
+- **Dates:** the same date field as the station sheet; a date asks the
+  plan-ahead engine (by timetable) with the plan loaded for both ends.
+- **Ways in:** the search panel's "A → B" tile, and "Trains to…" on a
+  station sheet (from that station).
+- **Not yet:** saving a journey (it is a commute: N5), bus links between
+  stations and mixed journeys (the UK, N7).
+
 ## Brand and motion, step by step
 
 The maintainer's decision of 9 December 2026: the native app takes the

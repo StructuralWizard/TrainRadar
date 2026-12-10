@@ -138,6 +138,34 @@ class NativeMapTest {
         }
     }
 
+    /**
+     * Step N6: "Trains to…" on a station opens the planner from it; a
+     * destination picked, it answers with ways to get there or says there
+     * are none, and the ends swap.
+     */
+    @Test
+    fun thePlannerSearchesFromAStation() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
+            compose.onNodeWithTag("native-search").performClick()
+            typeInSearch("atocha")
+            compose.waitUntil(UI_WAIT_MS) { shown("search-place") }
+            compose.onAllNodesWithTag("search-place").onFirst().performClick()
+            compose.waitUntil(UI_WAIT_MS) { shown("station-route") }
+            compose.onNodeWithTag("station-route").performClick()
+            compose.waitUntil(UI_WAIT_MS) { shown("native-route-sheet") }
+            assertTrue(shown("route-help"))
+            compose.onNodeWithTag("route-to").performTextReplacement("sants")
+            compose.waitUntil(UI_WAIT_MS) { shown("route-sugg-row") }
+            compose.onAllNodesWithTag("route-sugg-row").onFirst().performClick()
+            compose.waitUntil(UI_WAIT_MS) { shown("route-count") || shown("route-none") }
+            compose.onNodeWithTag("route-swap").performClick()
+            compose.waitUntil(UI_WAIT_MS) { shown("route-count") || shown("route-none") }
+        }
+    }
+
     @Test
     fun refusesBasesItDoesNotKnow() {
         val context = ApplicationProvider.getApplicationContext<Context>()

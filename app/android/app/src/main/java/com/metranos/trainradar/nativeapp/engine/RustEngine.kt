@@ -65,6 +65,10 @@ class RustEngine(country: String) : EngineLoader, FeedSink, PlanEngine, AutoClos
     override fun stationArrivalsJson(id: String, nowMs: Long, horizonSecs: Int, limit: Int): String =
         e.stationArrivalsJson(id, nowMs.toDouble(), horizonSecs, limit.toUInt())
 
+    /** Journeys with changes between two sets of stations (comma-separated ids), leaving after [nowMs]. */
+    fun journeysJson(from: String, to: String, nowMs: Long, maxChanges: Int, limit: Int, windowSecs: Int): String =
+        e.journeysJson(from, to, nowMs.toDouble(), maxChanges.toUInt(), limit.toUInt(), windowSecs)
+
     override fun trainOnDateJson(number: String, atMs: Long): String = e.trainOnDateJson(number, atMs.toDouble())
 
     fun approachingJson(id: String, nowMs: Long, horizonSecs: Int): String = e.approachingJson(id, nowMs.toDouble(), horizonSecs)

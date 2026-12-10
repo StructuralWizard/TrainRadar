@@ -10,7 +10,14 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** A station to search (the engine's stationsGeoJson). */
-data class Station(val id: String, val name: String, val lat: Double, val lon: Double)
+data class Station(
+    val id: String,
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    /** The engine's services bits (1: long distance), 0 when unknown. */
+    val services: Int = 0,
+)
 
 /** A province or autonomous community: its box [south, west, north, east]. */
 data class Area(val code: String, val name: String, val alt: List<String>, val bbox: DoubleArray, val community: String = "") {
