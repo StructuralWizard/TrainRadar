@@ -289,7 +289,7 @@ class EngineMapViewModel(
             val p = f.optJSONObject("properties") ?: continue
             val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
             val id = p.optString("id")
-            if (id.isNotEmpty()) out[id] = Station(id, p.optString("name"), c.optDouble(1), c.optDouble(0))
+            if (id.isNotEmpty()) out[id] = Station(id, p.optString("name"), c.optDouble(1), c.optDouble(0), p.optInt("services"))
         }
         stationIndex = out
     }
@@ -681,6 +681,26 @@ class EngineMapViewModel(
     /** Step N4 (nativeapp/notices): [read] on the engine's thread, null before it exists or when it fails. */
     suspend fun <T> readEngine(read: (RustEngine) -> T): T? = withContext(engineThread) {
         engine?.let { e -> runCatching { read(e) }.getOrNull() }
+    }
+
+    /** The stations loaded so far (the journey planner's ends, step N6). */
+    fun stations(): List<Station> = stationIndex.values.toList()
+
+    /** Whether dates can be chosen (the plan-ahead files are offered), and the plan's last day once started. */
+    val planOffered: Boolean get() = planner != null
+    val planUntil: String? get() = planner?.until
+
+    /**
+     * [read] on the plan-ahead engine, ready for [points] (lat, lon) within
+     * [d] degrees, on its own thread; null without plan ahead or on failure.
+     */
+    suspend fun <T> readPlan(points: List<Pair<Double, Double>>, d: Double = 0.05, read: (RustEngine) -> T): T? {
+        val pl = planner ?: return null
+        return withContext(planThread) {
+            runCatching { read(pl.ready(points, d)) }
+                .onFailure { android.util.Log.w("TrainRadarNative", "plan ahead", it) }
+                .getOrNull()
+        }
     }
 
     /** A feed's Last-Modified as status.json gave it, null when unknown. */

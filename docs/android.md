@@ -396,6 +396,11 @@ time, with the WebView app kept as the default until the native one covers every
   takes it when it comes back to the front. Backups are the web's file, byte for byte (a
   shared fixture tests both); delete all clears both apps' data and restarts the
   WebView. The Pro row and card are N5's, through `MorePro.entry`.
+- **Step N6, the journey planner (`nativeapp/route/`):** the search's "A → B" tile and
+  "Trains to…" on a station open a sheet with From and To (stations; in Spain cities too).
+  It lists the ways to get there in the next 6 hours, direct or with up to 3 changes, with
+  live delays and the changes at risk, from the engine's `journeysJson`; a date asks the
+  plan-ahead engine. Saved journeys come with commutes (N5).
 - **Texts:** the new screens use the web's own texts in all 21 languages: Gradle's
   `webTexts` task (`app/android/i18n/texts.mjs`, Node) copies `web/js/i18n*.js` into the
   build's assets as `texts/<lang>.json`, read by `WebTexts.kt` with the web's `t()`

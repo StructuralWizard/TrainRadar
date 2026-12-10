@@ -176,6 +176,28 @@ impl NativeEngine {
             .station_arrivals_json(&station_id, now_ms, horizon_secs, limit as usize)
     }
 
+    /// Journeys with changes from any station in `from` to any in `to`
+    /// (comma-separated ids), leaving after `now_ms`, as the browser's
+    /// `journeysJson`: `[{dep, arr, changes, tightest_change, steps}]`.
+    pub fn journeys_json(
+        &self,
+        from: String,
+        to: String,
+        now_ms: f64,
+        max_changes: u32,
+        limit: u32,
+        window_secs: i32,
+    ) -> String {
+        self.engine().journeys_json(
+            &from,
+            &to,
+            now_ms,
+            max_changes as usize,
+            limit as usize,
+            window_secs,
+        )
+    }
+
     /// Train `number`'s runs on the day of `at_ms`, by the timetable only
     /// (plan ahead): `[{trip_id, route, number, operator, stops: [{id, name,
     /// arr, dep}]}]` (unix seconds); `[]` when it doesn't run that day.
@@ -315,5 +337,9 @@ mod tests {
         assert_eq!(e.stopped_json(0.0), "[]");
         assert_eq!(e.delayed_json(0.0, 50), "[]");
         assert_eq!(e.train_on_date_json("3045".into(), 0.0), "[]");
+        assert_eq!(
+            e.journeys_json("17000".into(), "71801".into(), 0.0, 3, 10, 21_600),
+            "[]"
+        );
     }
 }

@@ -72,6 +72,8 @@ class SheetActions(
     val onWhen: (Long?) -> Unit = {},
     /** A stop of a train on a date: its station's board then. */
     val onDayStop: (id: String, depSecs: Long) -> Unit = { _, _ -> },
+    /** "Trains to…" on a station: the journey planner from it (step N6); null: not offered. */
+    val onRouteFrom: ((stationId: String) -> Unit)? = null,
 )
 
 private val BRAND = Color(0xFF2563EB)
@@ -236,6 +238,9 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }
             IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
+        }
+        a.onRouteFrom?.let { go ->
+            TextButton(onClick = { go(s.id) }, modifier = Modifier.testTag("station-route")) { Text(tx.t("routeFromHere")) }
         }
         if (plan != null) WhenRow(plan, tx, a.onWhen)
         SecondaryTabRow(selectedTabIndex = if (arriving) 1 else 0, modifier = Modifier.padding(end = 12.dp, top = 4.dp)) {
