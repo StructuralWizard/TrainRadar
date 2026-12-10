@@ -123,7 +123,8 @@ class BusesTest {
     private val en = """{"busZoomHint":"Zoom in to see buses","busesNone":"No buses here right now","busesError":"Bus positions aren't arriving",
         "busesOnMap":"{n} buses on the map","busesOnMapOne":"1 bus on the map","busTitle":"Bus","busHeading":"Heading {dir}","busOnlyRoute":"Only route {r}",
         "busAlsoRoute":"Also route {r}","busSource":"Live position from BODS.","busNoRoute":"Route not given by the operator","busStopSource":"Weekly timetable; buses live.",
-        "busTowards":"towards {dest}","busStopNoTimes":"Times not available right now","busStopNoDepartures":"No departures in the next 3 hours","ago":"{t} ago"}"""
+        "busTowards":"towards {dest}","busNoticeDiversion":"Diversion","busNoticeClosure":"Closure","busNoticeOther":"Notice","busNoticeUntil":"until {date}",
+        "busNoticesSource":"TfL's notices.","busNoticesSourceEngland":"BODS notices.","busStopNoTimes":"Times not available right now","busStopNoDepartures":"No departures in the next 3 hours","ago":"{t} ago"}"""
     private val f = Format(WebTexts("en") { if (it == "en") en else null }, "Europe/London")
 
     @Before
@@ -132,7 +133,7 @@ class BusesTest {
     @After
     fun reset() = Dispatchers.resetMain()
 
-    private class Worker(val tile: String, val lines: String, val board: String?) {
+    private class Worker(val tile: String, val lines: String, val board: String?, val notices: String = "{}") {
         val asked = ArrayList<String>()
         var down = false
         fun fetch(url: String): String {
@@ -141,6 +142,7 @@ class BusesTest {
             return when {
                 url.contains("/tile/") -> tile
                 url.contains("/lines/") -> lines
+                url.endsWith("/notices") -> notices
                 else -> board ?: throw java.io.IOException("no board")
             }
         }
@@ -159,7 +161,7 @@ class BusesTest {
         assertTrue(w.asked.isEmpty())
         m.setMode(true)
         assertEquals(listOf("buses"), saved)
-        assertEquals(listOf("tile/11/1023/681", "lines/11/1023/681"), w.asked)
+        assertEquals(listOf("tile/11/1023/681", "notices", "lines/11/1023/681"), w.asked)
         assertEquals("4 buses on the map", m.ui.value.status)
         assertEquals(1, m.ui.value.lines.size)
         assertEquals(2, m.ui.value.stops.size)
@@ -222,6 +224,40 @@ class BusesTest {
         m2.tapStop("490S")
         assertEquals("Times not available right now", m2.stop.value!!.departuresNote)
         m2.pause()
+    }
+
+    // London's (TfL, by route) and the rest of England's (BODS: [kind, text, until, lon, lat, km, lines, stops]).
+    private val noticesJson = """{"at":1,"r":{"24":[["diversion","Diverted via Whitehall",1797638400]],"9":[["notice","Lift out of order",0]]},
+        "e":[["closure","High Street closed",0,-0.1276,51.5074,2,["24"],[]],["weird","At this stop only",0,-0.1276,51.5074,1,[],["490S"]],
+             ["diversion","Far away",0,-2.0,53.0,1,["24"],[]]]}"""
+
+    @Test
+    fun theNoticesOfRoutesAtAPlace() {
+        val doc = org.json.JSONObject(noticesJson)
+        val here = Buses.routeNotices(doc, listOf("24"), -0.128, 51.507, "490S")
+        // The diversion first, then the closure; the stop's own notice has no route; the far one is out.
+        assertEquals(listOf("diversion" to "24", "closure" to "24", "notice" to ""), here.map { it.kind to it.route })
+        assertTrue(here[0].tfl)
+        assertFalse(here[1].tfl)
+        // Outside London, TfL's route numbers mean nothing: a route 24 in Leeds has no TfL notice.
+        assertTrue(Buses.routeNotices(doc, listOf("24"), -1.55, 53.80).isEmpty())
+        assertTrue(Buses.routeNotices(null, listOf("24"), -0.128, 51.507).isEmpty())
+    }
+
+    @Test
+    fun aCardAndAStopShowTheirNotices() {
+        val w = Worker(tile, lines, board, noticesJson)
+        val m = model(w)
+        m.setView(london)
+        m.start()
+        m.tapBus("b1")
+        val c = m.card.value!!
+        assertEquals(2, c.notices.size)
+        assertEquals("Diverted via Whitehall", c.notices[0].text)
+        m.tapStop("490S")
+        // Its routes' (24 and 9) and its own.
+        assertEquals(4, m.stop.value!!.notices.size)
+        m.pause()
     }
 
     @Test

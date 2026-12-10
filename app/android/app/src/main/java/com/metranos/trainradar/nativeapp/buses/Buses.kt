@@ -398,6 +398,53 @@ object Buses {
         return (live.map { BusDeparture(it.t, it.route, "", it.head, "") to true } + kept.map { it to false }).sortedBy { it.first.t }
     }
 
+    // ---- Bus notices: London's (TfL) and the rest of England's (BODS) ----
+
+    fun noticesUrl(base: String) = "${base}v1/notices"
+
+    const val NOTICES_EVERY_MS = 5 * 60_000L
+
+    /** Greater London, roughly: TfL's route numbers mean TfL's routes only here. */
+    fun inLondon(lon: Double, lat: Double) = lon in -0.53..0.34 && lat in 51.26..51.71
+
+    /**
+     * The notices of routes at a place (buses.js routeNotices), the
+     * diversions first. London's (`r`, TfL, by route) hold inside London
+     * only; the rest of England's (`e`: [kind, text, until, lon, lat, km,
+     * lines, stops]) within their own distance of where they are, for the
+     * routes they name and, with [stopId], for the stop they name.
+     */
+    fun routeNotices(doc: JSONObject?, routes: List<String>, lon: Double, lat: Double, stopId: String? = null): List<BusNotice> {
+        if (doc == null) return emptyList()
+        val rank = mapOf("diversion" to 0, "closure" to 1, "notice" to 2)
+        val out = ArrayList<BusNotice>()
+        val wanted = routes.distinct()
+        val r = doc.optJSONObject("r")
+        if (r != null && inLondon(lon, lat)) {
+            for (route in wanted) {
+                val a = r.optJSONArray(route.uppercase()) ?: continue
+                for (i in 0 until a.length()) {
+                    val n = a.optJSONArray(i) ?: continue
+                    out += BusNotice(route, n.optString(0), n.optString(1), n.optLong(2), tfl = true)
+                }
+            }
+        }
+        val e = doc.optJSONArray("e")
+        if (e != null) for (i in 0 until e.length()) {
+            val n = e.optJSONArray(i) ?: continue
+            val nLon = n.optDouble(3)
+            val nLat = n.optDouble(4)
+            if (n.isNull(1) || nLon.isNaN() || nLat.isNaN()) continue
+            if (metres(lon, lat, nLon, nLat) / 1000 > n.optDouble(5, 0.0)) continue
+            val lines = n.optJSONArray(6)?.let { l -> (0 until l.length()).map { l.optString(it) } } ?: emptyList()
+            val route = wanted.firstOrNull { it.uppercase() in lines }
+            val atStop = stopId != null && (n.optJSONArray(7)?.let { s -> (0 until s.length()).any { s.optString(it) == stopId } } ?: false)
+            if (route == null && !atStop) continue
+            out += BusNotice(route ?: "", n.optString(0).takeIf { it in rank } ?: "notice", n.optString(1), n.optLong(2), tfl = false)
+        }
+        return out.sortedBy { rank[it.kind] ?: 2 }
+    }
+
     // ---- Search (the Worker's /v1/search) ----
 
     const val SEARCH_MIN = 2
@@ -442,6 +489,9 @@ data class TripProgress(val delayS: Long, val at: Int, val next: List<NextStop>)
 
 /** TfL's prediction of a bus at a stop. */
 data class BusArrival(val route: String, val head: String, val t: Long)
+
+/** A diversion, closure or other notice of a route ([route] "" for a stop's own); [until] unix seconds or 0. */
+data class BusNotice(val route: String, val kind: String, val text: String, val until: Long, val tfl: Boolean)
 
 /** A route the search found, and a place on it. */
 data class RouteHit(val route: String, val operator: String, val lon: Double, val lat: Double)
