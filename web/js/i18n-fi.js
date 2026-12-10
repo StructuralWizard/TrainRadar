@@ -275,6 +275,7 @@ export const FI = {
   proUnavailable: "Google Play ei ole juuri nyt käytettävissä.",
   proRestore: "Palauta ostokset",
   proManage: "Hallinnoi tilausta",
+  proPending: "Osto odottaa: TrainRadar Pro otetaan käyttöön, kun Google Play on vahvistanut maksun.",
   proThanks: "Kiitos! TrainRadar Pro on käytössä.",
   proError: "Ei onnistunut: {error}",
   tipsTitle: "Tipit",

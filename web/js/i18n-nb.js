@@ -275,6 +275,7 @@ export const NB = {
   proUnavailable: "Google Play er ikke tilgjengelig akkurat nå.",
   proRestore: "Gjenopprett kjøp",
   proManage: "Administrer abonnement",
+  proPending: "Kjøpet venter: TrainRadar Pro slås på når Google Play har bekreftet betalingen.",
   proThanks: "Takk! TrainRadar Pro er på.",
   proError: "Kunne ikke fullføre: {error}",
   tipsTitle: "Driks",
