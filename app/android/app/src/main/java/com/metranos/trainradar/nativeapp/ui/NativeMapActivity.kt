@@ -64,6 +64,8 @@ class NativeMapActivity : ComponentActivity() {
                         args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor, settings.matrix,
                         fmt = Format(webTexts, args.zone),
                         site = args.site.ifEmpty { null },
+                        // Plan ahead: the site's plan-ahead files, beside its data (web main.js getPlanner).
+                        plan = if (args.remote.isNotEmpty()) runCatching { HttpDataSource(args.remote.trimEnd('/') + "/plan/") }.getOrNull() else null,
                     )
                 } else {
                     // Spain's feeds only: the GPS fixes need no timetable.
@@ -122,11 +124,13 @@ class NativeMapActivity : ComponentActivity() {
                         onAllStops = m::showAllStops,
                         onArriving = m::setArriving,
                         onFollow = {},
+                        onWhen = m::setWhen,
+                        onDayStop = m::openDayStop,
                     )
                 }
                 // The N0 fallback (no engine) has no sheets: its card stays.
                 val sheets = if (m is EngineMapViewModel) {
-                    SheetState(detail, search, focus, webTexts, actions, m::search, m::pickTrain, m::pickPlace, m::openStation)
+                    SheetState(detail, search, focus, webTexts, actions, m::search, m::pickTrain, m::pickPlace, m::openStation, m::openTrainDay)
                 } else {
                     null
                 }

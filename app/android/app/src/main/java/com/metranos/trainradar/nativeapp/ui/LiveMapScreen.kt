@@ -113,6 +113,8 @@ class SheetState(
     val onPickTrain: (TrainHit) -> Unit,
     val onPickPlace: (PlaceHit) -> Unit,
     val onStation: (String) -> Unit,
+    /** A train number's timetable on another day (plan ahead). */
+    val onTrainDay: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,7 +152,7 @@ fun LiveMapScreen(
     // The selected train: the sheet's when one is open, else the tapped one.
     val ringed = when (detail) {
         is Detail.Train -> detail.key
-        is Detail.Station -> null
+        is Detail.Station, is Detail.TrainDay -> null
         null -> selected
     }
     // The view model's moves (a search hit, a train opened from a sheet).
@@ -246,10 +248,12 @@ fun LiveMapScreen(
                         onClose = { select(null) }, onBack = a.onBack, onShare = a.onShare, onLink = a.onLink, onTrain = a.onTrain,
                         onDeparture = a.onDeparture, onStop = { n, la, lo -> following = false; a.onStop(n, la, lo) }, onAllStops = a.onAllStops,
                         onArriving = a.onArriving, onFollow = { following = !following },
+                        onWhen = a.onWhen, onDayStop = a.onDayStop,
                     )
                     when (detail) {
                         is Detail.Train -> TrainSheetView(detail.sheet, detail.back, following, wtx, withFollow)
-                        is Detail.Station -> StationSheetView(detail.sheet, detail.arriving, detail.back, wtx, withFollow)
+                        is Detail.Station -> StationSheetView(detail.sheet, detail.arriving, detail.back, wtx, withFollow, detail.plan)
+                        is Detail.TrainDay -> TrainDaySheetView(detail.number, detail.runs, detail.plan, detail.back, wtx, withFollow)
                     }
                     Spacer(Modifier.size(8.dp))
                 } else if (card != null) {
@@ -270,7 +274,7 @@ fun LiveMapScreen(
             }
             if (search != null && wtx != null && sheets != null) {
                 Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    SearchResults(search, wtx, sheets.onPickTrain, sheets.onPickPlace)
+                    SearchResults(search, wtx, sheets.onPickTrain, sheets.onPickPlace, sheets.onTrainDay)
                 }
             }
         }
