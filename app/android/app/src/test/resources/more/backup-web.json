@@ -1,0 +1,90 @@
+{
+  "app": "trainradar",
+  "schema": 1,
+  "exportedAt": "2026-12-10T09:30:00.123Z",
+  "favourites": [
+    {
+      "type": "station",
+      "id": "18000",
+      "name": "Madrid - Puerta de Atocha / Almudena Grandes",
+      "lon": -3.69072,
+      "lat": 40.40693
+    },
+    {
+      "type": "train",
+      "number": "03112",
+      "label": "AVE 03112 \"Sevilla\""
+    },
+    {
+      "type": "station",
+      "id": "71801",
+      "name": "Barcelona-Sants · Ñ ü 東京",
+      "lon": 2.14,
+      "lat": 41.3791
+    }
+  ],
+  "trips": [
+    {
+      "id": "2026-11-05-19-1762333200000",
+      "day": "2026-11-05",
+      "trainNo": "19",
+      "label": "C5 19",
+      "origin": "Móstoles\tEl Soto",
+      "destination": "Fuenlabrada",
+      "schedArr": 1762336800,
+      "stops": [
+        {
+          "name": "Atocha",
+          "sched": 1762333200,
+          "delayMin": null
+        },
+        {
+          "name": "Fuenlabrada",
+          "sched": 1762336800,
+          "delayMin": 4
+        }
+      ],
+      "lastDelayMin": 2,
+      "maxDelayMin": 6,
+      "startedAt": 1762333200000,
+      "endedAt": 1762336920000,
+      "arrDelayMin": 4,
+      "arrivalChecked": true,
+      "how": "auto",
+      "lastSeen": 1762336900000,
+      "ratio": 0.125,
+      "big": 1e+21,
+      "small": 1.5e-7
+    },
+    {
+      "id": "2026-11-06-3112-1762419600000",
+      "day": "2026-11-06",
+      "trainNo": "03112",
+      "label": "AVE 3112",
+      "origin": "",
+      "destination": "Sevilla",
+      "schedArr": null,
+      "stops": [],
+      "lastDelayMin": null,
+      "maxDelayMin": null,
+      "startedAt": 1762419600000,
+      "endedAt": null,
+      "arrDelayMin": null,
+      "arrivalChecked": false,
+      "how": "manual",
+      "extra": {
+        "nested": [
+          1,
+          -2.5,
+          "x"
+        ],
+        "empty": {},
+        "none": []
+      }
+    }
+  ],
+  "settings": {
+    "lang": "en",
+    "basemap": "satellite"
+  }
+}

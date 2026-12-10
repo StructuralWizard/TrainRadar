@@ -751,6 +751,7 @@ export const SK = {
   bucketMinor: "5–14 min",
   bucketOnTime: "Načas",
   moreTitle: "Viac",
+  moreHello: "Ahoj, cestovateľ!",
   moreLanguage: "Jazyk",
   moreLanguageValue: "Slovenčina",
   moreAbout: "O aplikácii TrainRadar",

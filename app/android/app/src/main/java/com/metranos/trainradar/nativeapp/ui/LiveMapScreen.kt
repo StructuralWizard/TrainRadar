@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -146,6 +147,8 @@ fun LiveMapScreen(
     onLocation: () -> Unit,
     onBack: () -> Unit,
     sheets: SheetState? = null,
+    /** Opens More (step N4); null: no button. */
+    onMore: (() -> Unit)? = null,
     /** Opens the country picker (nativeapp/country); null: no button. */
     onCountry: (() -> Unit)? = null,
 ) {
@@ -246,6 +249,11 @@ fun LiveMapScreen(
                         )
                     }
                     if (mapAvailable) TextButton(onClick = { sheet = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
+                    if (onMore != null) {
+                        IconButton(onClick = onMore, modifier = Modifier.testTag("native-more")) {
+                            Icon(Icons.Filled.Menu, contentDescription = wtx?.t("moreTitle") ?: "More")
+                        }
+                    }
                 },
             )
         },

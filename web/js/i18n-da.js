@@ -751,6 +751,7 @@ export const DA = {
   bucketMinor: "5–14 min.",
   bucketOnTime: "Til tiden",
   moreTitle: "Mere",
+  moreHello: "Hej, rejsende!",
   moreLanguage: "Sprog",
   moreLanguageValue: "Dansk",
   moreAbout: "Om TrainRadar",

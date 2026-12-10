@@ -387,6 +387,15 @@ time, with the WebView app kept as the default until the native one covers every
   second, timetable-only engine that loads the site's `data/plan/` files (63 days) the
   first time a date is chosen; a train number in the search offers its timetable on
   another day.
+- **Step N4, More (`nativeapp/more/`):** the bar's menu opens More as a sheet (brand step
+  5: Radar Blue header, Radi waving, rows coming in one after another): language,
+  settings and backup, left-handed mode, train size, the preview's switch, About, ideas
+  and bugs. Settings the WebView keeps in localStorage (language, map, left-handed, train
+  size, the switch) are copied, as the same strings, to one key of `CapacitorStorage`
+  (`web-settings`, `web/js/sharedsettings.js`); each app writes the copy and the WebView
+  takes it when it comes back to the front. Backups are the web's file, byte for byte (a
+  shared fixture tests both); delete all clears both apps' data and restarts the
+  WebView. The Pro row and card are N5's, through `MorePro.entry`.
 - **Texts:** the new screens use the web's own texts in all 21 languages: Gradle's
   `webTexts` task (`app/android/i18n/texts.mjs`, Node) copies `web/js/i18n*.js` into the
   build's assets as `texts/<lang>.json`, read by `WebTexts.kt` with the web's `t()`
