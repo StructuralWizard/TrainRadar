@@ -241,6 +241,8 @@ class NativeMapActivity : ComponentActivity() {
         val m = model as TrainMapModel
         m.setMatrix(settings.matrix, settings.scheduled)
         (m as? EngineMapViewModel)?.setCab(settings.cab)
+        // A link's train or station (step N4), once: not again after a rotation.
+        if (savedInstanceState == null && args.open.isNotEmpty()) (m as? EngineMapViewModel)?.openLink(args.open)
         val tx = NativeTexts(args.lang)
         val mapAvailable = mapAvailable(this)
         enableEdgeToEdge()

@@ -35,6 +35,8 @@ data class NativeMapArgs(
     val bus: String = "",
     /** The reports backend (https; web CONFIG.reportsBase), or "": sending travellers' reports (the UK). */
     val reports: String = "",
+    /** A link's target to open once the map is ready: "train:<number>" or "station:<id>" (web native.js parseLink), or "". */
+    val open: String = "",
     /** The web's bases before applyCountry and the countries offered (the country picker), or null. */
     val roots: CountryRoots? = null,
 ) {
@@ -44,12 +46,15 @@ data class NativeMapArgs(
     fun toJson(): String = JSONObject()
         .put("country", country).put("live", live).put("status", status).put("data", data).put("remote", remote)
         .put("lang", lang).put("lat", start.lat).put("lon", start.lon).put("zoom", (start.zoom - 0.5).toDouble()).put("size", size)
-        .put("zone", zone).put("site", site).put("bus", bus).put("reports", reports)
+        .put("zone", zone).put("site", site).put("bus", bus).put("reports", reports).put("open", open)
         .apply { roots?.let { put("roots", it.toJson()) } }
         .toString()
 
     companion object {
         private val COUNTRY = Regex("^[a-z]{2}$")
+
+        /** As parseLink accepts them: a train's number, or a station's id (some have colons). */
+        private val OPEN = Regex("^(train:[A-Za-z0-9._-]{1,40}|station:[A-Za-z0-9._:-]{1,60})$")
         private val LANG = Regex("^[a-zA-Z-]{2,8}$")
         private val ZONE = Regex("^[A-Za-z]+(/[A-Za-z_]+){1,2}$")
 
@@ -91,6 +96,7 @@ data class NativeMapArgs(
                 site = o.optString("site", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
                 bus = o.optString("bus", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
                 reports = o.optString("reports", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
+                open = o.optString("open", "").takeIf { OPEN.matches(it) } ?: "",
                 roots = CountryRoots.parse(o.optJSONObject("roots")),
             )
         }

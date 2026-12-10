@@ -120,4 +120,22 @@ class NativeMapUnitTest {
             ),
         )
     }
+
+    @Test
+    fun aLinksTargetIsOnlyATrainOrAStationAsTheWebAcceptsThem() {
+        val base = """"country":"es","live":"rt/","data":"data/""""
+        fun open(v: String) = NativeMapArgs.parse("""{$base,"open":"$v"}""")!!.open
+        assertEquals("train:03020", open("train:03020"))
+        // Germany's station ids have colons.
+        assertEquals("station:de:11000:900003201", open("station:de:11000:900003201"))
+        // Anything else is dropped, and the map still opens.
+        assertEquals("", open("station:../x"))
+        assertEquals("", open("commute:1"))
+        assertEquals("", open("train:"))
+        assertEquals("", open("javascript:alert(1)"))
+        assertEquals("", NativeMapArgs.parse("{$base}")!!.open)
+        // It survives the round trip (a rotation keeps the arguments).
+        val a = NativeMapArgs.parse("""{$base,"open":"station:18000"}""")!!
+        assertEquals("station:18000", NativeMapArgs.parse(a.toJson())!!.open)
+    }
 }

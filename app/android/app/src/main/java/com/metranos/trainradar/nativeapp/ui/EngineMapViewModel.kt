@@ -546,6 +546,43 @@ class EngineMapViewModel(
         }
     }
 
+    /**
+     * A link's target (step N4; web main.js openLink): a station's sheet,
+     * or a train's once the trains are in (up to 20 seconds, as the web
+     * waits). Nothing when it isn't found.
+     */
+    fun openLink(open: String) {
+        val kind = open.substringBefore(':')
+        val value = open.substringAfter(':', "")
+        if (value.isEmpty()) return
+        viewModelScope.launch {
+            val e = runCatching { ready.await() }.getOrNull() ?: return@launch
+            if (kind == "station") {
+                // Its region may still be loading: try for a while.
+                repeat(LINK_TRIES) {
+                    if (stationIndex.containsKey(value)) {
+                        openStationAt(value, fly = true, from = null)
+                        return@launch
+                    }
+                    delay(LINK_EVERY_MS)
+                }
+                return@launch
+            }
+            if (kind != "train") return@launch
+            val number = value.trimStart('0')
+            repeat(LINK_TRIES) {
+                val found = withContext(engineThread) {
+                    val hit = Search.trainHits(e.searchJson(value, 8)).firstOrNull { it.number.trimStart('0') == number } ?: return@withContext false
+                    val i = e.findTrain(hit.tripId, hit.number).takeIf { it >= 0 } ?: return@withContext false
+                    showTrain(e, i, fly = true, from = null)
+                    true
+                }
+                if (found) return@launch
+                delay(LINK_EVERY_MS)
+            }
+        }
+    }
+
     override fun pickPlace(hit: PlaceHit) {
         _search.value = null
         when (hit) {
@@ -855,5 +892,9 @@ class EngineMapViewModel(
         const val STATION_EVERY_MS = 15_000L
 
         private const val DAY_MS = 86_400_000L
+
+        /** A link's target is looked for every half second for 20 seconds (main.js whenTrains). */
+        private const val LINK_TRIES = 40
+        private const val LINK_EVERY_MS = 500L
     }
 }
