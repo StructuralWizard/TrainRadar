@@ -6,7 +6,13 @@ import org.json.JSONArray
 data class TrainHit(val index: Int, val tripId: String, val number: String, val title: String, val destination: String)
 
 /** What the search box shows: trains first, then places; [none] when nothing matched. */
-data class SearchUi(val query: String, val trains: List<TrainHit> = emptyList(), val places: List<PlaceHit> = emptyList()) {
+data class SearchUi(
+    val query: String,
+    val trains: List<TrainHit> = emptyList(),
+    val places: List<PlaceHit> = emptyList(),
+    /** A train number to show on another day (plan ahead), or null. */
+    val trainDay: String? = null,
+) {
     val none: Boolean get() = query.isNotBlank() && trains.isEmpty() && places.isEmpty()
 }
 

@@ -367,6 +367,30 @@ already handles, since the engine does the per-country work.
   history (N5), travellers' reports and step-free stations (the UK, N7),
   the height profile (it needs the Copernicus notice beside it).
 
+## Step N4: networks (country switch, areas, overview)
+
+- **Country picker** (`nativeapp/country/`; brand step 6): the bar's
+  country button opens it, full-screen Radar Blue with LIST / MAP. LIST:
+  a row per country with its Radi (`radi_country_<code>`), the current one
+  first, the others A–Z in the app's language (`main.js` countryChoices);
+  the current one opens its areas: "All of …", the manifest's regions
+  (`country.js` areasOf), where those are fewer than two the regions of
+  `areas.json` that have stations (withPlaces), and Spain's communities
+  and provinces, with a search over eight. MAP: Google's map with every
+  country; a tap shows its figures from `data/world.json` (trains running
+  by timetable, lines, stations) and "Go to …".
+- **Switching** stores the country under the web's key (`country`) in
+  Capacitor Preferences' file and opens the native map again with that
+  country's arguments, `country.js` applyCountry ported
+  (`CountryRoots.argsFor`) on the bases the web app sends before applying
+  its own (`roots`). The WebView app reads Preferences' country when it
+  starts and when it comes back to the front, and writes it when it
+  switches, so both apps show the same country. An area is remembered per
+  country (`area-<code>`) and the map starts there next time.
+- **Not yet:** Radi with the globe in the header (Radi waving meanwhile);
+  the overview's live counts (`world/live.json`); the WebView reading the
+  native app's area.
+
 ## Brand and motion, step by step
 
 The maintainer's decision of 9 December 2026: the native app takes the
@@ -392,6 +416,11 @@ splash.
 | 7 Radi states, the rest | with their screens | on time: N4's delays-now list; yay: first favourite (N4), Pro unlocked and a trip on time (N5); late: My trips' late month (N5), the delay alert's large icon (N8) |
 | 8 Micro-interactions, the rest | with their screens | favourite star pop, burst and haptic tick (N4); pull to refresh as a radar sweep (N4's lists); Trains/Buses toggle (N7) |
 | 9 Play Store screenshots | after N8 | only once the native app replaces the WebView one |
+
+Brand steps 4, 7 (the map's) and 8 (the ping) are built with plan ahead. Two parts wait:
+the search's Recent rows come with favourites (N4, which stores them), and Radi's
+magnifier with its drawing, which the brand kit doesn't have yet (the empty search shows
+`radi_hello_blue` meanwhile).
 
 Each step's PR also carries the acceptance checks that apply to it: no
 loops and transitions ≤ 80 ms with "Remove animations"; no jank frames

@@ -381,7 +381,21 @@ time, with the WebView app kept as the default until the native one covers every
   expected delay, the trains ahead and behind, more details, where the data comes from,
   Follow and Share. A station (tapped on the map, found, or near you) opens its board:
   departures, with the day's long-distance trains kept, and trains on their way. A stop
-  opens its station, a departure its train, and "Back to …" returns.
+  opens its station, a departure its train, and "Back to …" returns. **Plan ahead**
+  (`nativeapp/plan/`, as `web/js/planner.js`): a station's Now · Today · Tomorrow ·
+  Another day and a time show that day's departures and arrivals by timetable, from a
+  second, timetable-only engine that loads the site's `data/plan/` files (63 days) the
+  first time a date is chosen; a train number in the search offers its timetable on
+  another day.
+- **Step N4, More (`nativeapp/more/`):** the bar's menu opens More as a sheet (brand step
+  5: Radar Blue header, Radi waving, rows coming in one after another): language,
+  settings and backup, left-handed mode, train size, the preview's switch, About, ideas
+  and bugs. Settings the WebView keeps in localStorage (language, map, left-handed, train
+  size, the switch) are copied, as the same strings, to one key of `CapacitorStorage`
+  (`web-settings`, `web/js/sharedsettings.js`); each app writes the copy and the WebView
+  takes it when it comes back to the front. Backups are the web's file, byte for byte (a
+  shared fixture tests both); delete all clears both apps' data and restarts the
+  WebView. The Pro row and card are N5's, through `MorePro.entry`.
 - **Texts:** the new screens use the web's own texts in all 21 languages: Gradle's
   `webTexts` task (`app/android/i18n/texts.mjs`, Node) copies `web/js/i18n*.js` into the
   build's assets as `texts/<lang>.json`, read by `WebTexts.kt` with the web's `t()`
@@ -396,7 +410,11 @@ time, with the WebView app kept as the default until the native one covers every
   `ui/theme/Motion.kt`, which follow "Remove animations" (fades of 80 ms at most, no loops).
   The type is Nunito 800/900 for display and Inter for UI text (`ui/theme/Type.kt`), both Google
   Fonts' variable files in `res/font` (OFL 1.1, licences in `assets/licenses`), bundled so they
-  work offline. `BrandTheme` puts it together; only the native screens use it, one by one.
+  work offline. `BrandTheme` puts it together; the native map uses it. So far
+  (`nativeapp/brand/`): the search's field grows, the map dims and a Radar Blue panel offers
+  Trains, Stations and Nearby now with Radi and a hint; results cross-fade; Radi pings when
+  loading takes over a second and shows "No signal" when the feeds fail; the selected live
+  train's ring pings (`SceneMapView.setPing`).
 - **Building it** needs, besides Java, Node and the Android SDK: the NDK 28.2
   (`sdkmanager "ndk;28.2.13676358"`), Rust's Android targets (`rustup target add
   aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`) and `cargo install

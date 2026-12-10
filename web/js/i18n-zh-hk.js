@@ -754,6 +754,7 @@ export const ZH_HK = {
   bucketMinor: "5–14 分鐘",
   bucketOnTime: "準點",
   moreTitle: "更多",
+  moreHello: "你好，旅客！",
   moreLanguage: "語言",
   moreLanguageValue: "繁體中文（香港）",
   moreAbout: "關於 TrainRadar",

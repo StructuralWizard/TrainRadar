@@ -752,6 +752,7 @@ export const NL = {
   bucketMinor: "5–14 min",
   bucketOnTime: "Op tijd",
   moreTitle: "Meer",
+  moreHello: "Hallo, reiziger!",
   moreLanguage: "Taal",
   moreLanguageValue: "Nederlands",
   moreAbout: "Over TrainRadar",

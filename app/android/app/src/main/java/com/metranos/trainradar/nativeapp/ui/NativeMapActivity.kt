@@ -29,9 +29,13 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.NativeTexts
+import com.metranos.trainradar.nativeapp.country.AreaMap
+import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
+import com.metranos.trainradar.nativeapp.more.MoreHost
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
+import com.metranos.trainradar.nativeapp.ui.theme.BrandTheme
 import com.metranos.trainradar.nativeapp.engine.HttpDataSource
 import com.metranos.trainradar.nativeapp.engine.RefDataLoader
 import com.metranos.trainradar.nativeapp.engine.RustEngine
@@ -64,6 +68,8 @@ class NativeMapActivity : ComponentActivity() {
                         args.country, RefDataLoader(own, far), feeds, tx, args.sizeFactor, settings.matrix,
                         fmt = Format(webTexts, args.zone),
                         site = args.site.ifEmpty { null },
+                        // Plan ahead: the site's plan-ahead files, beside its data (web main.js getPlanner).
+                        plan = if (args.remote.isNotEmpty()) runCatching { HttpDataSource(args.remote.trimEnd('/') + "/plan/") }.getOrNull() else null,
                     )
                 } else {
                     // Spain's feeds only: the GPS fixes need no timetable.
@@ -77,6 +83,7 @@ class NativeMapActivity : ComponentActivity() {
 
     /** The web app's texts in its language (the sheets, the search). */
     private val webTexts by lazy { WebTexts.fromAssets(assets, args.lang) }
+    private val countries by lazy { CountrySwitch(this, args, { webTexts }) }
     private var location by mutableStateOf(LocationState.OFF)
     private var locationJob: Job? = null
     private val reader by lazy { LocationReader(this) }
@@ -101,7 +108,8 @@ class NativeMapActivity : ComponentActivity() {
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            // The brand theme: colours, Nunito and Inter, motion that follows "Remove animations".
+            BrandTheme {
                 val ui by m.ui.collectAsStateWithLifecycle()
                 val card by m.card.collectAsStateWithLifecycle()
                 val layers by m.layers.collectAsStateWithLifecycle()
@@ -110,6 +118,7 @@ class NativeMapActivity : ComponentActivity() {
                 val search by m.search.collectAsStateWithLifecycle()
                 val focus by m.focus.collectAsStateWithLifecycle()
                 var current by remember { mutableStateOf(settings) }
+                var more by remember { mutableStateOf(false) }
                 val actions = remember {
                     SheetActions(
                         onClose = { m.select(null) },
@@ -122,11 +131,13 @@ class NativeMapActivity : ComponentActivity() {
                         onAllStops = m::showAllStops,
                         onArriving = m::setArriving,
                         onFollow = {},
+                        onWhen = m::setWhen,
+                        onDayStop = m::openDayStop,
                     )
                 }
                 // The N0 fallback (no engine) has no sheets: its card stays.
                 val sheets = if (m is EngineMapViewModel) {
-                    SheetState(detail, search, focus, webTexts, actions, m::search, m::pickTrain, m::pickPlace, m::openStation)
+                    SheetState(detail, search, focus, webTexts, actions, m::search, m::pickTrain, m::pickPlace, m::openStation, m::openTrainDay)
                 } else {
                     null
                 }
@@ -142,7 +153,12 @@ class NativeMapActivity : ComponentActivity() {
                     onLocation = ::toggleLocation,
                     onBack = { finish() },
                     sheets = sheets,
+                    onMore = { more = true },
+                    onCountry = countries::open,
                 )
+                countries.Host(mapAvailable, m as? AreaMap)
+                // More (step N4), over the map: settings shared with the WebView app, backup, About.
+                if (more) MoreHost(args, ui.trains.size.takeIf { !ui.loading && !ui.offline && !ui.failed }, onDismiss = { more = false })
             }
         }
     }

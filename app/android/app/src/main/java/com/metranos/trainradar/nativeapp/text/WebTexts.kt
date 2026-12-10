@@ -63,7 +63,8 @@ class WebTexts(lang: String, private val read: (String) -> String?) {
  * screens: times in the country's own time zone [zone].
  */
 class Format(val tx: WebTexts, zone: String) {
-    private val zoneId: ZoneId = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.of("Europe/Madrid"))
+    /** The country's time zone (Europe/Madrid when unknown). */
+    val zoneId: ZoneId = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.of("Europe/Madrid"))
     private val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(zoneId)
 
     /** "18:42" for unix seconds, in the country's time zone. */

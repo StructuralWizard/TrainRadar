@@ -752,6 +752,7 @@ export const NB = {
   bucketMinor: "5–14 min",
   bucketOnTime: "I rute",
   moreTitle: "Mer",
+  moreHello: "Hei, reisende!",
   moreLanguage: "Språk",
   moreLanguageValue: "Norsk",
   moreAbout: "Om TrainRadar",

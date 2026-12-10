@@ -34,6 +34,7 @@ import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFa
 import { decodeView, encodeView } from "./js/lastview.js";
 import { GoogleMapView, HIDDEN_STYLE, nativeMapAvailable } from "./js/nativemap.js";
 import { MapView } from "./js/mapview.js";
+import { SHARED_SETTINGS, SHARED_SETTINGS_KEY, parseShared, sharedChanges, sharedSnapshot } from "./js/sharedsettings.js";
 import { appNative, busLinkId, canShare, copyText, exportBlob, exportFile, haptic as nativeHaptic, isNative, onAppLink, onBackButton, onResume, parseLink, prefs, share, shortcutLink, styleStatusBar } from "./js/native.js";
 import { backupName, makeBackup, mergeFavourites, mergeTrips, parseBackup } from "./js/backup.js";
 import { Billing, ENTITLEMENT_KEY } from "./js/billing.js";
@@ -100,17 +101,24 @@ const store = {
     } catch {
       /* private mode: language just isn't remembered */
     }
+    // The native app's copy (js/sharedsettings.js).
+    if (CONFIG.platform === "android" && SHARED_SETTINGS.includes(k)) writeSharedSettings();
   },
 };
+const writeSharedSettings = () => prefs.set(SHARED_SETTINGS_KEY, sharedSnapshot((k) => store.get(k))).catch(() => {});
 
 // Which country (plan 3): Spain or the UK, one at a time; CONFIG then
 // points at that country's data and feeds, times show in its time zone.
 // The app's first start opens on the phone's own country (its SIM's, else its
 // network's or its language's region); asked only when nothing is saved.
-const firstStart = !store.get(COUNTRY_KEY) && !new URLSearchParams(location.search).get("country");
+// The Android app: the country chosen last in either app, the WebView or the
+// native map's picker (nativeapp/country), kept in Preferences.
+const ANDROID = CONFIG.platform === "android";
+const savedCountry = (ANDROID ? await prefs.get(COUNTRY_KEY).catch(() => null) : null) || store.get(COUNTRY_KEY);
+const firstStart = !savedCountry && !new URLSearchParams(location.search).get("country");
 const country = pickCountry({
   search: location.search,
-  saved: store.get(COUNTRY_KEY),
+  saved: savedCountry,
   device: firstStart && CONFIG.platform !== "web" ? await appNative.deviceCountry() : "",
   languages: navigator.languages || [],
   zone: (() => {
@@ -144,7 +152,12 @@ const MULTI_COUNTRY = COUNTRY_LIST.length > 1;
 // The Android app's widgets and background alerts follow Spain (Renfe), in
 // either country: they read Spain's servers, favourites and commutes.
 const NATIVE_BASES = { apiBase: CONFIG.apiBase, liveBase: CONFIG.liveBase };
+// The bases before applyCountry: the native map's country picker points them
+// at another country the same way.
+const COUNTRY_ROOTS = { liveBase: CONFIG.liveBase, rtBase: CONFIG.rtBase, data: CONFIG.dataBase, remote: CONFIG.remoteDataBase || "" };
 applyCountry(CONFIG, country);
+// Both apps show the country shown here until one of them changes it.
+if (ANDROID) prefs.set(COUNTRY_KEY, country).catch(() => {});
 setTimeZone(CONFIG.timeZone);
 const UK = country === "uk";
 // Spain is where the delay history, the replay, Renfe's links, the núcleos
@@ -329,7 +342,10 @@ function switchCountry(code) {
   u.searchParams.delete("country");
   u.searchParams.delete("train");
   u.searchParams.delete("station");
-  location.replace(u.toString());
+  const go = () => location.replace(u.toString());
+  // The Android app starts from Preferences' country: written before the reload.
+  if (ANDROID) prefs.set(COUNTRY_KEY, code).then(go, go);
+  else go();
 }
 
 let lang = pickLang(store.get("lang"), navigator.languages || []);
@@ -4423,6 +4439,8 @@ function openNativeMap() {
     size: trainSize(),
     zone: CONFIG.timeZone,
     site: CONFIG.siteUrl,
+    // For the native map's country picker: the bases and the countries offered.
+    roots: { ...COUNTRY_ROOTS, countries: COUNTRY_LIST, hidden: HIDDEN },
   });
 }
 
@@ -6207,6 +6225,37 @@ prefs
   })
   .catch(() => {});
 onResume(() => fillArrivals());
+// Settings changed in the native app (More, language, train size): taken
+// here on start and on coming back; the first start writes the copy.
+async function pullSharedSettings() {
+  if (CONFIG.platform !== "android") return;
+  const shared = parseShared(await prefs.get(SHARED_SETTINGS_KEY).catch(() => null));
+  if (!shared) return writeSharedSettings();
+  for (const [k, v] of sharedChanges(shared, (key) => store.get(key))) {
+    if (k === "lang") {
+      if (LANGS.includes(v)) setLang(v);
+    } else if (k === "lefty") {
+      setLefty(v === "1");
+    } else if (k === "train-size") {
+      if (!(v in TRAIN_SIZES)) continue;
+      store.set(TRAIN_SIZE_KEY, v);
+      if (map) setTrainSize(map.model, v);
+    } else {
+      store.set(k, v); // basemap: at the next start, as an imported backup's
+    }
+  }
+  renderMore();
+}
+pullSharedSettings();
+onResume(() => pullSharedSettings());
+// Back from the native map with another country chosen there: show it here too.
+if (ANDROID)
+  onResume(() =>
+    prefs
+      .get(COUNTRY_KEY)
+      .then((c) => c && c !== country && COUNTRY_LIST.includes(c) && switchCountry(c))
+      .catch(() => {}),
+  );
 // Downloaded countries: renewed a little after the start, and on coming back.
 setTimeout(() => renewDownloads().catch(() => {}), 20_000);
 onResume(() => renewDownloads().catch(() => {}));

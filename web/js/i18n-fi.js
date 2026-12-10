@@ -752,6 +752,7 @@ export const FI = {
   bucketMinor: "5–14 min",
   bucketOnTime: "Ajallaan",
   moreTitle: "Lisää",
+  moreHello: "Hei, matkaaja!",
   moreLanguage: "Kieli",
   moreLanguageValue: "Suomi",
   moreAbout: "Tietoa TrainRadarista",

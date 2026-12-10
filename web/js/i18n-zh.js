@@ -753,6 +753,7 @@ export const ZH = {
   bucketMinor: "5–14 分钟",
   bucketOnTime: "准点",
   moreTitle: "更多",
+  moreHello: "你好，旅行者！",
   moreLanguage: "语言",
   moreLanguageValue: "简体中文",
   moreAbout: "关于 TrainRadar",

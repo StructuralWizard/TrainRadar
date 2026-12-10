@@ -778,6 +778,7 @@ export const TL = {
   bucketMinor: "5–14 min",
   bucketOnTime: "Nasa oras",
   moreTitle: "Iba pa",
+  moreHello: "Kumusta, biyahero!",
   moreLanguage: "Wika",
   moreLanguageValue: "Tagalog",
   moreAbout: "Tungkol sa TrainRadar",

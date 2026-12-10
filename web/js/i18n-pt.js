@@ -750,6 +750,7 @@ export const PT = {
   bucketMinor: "5–14 min",
   bucketOnTime: "A horas",
   moreTitle: "Mais",
+  moreHello: "Olá, viajante!",
   moreLanguage: "Idioma",
   moreLanguageValue: "Português",
   moreAbout: "Sobre o TrainRadar",
