@@ -47,6 +47,7 @@ import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
 import com.metranos.trainradar.nativeapp.plan.When
 import com.metranos.trainradar.nativeapp.plan.WhenRow
+import com.metranos.trainradar.nativeapp.reports.ReportSection
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
@@ -145,6 +146,8 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
             }
         }
         NoticeShareChip(s.tripId, s.number, tx)
+        // Travellers' reports (the UK): the counts, and "Tell other travellers".
+        ReportSection(s.tripId, s.number, tx)
         s.video?.let { v ->
             SectionTitle(tx.t("cabTrain"))
             CabRow(v, a.onLink)

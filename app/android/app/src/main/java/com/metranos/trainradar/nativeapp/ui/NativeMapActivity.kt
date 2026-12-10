@@ -52,6 +52,12 @@ import com.metranos.trainradar.nativeapp.buses.Buses
 import com.metranos.trainradar.nativeapp.live.Https
 import com.metranos.trainradar.nativeapp.mixed.EngineMixed
 import com.metranos.trainradar.nativeapp.notices.EngineNotices
+import com.metranos.trainradar.nativeapp.reports.AndroidReports
+import com.metranos.trainradar.nativeapp.reports.LocalReports
+import com.metranos.trainradar.nativeapp.reports.PrefsReportsStore
+import com.metranos.trainradar.nativeapp.reports.ReportHooks
+import com.metranos.trainradar.nativeapp.reports.ReportsConsent
+import com.metranos.trainradar.nativeapp.reports.ReportsModel
 import com.metranos.trainradar.nativeapp.route.End
 import com.metranos.trainradar.nativeapp.route.EngineRoutes
 import com.metranos.trainradar.nativeapp.route.RouteHost
@@ -139,6 +145,20 @@ class NativeMapActivity : ComponentActivity() {
         }
     }
 
+    /** Step N7: travellers' reports (the UK), on the engine's map only. */
+    private val reports: ReportsModel by viewModels {
+        viewModelFactory {
+            initializer {
+                ReportsModel(
+                    args.country, sends = args.reports.isNotEmpty(),
+                    io = AndroidReports(applicationContext, model as EngineMapViewModel, args.live, args.reports, reader, askLocation = { askForReport.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }),
+                    store = PrefsReportsStore(applicationContext),
+                    fmt = Format(webTexts, args.zone),
+                )
+            }
+        }
+    }
+
     /** Step N6: the journey planner, on the engine's map only. */
     private val routes: RouteModel by viewModels {
         viewModelFactory {
@@ -160,6 +180,9 @@ class NativeMapActivity : ComponentActivity() {
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.any { it }) startLocation() else location = LocationState.DENIED
     }
+
+    /** A report needs one fix: the permission is asked, and "My location" stays as it was. */
+    private val askForReport = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -262,7 +285,17 @@ class NativeMapActivity : ComponentActivity() {
                         Unit
                     }
                 }
-                CompositionLocalProvider(LocalNoticeShare provides shareNotice) { LiveMapScreen(
+                val reportHooks = if (m is EngineMapViewModel && reports.offered) {
+                    val r = reports
+                    val rui by r.ui.collectAsStateWithLifecycle()
+                    if (rui.askConsent) {
+                        ReportsConsent(webTexts, args.site.takeIf { it.isNotEmpty() }?.let { "${it}legal/privacy.html#reports" }, onAnswer = r::consent, onLink = ::openLink)
+                    }
+                    ReportHooks(rui, onShow = r::show, onHide = r::hide, onToggle = r::toggle, onPick = r::pick, onUndo = r::undo, onDispute = r::dispute)
+                } else {
+                    null
+                }
+                CompositionLocalProvider(LocalNoticeShare provides shareNotice, LocalReports provides reportHooks) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
                     onSelect = m::select,
                     onSettings = {
