@@ -32,6 +32,7 @@ import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.nativeapp.location.LocationReader
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
+import com.metranos.trainradar.nativeapp.ui.theme.BrandTheme
 import com.metranos.trainradar.nativeapp.engine.HttpDataSource
 import com.metranos.trainradar.nativeapp.engine.RefDataLoader
 import com.metranos.trainradar.nativeapp.engine.RustEngine
@@ -103,7 +104,8 @@ class NativeMapActivity : ComponentActivity() {
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            // The brand theme: colours, Nunito and Inter, motion that follows "Remove animations".
+            BrandTheme {
                 val ui by m.ui.collectAsStateWithLifecycle()
                 val card by m.card.collectAsStateWithLifecycle()
                 val layers by m.layers.collectAsStateWithLifecycle()
