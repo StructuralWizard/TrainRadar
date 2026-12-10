@@ -159,6 +159,17 @@ jobs:
           "$adb" shell wm density 480
           "$adb" logcat -c
           tools/ci/instrument-native.sh "360 dp wide" narrow.txt
+          # Large text on that small phone (the system's font size at 1.3):
+          # the hardest case for a row of buttons or a line of text.
+          "$adb" shell settings put system font_scale 1.3
+          "$adb" logcat -c
+          tools/ci/instrument-native.sh "360 dp wide, large text" large-text.txt
+          "$adb" shell settings put system font_scale 1.0
+          # A tablet: 800 dp wide (1600 px at 320 dpi), upright.
+          "$adb" shell wm size 1600x2560
+          "$adb" shell wm density 320
+          "$adb" logcat -c
+          tools/ci/instrument-native.sh "tablet, 800 dp wide" tablet.txt
       # For the old-Android job below: the same two APKs.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.apks.outcome == 'success'
@@ -177,6 +188,8 @@ jobs:
             emulator.log
             logcat.txt
             narrow.txt
+            large-text.txt
+            tablet.txt
           retention-days: 7
 
       # Try-out build: the deployed site's reference data and the live feeds,
