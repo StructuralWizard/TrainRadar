@@ -73,7 +73,7 @@ class MoreSheetTest {
         compose.onNodeWithTag("more-live").assertTextContains("412 trains live")
         // Radi is decorative: no description for TalkBack.
         compose.onNodeWithTag("more-radi").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
-        for (tag in listOf("more-lang", "more-settings", "more-lefty", "more-train-size", "more-native-preview", "more-about", "more-feedback")) {
+        for (tag in listOf("more-lang", "more-settings", "more-downloads", "more-lefty", "more-train-size", "more-native-preview", "more-about", "more-feedback")) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithTag("more-lang", useUnmergedTree = false).assertTextContains("English", substring = true)

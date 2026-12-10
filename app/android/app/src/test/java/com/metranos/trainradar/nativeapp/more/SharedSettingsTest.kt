@@ -85,13 +85,13 @@ class SharedSettingsTest {
     fun moreRowsAsTheWebApps() {
         val rows = MoreModel.rows(tx, ui())
         assertEquals(
-            listOf("more-lang", "more-settings", "more-lefty", "more-train-size", "more-native-preview", "more-about", "more-feedback"),
+            listOf("more-lang", "more-settings", "more-downloads", "more-lefty", "more-train-size", "more-native-preview", "more-about", "more-feedback"),
             rows.map { it.tag },
         )
         assertEquals("English", rows[0].value)
-        assertEquals(true, rows[2].on)
-        assertEquals("Large", rows[3].value)
-        assertNull(rows[3].on)
+        assertEquals(true, rows[3].on)
+        assertEquals("Large", rows[4].value)
+        assertNull(rows[4].on)
         assertTrue(rows.last().external)
         // With N5's entry: Pro first, "Pro" while not bought.
         assertEquals("more-pro" to "Pro", MoreModel.rows(tx, ui(pro = false)).first().let { it.tag to it.value })
