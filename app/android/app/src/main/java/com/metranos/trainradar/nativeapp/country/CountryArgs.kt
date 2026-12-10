@@ -61,6 +61,7 @@ data class CountryRoots(
             .put("size", from.size)
             .put("zone", info.zone)
             .put("site", from.site)
+            .put("bus", from.bus)
             .put("roots", toJson())
         return NativeMapArgs.parse(o.toString())
     }

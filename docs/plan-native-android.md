@@ -414,6 +414,31 @@ already handles, since the engine does the per-country work.
 - **Not yet:** saving a journey (it is a commute: N5), bus links between
   stations and mixed journeys (the UK, N7).
 
+## Step N7: UK buses
+
+Built in parts; the first is the map's Buses mode.
+
+- **Buses mode** (`nativeapp/buses/`; `web/js/buses.js` and `main.js`
+  loadBuses ported): in the UK, where the web app has a buses Worker (it
+  passes `CONFIG.busBase` as the argument `bus`), a Trains / Buses switch
+  over the map. In Buses mode the trains give way to the live buses of the
+  zoom-11 tiles under the view (asked again every 15 s while the screen is
+  visible), their routes' lines and, from zoom 15, the stops (the weekly
+  lines tiles, once each). Below zoom 12 it says "Zoom in to see buses".
+  The choice is remembered (`map-mode`).
+- **A bus's card:** route, operator, heading and the age of its position;
+  "Only route N" / "Also route N" picks up to four routes, each in its own
+  colour, with the others faint, shown from zoom 10; a chip takes one off.
+- **A stop's sheet:** its routes, the next departures by the weekly
+  timetable (the Worker's stop board) and the live buses of its routes on
+  their way, nearest first.
+- Only tile coordinates and stop ids are sent to the Worker, as on the web;
+  nothing about the user.
+- **Not yet (next parts):** a bus's trip and next stops with estimates,
+  TfL's live arrivals, bus search, saved stops and routes, bus notices,
+  bikes, the coverage shade when zoomed out; mixed journeys and "Go" mode;
+  travellers' reports.
+
 ## Brand and motion, step by step
 
 The maintainer's decision of 9 December 2026: the native app takes the

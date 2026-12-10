@@ -395,6 +395,144 @@ object NativeScene {
         )
     }
 
+    // ---- Buses (the UK, step N7) -------------------------------------
+
+    /** The buses' red (web/js/map.js BUS_LINE_COLOR), and a chosen route's colours (buses.js ROUTE_COLORS). */
+    const val BUS_RED = 0xFFDC2626
+    val BUS_ROUTE_COLORS = longArrayOf(0xFF1D4ED8, 0xFF0F766E, 0xFF7C3AED, 0xFF92400E)
+    val BUS_LAYERS = setOf("bus-lines", "bus-stops", "bus-stop-labels", "bus-stop-halo", "bus-halo", "buses", "bus-heading", "bus-labels")
+
+    /**
+     * The buses' layers (web/js/map.js addBusLayers): the routes' lines,
+     * thin and faint unless chosen; the stops from zoom 15 and their names
+     * from 16; each bus a dot with its heading and, from zoom 12, its route
+     * number; a halo on the bus or stop whose card is open. Zooms are the
+     * web's (MapLibre's scale). [chosen]: the routes picked, each in its
+     * own colour, the other buses faint.
+     */
+    fun buses(
+        lines: List<SceneBusLine>,
+        stops: List<SceneBusStop>,
+        buses: List<SceneBus>,
+        chosen: List<String>,
+        selectedBus: String?,
+        selectedStop: String?,
+    ): List<Scene.Layer> {
+        val any = chosen.isNotEmpty()
+        val minBus = if (any) 10f else 12f
+        // Lines: one style per colour, thin and faint without a choice.
+        val palette = listOf(BUS_RED) + BUS_ROUTE_COLORS.toList()
+        val lineStyles = palette.mapIndexed { i, c ->
+            val picked = i > 0
+            line(
+                curve(doubleArrayOf(10.0, if (picked) 2.0 else 0.8, 12.0, if (picked) 2.5 else 0.8, 15.0, if (picked) 4.0 else 1.6, 18.0, if (picked) 6.0 else 3.0)),
+                colour(c, if (picked) 0.85 else 0.3),
+            )
+        }
+        val shown = lines.filter { !any || it.route in chosen }
+        val lineLayer = shapesLayer(
+            "bus-lines", 20, lineStyles,
+            shown.map { l ->
+                val xy = DoubleArray(l.lonLat.size)
+                var k = 0
+                while (k + 1 < l.lonLat.size) {
+                    xy[k] = MapMath.mercX(l.lonLat[k]); xy[k + 1] = MapMath.mercY(l.lonLat[k + 1])
+                    k += 2
+                }
+                Item(arrayOf(xy), if (any) 1 + chosen.indexOf(l.route).coerceAtLeast(0) % BUS_ROUTE_COLORS.size else 0)
+            },
+            group = "bus",
+        ).apply { minzoom = 10f }
+        val stopStyle = Scene.Style.of(JSONObject()).apply {
+            t = "c"
+            r = curve(doubleArrayOf(15.0, 4.0, 17.0, 6.0, 19.0, 8.0))
+            fill = colour(0xFFFFFFFF)
+            stroke = colour(BUS_RED)
+            sw = num(2.0)
+        }
+        val halo = Scene.Style.of(JSONObject()).apply {
+            t = "c"
+            r = num(18.0)
+            fill = colour(0x381D4ED8)
+            stroke = colour(0xE61D4ED8)
+            sw = num(2.0)
+        }
+        val discs = palette.map { c ->
+            Scene.Style.of(JSONObject()).apply {
+                t = "c"
+                r = curve(doubleArrayOf(10.0, 3.0, 12.0, 3.5, 14.0, 5.5, 17.0, 8.0))
+                fill = colour(c)
+                stroke = colour(0xFFFFFFFF)
+                sw = num(1.4)
+            }
+        } + Scene.Style.of(JSONObject()).apply {
+            // Another route's bus while routes are chosen: faint, still there to tap.
+            t = "c"
+            r = curve(doubleArrayOf(10.0, 3.0, 12.0, 3.5, 14.0, 5.5, 17.0, 8.0))
+            fill = colour(BUS_RED, 0.3)
+            stroke = colour(0xFFFFFFFF, 0.3)
+            sw = num(1.4)
+        }
+        val head = Scene.Style.of(JSONObject()).apply {
+            t = "s"
+            icon = ICON_HEAD
+            isz = curve(doubleArrayOf(12.0, 0.7, 14.0, 1.0, 17.0, 1.4))
+            iop = num(1.0)
+            icol = colour(0xFFFFFFFF)
+            ihalo = colour(0x00000000)
+            ialign = "map"
+            iallow = true
+            iignore = true
+        }
+        val chip = Scene.Style.of(JSONObject()).apply {
+            t = "s"
+            icon = ICON_LABEL
+            isz = num(1.0)
+            iop = num(1.0)
+            icol = colour(0xFF1F2937)
+            ihalo = colour(0x00000000)
+            fit = "both"
+            fitpad = floatArrayOf(2f, 5f, 2f, 5f)
+            tsz = curve(doubleArrayOf(12.0, 9.5, 14.0, 10.5, 17.0, 12.5))
+            tcol = colour(0xFFFFFFFF)
+            anchor = "left"
+            tox = 1.6f
+        }
+        fun at(l: Scene.Layer, i: Int, lat: Double, lon: Double) {
+            l.x[i] = MapMath.mercX(lon); l.y[i] = MapMath.mercY(lat)
+        }
+        fun dim(b: SceneBus) = any && b.route !in chosen
+        val headed = buses.filter { it.bearing != null && !dim(it) }
+        val labelled = buses.filter { it.route.isNotEmpty() && !dim(it) }
+        val selBus = selectedBus?.let { id -> buses.firstOrNull { it.id == id } }
+        val selStop = selectedStop?.let { id -> stops.firstOrNull { it.id == id } }
+        return listOf(
+            lineLayer,
+            pointsLayer("bus-stop-halo", 34, 0f, 24f, listOf(halo), if (selStop == null) 0 else 1) { l -> selStop?.let { at(l, 0, it.lat, it.lon) } },
+            pointsLayer("bus-stops", 35, 15f, 24f, listOf(stopStyle), stops.size) { l ->
+                stops.forEachIndexed { i, s -> at(l, i, s.lat, s.lon); l.keys[i] = s.id; l.texts[i] = s.name }
+            },
+            pointsLayer("bus-stop-labels", 36, 16f, 24f, listOf(stationLabel(10.5)), stops.size) { l ->
+                stops.forEachIndexed { i, s -> at(l, i, s.lat, s.lon); l.texts[i] = s.name; l.sort[i] = -i.toFloat() }
+            },
+            pointsLayer("bus-halo", 43, 0f, 24f, listOf(halo), if (selBus == null) 0 else 1) { l -> selBus?.let { at(l, 0, it.lat, it.lon) } },
+            pointsLayer("buses", 44, minBus, 24f, discs, buses.size) { l ->
+                buses.forEachIndexed { i, b ->
+                    at(l, i, b.lat, b.lon)
+                    l.keys[i] = b.id
+                    l.style[i] = if (dim(b)) discs.size - 1 else if (any) 1 + chosen.indexOf(b.route) % BUS_ROUTE_COLORS.size else 0
+                    l.sort[i] = if (dim(b)) 0f else 1f
+                }
+            },
+            pointsLayer("bus-heading", 45, 12f, 24f, listOf(head), headed.size) { l ->
+                headed.forEachIndexed { i, b -> at(l, i, b.lat, b.lon); l.rot[i] = b.bearing ?: 0f }
+            },
+            pointsLayer("bus-labels", 46, 12f, 24f, listOf(chip), labelled.size) { l ->
+                labelled.forEachIndexed { i, b -> at(l, i, b.lat, b.lon); l.texts[i] = b.route }
+            },
+        )
+    }
+
     /**
      * The user's position (web/js/map.js "user", "user-accuracy"): a blue
      * dot with a white rim in a faint circle of its accuracy. Drawn only;
@@ -500,3 +638,12 @@ object NativeScene {
         else -> 2
     }
 }
+
+/** A bus on the native map: its id (what a tap selects), route number, place and heading. */
+data class SceneBus(val id: String, val route: String, val lat: Double, val lon: Double, val bearing: Float?)
+
+/** A bus route's line: its number and its points `[lon, lat, …]` in degrees. */
+class SceneBusLine(val route: String, val lonLat: DoubleArray)
+
+/** A bus stop on the native map. */
+data class SceneBusStop(val id: String, val name: String, val lat: Double, val lon: Double)

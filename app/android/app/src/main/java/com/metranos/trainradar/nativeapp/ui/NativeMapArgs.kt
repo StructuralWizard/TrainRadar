@@ -31,6 +31,8 @@ data class NativeMapArgs(
     val zone: String = "Europe/Madrid",
     /** The site (https), for links to share, or "". */
     val site: String = "",
+    /** The buses Worker (https; web CONFIG.busBase), or "": the UK's Buses mode. */
+    val bus: String = "",
     /** The web's bases before applyCountry and the countries offered (the country picker), or null. */
     val roots: CountryRoots? = null,
 ) {
@@ -40,7 +42,7 @@ data class NativeMapArgs(
     fun toJson(): String = JSONObject()
         .put("country", country).put("live", live).put("status", status).put("data", data).put("remote", remote)
         .put("lang", lang).put("lat", start.lat).put("lon", start.lon).put("zoom", (start.zoom - 0.5).toDouble()).put("size", size)
-        .put("zone", zone).put("site", site)
+        .put("zone", zone).put("site", site).put("bus", bus)
         .apply { roots?.let { put("roots", it.toJson()) } }
         .toString()
 
@@ -85,6 +87,7 @@ data class NativeMapArgs(
                 size = o.optString("size", "small").takeIf { it in NativeScene.TRAIN_SIZES } ?: "small",
                 zone = zoneOrDefault(o.optString("zone", "")),
                 site = o.optString("site", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
+                bus = o.optString("bus", "").takeIf { HttpFeedSource.isHttpsBase(it) } ?: "",
                 roots = CountryRoots.parse(o.optJSONObject("roots")),
             )
         }

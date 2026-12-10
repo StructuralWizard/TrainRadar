@@ -44,6 +44,11 @@ import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.FeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import com.metranos.trainradar.nativeapp.live.LiveFeed
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.metranos.trainradar.nativeapp.buses.BusHooks
+import com.metranos.trainradar.nativeapp.buses.BusModel
+import com.metranos.trainradar.nativeapp.buses.Buses
+import com.metranos.trainradar.nativeapp.live.Https
 import com.metranos.trainradar.nativeapp.notices.EngineNotices
 import com.metranos.trainradar.nativeapp.route.End
 import com.metranos.trainradar.nativeapp.route.EngineRoutes
@@ -106,6 +111,20 @@ class NativeMapActivity : ComponentActivity() {
                     live = args.live.isNotEmpty(),
                     fmt = Format(webTexts, args.zone),
                     site = args.site.ifEmpty { null },
+                )
+            }
+        }
+    }
+
+    /** Step N7: the UK's Buses mode, where the web app has a buses Worker. */
+    private val buses: BusModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val p = getSharedPreferences(PREFS, MODE_PRIVATE)
+                BusModel(
+                    args.bus, { url -> String(Https.get(url), Charsets.UTF_8) }, Format(webTexts, args.zone),
+                    stored = p.getString(Buses.MODE_KEY, null),
+                    store = { v -> p.edit().putString(Buses.MODE_KEY, v).apply() },
                 )
             }
         }
@@ -183,6 +202,21 @@ class NativeMapActivity : ComponentActivity() {
                 }
                 var noticesOpen by remember { mutableStateOf<NoticesSheet?>(null) }
                 var routeOpen by remember { mutableStateOf(false) }
+                val busHooks = if (Buses.offered(args.country, args.bus)) {
+                    val bm = buses
+                    val busMode by bm.mode.collectAsStateWithLifecycle()
+                    val busUi by bm.ui.collectAsStateWithLifecycle()
+                    val busCard by bm.card.collectAsStateWithLifecycle()
+                    val busStop by bm.stop.collectAsStateWithLifecycle()
+                    // Read the tiles only while the screen is visible.
+                    LifecycleStartEffect(busMode) {
+                        bm.start()
+                        onStopOrDispose { bm.pause() }
+                    }
+                    BusHooks(busMode, busUi, busCard, busStop, webTexts, onMode = { on -> if (on) m.select(null); bm.setMode(on) }, onView = bm::setView, onBus = bm::tapBus, onStop = bm::tapStop, onRoute = bm::toggleRoute, onClose = bm::close)
+                } else {
+                    null
+                }
                 val unread = n?.unread?.collectAsStateWithLifecycle()?.value ?: 0
                 val hooks = if (n != null) {
                     NoticesHooks(
@@ -218,6 +252,7 @@ class NativeMapActivity : ComponentActivity() {
                     notices = hooks,
                     onMore = { more = true },
                     onCountry = countries::open,
+                    buses = busHooks,
                     onRoute = if (m is EngineMapViewModel) {
                         { id: String? ->
                             routes.open(from = id?.let { sid -> m.stations().firstOrNull { it.id == sid } }?.let(End::OfStation))

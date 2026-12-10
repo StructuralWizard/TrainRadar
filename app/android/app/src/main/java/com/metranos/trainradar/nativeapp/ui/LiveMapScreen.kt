@@ -87,6 +87,14 @@ import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
 import com.metranos.trainradar.SceneMapView
 import com.metranos.trainradar.SceneTrain
+import com.metranos.trainradar.NativeScene
+import com.metranos.trainradar.SceneBus
+import com.metranos.trainradar.SceneBusLine
+import com.metranos.trainradar.SceneBusStop
+import com.metranos.trainradar.nativeapp.buses.BusCardView
+import com.metranos.trainradar.nativeapp.buses.BusHooks
+import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.buses.StopSheetView
 import java.text.DateFormat
 import java.util.Date
 
@@ -155,6 +163,8 @@ fun LiveMapScreen(
     onMore: (() -> Unit)? = null,
     /** Opens the country picker (nativeapp/country); null: no button. */
     onCountry: (() -> Unit)? = null,
+    /** Step N7: Buses mode (the UK), null where there are no buses. */
+    buses: BusHooks? = null,
     /** Step N6: the journey planner, from a station (its id) or with no end chosen (null). */
     onRoute: ((stationId: String?) -> Unit)? = null,
 ) {
@@ -268,9 +278,13 @@ fun LiveMapScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (mapAvailable) {
                 TrainMap(
-                    ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
+                    if (buses?.mode == true) emptyList() else ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
                     onStation = { id -> sheets?.onStation?.invoke(id) },
-                    onBounds = { b -> notices?.onBounds?.invoke(b) },
+                    onBounds = { b ->
+                        notices?.onBounds?.invoke(b)
+                        buses?.onView?.invoke(b)
+                    },
+                    buses = buses,
                     pingLoops = LocalMotion.current.loops,
                 )
             } else {
@@ -294,7 +308,19 @@ fun LiveMapScreen(
                     }
                     Spacer(Modifier.size(8.dp))
                 }
-                if (detail != null && sheets != null && wtx != null) {
+                if (buses != null && buses.mode && buses.ui.status.isNotEmpty() && buses.card == null && buses.stop == null) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(buses.ui.status, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("bus-status"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.size(8.dp))
+                }
+                if (buses != null && buses.mode && buses.card != null) {
+                    BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose)
+                    Spacer(Modifier.size(8.dp))
+                } else if (buses != null && buses.mode && buses.stop != null) {
+                    StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose)
+                    Spacer(Modifier.size(8.dp))
+                } else if (detail != null && sheets != null && wtx != null) {
                     val a = sheets.actions
                     val withFollow = SheetActions(
                         onClose = { select(null) }, onBack = a.onBack, onShare = a.onShare, onLink = a.onLink, onTrain = a.onTrain,
@@ -326,6 +352,7 @@ fun LiveMapScreen(
                 // The legend opens the delays-now list (web: the delay buckets).
                 if (ui.trains.isNotEmpty() && detail == null) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
+            if (buses != null && search == null) BusModeSwitch(buses, Modifier.align(Alignment.TopStart).padding(8.dp))
             if (mapState == MapState.PINGING && ui.trains.isEmpty()) {
                 RadiPanel(mapState, tx.pinging, Modifier.align(Alignment.Center))
             }
@@ -403,6 +430,7 @@ private fun TrainMap(
     onSelect: (String?) -> Unit,
     onStation: (String) -> Unit,
     onBounds: (DoubleArray) -> Unit,
+    buses: BusHooks? = null,
     /** The selected train pings (brand step 8); false with "Remove animations". */
     pingLoops: Boolean = false,
 ) {
@@ -419,8 +447,22 @@ private fun TrainMap(
         view.onTrainTap = onSelect
         view.onStationTap = onStation
         view.onViewBounds = onBounds
+        view.onBusTap = { id -> buses?.onBus?.invoke(id) }
+        view.onBusStopTap = { id -> buses?.onStop?.invoke(id) }
     }
     LaunchedEffect(layers) { view.setStatic(layers) }
+    // Buses mode: the buses, their routes' lines and stops instead of the trains.
+    val busUi = buses?.takeIf { it.mode }?.ui
+    LaunchedEffect(busUi) {
+        view.setBuses(
+            if (busUi == null) emptyList() else NativeScene.buses(
+                busUi.lines.map { SceneBusLine(it.first, it.second) },
+                busUi.stops.map { SceneBusStop(it.id, it.name, it.lat, it.lon) },
+                busUi.buses.map { SceneBus(it.id, it.route, it.lat, it.lon, it.bearing?.toFloat()) },
+                busUi.chosen, busUi.selectedBus, busUi.selectedStop,
+            ),
+        )
+    }
     LaunchedEffect(settings.satellite) { view.setSatellite(settings.satellite) }
     LaunchedEffect(trains, sizeFactor, selected, settings.stopped, pingLoops) {
         view.setTrains(

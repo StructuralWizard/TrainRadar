@@ -46,7 +46,15 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
     /** A tap on a station (its id). */
     var onStationTap: (String) -> Unit = {}
 
-    /** The camera stopped: the view's [west, south, east, north] (the delays-now list follows it). */
+    /** A tap on a bus (its id) or a bus stop (its id), while the buses are drawn. */
+    var onBusTap: (String) -> Unit = {}
+    var onBusStopTap: (String) -> Unit = {}
+
+    /**
+     * The camera stopped: the view's [west, south, east, north, zoom] (the
+     * delays-now list and the buses follow it); the zoom on MapLibre's
+     * scale, Google's less one.
+     */
     var onViewBounds: (DoubleArray) -> Unit = {}
 
     init {
@@ -87,7 +95,7 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
                 tiles?.zoomed(m.cameraPosition.zoom.toDouble())
                 overlay.invalidate()
                 val b = m.projection.visibleRegion.latLngBounds
-                onViewBounds(doubleArrayOf(b.southwest.longitude, b.southwest.latitude, b.northeast.longitude, b.northeast.latitude))
+                onViewBounds(doubleArrayOf(b.southwest.longitude, b.southwest.latitude, b.northeast.longitude, b.northeast.latitude, m.cameraPosition.zoom - 1.0))
             }
             m.setOnMapClickListener(::tapped)
         }
@@ -120,6 +128,11 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
      */
     fun setPing(lat: Double?, lon: Double?, k: Double, loops: Boolean) {
         ping.set(if (lat == null || lon == null || !loops) null else LatLng(lat, lon), k)
+    }
+
+    /** The buses' layers (NativeScene.buses), or none (Trains mode). */
+    fun setBuses(next: List<Scene.Layer>) {
+        setLayers(NativeScene.BUS_LAYERS, next)
     }
 
     /** The user's position, or none. Drawn only. */
@@ -180,6 +193,17 @@ class SceneMapView(context: Context, start: CameraPosition) : FrameLayout(contex
         val p: Point = m.projection.toScreenLocation(at)
         val density = resources.displayMetrics.density
         val hits = overlay.hits(p.x.toFloat(), p.y.toFloat(), 12 * density)
+        // Buses and their stops first, while they are drawn.
+        for ((layer, tap) in listOf("buses" to onBusTap, "bus-stops" to onBusStopTap)) {
+            for (h in hits) {
+                if (h.layer != layer) continue
+                val id = layers[layer]?.keys?.getOrNull(h.index)
+                if (!id.isNullOrEmpty()) {
+                    tap(id)
+                    return
+                }
+            }
+        }
         // Trains first, then stations (their discs; labels name them, they aren't targets).
         for (h in hits) {
             if (h.layer !in TRAIN_LAYERS) continue

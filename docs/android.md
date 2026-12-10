@@ -401,6 +401,11 @@ time, with the WebView app kept as the default until the native one covers every
   It lists the ways to get there in the next 6 hours, direct or with up to 3 changes, with
   live delays and the changes at risk, from the engine's `journeysJson`; a date asks the
   plan-ahead engine. Saved journeys come with commutes (N5).
+- **Step N7, buses (`nativeapp/buses/`), first part:** in the UK a Trains / Buses switch
+  over the native map. Buses mode draws the live buses, their routes' lines and the stops
+  from the buses Worker's tiles (the web passes its base as `bus`), every 15 s while the
+  screen shows. A bus opens a card (route, operator, heading; "Only route N"), a stop its
+  sheet (next departures by timetable, buses on their way).
 - **Texts:** the new screens use the web's own texts in all 21 languages: Gradle's
   `webTexts` task (`app/android/i18n/texts.mjs`, Node) copies `web/js/i18n*.js` into the
   build's assets as `texts/<lang>.json`, read by `WebTexts.kt` with the web's `t()`
