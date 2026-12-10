@@ -92,3 +92,31 @@ test("step-free answers: at the station by a good fix; travellers' agreed answer
   assert.deepEqual(stepFreeState("a", { a: 0 }, {}), { v: 0, by: "tfl" });
   assert.equal(stepFreeState("a", {}, null), null);
 });
+
+test("one consent and one token for the WebView app and the native app", async () => {
+  const { reconcileReports } = await import("./reports.js");
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const tok = (month, t = "AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qh") => JSON.stringify({ month, token: t });
+  // The first time: this app's consent and token go to the copy.
+  assert.deepEqual(reconcileReports({ consent: "yes", token: tok("2026-12") }, { consent: null, token: null }, now), {
+    local: {},
+    shared: { consent: "yes", token: tok("2026-12") },
+  });
+  // The native app accepted and made this month's token: both are taken here.
+  assert.deepEqual(reconcileReports({ consent: null, token: null }, { consent: "yes", token: tok("2026-12") }, now), {
+    local: { consent: "yes", token: tok("2026-12") },
+    shared: {},
+  });
+  // Turned off in the other app: off here too.
+  assert.deepEqual(reconcileReports({ consent: "yes", token: tok("2026-12") }, { consent: "no", token: tok("2026-12") }, now).local, { consent: "no" });
+  // Last month's token in the copy doesn't replace this month's own, which goes there.
+  assert.deepEqual(reconcileReports({ consent: "yes", token: tok("2026-12", "B".repeat(32)) }, { consent: "yes", token: tok("2026-11") }, now), {
+    local: {},
+    shared: { token: tok("2026-12", "B".repeat(32)) },
+  });
+  // Nothing anywhere, or rubbish in the copy: nothing written.
+  assert.deepEqual(reconcileReports({ consent: null, token: null }, { consent: null, token: null }, now), { local: {}, shared: {} });
+  assert.deepEqual(reconcileReports({ consent: null, token: null }, { consent: "maybe", token: "{not json" }, now), { local: {}, shared: {} });
+  // The same on both sides: nothing to do.
+  assert.deepEqual(reconcileReports({ consent: "yes", token: tok("2026-12") }, { consent: "yes", token: tok("2026-12") }, now), { local: {}, shared: {} });
+});

@@ -14,7 +14,7 @@ import { icon } from "./js/icons.js";
 import { keepLongDistance } from "./js/board.js";
 import { NOTICE_KINDS, noticeLabel, noticeText } from "./js/notice.js";
 import { DOWNLOADS_KEY, WIFI_KEY, canDownload, deletePack, downloadPack, newerPack, onMobileData, packBase, packStale, readDownloads } from "./js/downloads.js";
-import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, accessNonce, atStation, stepFreeState, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor } from "./js/reports.js";
+import { REPORT_COUNTRIES, REPORT_KINDS, UNDO_MS, accessNonce, atStation, stepFreeState, monthlyToken, nonceText, placeCheck, reportResolved, sha256b64, trainReports, trustFor, reconcileReports } from "./js/reports.js";
 import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo, busSheet, busStopSheet, cabTrain, cabVideos, journeyResults, layerMatrix, layersSheet, lineBadge, networksSheet, pickField, placeKind, stationSheet, trainDayList, trainSheet, whenField } from "./js/sheetui.js";
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
@@ -2308,8 +2308,24 @@ function reportToken() {
     saved = null;
   }
   const tok = monthlyToken(saved);
-  if (tok !== saved) store.set("reports-token", JSON.stringify(tok));
+  if (tok !== saved) {
+    store.set("reports-token", JSON.stringify(tok));
+    // Android: the native app sends with the same token (one phone, one count).
+    if (CONFIG.platform === "android") prefs.set("reports-token", JSON.stringify(tok)).catch(() => {});
+  }
   return tok.token;
+}
+
+/** Android: the reports' consent and token as the native app may have set
+ * them (nativeapp/reports), taken here on start and on coming back, and
+ * this app's own written where it reads them. One consent and one token
+ * for both apps. */
+async function syncReports() {
+  if (CONFIG.platform !== "android" || !REPORTS) return;
+  const [consent, token] = await Promise.all([prefs.get("reports-consent").catch(() => null), prefs.get("reports-token").catch(() => null)]);
+  const r = reconcileReports({ consent: store.get("reports-consent"), token: store.get("reports-token") }, { consent, token });
+  for (const [k, v] of Object.entries(r.local)) store.set(`reports-${k}`, v);
+  for (const [k, v] of Object.entries(r.shared)) prefs.set(`reports-${k}`, v).catch(() => {});
 }
 
 async function postReport(path, body) {
@@ -2337,7 +2353,10 @@ function askReportsConsent() {
   return new Promise((resolve) => {
     const done = (yes) => {
       box.remove();
-      if (yes) store.set("reports-consent", "yes");
+      if (yes) {
+        store.set("reports-consent", "yes");
+        if (CONFIG.platform === "android") prefs.set("reports-consent", "yes").catch(() => {});
+      }
       resolve(yes);
     };
     const box = el(
@@ -3146,7 +3165,10 @@ function renderSettings() {
         ? {
             on: reportsConsent(),
             onToggle: async () => {
-              if (reportsConsent()) store.set("reports-consent", "no");
+              if (reportsConsent()) {
+                store.set("reports-consent", "no");
+                if (CONFIG.platform === "android") prefs.set("reports-consent", "no").catch(() => {});
+              }
               else await askReportsConsent();
               renderSettings();
             },
@@ -4451,6 +4473,8 @@ function openNativeMap() {
     remote: CONFIG.remoteDataBase || "",
     // The buses Worker, for the native map's Buses mode (the UK).
     bus: CONFIG.busBase || "",
+    // The reports backend, for the native train sheet's travellers' reports (the UK).
+    reports: CONFIG.reportsBase || "",
     lang,
     lon: CONFIG.center[0],
     lat: CONFIG.center[1],
@@ -6269,6 +6293,8 @@ async function pullSharedSettings() {
 }
 pullSharedSettings();
 onResume(() => pullSharedSettings());
+syncReports().catch(() => {});
+onResume(() => syncReports().catch(() => {}));
 // Back from the native map with another country chosen there: show it here too.
 if (ANDROID)
   onResume(() =>
