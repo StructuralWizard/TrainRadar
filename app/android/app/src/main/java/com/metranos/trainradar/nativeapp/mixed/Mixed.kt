@@ -204,6 +204,64 @@ object Mixed {
         }
     }
 
+    /** Where one is in a journey under way, by the clock: the phase, the leg in hand and its index, and when it ends. */
+    data class Step(val phase: String, val leg: MLeg?, val i: Int, val at: Long)
+
+    /**
+     * Where one is in a journey under way ("on the way", mixed.js
+     * journeyStep), by the clock: "walk" (walking to the leg's end, there
+     * at [Step.at]), "wait" (at the leg's start, it leaves at [Step.at]),
+     * "ride" (on it, off at [Step.at]) or "done". A walk's times come from
+     * the rides around it.
+     */
+    fun journeyStep(j: MJourney, nowS: Long): Step {
+        val legs = j.legs
+        val span = arrayOfNulls<LongArray>(legs.size)
+        legs.forEachIndexed { i, l -> if (l is MLeg.Ride) span[i] = longArrayOf(l.dep, l.arr) }
+        for (i in legs.indices) {
+            if (span[i] != null) continue
+            val prev = (i - 1 downTo 0).firstNotNullOfOrNull { span[it] }
+            val nextIdx = (i + 1 until legs.size).firstOrNull { legs[it] is MLeg.Ride }
+            val start = when {
+                prev != null -> prev[1]
+                nextIdx != null -> (legs[nextIdx] as MLeg.Ride).dep - (i until nextIdx).sumOf { (legs[it] as? MLeg.Walk)?.secs ?: 0L }
+                else -> j.dep
+            }
+            span[i] = longArrayOf(start, start + (legs[i] as MLeg.Walk).secs)
+        }
+        for (i in legs.indices) {
+            val l = legs[i]
+            val (start, end) = span[i]!!.let { it[0] to it[1] }
+            if (l is MLeg.Walk) {
+                if (nowS < end) return Step("walk", l, i, end)
+            } else {
+                if (nowS < start) return Step("wait", l, i, start)
+                if (nowS < end) return Step("ride", l, i, end)
+            }
+        }
+        return Step("done", legs.lastOrNull(), legs.size, j.arr)
+    }
+
+    /**
+     * A journey as the app's get-off service takes it (TripRules.java;
+     * mixed.js tripForAlerts): a leg per ride, the stop to get off at,
+     * when, and how near to say it (a bus stop 350 m before, a station
+     * 1.2 km: trains are faster). [text] gives each alert's title and text.
+     * Null when there is nothing to alert for.
+     */
+    fun tripForAlerts(j: MJourney, ongoing: String, text: (MLeg.Ride) -> Pair<String, String>): String? {
+        val legs = org.json.JSONArray()
+        for (l in j.legs) {
+            if (l !is MLeg.Ride || l.to.lat.isNaN() || l.to.lon.isNaN()) continue
+            val (title, body) = text(l)
+            legs.put(
+                JSONObject().put("name", l.to.name).put("lat", l.to.lat).put("lon", l.to.lon).put("arr", l.arr)
+                    .put("near", if (l.mode == "rail") 1200 else 350).put("title", title).put("text", body),
+            )
+        }
+        return if (legs.length() == 0) null else JSONObject().put("ongoing", ongoing).put("legs", legs).toString()
+    }
+
     private fun array(json: String?): List<JSONObject> {
         if (json.isNullOrBlank() || json == "null") return emptyList()
         val a = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()

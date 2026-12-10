@@ -246,4 +246,50 @@ class RoutesTest {
         assertEquals(listOf("R1 100"), m.ui.value.journeys!!.map { it.trains })
         m.close()
     }
+
+    @Test
+    fun startFollowsAJourneyAndStartsTheGetOffAlerts() = kotlinx.coroutines.test.runTest(UnconfinedTestDispatcher()) {
+        val mixed = FakeMixed()
+        val data = object : RouteData by Fake(stations, "[]") {
+            override val mixed get() = mixed
+        }
+        val started = ArrayList<String>()
+        var answer = "location"
+        val alerts = object : GoAlerts {
+            override fun start(tripJson: String): String {
+                started += tripJson
+                return answer
+            }
+            override fun stop() {
+                started += "stop"
+            }
+        }
+        val texts = en.dropLast(1) + ""","busTitle":"Bus","goTitle":"On the way","goGetOff":"Get off at {to}","goGetOffSoon":"Get ready to leave the {route}: {to}",
+            "goWalkTo":"Walk to {to}","goBoard":"Board the {route} at {from}","goArrived":"You have arrived","goIn":"in {min} min","goNow":"now","busStopTitle":"Bus stop"}"""
+        var nowMs = 1_797_059_000_000
+        val m = RouteModel(data, Format(WebTexts("en") { if (it == "en") texts else null }, "Europe/London"), cities = false, clock = { nowMs }, alerts = alerts)
+        m.open(from = End.OfStation(atocha))
+        m.pickPlace(RouteField.TO, mStop)
+        m.go(0)
+        // The walk to Alpha, then the train at 08:00 London time.
+        val go = m.ui.value.go!!
+        assertEquals("Walk to Alpha", go.what)
+        assertEquals(listOf(0, 1), go.legs.map { it.state })
+        assertEquals("location", go.alerts)
+        val trip = org.json.JSONObject(started.single())
+        assertEquals("Get off at Beta Road", trip.getJSONArray("legs").getJSONObject(0).getString("title"))
+        // "My location" allowed: tried again, now on.
+        answer = "on"
+        m.startGoAlerts()
+        assertEquals("on", m.ui.value.go!!.alerts)
+        // On the train.
+        nowMs = 1_797_060_600_000
+        kotlinx.coroutines.delay(RouteModel.GO_EVERY_MS + 100)
+        assertEquals("Get off at Beta Road", m.ui.value.go!!.what)
+        assertEquals(listOf(-1, 0), m.ui.value.go!!.legs.map { it.state })
+        m.stopGo()
+        assertNull(m.ui.value.go)
+        assertEquals("stop", started.last())
+        m.close()
+    }
 }

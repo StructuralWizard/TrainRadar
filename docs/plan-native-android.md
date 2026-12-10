@@ -486,6 +486,13 @@ Built in parts; the first is the map's Buses mode.
   (`reports.js` reconcileReports), so a phone has one consent and never
   counts twice. Not yet: the step-free question on London's stations,
   "Delete my reports" (still in the WebView app's settings).
+- **"Go" mode** (`Mixed.journeyStep`, `tripForAlerts`; `NativeTrips`):
+  "Start" on a mixed journey follows it by the clock ("Walk to…", "Board
+  the 24 at…", "Get off at…", with the time and the minutes left, redrawn
+  every 15 s) and starts the phone's get-off alerts: the same TripService
+  the WebView app starts, called directly with the same journey
+  description. Where "My location" isn't allowed yet it offers to turn it
+  on and tries again. "Stop" ends both. The position stays on the phone.
 - **Not yet:** saved stops and routes (with favourites, N4), the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 

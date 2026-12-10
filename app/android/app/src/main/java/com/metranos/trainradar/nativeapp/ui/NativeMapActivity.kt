@@ -1,6 +1,7 @@
 package com.metranos.trainradar.nativeapp.ui
 
 import android.Manifest
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -51,7 +52,9 @@ import com.metranos.trainradar.nativeapp.buses.BusModel
 import com.metranos.trainradar.nativeapp.buses.Buses
 import com.metranos.trainradar.nativeapp.live.Https
 import com.metranos.trainradar.nativeapp.mixed.EngineMixed
+import com.metranos.trainradar.NativeTrips
 import com.metranos.trainradar.nativeapp.notices.EngineNotices
+import com.metranos.trainradar.nativeapp.route.GoAlerts
 import com.metranos.trainradar.nativeapp.reports.AndroidReports
 import com.metranos.trainradar.nativeapp.reports.LocalReports
 import com.metranos.trainradar.nativeapp.reports.PrefsReportsStore
@@ -166,7 +169,16 @@ class NativeMapActivity : ComponentActivity() {
                 val map = model as EngineMapViewModel
                 // The UK, where there are buses: trains and buses together, with walks (step N7).
                 val mixed = if (Buses.offered(args.country, args.bus)) EngineMixed(map, args.bus, { url -> String(Https.get(url), Charsets.UTF_8) }) else null
-                RouteModel(EngineRoutes(map, mixed), Format(webTexts, args.zone), cities = args.country == "es")
+                // "Start" on a journey: the phone's get-off alerts, the same service the WebView app starts.
+                val go = object : GoAlerts {
+                    override fun start(tripJson: String): String {
+                        if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        return NativeTrips.start(applicationContext, tripJson)
+                    }
+
+                    override fun stop() = NativeTrips.stop(applicationContext)
+                }
+                RouteModel(EngineRoutes(map, mixed), Format(webTexts, args.zone), cities = args.country == "es", alerts = go)
             }
         }
     }
@@ -180,6 +192,9 @@ class NativeMapActivity : ComponentActivity() {
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.any { it }) startLocation() else location = LocationState.DENIED
     }
+
+    /** The get-off alerts are notifications (Android 13+ asks). */
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     /** A report needs one fix: the permission is asked, and "My location" stays as it was. */
     private val askForReport = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
@@ -323,7 +338,14 @@ class NativeMapActivity : ComponentActivity() {
                     },
                 ) }
                 if (m is EngineMapViewModel) {
-                    RouteHost(routes, routeOpen, webTexts, onClose = { routeOpen = false }, onTrain = m::openDeparture)
+                    RouteHost(routes, routeOpen, webTexts, onClose = { routeOpen = false }, onTrain = m::openDeparture, onGoLocation = {
+                        // "My location" asks for the leave; then the alerts are tried again.
+                        toggleLocationOn()
+                        lifecycleScope.launch {
+                            kotlinx.coroutines.delay(8_000)
+                            routes.startGoAlerts()
+                        }
+                    })
                 }
                 if (n != null && m is EngineMapViewModel) {
                     NoticesHost(
@@ -357,6 +379,11 @@ class NativeMapActivity : ComponentActivity() {
     }
 
     /** "My location": on (asking Android first if needed) or off. */
+    /** "My location" on, asking Android first if needed (the get-off alerts need it). */
+    private fun toggleLocationOn() {
+        if (location != LocationState.ON && location != LocationState.LOCATING) toggleLocation()
+    }
+
     private fun toggleLocation() {
         if (location == LocationState.ON || location == LocationState.LOCATING) {
             stopLocation()
