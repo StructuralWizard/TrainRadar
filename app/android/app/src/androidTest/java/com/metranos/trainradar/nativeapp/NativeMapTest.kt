@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -34,6 +35,33 @@ import org.junit.runner.RunWith
 class NativeMapTest {
     @get:Rule
     val compose = createEmptyComposeRule()
+
+    /**
+     * The app's own map (OpenStreetMap's data, MapLibre) under the same
+     * layers: chosen in Layers where Google's map can be shown, and the only
+     * map where it can't (this build has no Maps key: then the sheet says so).
+     */
+    @Test
+    fun theOpenStreetMapMapShowsTheTrains() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
+            compose.onNodeWithTag("native-layers").performClick()
+            compose.waitUntil(UI_WAIT_MS) { shown("native-osm") || shown("native-osm-only") }
+            if (shown("native-osm")) {
+                compose.onNodeWithTag("native-osm").performScrollTo().performClick()
+                // Google's satellite imagery is not offered on the other map.
+                compose.waitUntil(UI_WAIT_MS) { shown("native-osm") }
+            }
+            androidx.test.espresso.Espresso.pressBack()
+            // The map is there, and the trains are still counted on it.
+            compose.waitUntil(UI_WAIT_MS) { shown("native-map") }
+            assertTrue(status().contains("trains"))
+        }
+        // (The choice is kept: put it back for the tests that follow.)
+        context.getSharedPreferences("native-map", Context.MODE_PRIVATE).edit().remove("osm").apply()
+    }
 
     private fun status(): String =
         compose.onNodeWithTag("native-status").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("")
