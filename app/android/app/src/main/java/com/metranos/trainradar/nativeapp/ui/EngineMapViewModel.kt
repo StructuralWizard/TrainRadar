@@ -219,8 +219,11 @@ class EngineMapViewModel(
             ridesAsked = true
             viewModelScope.launch(Dispatchers.IO) {
                 rides = runCatching { read()?.let(CabRides::parse) }.getOrNull()?.takeIf { !it.isEmpty } ?: return@launch
-                // The open sheet again, with its videos.
-                withContext(engineThread) { engine?.let { render(it, clock()) } }
+                // The open sheet again, with its videos; and the map's layer, if it is on.
+                withContext(engineThread) {
+                    engine?.let { render(it, clock()) }
+                    if (showCab) rebuildLayers()
+                }
             }
         }
         return rides
@@ -325,7 +328,25 @@ class EngineMapViewModel(
         val stations = if (stationsJson.isEmpty()) emptyList() else runCatching {
             NativeScene.stations(stationsJson) { p -> m.showsStation(country, p.optString("id"), p.optInt("kinds"), p.optInt("services"), p.optString("lines")) }
         }.getOrDefault(emptyList())
-        _layers.value = track + lines + stations
+        // "Videos from the cab": the stretches filmed, once the list is in.
+        val cab = if (showCab) {
+            cabRides()?.let { r ->
+                runCatching { NativeScene.cab(r.stretches(stationIndex.values.map { Triple(it.name, it.lon, it.lat) }), sizeFactor) }.getOrNull()
+            } ?: emptyList()
+        } else {
+            emptyList()
+        }
+        _layers.value = track + cab + lines + stations
+    }
+
+    @Volatile
+    private var showCab = false
+
+    /** The layers sheet's "Videos from the cab": the filmed stretches on the map. */
+    fun setCab(on: Boolean) {
+        if (showCab == on) return
+        showCab = on
+        viewModelScope.launch(engineThread) { rebuildLayers() }
     }
 
     override fun setMatrix(m: LayerMatrix, scheduled: Boolean) {

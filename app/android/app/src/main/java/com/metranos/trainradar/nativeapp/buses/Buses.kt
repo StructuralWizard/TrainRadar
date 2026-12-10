@@ -445,6 +445,24 @@ object Buses {
         return out.sortedBy { rank[it.kind] ?: 2 }
     }
 
+    // ---- London's cycle hire docks (TfL, Santander Cycles) ----
+
+    const val BIKES_KEY = "bike-docks"
+    const val BIKES_EVERY_MS = 2 * 60_000L
+
+    /** The UK live bucket's bikes.json (`{d: [[id, name, lon, lat, bikes, ebikes, spaces]]}`, places in 1e-5 degrees), malformed rows dropped. */
+    fun parseBikes(json: String): List<BikeDock> {
+        val d = runCatching { JSONObject(json).optJSONArray("d") }.getOrNull() ?: return emptyList()
+        return (0 until d.length()).mapNotNull { i ->
+            val r = d.optJSONArray(i) ?: return@mapNotNull null
+            val lon = r.optDouble(2)
+            val lat = r.optDouble(3)
+            if (r.length() < 7 || lon.isNaN() || lat.isNaN()) return@mapNotNull null
+            fun n(k: Int) = maxOf(0, r.optInt(k, 0))
+            BikeDock(r.optString(0), (if (r.isNull(1)) "" else r.optString(1)).take(80), lon / 1e5, lat / 1e5, n(4), n(5), n(6))
+        }
+    }
+
     // ---- Search (the Worker's /v1/search) ----
 
     const val SEARCH_MIN = 2
@@ -492,6 +510,9 @@ data class BusArrival(val route: String, val head: String, val t: Long)
 
 /** A diversion, closure or other notice of a route ([route] "" for a stop's own); [until] unix seconds or 0. */
 data class BusNotice(val route: String, val kind: String, val text: String, val until: Long, val tfl: Boolean)
+
+/** A cycle hire dock: the bikes to take (of them [ebikes] electric) and the free spaces. */
+data class BikeDock(val id: String, val name: String, val lon: Double, val lat: Double, val bikes: Int, val ebikes: Int, val spaces: Int)
 
 /** A route the search found, and a place on it. */
 data class RouteHit(val route: String, val operator: String, val lon: Double, val lat: Double)

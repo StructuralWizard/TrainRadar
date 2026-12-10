@@ -395,6 +395,70 @@ object NativeScene {
         )
     }
 
+    // ---- Videos from the cab (step N8) --------------------------------
+
+    val CAB_LAYERS = setOf("cab-casing", "cab-line")
+
+    /** The stretches filmed from the cab (web/js/map.js "cab"): a magenta line on a white casing; [lines] `[lon, lat, …]`. */
+    fun cab(lines: List<DoubleArray>, k: Double): List<Scene.Layer> {
+        if (lines.isEmpty()) return emptyList()
+        val items = lines.map { l ->
+            val xy = DoubleArray(l.size)
+            var i = 0
+            while (i + 1 < l.size) {
+                xy[i] = MapMath.mercX(l[i]); xy[i + 1] = MapMath.mercY(l[i + 1])
+                i += 2
+            }
+            Item(arrayOf(xy), 0)
+        }
+        return listOf(
+            shapesLayer("cab-casing", 18, listOf(line(curve(TRACK_W, k, 4.0), colour(0xFFFFFFFF, 0.95))), items),
+            shapesLayer("cab-line", 19, listOf(line(curve(TRACK_W, k, 1.0), colour(0xFFC026D3, 0.95))), items),
+        )
+    }
+
+    // ---- Bike docks (London, step N7) --------------------------------
+
+    val BIKE_LAYERS = setOf("bike-docks", "bike-docks-n")
+
+    /**
+     * London's cycle hire docks (web/js/map.js addBikeLayers): a disc from
+     * zoom 12, green with bikes to take and grey without, and from zoom
+     * 14.5 the number of bikes on it.
+     */
+    fun bikeDocks(docks: List<SceneBikeDock>): List<Scene.Layer> {
+        val discs = listOf(0xFF15803D, 0xFF6B7280).map { c ->
+            Scene.Style.of(JSONObject()).apply {
+                t = "c"
+                r = curve(doubleArrayOf(12.0, 3.0, 15.0, 10.0))
+                fill = colour(c)
+                stroke = colour(0xFFFFFFFF)
+                sw = num(1.5)
+            }
+        }
+        val count = Scene.Style.of(JSONObject()).apply {
+            t = "s"
+            tsz = num(11.0)
+            tcol = colour(0xFFFFFFFF)
+            thalo = colour(0x00000000)
+        }
+        return listOf(
+            pointsLayer("bike-docks", 37, 12f, 24f, discs, docks.size) { l ->
+                docks.forEachIndexed { i, d ->
+                    l.x[i] = MapMath.mercX(d.lon); l.y[i] = MapMath.mercY(d.lat)
+                    l.keys[i] = d.id
+                    l.style[i] = if (d.bikes > 0) 0 else 1
+                }
+            },
+            pointsLayer("bike-docks-n", 38, 14.5f, 24f, listOf(count), docks.size) { l ->
+                docks.forEachIndexed { i, d ->
+                    l.x[i] = MapMath.mercX(d.lon); l.y[i] = MapMath.mercY(d.lat)
+                    l.texts[i] = d.bikes.toString()
+                }
+            },
+        )
+    }
+
     // ---- Buses (the UK, step N7) -------------------------------------
 
     /** The buses' red (web/js/map.js BUS_LINE_COLOR), and a chosen route's colours (buses.js ROUTE_COLORS). */
@@ -647,3 +711,6 @@ class SceneBusLine(val route: String, val lonLat: DoubleArray)
 
 /** A bus stop on the native map. */
 data class SceneBusStop(val id: String, val name: String, val lat: Double, val lon: Double)
+
+/** A cycle hire dock on the native map: its id (what a tap selects) and the bikes to take. */
+data class SceneBikeDock(val id: String, val lat: Double, val lon: Double, val bikes: Int)

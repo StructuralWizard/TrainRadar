@@ -462,8 +462,12 @@ Built in parts; the first is the map's Buses mode.
   trains where the engine proposes one. Chips order the answers: fastest,
   fewest changes, least walking, bus only, rail only. Dates stay with the
   rail-only search.
-- **Not yet:** saved stops and routes (with favourites, N4),
-  bikes, the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
+- **Bike docks:** in the UK a "Bikes" chip beside Trains / Buses draws
+  London's cycle hire docks from zoom 12 (green with bikes to take, grey
+  without; the number from zoom 14.5), read from the live bucket's
+  `bikes.json` every two minutes while on. A dock opens a card with its
+  bikes, electric ones and free spaces, and TfL's credit.
+- **Not yet:** saved stops and routes (with favourites, N4), the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 
 ## Step N8: the long tail
@@ -475,7 +479,9 @@ Built in parts; the first is the map's Buses mode.
   on, opened at about where it is (≈: an estimate). The country's
   `cabrides.json` is read the first time a sheet opens, the site's copy,
   else the bundled one. Nothing is asked of YouTube until a video is
-  tapped. Not yet: the map's "Videos from the cab" layer.
+  tapped. The layers sheet's "Videos from the cab" switch draws the
+  stretches filmed on the map (`CabRides.stretches`: between consecutive
+  filmed stations the app has, never a gap over 40 km).
 - **Offline, first part** (`engine/CachedDataSource.kt`; `web/js/downloads.js`
   "opening a country keeps what was looked at"): the site's data is kept
   in the app's own storage as the native map reads it. The manifest is

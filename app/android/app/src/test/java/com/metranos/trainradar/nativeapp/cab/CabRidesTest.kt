@@ -53,6 +53,22 @@ class CabRidesTest {
     }
 
     @Test
+    fun theStretchesFilmedForTheMap() {
+        // Bilbao to Llodio is filmed and 13 km: a line. Llodio to Miranda (Amurrio, which the app lacks, skipped over)
+        // is 51 km and Madrid to Zaragoza 270: gaps too long, no line across the country.
+        val stations = listOf(
+            Triple("Bilbao-Abando", -2.9279, 43.2596), Triple("Llodio", -2.9631, 43.1436), Triple("Miranda de Ebro", -2.9415, 42.6835),
+            Triple("Madrid-Puerta de Atocha", -3.6890, 40.4066), Triple("Zaragoza-Delicias", -0.9110, 41.6590),
+        )
+        val lines = rides.stretches(stations)
+        assertEquals(1, lines.size)
+        assertEquals(listOf(-2.9279, 43.2596, -2.9631, 43.1436), lines[0].toList())
+        // A nearer limit lets the longer stretch in too.
+        assertEquals(2, rides.stretches(stations, maxKm = 60.0).size)
+        assertTrue(rides.stretches(emptyList()).isEmpty())
+    }
+
+    @Test
     fun readsTheBundledList() {
         val f = File("src/main/assets/public/data/cabrides.json")
         if (!f.isFile) return

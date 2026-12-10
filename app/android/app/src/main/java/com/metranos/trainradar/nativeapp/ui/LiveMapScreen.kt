@@ -88,7 +88,9 @@ import com.metranos.trainradar.Scene
 import com.metranos.trainradar.SceneMapView
 import com.metranos.trainradar.SceneTrain
 import com.metranos.trainradar.NativeScene
+import com.metranos.trainradar.SceneBikeDock
 import com.metranos.trainradar.SceneBus
+import com.metranos.trainradar.nativeapp.buses.BikeDockView
 import com.metranos.trainradar.SceneBusLine
 import com.metranos.trainradar.SceneBusStop
 import com.metranos.trainradar.nativeapp.buses.BusCardView
@@ -116,6 +118,8 @@ data class MapSettings(
     val stopped: Boolean = true,
     val scheduled: Boolean = true,
     val satellite: Boolean = false,
+    /** "Videos from the cab": the stretches filmed, on the map. */
+    val cab: Boolean = false,
 )
 
 /** "My location": off, finding the first fix, on, or why it can't be. */
@@ -327,7 +331,10 @@ fun LiveMapScreen(
                     }
                     Spacer(Modifier.size(8.dp))
                 }
-                if (buses != null && buses.mode && buses.journey != null && buses.stop == null && buses.card == null) {
+                if (buses?.bikes?.card != null) {
+                    BikeDockView(buses.bikes.card, buses.tx, onClose = { buses.onDock(null) })
+                    Spacer(Modifier.size(8.dp))
+                } else if (buses != null && buses.mode && buses.journey != null && buses.stop == null && buses.card == null) {
                     BusJourneyView(buses.journey, buses.tx, buses.onJourneyClose)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.card != null) {
@@ -425,7 +432,7 @@ fun LiveMapScreen(
     }
     if (sheet) {
         ModalBottomSheet(onDismissRequest = { sheet = false }) {
-            LayersSheet(settings, country, tx, onSettings)
+            LayersSheet(settings, country, tx, onSettings, cabLabel = wtx?.t("cabTitle"))
         }
     }
 }
@@ -469,8 +476,14 @@ private fun TrainMap(
         view.onViewBounds = onBounds
         view.onBusTap = { id -> buses?.onBus?.invoke(id) }
         view.onBusStopTap = { id -> buses?.onStop?.invoke(id) }
+        view.onBikeTap = { id -> buses?.onDock?.invoke(id) }
     }
     LaunchedEffect(layers) { view.setStatic(layers) }
+    // London's cycle hire docks, with trains or buses.
+    val docks = buses?.bikes?.takeIf { it.on }?.docks
+    LaunchedEffect(docks) {
+        view.setBikes(if (docks == null) emptyList() else NativeScene.bikeDocks(docks.map { SceneBikeDock(it.id, it.lat, it.lon, it.bikes) }))
+    }
     // Buses mode: the buses, their routes' lines and stops instead of the trains.
     val busUi = buses?.takeIf { it.mode }?.ui
     LaunchedEffect(busUi) {
@@ -541,7 +554,7 @@ private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit, 
  * stopped and timetable-only trains; Google's satellite imagery.
  */
 @Composable
-private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit) {
+private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit, cabLabel: String? = null) {
     val m = settings.matrix
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         Text(tx.layers, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
@@ -569,6 +582,7 @@ private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts,
         SwitchRow(tx.stopped, settings.stopped) { onSettings(settings.copy(stopped = it)) }
         SwitchRow(tx.scheduled, settings.scheduled) { onSettings(settings.copy(scheduled = it)) }
         SwitchRow(tx.satellite, settings.satellite) { onSettings(settings.copy(satellite = it)) }
+        if (cabLabel != null) SwitchRow(cabLabel, settings.cab) { onSettings(settings.copy(cab = it)) }
     }
 }
 
