@@ -275,6 +275,7 @@ export const NL = {
   proUnavailable: "Google Play is op dit moment niet beschikbaar.",
   proRestore: "Aankopen herstellen",
   proManage: "Abonnement beheren",
+  proPending: "Aankoop in behandeling: TrainRadar Pro wordt actief zodra Google Play de betaling bevestigt.",
   proThanks: "Bedankt! TrainRadar Pro staat aan.",
   proError: "Kan niet voltooien: {error}",
   tipsTitle: "Fooi",

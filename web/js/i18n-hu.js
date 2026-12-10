@@ -275,6 +275,7 @@ export const HU = {
   proUnavailable: "A Google Play jelenleg nem érhető el.",
   proRestore: "Vásárlások visszaállítása",
   proManage: "Előfizetés kezelése",
+  proPending: "A vásárlás függőben van: a TrainRadar Pro akkor kapcsol be, amikor a Google Play megerősíti a fizetést.",
   proThanks: "Köszönjük! A TrainRadar Pro bekapcsolva.",
   proError: "Nem sikerült befejezni: {error}",
   tipsTitle: "Borravaló",

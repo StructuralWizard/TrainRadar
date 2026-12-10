@@ -275,6 +275,7 @@ export const ET = {
   proUnavailable: "Google Play pole praegu saadaval.",
   proRestore: "Taasta ostud",
   proManage: "Halda tellimust",
+  proPending: "Ost on ootel: TrainRadar Pro lülitub sisse, kui Google Play makse kinnitab.",
   proThanks: "Aitäh! TrainRadar Pro on sees.",
   proError: "Ei õnnestunud lõpetada: {error}",
   tipsTitle: "Jootraha",

@@ -276,6 +276,7 @@ export const ZH = {
   proUnavailable: "Google Play 目前不可用。",
   proRestore: "恢复购买",
   proManage: "管理订阅",
+  proPending: "购买待处理：Google Play 确认付款后，TrainRadar Pro 即会开启。",
   proThanks: "谢谢！TrainRadar Pro 已开启。",
   proError: "无法完成：{error}",
   tipsTitle: "打赏",

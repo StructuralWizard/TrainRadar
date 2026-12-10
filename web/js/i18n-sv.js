@@ -275,6 +275,7 @@ export const SV = {
   proUnavailable: "Google Play är inte tillgängligt just nu.",
   proRestore: "Återställ köp",
   proManage: "Hantera abonnemang",
+  proPending: "Köpet väntar: TrainRadar Pro aktiveras när Google Play har bekräftat betalningen.",
   proThanks: "Tack! TrainRadar Pro är aktiverat.",
   proError: "Kunde inte slutföra: {error}",
   tipsTitle: "Dricks",

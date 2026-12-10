@@ -114,6 +114,13 @@
             </intent-filter>
         </activity>
 
+        <!-- The native app's Pro screen (step N5): opened only by the native
+             app's own screens, behind "Native app (preview)". -->
+        <activity
+            android:name=".nativeapp.pro.ProActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

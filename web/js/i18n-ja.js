@@ -273,6 +273,7 @@ export const JA = {
   proUnavailable: "現在、Google Playは利用できません。",
   proRestore: "購入を復元",
   proManage: "サブスクリプションを管理",
+  proPending: "購入は保留中です。Google Play で支払いが確認されると TrainRadar Pro が有効になります。",
   proThanks: "ありがとうございます！TrainRadar Proが有効になりました。",
   proError: "完了できませんでした：{error}",
   tipsTitle: "チップ",

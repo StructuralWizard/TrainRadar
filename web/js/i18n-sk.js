@@ -275,6 +275,7 @@ export const SK = {
   proUnavailable: "Google Play teraz nie je dostupný.",
   proRestore: "Obnoviť nákupy",
   proManage: "Spravovať predplatné",
+  proPending: "Nákup čaká na vybavenie: TrainRadar Pro sa zapne, keď Google Play potvrdí platbu.",
   proThanks: "Ďakujeme! TrainRadar Pro je zapnutý.",
   proError: "Nepodarilo sa dokončiť: {error}",
   tipsTitle: "Prepitné",
