@@ -6279,13 +6279,19 @@ loadFavourites();
 // favourites in the same place, and a list read only at start would miss
 // them, then write over them at the next save here.
 onResume(() => loadFavourites().then(() => syncShortcuts()));
-prefs
-  .get(COMMUTE_KEY)
-  .then((v) => {
-    commutes = parseCommutes(v);
-    syncShortcuts();
-  })
-  .catch(() => {});
+const loadCommutes = () =>
+  prefs
+    .get(COMMUTE_KEY)
+    .then((v) => {
+      commutes = parseCommutes(v);
+      syncShortcuts();
+    })
+    .catch(() => {});
+loadCommutes();
+// Again on coming back to the app: the native app (nativeapp/commute) saves
+// commutes in the same place, and a list read only at start would miss
+// them, then write over them at the next save here.
+onResume(() => loadCommutes());
 const loadAlertsOn = () =>
   prefs
     .get(ALERT_CONFIG_KEY)

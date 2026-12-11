@@ -470,6 +470,29 @@ of map it offers.
   launcher entry, icon and splash (brand steps 2 and 3), which need the
   native map to start without the WebView.
 
+## Step N5: commutes
+
+- **Commutes** (`nativeapp/commute/`, Pro): `web/js/commutes.js` ported
+  (`Commutes`: parse, serialise, origin, destination, select, swap,
+  remove), the same text in the same place (Capacitor Preferences,
+  `commute` for Spain, `commute-<country>` elsewhere), byte for byte, so
+  both apps, the shortcuts and the alerts agree. A journey saved with a
+  commute by the WebView app (its exact trains, days and alerts) is kept
+  as it was read; the native app doesn't change it yet.
+- **On a station's sheet:** "I leave from here" and "I go here" (✓ Origin
+  / ✓ Destination for the commute in use), and what there is to say
+  (the origin chosen, the list full, Pro needed).
+- **Under the search:** the saved commutes; a tap opens the planner
+  between a commute's ends (its next trains, with live delays). Swap and
+  Delete for the one in use.
+- The stored text is read again before each change here. The WebView app
+  now reads its commutes again when it comes back (`loadCommutes` on
+  resume), as it does its favourites, so a commute saved natively isn't
+  missed and then written over.
+- **Not yet:** the app opening on the commute in use's next trains; a
+  journey's exact trains saved or edited natively ("Save to my
+  commutes"); the Commute row in More; "only my commutes" in Delays and
+  Notices.
 ## Step N5: delay alerts' switch
 
 - **`NativeAlerts`**: what `main.js` setAlerts does through the plugin.

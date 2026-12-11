@@ -46,6 +46,8 @@ import com.metranos.trainradar.nativeapp.notices.NoticeShareChip
 import com.metranos.trainradar.nativeapp.favs.FavChip
 import com.metranos.trainradar.nativeapp.favs.FavMessage
 import com.metranos.trainradar.nativeapp.favs.Favs
+import com.metranos.trainradar.nativeapp.commute.CommuteChips
+import com.metranos.trainradar.nativeapp.commute.CommuteStation
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
@@ -264,6 +266,8 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
             FavChip(Favs.stationKey(s.id), tx) { favs.onStation(s.id, s.name, s.lon, s.lat) }
             FavMessage()
         }
+        // Commutes (step N5): "I leave from here" / "I go here".
+        CommuteChips(CommuteStation(s.id, s.name, s.lon, s.lat), tx)
         a.onRouteFrom?.let { go ->
             TextButton(onClick = { go(s.id) }, modifier = Modifier.testTag("station-route")) { Text(tx.t("routeFromHere")) }
         }

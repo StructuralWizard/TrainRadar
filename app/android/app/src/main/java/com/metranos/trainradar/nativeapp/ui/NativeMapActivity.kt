@@ -54,6 +54,10 @@ import com.metranos.trainradar.nativeapp.live.Https
 import com.metranos.trainradar.nativeapp.mixed.EngineMixed
 import com.metranos.trainradar.NativeTrips
 import com.metranos.trainradar.WidgetRefresh
+import com.metranos.trainradar.nativeapp.commute.Commute
+import com.metranos.trainradar.nativeapp.commute.CommuteHooks
+import com.metranos.trainradar.nativeapp.commute.CommuteModel
+import com.metranos.trainradar.nativeapp.commute.LocalCommutes
 import com.metranos.trainradar.nativeapp.favs.FavHooks
 import com.metranos.trainradar.nativeapp.favs.FavModel
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
@@ -182,6 +186,16 @@ class NativeMapActivity : ComponentActivity() {
             initializer {
                 val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
                 FavModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext) })
+            }
+        }
+    }
+
+    /** Step N5: saved commutes (Pro), the list the WebView app, the shortcuts and the alerts keep. */
+    private val commutes: CommuteModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                CommuteModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext) })
             }
         }
     }
@@ -362,10 +376,34 @@ class NativeMapActivity : ComponentActivity() {
                 // Coming back from the WebView app: it may have changed them.
                 LifecycleStartEffect(Unit) {
                     favs.reload()
+                    commutes.reload()
                     onStopOrDispose {}
                 }
                 val favHooks = if (m is EngineMapViewModel) FavHooks(favUi, favs::toggleStation, favs::toggleTrain) else null
-                CompositionLocalProvider(LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
+                val commuteUi by commutes.ui.collectAsStateWithLifecycle()
+                // A saved commute opens the planner between its ends: the next trains, with live delays.
+                fun openCommute(c: Commute?) {
+                    val em = m as? EngineMapViewModel ?: return
+                    val all = em.stations()
+                    val from = all.firstOrNull { it.id == c?.from?.id } ?: return
+                    val to = all.firstOrNull { it.id == c?.to?.id } ?: return
+                    em.search(null)
+                    routes.open(from = End.OfStation(from), to = End.OfStation(to))
+                    em.select(null)
+                    routeOpen = true
+                }
+                val commuteHooks = if (m is EngineMapViewModel) CommuteHooks(
+                    commuteUi,
+                    onFrom = commutes::from,
+                    onTo = { st -> if (commutes.to(st)) openCommute(commutes.ui.value.state.current) },
+                    onOpen = { i ->
+                        commutes.select(i)
+                        openCommute(commutes.ui.value.state.current)
+                    },
+                    onSwap = commutes::swap,
+                    onRemove = commutes::remove,
+                ) else null
+                CompositionLocalProvider(LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
                     googleMap = googleMap,
                     onSelect = m::select,
