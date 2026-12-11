@@ -15,10 +15,8 @@ class BusRouteFavsTest {
         // What is written reads back the same (the keys' order is the JSON library's, and matters to neither app).
         assertEquals(listOf(r73, r38), Buses.parseRouteFavs(Buses.routeFavsJson(listOf(r73, r38))))
         // Malformed entries are dropped: no route, an odd route, no place; not a list at all.
-        assertEquals(
-            listOf(r38),
-            Buses.parseRouteFavs("""[{"operator":"X","lon":1,"lat":2},{"route":"<b>","lon":1,"lat":2},{"route":"9"},$web""".dropLast(0).removeSuffix("]") + "]"),
-        )
+        val bad = """[{"operator":"X","lon":1,"lat":2},{"route":"<b>","lon":1,"lat":2},{"route":"9"},{"route":"38","operator":"Arriva London","lon":-0.12,"lat":51.5}]"""
+        assertEquals(listOf(r38), Buses.parseRouteFavs(bad))
         assertEquals(emptyList<RouteHit>(), Buses.parseRouteFavs("{}"))
         assertEquals(emptyList<RouteHit>(), Buses.parseRouteFavs(null))
     }
