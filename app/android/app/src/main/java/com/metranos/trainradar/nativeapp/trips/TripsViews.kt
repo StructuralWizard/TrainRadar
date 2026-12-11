@@ -21,6 +21,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.AlertDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +53,32 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
  * a trip is deleted, so one logged meanwhile isn't lost.
  */
 @Composable
-fun TripsDialog(store: KeyValues, lang: String, tx: WebTexts, onLink: (String) -> Unit, onClose: () -> Unit) {
+fun TripsDialog(
+    store: KeyValues,
+    lang: String,
+    tx: WebTexts,
+    onLink: (String) -> Unit,
+    onClose: () -> Unit,
+    /** A train's runs from the history server (`train/<n>?days=4&today=1`), or null; null: arrivals aren't looked up. */
+    runsOf: ((trainNo: String) -> String?)? = null,
+) {
     val context = LocalContext.current
     var trips by remember { mutableStateOf(Trips.parse(store.get(Trips.STORE_KEY))) }
     var claim by remember { mutableStateOf<JsObject?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var confirmAll by remember { mutableStateOf(false) }
+    // Trips that ended while the app was closed: their arrival, from the history server.
+    if (runsOf != null) {
+        LaunchedEffect(Unit) {
+            val filled = withContext(Dispatchers.IO) {
+                TripArrivals.fill(Trips.parse(store.get(Trips.STORE_KEY)), System.currentTimeMillis().toDouble(), runsOf)
+                    // The stored log, read again: a trip may have been logged or deleted meanwhile.
+                    ?.let { done -> Trips.parse(store.get(Trips.STORE_KEY)).map { t -> done.firstOrNull { it["id"] == t["id"] }?.takeIf { TripArrivals.needsArrival(t, System.currentTimeMillis().toDouble()) } ?: t } }
+                    ?.also { store.set(Trips.STORE_KEY, Trips.serialize(it)) }
+            }
+            if (filled != null) trips = filled
+        }
+    }
     val rows = remember(trips) { MyTrips.rows(trips) }
     val months = remember(trips) { MyTrips.months(trips) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -136,8 +161,26 @@ fun TripsDialog(store: KeyValues, lang: String, tx: WebTexts, onLink: (String) -
                     },
                     modifier = Modifier.testTag("trips-csv"),
                 ) { Text(tx.t("tripsCsv")) }
+                TextButton(onClick = { confirmAll = true }, modifier = Modifier.testTag("trips-delete-all")) {
+                    Text(tx.t("tripsDeleteAll"), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
+    }
+    if (confirmAll) {
+        AlertDialog(
+            onDismissRequest = { confirmAll = false },
+            text = { Text(tx.t("tripsDeleteConfirm")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAll = false
+                    store.set(Trips.STORE_KEY, Trips.serialize(emptyList()))
+                    claim = null
+                    trips = emptyList()
+                }, modifier = Modifier.testTag("trips-delete-all-confirm")) { Text(tx.t("tripsDeleteAll"), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(tx.t("addCancel")) } },
+        )
     }
 }
 
