@@ -125,46 +125,55 @@ final class SceneTiles {
 
         @Override
         public Tile getTile(int x, int y, int zoom) {
-            List<Scene.Layer> ls = layers;
-            double frac = fractionFor(shown, zoom);
-            double mlZoom = zoom - 1 + frac;
-            float unit = (float) (PX_PER_DP * Math.pow(2, -frac));
-            Bitmap bm = null;
-            Canvas c = null;
-            double n = Math.pow(2, zoom);
-            // A tile's extent in Mercator, with a margin for wide lines and labels.
-            double margin = 0.15 / n;
-            double x0 = x / n - margin, y0 = y / n - margin, x1 = (x + 1) / n + margin, y1 = (y + 1) / n + margin;
-            for (Scene.Layer l : ls) {
-                if (!l.visibleAt(mlZoom)) continue;
-                if (bm == null) {
-                    bm = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
-                    c = new Canvas(bm);
-                }
-                Tiler t = new Tiler(x, y, n, unit);
-                switch (l.kind) {
-                    case "lines":
-                        t.lines(c, l, mlZoom, x0, y0, x1, y1);
-                        break;
-                    case "fills":
-                        t.fills(c, l, mlZoom, x0, y0, x1, y1);
-                        break;
-                    case "heat":
-                        t.heat(c, l, mlZoom, x0, y0, x1, y1);
-                        break;
-                    case "lineLabels":
-                        t.labels(c, l, mlZoom, x0, y0, x1, y1);
-                        break;
-                    default:
-                        break;
-                }
-            }
+            Bitmap bm = render(layers, x, y, zoom, shown);
             if (bm == null) return TileProvider.NO_TILE;
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             bm.compress(Bitmap.CompressFormat.PNG, 100, out);
             bm.recycle();
             return new Tile(SIZE, SIZE, out.toByteArray());
         }
+    }
+
+    /**
+     * The tile-mode layers `ls` (in z order) drawn into one tile, or null
+     * when none shows there. Any thread. For Google's overlays above, and
+     * for the app's own map (SceneTileView).
+     */
+    static Bitmap render(List<Scene.Layer> ls, int x, int y, int zoom, double shown) {
+        double frac = fractionFor(shown, zoom);
+        double mlZoom = zoom - 1 + frac;
+        float unit = (float) (PX_PER_DP * Math.pow(2, -frac));
+        Bitmap bm = null;
+        Canvas c = null;
+        double n = Math.pow(2, zoom);
+        // A tile's extent in Mercator, with a margin for wide lines and labels.
+        double margin = 0.15 / n;
+        double x0 = x / n - margin, y0 = y / n - margin, x1 = (x + 1) / n + margin, y1 = (y + 1) / n + margin;
+        for (Scene.Layer l : ls) {
+            if (!l.visibleAt(mlZoom)) continue;
+            if (bm == null) {
+                bm = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+                c = new Canvas(bm);
+            }
+            Tiler t = new Tiler(x, y, n, unit);
+            switch (l.kind) {
+                case "lines":
+                    t.lines(c, l, mlZoom, x0, y0, x1, y1);
+                    break;
+                case "fills":
+                    t.fills(c, l, mlZoom, x0, y0, x1, y1);
+                    break;
+                case "heat":
+                    t.heat(c, l, mlZoom, x0, y0, x1, y1);
+                    break;
+                case "lineLabels":
+                    t.labels(c, l, mlZoom, x0, y0, x1, y1);
+                    break;
+                default:
+                    break;
+            }
+        }
+        return bm;
     }
 
     /** Drawing one tile: Mercator → tile pixels. */

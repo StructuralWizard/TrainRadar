@@ -14,8 +14,6 @@ import android.util.Log;
 import android.util.LruCache;
 import android.view.View;
 import com.google.android.gms.maps.GoogleMap;
-import com.google.android.gms.maps.Projection;
-import com.google.android.gms.maps.model.CameraPosition;
 import com.google.android.gms.maps.model.LatLng;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,12 +36,13 @@ import java.util.Map;
  * buses every 15 s).
  */
 @SuppressLint("ViewConstructor")
-final class SceneOverlay extends View {
+public final class SceneOverlay extends View {
     private static final String TAG = "TrainRadarMap";
 
     private final float density;
     private final SceneImages images;
-    private GoogleMap map;
+    /** The map under this canvas: Google's, or the app's own (OsmMapView). */
+    private SceneCamera map;
     /** Every layer by id; the canvas-mode ones in z order. */
     private final Map<String, Scene.Layer> all = new HashMap<>();
     private List<Scene.Layer> canvasLayers = new ArrayList<>();
@@ -87,7 +86,28 @@ final class SceneOverlay extends View {
     }
 
     void setMap(GoogleMap map) {
-        this.map = map;
+        setCamera(new SceneCamera() {
+            @Override
+            public double googleZoom() {
+                return map.getCameraPosition().zoom;
+            }
+
+            @Override
+            public float bearing() {
+                return map.getCameraPosition().bearing;
+            }
+
+            @Override
+            public double[] at(int x, int y) {
+                LatLng ll = map.getProjection().fromScreenLocation(new Point(x, y));
+                return ll == null ? null : new double[] {ll.latitude, ll.longitude};
+            }
+        });
+    }
+
+    /** Any map that says its zoom and where a screen point is. */
+    void setCamera(SceneCamera camera) {
+        this.map = camera;
         invalidate();
     }
 
@@ -146,9 +166,8 @@ final class SceneOverlay extends View {
     protected void onDraw(Canvas canvas) {
         if (map == null || canvasLayers.isEmpty()) return;
         long t0 = System.nanoTime();
-        CameraPosition cam = map.getCameraPosition();
-        double zoom = cam.zoom - 1; // MapLibre's zoom
-        h = screenHomography(map.getProjection());
+        double zoom = map.googleZoom() - 1; // MapLibre's zoom
+        h = screenHomography(map);
         if (h == null) return;
         long now = SystemClock.uptimeMillis();
         boolean animating = false;
@@ -164,13 +183,13 @@ final class SceneOverlay extends View {
                 screen.remove(l.id);
                 continue;
             }
-            animating |= placePoints(l, zoom, cam.bearing, now, true);
+            animating |= placePoints(l, zoom, map.bearing(), now, true);
         }
         for (Scene.Layer l : ls) {
             if (!l.visibleAt(zoom)) continue;
             switch (l.kind) {
                 case "points":
-                    drawPoints(canvas, l, zoom, cam.bearing);
+                    drawPoints(canvas, l, zoom, map.bearing());
                     break;
                 case "lines":
                     drawLines(canvas, l, zoom);
@@ -549,10 +568,11 @@ final class SceneOverlay extends View {
     List<Hit> hits(float x, float y, float slop) {
         List<Hit> out = new ArrayList<>();
         if (map == null) return out;
-        double zoom = map.getCameraPosition().zoom - 1;
-        double[] hm = screenHomography(map.getProjection());
-        LatLng at = map.getProjection().fromScreenLocation(new Point(Math.round(x), Math.round(y)));
-        double mx = MapMath.mercX(at.longitude), my = MapMath.mercY(at.latitude);
+        double zoom = map.googleZoom() - 1;
+        double[] hm = screenHomography(map);
+        double[] at = map.at(Math.round(x), Math.round(y));
+        if (at == null) return out;
+        double mx = MapMath.mercX(at[1]), my = MapMath.mercY(at[0]);
         double worldPx = 256 * density * Math.pow(2, zoom + 1);
         double slopM = (slop * 2) / worldPx;
         List<Scene.Layer> byZ = new ArrayList<>(all.values());
@@ -646,16 +666,16 @@ final class SceneOverlay extends View {
      * inside the view (away from the top edge, where a tilted map is
      * farthest) and where the map's projection says they are.
      */
-    double[] screenHomography(Projection p) {
+    double[] screenHomography(SceneCamera p) {
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return null;
         int[][] s = {{w / 5, h / 3}, {w * 4 / 5, h / 3}, {w * 4 / 5, h * 5 / 6}, {w / 5, h * 5 / 6}};
         double[] x = new double[4], y = new double[4], u = new double[4], v = new double[4];
         for (int i = 0; i < 4; i++) {
-            LatLng ll = p.fromScreenLocation(new Point(s[i][0], s[i][1]));
+            double[] ll = p.at(s[i][0], s[i][1]);
             if (ll == null) return null;
-            x[i] = MapMath.mercX(ll.longitude);
-            y[i] = MapMath.mercY(ll.latitude);
+            x[i] = MapMath.mercX(ll[1]);
+            y[i] = MapMath.mercY(ll[0]);
             u[i] = s[i][0];
             v[i] = s[i][1];
         }

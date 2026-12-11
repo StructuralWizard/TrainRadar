@@ -172,6 +172,9 @@ dependencies {
     // Google's map under the page (NativeMapPlugin; docs/plan-google-map.md):
     // the map's display only, no Places, Directions or other Google data.
     implementation "com.google.android.gms:play-services-maps:19.2.0"
+    // The app's own map under the native screens (OsmMapView): OpenStreetMap's
+    // data drawn by MapLibre, for phones without Google's services and offline.
+    implementation "org.maplibre.gl:android-sdk:13.8.0"
     // The native app (docs/plan-native-android.md): Compose and coroutines;
     // Google's map is the MapView above, under #255's renderers (SceneMapView).
     implementation platform("androidx.compose:compose-bom:2026.06.01")

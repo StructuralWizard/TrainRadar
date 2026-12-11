@@ -335,6 +335,42 @@ already handles, since the engine does the per-country work.
 - **Not done:** rail lines have no labels on the web map either, so none
   here.
 
+## Step N2: the app's own map (OpenStreetMap)
+
+The maintainer's decision of 10 December 2026: the native app has two
+maps, Google's by default and the app's own, and that is the one choice
+of map it offers.
+
+- **`OsmMapView`**: OpenStreetMap's data drawn by MapLibre Native
+  (`org.maplibre.gl:android-sdk`), with the style the website uses
+  (OpenFreeMap's Positron: free vector tiles, no key). It shows:
+  - where Google's map can't be shown (no Google Play services, as on
+    some phones sold in Asia, or a build with no Maps key);
+  - when the phone is offline as the screen opens (Google's map can't be
+    counted on without a connection);
+  - when chosen in Layers ("OpenStreetMap map"; kept in the native
+    preferences as `osm`).
+- **The same layers on both.** `SceneMap` is what the screens ask of a
+  map; `SceneMapView` (Google's) and `OsmMapView` are the two under it.
+  The canvas (`SceneOverlay`) asks a `SceneCamera` for the zoom and where
+  a screen point is, which either map gives. The lines' tiles are the
+  ones `SceneTiles` draws (`SceneTiles.render`): Google's map takes them
+  as tile overlays; over MapLibre, which has no such overlays,
+  `SceneTileView` keeps them and lays them where the projection puts
+  their corners.
+- **Offline.** The app's own lines, stations and trains need no
+  connection (bundled or downloaded data). The background comes from what
+  MapLibre kept of earlier visits; with nothing kept, a plain background.
+  A country's background is not downloaded ahead yet.
+- **Cost.** MapLibre's library is about 13 MB per ABI unpacked
+  (`libmaplibre.so`), so a phone's download grows by several megabytes.
+- **Privacy.** MapLibre sends only the requests for the style and its
+  tiles (to OpenFreeMap); no telemetry, no location layer. The manifest
+  gains `ACCESS_NETWORK_STATE` (to know the phone is offline).
+- **Not yet:** satellite imagery on this map; a country's background
+  downloaded for offline use; changing map while the screen is open when
+  the connection comes or goes (it is chosen as the screen opens).
+
 ## Step N3 (search, sheets, boards)
 
 - **Search** (the bar's magnifier; `web/main.js` renderSearch): trains on
