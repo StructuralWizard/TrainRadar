@@ -658,6 +658,7 @@ export const ZH_TW = {
   moreGoogleMap: "Google 地圖",
   moreNativePreview: "原生應用程式（預覽）",
   moreNativeOpen: "開啟原生地圖",
+  moreClassic: "經典版應用程式",
   moreTrainSize: "列車與路線大小",
   sizeSmall: "小",
   sizeMedium: "中",

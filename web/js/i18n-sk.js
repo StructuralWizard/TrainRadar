@@ -656,6 +656,7 @@ export const SK = {
   moreGoogleMap: "Mapa Google",
   moreNativePreview: "Natívna aplikácia (ukážka)",
   moreNativeOpen: "Otvoriť natívnu mapu",
+  moreClassic: "Klasická aplikácia",
   moreTrainSize: "Veľkosť vlakov a tratí",
   sizeSmall: "Malá",
   sizeMedium: "Stredná",

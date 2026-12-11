@@ -656,6 +656,7 @@ export const SV = {
   moreGoogleMap: "Google-karta",
   moreNativePreview: "Inbyggd app (förhandsversion)",
   moreNativeOpen: "Öppna den inbyggda kartan",
+  moreClassic: "Klassisk app",
   moreTrainSize: "Storlek på tåg och linjer",
   sizeSmall: "Liten",
   sizeMedium: "Mellan",

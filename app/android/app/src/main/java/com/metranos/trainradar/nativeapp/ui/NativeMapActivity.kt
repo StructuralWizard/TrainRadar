@@ -304,7 +304,11 @@ class NativeMapActivity : ComponentActivity() {
         }
         val n = if (m is EngineMapViewModel) notices else null
         if (n != null) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { n.run() } }
+        val first = intent.getBooleanExtra(EXTRA_FIRST, false)
         setContent {
+            // The app's first screen: Back leaves the app, not to the page loaded underneath.
+            // (Declared first: the sheets' own Back handlers, declared later, come before it.)
+            androidx.activity.compose.BackHandler(enabled = first) { finishAffinity() }
             // The brand theme: colours, Nunito and Inter, motion that follows "Remove animations".
             BrandTheme {
                 val ui by m.ui.collectAsStateWithLifecycle()
@@ -480,7 +484,8 @@ class NativeMapActivity : ComponentActivity() {
                         (m as? EngineMapViewModel)?.setCab(it.cab)
                     },
                     onLocation = ::toggleLocation,
-                    onBack = { finish() },
+                    onBack = { if (first) finishAffinity() else finish() },
+                    showBack = !first,
                     sheets = sheets,
                     notices = hooks,
                     onMore = { more = true },
@@ -605,6 +610,9 @@ class NativeMapActivity : ComponentActivity() {
 
         /** The web app's arguments, as JSON (NativeMapArgs). */
         const val EXTRA_ARGS = "args"
+
+        /** The app opened on this screen (MainActivity): it is the app's first screen, and Back leaves the app. */
+        const val EXTRA_FIRST = "first"
 
         private const val KEY_META = "com.google.android.geo.API_KEY"
 

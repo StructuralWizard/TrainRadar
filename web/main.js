@@ -4480,12 +4480,13 @@ function setGoogleMap(on) {
  * has "Open the native map": this country's trains on a native screen, the
  * engine and its data as here. The WebView app stays the app. */
 const NATIVE_PREVIEW_KEY = "native-preview";
+/** The Android app is the native one (the maintainer's decision of 10
+ * December 2026: native all the time, no switch): it opens on the native
+ * map, and a train's or a station's link goes there. This page is the
+ * "classic app", reached from the native More sheet, for what isn't native
+ * yet. The stored switch of the preview's time is no longer read. */
 function nativePreviewOn() {
-  return googleMapOffered && store.get(NATIVE_PREVIEW_KEY) === "1";
-}
-function setNativePreview(on) {
-  store.set(NATIVE_PREVIEW_KEY, on ? "1" : "");
-  renderMore();
+  return CONFIG.platform === "android" && appNative.available();
 }
 function openNativeMap(open = "") {
   // This country's bases (applyCountry): the live bucket with its
@@ -4571,9 +4572,6 @@ function renderMore() {
       row("train", t(lang, "moreTrainSize"), t(lang, SIZE_LABELS[trainSize()]), nextTrainSize, "more-train-size"),
       googleMapOffered
         ? row("map", t(lang, "moreGoogleMap"), t(lang, store.get(GOOGLE_MAP_KEY) === "1" ? "moreLeftyOn" : "moreLeftyOff"), () => setGoogleMap(store.get(GOOGLE_MAP_KEY) !== "1"), "more-google-map", { "aria-pressed": String(store.get(GOOGLE_MAP_KEY) === "1") })
-        : null,
-      googleMapOffered
-        ? row("train", t(lang, "moreNativePreview"), t(lang, nativePreviewOn() ? "moreLeftyOn" : "moreLeftyOff"), () => setNativePreview(!nativePreviewOn()), "more-native-preview", { "aria-pressed": String(nativePreviewOn()) })
         : null,
       nativePreviewOn() ? row("map", t(lang, "moreNativeOpen"), "", openNativeMap, "more-native-open") : null,
       row("info", t(lang, "moreAbout"), "", () => {

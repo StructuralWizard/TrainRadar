@@ -656,6 +656,7 @@ export const DE = {
   moreGoogleMap: "Google-Karte",
   moreNativePreview: "Native App (Vorschau)",
   moreNativeOpen: "Native Karte öffnen",
+  moreClassic: "Klassische App",
   moreTrainSize: "Größe von Zügen und Linien",
   sizeSmall: "Klein",
   sizeMedium: "Mittel",

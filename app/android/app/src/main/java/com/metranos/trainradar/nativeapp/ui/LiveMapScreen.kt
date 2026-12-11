@@ -174,6 +174,8 @@ fun LiveMapScreen(
     onSettings: (MapSettings) -> Unit,
     onLocation: () -> Unit,
     onBack: () -> Unit,
+    /** The arrow back in the bar: not on the app's first screen. */
+    showBack: Boolean = true,
     sheets: SheetState? = null,
     /** Step N4: the notices' button and badge, the delays-now list. */
     notices: NoticesHooks? = null,
@@ -267,7 +269,7 @@ fun LiveMapScreen(
                 LaunchedEffect(Unit) { searchMode = SearchMode.ALL }
             } else TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    if (showBack) IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tx.back)
                     }
                 },
