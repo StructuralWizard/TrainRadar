@@ -6,7 +6,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 enum class MorePage { MAIN, LANGS, SETTINGS, ABOUT }
 
 /** What a row does when tapped. */
-enum class MoreAction { PRO, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
+enum class MoreAction { PRO, ALERTS, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
 
 /**
  * One of More's rows (web renderMore's `row()`): [tag] is the web's id, so
@@ -39,6 +39,8 @@ data class MoreUi(
     val version: String,
     /** The last result of an export, import or the like (web settingsMsg). */
     val message: String? = null,
+    /** Delay alerts (Pro) are on; null where they can't be offered (no live bucket to read). */
+    val alerts: Boolean? = null,
 )
 
 object MoreModel {
@@ -74,6 +76,13 @@ object MoreModel {
         val s = ui.settings
         val onOff = { on: Boolean -> tx.t(if (on) "moreLeftyOn" else "moreLeftyOff") }
         if (ui.pro != null) add(MoreRow(MoreAction.PRO, "more-pro", "TrainRadar Pro", if (ui.pro) "" else "Pro"))
+        // Delay alerts (web renderMore's "alerts-btn"): a switch with Pro, else what Pro gives.
+        if (ui.pro != null && ui.alerts != null) {
+            add(
+                if (ui.pro) MoreRow(MoreAction.ALERTS, "alerts-btn", tx.t("moreAlerts"), tx.t(if (ui.alerts) "moreOn" else "moreOff"), sub = if (ui.alerts) tx.t("alertsNote") else null, on = ui.alerts)
+                else MoreRow(MoreAction.ALERTS, "alerts-btn", tx.t("moreAlerts"), "Pro"),
+            )
+        }
         add(MoreRow(MoreAction.LANGUAGE, "more-lang", tx.t("moreLanguage"), tx.t("moreLanguageValue")))
         add(MoreRow(MoreAction.SETTINGS, "more-settings", tx.t("moreSettingsPro")))
         add(MoreRow(MoreAction.DOWNLOADS, "more-downloads", tx.t("downloadsTitle")))
