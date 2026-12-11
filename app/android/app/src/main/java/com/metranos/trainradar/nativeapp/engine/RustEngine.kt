@@ -105,6 +105,15 @@ class RustEngine(country: String) : EngineLoader, FeedSink, PlanEngine, AutoClos
 
     fun delayedJson(nowMs: Long, limit: Int): String = e.delayedJson(nowMs.toDouble(), limit.toUInt())
 
+    /** The delayed trains between two stations (a commute's). */
+    fun delayedBetweenJson(nowMs: Long, limit: Int, from: String, to: String): String = e.delayedBetweenJson(nowMs.toDouble(), limit.toUInt(), from, to)
+
+    /** A commute's next trains within [horizonSecs]: `[{route, number, dep, …}]`. */
+    fun commuteJson(from: String, to: String, nowMs: Long, horizonSecs: Int, limit: Int): String = e.commuteJson(from, to, nowMs.toDouble(), horizonSecs, limit.toUInt())
+
+    /** The stations between two stations, both included: `[{id}]`. */
+    fun betweenStationsJson(from: String, to: String): String = e.betweenStationsJson(from, to)
+
     override fun close() = e.close()
 
     companion object {

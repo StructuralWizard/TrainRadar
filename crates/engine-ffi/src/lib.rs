@@ -248,6 +248,39 @@ impl NativeEngine {
         self.engine().delayed_json(now_ms, limit as usize)
     }
 
+    /// The delayed trains that run between two stations (a commute's), most
+    /// delayed first: the Delays list's "only my commute".
+    pub fn delayed_between_json(
+        &self,
+        now_ms: f64,
+        limit: u32,
+        from: String,
+        to: String,
+    ) -> String {
+        self.engine()
+            .delayed_between_json(now_ms, limit as usize, &from, &to)
+    }
+
+    /// Commute mode: the next trains from `from` to `to` within
+    /// `horizon_secs`, each with its `route` (the notices' filter reads the
+    /// lines a commute's trains run on).
+    pub fn commute_json(
+        &self,
+        from: String,
+        to: String,
+        now_ms: f64,
+        horizon_secs: i32,
+        limit: u32,
+    ) -> String {
+        self.engine()
+            .commute_json(&from, &to, now_ms, horizon_secs, limit as usize)
+    }
+
+    /// The stations between two stations, both included: `[{id}]`.
+    pub fn between_stations_json(&self, from: String, to: String) -> String {
+        self.engine().between_stations_json(&from, &to)
+    }
+
     pub fn incidents_json(&self, now_ms: f64) -> String {
         self.engine().incidents_json(now_ms)
     }
