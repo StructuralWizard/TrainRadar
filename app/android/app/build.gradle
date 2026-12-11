@@ -121,6 +121,18 @@ def engineBindings = tasks.register("engineBindings", Exec) {
     def lib = new File(engineOut.get().asFile, engineAbis[0] + "/libtrainradar_engine_ffi.so")
     commandLine "cargo", "run", "--quiet", "--locked", "-p", "trainradar-engine-ffi", "--features", "cli", "--bin", "uniffi-bindgen", "--",
             "generate", "--library", lib.absolutePath, "--language", "kotlin", "--no-format", "--out-dir", bindings.absolutePath
+    // UniFFI's Kotlin calls java.lang.ref.Reference.reachabilityFence, which
+    // Android has from 9 (API 28) only: on Android 8.0 and 8.1, which the app
+    // installs on (minSdkVersion 26), the engine threw NoSuchMethodError and
+    // the native map never loaded. The call goes through Reach.fence instead,
+    // which uses it where it exists.
+    doLast {
+        def fence = "java.lang.ref.Reference.reachabilityFence("
+        project.fileTree(bindings) { include "**/*.kt" }.each { f ->
+            f.setText(f.getText("UTF-8").replace(fence, "com.metranos.trainradar.nativeapp.engine.Reach.fence("), "UTF-8")
+            if (f.getText("UTF-8").contains("reachabilityFence")) throw new GradleException("reachabilityFence left in " + f)
+        }
+    }
 }
 
 // The native screens' texts: the web app's (web/js/i18n*.js), every
