@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -99,6 +100,7 @@ import com.metranos.trainradar.SceneBusStop
 import com.metranos.trainradar.nativeapp.buses.BusCardView
 import com.metranos.trainradar.nativeapp.buses.BusHooks
 import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.commute.CommuteRows
 import com.metranos.trainradar.nativeapp.favs.FavRows
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.buses.BusJourneyView
@@ -413,7 +415,8 @@ fun LiveMapScreen(
                     BusSearchResults(busSearch, buses.tx, buses.onPickStop, buses.onPickRoute)
                 }
             } else if (search != null && wtx != null && sheets != null) {
-                Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                // Above the keyboard: the panel scrolls in what is left (favourites and commutes can be long).
+                Box(Modifier.align(Alignment.TopCenter).imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (search.query.isBlank()) {
                         SearchStart(
                             tiles = listOfNotNull(
@@ -452,6 +455,8 @@ fun LiveMapScreen(
                                         }
                                     }
                                 }
+                                // The saved commutes (step N5): a tap opens one's next trains.
+                                CommuteRows(wtx)
                             },
                         )
                     } else {
