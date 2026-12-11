@@ -263,6 +263,7 @@ class NativeMapActivity : ComponentActivity() {
         // (OpenStreetMap's data), which every phone can show.
         val mapAvailable = mapAvailable(this)
         val googleMap = mapAvailable && online(this)
+        val osmMap = osmCapable(this)
         enableEdgeToEdge()
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
@@ -406,6 +407,7 @@ class NativeMapActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
                     googleMap = googleMap,
+                    osmMap = osmMap,
                     onSelect = m::select,
                     onSettings = {
                         current = it
@@ -569,6 +571,16 @@ class NativeMapActivity : ComponentActivity() {
             } catch (e: SecurityException) {
                 true
             }
+        }
+
+        /**
+         * The app's own map can be drawn: MapLibre's OpenGL ES build needs
+         * OpenGL ES 3.0, and stops the app on a phone without it. There the
+         * map isn't created at all (Google's only, or the trains as a list).
+         */
+        fun osmCapable(context: Context): Boolean {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return false
+            return am.deviceConfigurationInfo.reqGlEsVersion >= 0x00030000
         }
 
         /** Google's map can be shown: a Maps key in the build and Google Play services. */
