@@ -1,5 +1,11 @@
 package com.metranos.trainradar.nativeapp.more
 
+import com.metranos.trainradar.NativeAlerts
+import com.metranos.trainradar.nativeapp.trips.TripsDialog
+import androidx.core.content.ContextCompat
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -42,6 +48,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
     val names = remember { HashMap<String, String>() }
     val entry = MorePro.entry
     var downloads by remember { mutableStateOf(false) }
+    var trips by remember { mutableStateOf(false) }
     val pro = remember(entry) { entry?.isPro?.invoke(context) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -64,10 +71,32 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         }
     }
 
+    // Delay alerts (step N5): Spain's live bucket is where the background check reads.
+    val alertsBase = args.roots?.liveBase.orEmpty()
+    var alertsOn by remember { mutableStateOf(NativeAlerts.isOn(context)) }
+    fun setAlerts(on: Boolean) {
+        NativeAlerts.set(context, on, settings.lang, alertsBase)
+        alertsOn = on
+        message = null
+    }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) setAlerts(true) else message = tx.t("alertsDenied")
+    }
+
     val actions = MoreActions(
         onRow = { a ->
             when (a) {
                 MoreAction.PRO -> activity?.let { entry?.open?.invoke(it, settings.lang) }
+                MoreAction.TRIPS -> if (pro == true) trips = true else activity?.let { entry?.open?.invoke(it, settings.lang) }
+                MoreAction.ALERTS -> when {
+                    // Without Pro: what Pro gives.
+                    pro != true -> activity?.let { entry?.open?.invoke(it, settings.lang) }
+                    alertsOn -> setAlerts(false)
+                    // Android 13 and later ask before the first notification.
+                    Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else -> setAlerts(true)
+                }
                 MoreAction.LEFTY -> {
                     settings = settings.copy(lefty = !settings.lefty)
                     store.save(mapOf("lefty" to if (settings.lefty) "1" else ""))
@@ -103,6 +132,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         site = args.site,
         version = remember(context) { versionName(context) },
         message = message,
+        alerts = alertsOn.takeIf { alertsBase.startsWith("https://") },
     )
     BrandTheme {
         MoreSheet(
@@ -110,6 +140,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
             langName = { code -> names.getOrPut(code) { WebTexts.fromAssets(context.assets, code).t("moreLanguageValue") } },
             proCard = entry?.card,
         )
+        if (trips) TripsDialog(prefs(context), settings.lang, tx, onLink = { openLink(context, it) }, onClose = { trips = false })
         if (downloads) {
             // Step N8: each country the picker offers, with the site's data address for it.
             val countries = remember(settings.lang) {

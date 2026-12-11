@@ -51,4 +51,6 @@ object MoreIcons {
     val chevronLeft by lazy { icon("chevronLeft", "M15 18l-6-6 6-6") }
     val arrowUpRight by lazy { icon("arrowUpRight", "M7 17L17 7M9 7h8v8") }
     val more by lazy { icon("menu", "M4 7h16M4 12h16M4 17h16") }
+    val suitcase by lazy { icon("suitcase", "M4 8h16v11H4V8z", "M9 8V5h6v3") }
+    val bell by lazy { icon("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z", "M10 20a2 2 0 0 0 4 0") }
 }

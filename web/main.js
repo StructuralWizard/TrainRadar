@@ -6284,12 +6284,17 @@ prefs
     syncShortcuts();
   })
   .catch(() => {});
-prefs
-  .get(ALERT_CONFIG_KEY)
-  .then((v) => {
-    alertsOn = !!JSON.parse(v || "{}").enabled;
-  })
-  .catch(() => {});
+const loadAlertsOn = () =>
+  prefs
+    .get(ALERT_CONFIG_KEY)
+    .then((v) => {
+      alertsOn = !!JSON.parse(v || "{}").enabled;
+    })
+    .catch(() => {});
+loadAlertsOn();
+// Again on coming back to the app: the native app's More sheet
+// (NativeAlerts) switches the alerts in the same setting.
+onResume(() => loadAlertsOn());
 prefs
   .get(TRIPS_KEY)
   .then((v) => {
