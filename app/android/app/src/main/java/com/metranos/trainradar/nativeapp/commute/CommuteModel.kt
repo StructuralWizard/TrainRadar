@@ -82,6 +82,12 @@ class CommuteModel(
 
     fun select(i: Int) = save(Commutes.select(Commutes.parse(store.get(key)), i))
 
+    /** The saved journey's days, reminder or one alert changed (Pro: the alerts are Pro's). */
+    fun updateJourney(days: List<Int>? = null, remind: Int? = null, notify: Pair<String, Boolean>? = null) =
+        save(Commutes.updateJourney(Commutes.parse(store.get(key)), days, remind, notify))
+
+    fun forgetJourney() = save(Commutes.removeJourney(Commutes.parse(store.get(key))))
+
     fun swap() = save(Commutes.swapActive(Commutes.parse(store.get(key))))
 
     fun remove() = save(Commutes.removeActive(Commutes.parse(store.get(key))))

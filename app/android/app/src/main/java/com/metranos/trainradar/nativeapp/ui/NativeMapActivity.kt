@@ -454,6 +454,10 @@ class NativeMapActivity : ComponentActivity() {
                     },
                     onSwap = commutes::swap,
                     onRemove = commutes::remove,
+                    onJourney = { days, remind, notify -> commutes.updateJourney(days, remind, notify) },
+                    onForgetJourney = commutes::forgetJourney,
+                    // Background alerts follow Spain's commutes (AlertsWorker).
+                    alerts = args.country == "es",
                 ) else null
                 // Spain's delay history, from the history server the WebView app asks too.
                 val historyModel = remember {
