@@ -107,6 +107,8 @@ object NativeStart {
     private val TRAIN = Regex("^[A-Za-z0-9._-]{1,40}$")
     private val STATION = Regex("^[A-Za-z0-9._:-]{1,60}$")
     private val COUNTRY = Regex("^[a-z]{2}$")
+    private val COMMUTE = Regex("^\\d{1,2}$")
+    private val BUS_ROUTE = Regex("""^[A-Za-z0-9 ._-]{1,12}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?$""")
     private val BUS_STOP = Regex("""^[A-Za-z0-9_-]{1,40}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?$""")
 
     /**
@@ -115,7 +117,8 @@ object NativeStart {
      * with the country first (`station/de/<id>`, the home-screen shortcuts),
      * and `trainradar://busstop/<cc>/<id>@<lon>,<lat>` (the bus stop widget).
      * [parts] are the host and the path's pieces, decoded. Null for anything
-     * else (a commute's or a bus route's link still goes through the page).
+     * else. A saved bus route's (`busroute/<cc>/<route>@<lon>,<lat>`) and a
+     * commute's (`commute/<cc>/<index>`), the home-screen shortcuts, too.
      */
     fun link(scheme: String?, parts: List<String>): StartLink? {
         if (scheme != "trainradar" || parts.size !in 2..3) return null
@@ -126,6 +129,8 @@ object NativeStart {
             kind == "train" && TRAIN.matches(id) -> StartLink(country, "train:$id")
             kind == "station" && STATION.matches(id) -> StartLink(country, "station:$id")
             kind == "busstop" && BUS_STOP.matches(id) -> StartLink(country, "busstop:$id")
+            kind == "busroute" && BUS_ROUTE.matches(id) -> StartLink(country, "busroute:$id")
+            kind == "commute" && COMMUTE.matches(id) -> StartLink(country, "commute:$id")
             else -> null
         }
     }

@@ -608,6 +608,15 @@ class BusModel(
         pickStop(stopFavs.firstOrNull { it.id == id } ?: BusStop(id, "$x/$y", "", at[0], at[1], emptyList()))
     }
 
+    /** A saved route's link (a shortcut): "<route>@<lon>,<lat>". Buses mode on, the route chosen, the map there. */
+    fun openLinkRoute(link: String) {
+        val id = link.substringBefore('@')
+        val at = link.substringAfter('@', "").split(',').mapNotNull { it.toDoubleOrNull() }
+        if (id.isEmpty() || at.size != 2) return
+        setMode(true)
+        pickRoute(RouteHit(id, "", at[0], at[1]))
+    }
+
     /** A route from the search: it is chosen and the map goes to it. */
     fun pickRoute(hit: RouteHit) {
         _search.value = null

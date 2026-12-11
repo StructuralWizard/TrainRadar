@@ -46,6 +46,33 @@ object History {
         return yesterday.minusDays((days - 1).toLong()).toString() < since
     }
 
+    /** A line's last days in a sentence's figures (history.js summarize): null when there are too few runs. */
+    data class Summary(val trips: Int, val onTimePct: Int, val late5Pct: Int, val cancelled: Int, val medianMin: Int?, val days: Int)
+
+    const val TEASER_DAYS = 7
+    const val MIN_RUNS = 5
+
+    fun summarize(days: JSONArray?, product: String?): Summary? {
+        var trips = 0; var onTime = 0; var late5 = 0; var cancelled = 0
+        var medianSum = 0.0; var medianWeight = 0
+        val dates = HashSet<String>()
+        for (i in 0 until (days?.length() ?: 0)) {
+            val d = days!!.optJSONObject(i) ?: continue
+            if (!product.isNullOrEmpty() && d.optString("product") != product) continue
+            dates += d.optString("date")
+            trips += d.count("trips"); onTime += d.count("on_time"); late5 += d.count("late_5"); cancelled += d.count("cancelled")
+            if (!d.isNull("median_delay") && d.has("median_delay")) {
+                val w = d.count("on_time") + d.count("late_5")
+                medianSum += d.optDouble("median_delay") * w
+                medianWeight += w
+            }
+        }
+        val known = onTime + late5
+        if (trips < MIN_RUNS || known == 0) return null
+        fun pct(n: Int) = floor(100.0 * n / known + 0.5).toInt()
+        return Summary(trips, pct(onTime), pct(late5), cancelled, if (medianWeight > 0) floor(medianSum / medianWeight + 0.5).toInt() else null, dates.size)
+    }
+
     /** The request's address: [kind] is line, train or station. */
     fun url(base: String, kind: String, id: String, days: Int): String =
         "${base}v1/history/$kind/${URLEncoder.encode(id, "UTF-8").replace("+", "%20")}?days=$days"

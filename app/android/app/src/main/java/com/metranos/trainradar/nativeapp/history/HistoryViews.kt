@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +52,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** "See history" on a train's or a station's sheet: null where there is no history (outside Spain, no server). */
-class HistoryHooks(val onOpen: (HistoryView) -> Unit)
+class HistoryHooks(val onOpen: (HistoryView) -> Unit, val teaser: ((line: String, product: String?) -> History.Summary?)? = null)
 
 val LocalHistory = compositionLocalOf<HistoryHooks?> { null }
 
@@ -60,6 +61,33 @@ val LocalHistory = compositionLocalOf<HistoryHooks?> { null }
 fun HistoryLink(view: HistoryView, tx: WebTexts) {
     val h = LocalHistory.current ?: return
     TextButton(onClick = { h.onOpen(view) }, modifier = Modifier.testTag("history-open")) { Text(tx.t("histOpen")) }
+}
+
+/**
+ * The line's last 7 days on a train's sheet (ui.js historyBox): the share
+ * on time and late, the usual delay, how many runs and cancellations.
+ * Nothing while it loads or when the figures say too little.
+ */
+@Composable
+fun HistoryBox(line: String, product: String?, f: Format) {
+    val h = LocalHistory.current ?: return
+    val read = h.teaser ?: return
+    val s by produceState<History.Summary?>(null, line, product) { value = withContext(Dispatchers.IO) { read(line, product) } }
+    val v = s ?: return
+    val tx = f.tx
+    val first = listOfNotNull(tx.t("histLine", "p" to v.onTimePct, "l" to v.late5Pct), v.medianMin?.takeIf { it > 0 }?.let { tx.t("histMedian", "m" to it) })
+    val second = listOfNotNull(
+        tx.t("histRuns", "n" to f.count(v.trips.toLong()), "d" to v.days),
+        if (v.cancelled == 1) tx.t("histCancelled1") else if (v.cancelled > 1) tx.t("histCancelled", "n" to f.count(v.cancelled.toLong())) else null,
+    )
+    Surface(tonalElevation = 2.dp, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp).testTag("history-box")) {
+        Column(Modifier.padding(12.dp)) {
+            Text(tx.t("histTitle"), style = MaterialTheme.typography.labelMedium)
+            Text(first.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            Text(second.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tx.t("histNote"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Bars of on-time share per day (green from 80 %, amber from 60 %, red below), with the 80 % line. */

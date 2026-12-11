@@ -124,9 +124,11 @@ class NativeStartTest {
         // The home-screen shortcuts name the country.
         assertEquals(NativeStart.StartLink("de", "station:de:11000:900003201"), link("station", "de", "de:11000:900003201"))
         assertEquals(NativeStart.StartLink("uk", "busstop:490010374D@0.00291,51.50027"), link("busstop", "uk", "490010374D@0.00291,51.50027"))
-        // Not these: a commute's or a bus route's (through the page), odd ids, other schemes.
-        assertEquals(null, link("commute", "es", "0"))
-        assertEquals(null, link("busroute", "uk", "132@0.1,51.4"))
+        // A commute's and a saved bus route's shortcuts too; not odd ids or other schemes.
+        assertEquals(NativeStart.StartLink("es", "commute:0"), link("commute", "es", "0"))
+        assertEquals(NativeStart.StartLink("uk", "busroute:132@0.1,51.4"), link("busroute", "uk", "132@0.1,51.4"))
+        assertEquals(null, link("commute", "es", "123"))
+        assertEquals(null, link("busroute", "uk", "a/b@0.1,51.4"))
         assertEquals(null, link("train", "a/../b"))
         assertEquals(null, link("station", "Germany", "x"))
         assertEquals(null, link("busstop", "uk", "490010374D"))

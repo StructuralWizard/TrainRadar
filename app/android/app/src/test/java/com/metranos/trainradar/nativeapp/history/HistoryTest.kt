@@ -23,6 +23,19 @@ class HistoryTest {
     }
 
     @Test
+    fun aLinesWeekInFigures() {
+        val days = JSONArray(
+            """[{"date":"2026-12-02","product":"CERCANIAS","trips":10,"on_time":8,"late_5":2,"late_15":1,"cancelled":1,"median_delay":2},
+               {"date":"2026-12-01","product":"CERCANIAS","trips":4,"on_time":1,"late_5":3,"late_15":0,"cancelled":0,"median_delay":9},
+               {"date":"2026-12-01","product":"MD","trips":9,"on_time":9,"late_5":0,"late_15":0,"cancelled":0}]""",
+        )
+        assertEquals(History.Summary(trips = 14, onTimePct = 64, late5Pct = 36, cancelled = 1, medianMin = 4, days = 2), History.summarize(days, "CERCANIAS"))
+        // Too few runs to say anything.
+        assertEquals(null, History.summarize(JSONArray("""[{"date":"2026-12-01","product":"MD","trips":4,"on_time":4,"late_5":0}]"""), "MD"))
+        assertEquals(null, History.summarize(null, null))
+    }
+
+    @Test
     fun aTrainsRuns() {
         val runs = History.runs(
             JSONArray(

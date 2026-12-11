@@ -54,7 +54,7 @@ data class NativeMapArgs(
         private val COUNTRY = Regex("^[a-z]{2}$")
 
         /** As parseLink accepts them: a train's number, or a station's id (some have colons). */
-        private val OPEN = Regex("""^(train:[A-Za-z0-9._-]{1,40}|station:[A-Za-z0-9._:-]{1,60}|busstop:[A-Za-z0-9_-]{1,40}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?)$""")
+        private val OPEN = Regex("""^(train:[A-Za-z0-9._-]{1,40}|station:[A-Za-z0-9._:-]{1,60}|busstop:[A-Za-z0-9_-]{1,40}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?|busroute:[A-Za-z0-9 ._-]{1,12}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?|commute:\d{1,2})$""")
         private val LANG = Regex("^[a-zA-Z-]{2,8}$")
         private val ZONE = Regex("^[A-Za-z]+(/[A-Za-z_]+){1,2}$")
 
