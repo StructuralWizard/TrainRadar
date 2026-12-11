@@ -135,4 +135,14 @@ class NativeStartTest {
         assertEquals(null, link("train"))
         assertEquals(null, NativeStart.link("https", listOf("train", "03020")))
     }
+
+    @Test
+    fun theWidgetsSettingsAsThePageWroteThem() {
+        // JSON.stringify({lang, apiBase, busBase}) byte for byte; a bus address that isn't https is left out.
+        assertEquals(
+            """{"lang":"en","apiBase":"https://api.example/","busBase":"https://bus.example/"}""",
+            NativeStartup.widgetConfig("en", "https://api.example/", "https://bus.example/"),
+        )
+        assertEquals("""{"lang":"es","apiBase":"/","busBase":""}""", NativeStartup.widgetConfig("es", "/", "bus/"))
+    }
 }

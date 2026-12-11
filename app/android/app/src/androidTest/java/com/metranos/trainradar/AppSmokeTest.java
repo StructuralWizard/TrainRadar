@@ -38,10 +38,10 @@ public class AppSmokeTest {
             "JSON.stringify({ navigation: (performance.getEntriesByType('navigation')[0] || {}).type, sinceLoadMs: Math.round(performance.now()) })";
 
     @Rule
-    public ActivityScenarioRule<MainActivity> rule = new ActivityScenarioRule<>(
+    public ActivityScenarioRule<ClassicActivity> rule = new ActivityScenarioRule<>(
             // The WebView page itself: the app would open on the native map first.
             new android.content.Intent(android.content.Intent.ACTION_MAIN)
-                    .setClass(androidx.test.core.app.ApplicationProvider.getApplicationContext(), MainActivity.class)
+                    .setClass(androidx.test.core.app.ApplicationProvider.getApplicationContext(), ClassicActivity.class)
                     .putExtra(MainActivity.EXTRA_CLASSIC, true));
 
     /** Whether this test marked its page (markPage), so a reload can be told. */
@@ -108,7 +108,7 @@ public class AppSmokeTest {
             assertTrue(info, eval("return sessionStorage.getItem('leaving');") == null);
             Log.w(TAG, "the page was loaded again mid-test, trying once more: " + info);
             got = openATrainPopup();
-            assertTrue("the page was loaded again twice: " + (marked ? whyReloaded() : "activity: " + MainActivity.events()), got != null);
+            assertTrue("the page was loaded again twice: " + (marked ? whyReloaded() : "activity: " + ClassicActivity.events()), got != null);
         }
         String number = got[0];
         String popup = got[1];
@@ -149,7 +149,7 @@ public class AppSmokeTest {
      * Why the marked page was loaded again, for any failure it causes: the
      * app's own reason (main.js leaving(): one of those is a bug), or "from
      * outside the page"; when the old page went, how the new one loaded, and
-     * what the activity saw (MainActivity.events(): rebuilt, a page load, a
+     * what the activity saw (ClassicActivity.events(): rebuilt, a page load, a
      * renderer crash). Never throws.
      */
     private static String whyReloaded() {
@@ -162,7 +162,7 @@ public class AppSmokeTest {
         } catch (RuntimeException e) {
             page = "page not reachable: " + e;
         }
-        return page + "; activity: " + MainActivity.events();
+        return page + "; activity: " + ClassicActivity.events();
     }
 
     /**
@@ -365,7 +365,7 @@ public class AppSmokeTest {
         final boolean[] front = { false };
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)) {
-                if (a instanceof MainActivity) front[0] = true;
+                if (a instanceof ClassicActivity) front[0] = true;
             }
         });
         return front[0];

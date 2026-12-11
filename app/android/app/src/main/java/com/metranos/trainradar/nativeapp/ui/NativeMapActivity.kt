@@ -41,6 +41,7 @@ import com.metranos.trainradar.nativeapp.pro.ProFeature
 import com.metranos.trainradar.nativeapp.pro.collectPro
 import com.metranos.trainradar.nativeapp.pro.rememberProGate
 import com.metranos.trainradar.nativeapp.start.NativeStart
+import com.metranos.trainradar.nativeapp.start.NativeStartup
 import com.metranos.trainradar.nativeapp.history.HistoryDialog
 import com.metranos.trainradar.nativeapp.history.HistoryHooks
 import com.metranos.trainradar.nativeapp.history.HistoryModel
@@ -123,6 +124,21 @@ import kotlinx.coroutines.launch
  * Not exported: only the app opens it, with arguments it checks.
  */
 class NativeMapActivity : ComponentActivity() {
+    /** Google Play's in-app updates (the WebView activity's until the start with no page). */
+    private var updates: com.metranos.trainradar.InAppUpdates? = null
+
+    override fun onResume() {
+        super.onResume()
+        updates?.check()
+        // Pro: Play is asked again, as the WebView app's billing did at each start.
+        runCatching { com.metranos.trainradar.nativeapp.pro.Pro.billing(applicationContext).refreshAsync() }
+    }
+
+    override fun onDestroy() {
+        updates?.close()
+        super.onDestroy()
+    }
+
     private lateinit var args: NativeMapArgs
     private val model: ViewModel by viewModels {
         viewModelFactory {
@@ -336,6 +352,12 @@ class NativeMapActivity : ComponentActivity() {
         val n = if (m is EngineMapViewModel) notices else null
         if (n != null) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { n.run() } }
         val first = intent.getBooleanExtra(EXTRA_FIRST, false)
+        // What the WebView page did at start, now that none loads: the widgets' and the alerts' settings,
+        // Play's update check, and (on every resume, below) Play's answer about Pro.
+        if (savedInstanceState == null) {
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NativeStartup.run(applicationContext, args.lang, args.roots?.liveBase.orEmpty()) } }
+        }
+        updates = runCatching { com.metranos.trainradar.InAppUpdates(this) }.getOrNull()
         setContent {
             // The app's first screen: Back leaves the app, not to the page loaded underneath.
             // (Declared first: the sheets' own Back handlers, declared later, come before it.)

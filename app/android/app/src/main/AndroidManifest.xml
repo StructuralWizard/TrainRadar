@@ -25,15 +25,14 @@
             android:name="org.apache.http.legacy"
             android:required="false" />
 
-        <!-- Every configuration change is handled in place: Android would
-             otherwise rebuild the activity and the WebView would reload the
-             whole app (seen in the emulator test: a settings change mid-run). -->
+        <!-- The app's entry: the launcher's icon, the app links, the widgets,
+             the alerts and the shortcuts. It loads no page: it starts the
+             native map and finishes (docs/plan-native-android.md, "A start
+             with no WebView page"). The launch theme stays, for the splash. -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen|mcc|mnc|grammaticalGender"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
-            android:launchMode="singleTask"
             android:exported="true">
 
             <intent-filter>
@@ -54,6 +53,18 @@
             </intent-filter>
 
         </activity>
+
+        <!-- The WebView app: only when the native map can't open, and in its
+             own tests. Every configuration change is handled in place: Android
+             would otherwise rebuild the activity and the WebView would reload
+             the whole app (seen in the emulator test: a settings change mid-run). -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen|mcc|mnc|grammaticalGender"
+            android:name=".ClassicActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="false" />
 
         <!-- Home-screen widget (TrainRadar Pro): favourite trains and their delay. -->
         <!-- The native app's first screen (docs/plan-native-android.md, step
