@@ -58,26 +58,34 @@ class AndroidReports(
         }.onFailure { if (c.isActive) c.resume(null) }
     }
 
-    override suspend fun post(path: String, body: String): String? = withContext(Dispatchers.IO) {
-        if (!backend.startsWith("https://")) return@withContext "no backend"
-        val c = URL("${backend}v1/reports$path").openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = "POST"
-            c.connectTimeout = 15_000
-            c.readTimeout = 15_000
-            c.instanceFollowRedirects = false
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = c.responseCode
-            val text = runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.use { String(it.readBytes(), Charsets.UTF_8) } }.getOrNull()
-            val answer = runCatching { JSONObject(text ?: "{}") }.getOrDefault(JSONObject())
-            // As the web: the backend's own reason ("repeat"…), else the status.
-            if (code in 200..299 && answer.optBoolean("ok")) null else answer.optString("error").ifEmpty { "HTTP $code" }
-        } catch (e: java.io.IOException) {
-            e.message ?: "network"
-        } finally {
-            c.disconnect()
+    override suspend fun post(path: String, body: String): String? = postJson(backend, path, body)
+
+    companion object {
+        /** As the web's one fix: 20 seconds. */
+        const val FIX_TIMEOUT_MS = 20_000L
+
+        /** A POST to the reports backend (web postReport): null when it answers ok, else its reason or the status. */
+        suspend fun postJson(backend: String, path: String, body: String): String? = withContext(Dispatchers.IO) {
+            if (!backend.startsWith("https://")) return@withContext "no backend"
+            val c = URL("${backend}v1/reports$path").openConnection() as HttpURLConnection
+            try {
+                c.requestMethod = "POST"
+                c.connectTimeout = 15_000
+                c.readTimeout = 15_000
+                c.instanceFollowRedirects = false
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = c.responseCode
+                val text = runCatching { (if (code in 200..299) c.inputStream else c.errorStream)?.use { String(it.readBytes(), Charsets.UTF_8) } }.getOrNull()
+                val answer = runCatching { JSONObject(text ?: "{}") }.getOrDefault(JSONObject())
+                // As the web: the backend's own reason ("repeat"…), else the status.
+                if (code in 200..299 && answer.optBoolean("ok")) null else answer.optString("error").ifEmpty { "HTTP $code" }
+            } catch (e: java.io.IOException) {
+                e.message ?: "network"
+            } finally {
+                c.disconnect()
+            }
         }
     }
 
@@ -86,10 +94,6 @@ class AndroidReports(
         if (i < 0) null else JSONObject(e.trainJson(i, nowMs)) to runCatching { JSONObject(e.tripJson(i)) }.getOrNull()
     }
 
-    companion object {
-        /** As the web's one fix: 20 seconds. */
-        const val FIX_TIMEOUT_MS = 20_000L
-    }
 }
 
 /**

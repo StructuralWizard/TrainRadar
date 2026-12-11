@@ -20,6 +20,12 @@ import com.metranos.trainradar.nativeapp.downloads.PackCountry
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.metranos.trainradar.nativeapp.reports.AndroidReports
+import com.metranos.trainradar.nativeapp.reports.PrefsReportsStore
+import com.metranos.trainradar.nativeapp.reports.ReportsConsent
+import com.metranos.trainradar.nativeapp.reports.ReportsSettings
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metranos.trainradar.MainActivity
@@ -84,6 +90,12 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
     }
 
     var widgetInfo by remember { mutableStateOf(false) }
+    // Travellers' reports (the UK): the consent both apps share, and "Delete my reports".
+    val reportsStore = remember(context) { PrefsReportsStore(context) }
+    val reportsOffered = ReportsSettings.offered(args.country, args.reports)
+    var reportsOn by remember { mutableStateOf(reportsStore.consent) }
+    var askReports by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val actions = MoreActions(
         onRow = { a ->
             when (a) {
@@ -124,6 +136,24 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         onExport = { exporter.launch(Backup.name(Instant.now())) },
         onImport = { importer.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
         onDeleteAll = { activity?.let { deleteAll(it) } },
+        onReportsToggle = {
+            if (reportsOn) {
+                reportsStore.consent = false
+                reportsOn = false
+            } else {
+                askReports = true
+            }
+        },
+        onReportsForget = {
+            scope.launch {
+                val why = ReportsSettings.forget(
+                    args.country, reportsStore, System.currentTimeMillis(),
+                    random = { n -> ByteArray(n).also { java.security.SecureRandom().nextBytes(it) } },
+                    post = { path, body -> AndroidReports.postJson(args.reports, path, body) },
+                )
+                message = if (why == null) tx.t("reportsForgotten") else tx.t("reportErrSend", "why" to why)
+            }
+        },
     )
     val ui = MoreUi(
         settings = settings,
@@ -136,6 +166,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         message = message,
         alerts = alertsOn.takeIf { alertsBase.startsWith("https://") },
         widgetInfo = widgetInfo,
+        reports = reportsOn.takeIf { reportsOffered },
     )
     BrandTheme {
         MoreSheet(
@@ -143,6 +174,19 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
             langName = { code -> names.getOrPut(code) { WebTexts.fromAssets(context.assets, code).t("moreLanguageValue") } },
             proCard = entry?.card,
         )
+        if (askReports) {
+            ReportsConsent(
+                tx, args.site.takeIf { it.isNotEmpty() }?.let { "${it}legal/privacy.html#reports" },
+                onAnswer = { yes ->
+                    askReports = false
+                    if (yes) {
+                        reportsStore.consent = true
+                        reportsOn = true
+                    }
+                },
+                onLink = { openLink(context, it) },
+            )
+        }
         if (trips) TripsDialog(prefs(context), settings.lang, tx, onLink = { openLink(context, it) }, onClose = { trips = false })
         if (downloads) {
             // Step N8: each country the picker offers, with the site's data address for it.
