@@ -656,6 +656,7 @@ export const FR = {
   moreGoogleMap: "Carte Google",
   moreNativePreview: "Application native (aperçu)",
   moreNativeOpen: "Ouvrir la carte native",
+  moreClassic: "Application classique",
   moreTrainSize: "Taille des trains et des lignes",
   sizeSmall: "Petite",
   sizeMedium: "Moyenne",

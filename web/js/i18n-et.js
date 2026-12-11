@@ -656,6 +656,7 @@ export const ET = {
   moreGoogleMap: "Google'i kaart",
   moreNativePreview: "Natiivrakendus (eelvaade)",
   moreNativeOpen: "Ava natiivne kaart",
+  moreClassic: "Klassikaline rakendus",
   moreTrainSize: "Rongide ja liinide suurus",
   sizeSmall: "Väike",
   sizeMedium: "Keskmine",

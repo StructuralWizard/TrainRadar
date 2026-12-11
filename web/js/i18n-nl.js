@@ -656,6 +656,7 @@ export const NL = {
   moreGoogleMap: "Google-kaart",
   moreNativePreview: "Native app (preview)",
   moreNativeOpen: "Open de native kaart",
+  moreClassic: "Klassieke app",
   moreTrainSize: "Grootte van treinen en lijnen",
   sizeSmall: "Klein",
   sizeMedium: "Middel",

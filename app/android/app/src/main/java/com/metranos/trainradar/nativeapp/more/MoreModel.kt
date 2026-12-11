@@ -79,7 +79,8 @@ object MoreModel {
         add(MoreRow(MoreAction.DOWNLOADS, "more-downloads", tx.t("downloadsTitle")))
         add(MoreRow(MoreAction.LEFTY, "more-lefty", tx.t("moreLefty"), onOff(s.lefty), on = s.lefty))
         add(MoreRow(MoreAction.TRAIN_SIZE, "more-train-size", tx.t("moreTrainSize"), tx.t(MoreSettings.SIZE_LABELS.getValue(s.trainSize))))
-        add(MoreRow(MoreAction.NATIVE_PREVIEW, "more-native-preview", tx.t("moreNativePreview"), onOff(s.nativePreview), on = s.nativePreview))
+        // The WebView app, for what isn't native yet (the switch of the preview's time is gone).
+        add(MoreRow(MoreAction.NATIVE_PREVIEW, "more-classic", tx.t("moreClassic")))
         add(MoreRow(MoreAction.ABOUT, "more-about", tx.t("moreAbout")))
         add(MoreRow(MoreAction.FEEDBACK, "more-feedback", tx.t("moreFeedback"), sub = tx.t("moreFeedbackSub"), external = true))
     }

@@ -10,7 +10,7 @@ package com.metranos.trainradar
 class NativeTexts(private val lang: String) {
     private fun pick(es: String, en: String, pt: String, ja: String): String = Tr.pick(lang, es, en, pt, ja)
 
-    val title get() = pick("Vista previa nativa", "Native preview", "Pré-visualização nativa", "ネイティブ版プレビュー")
+    val title get() = "TrainRadar"
     val loading get() = pick("Cargando trenes…", "Loading trains…", "A carregar comboios…", "列車を読み込み中…")
     val offline get() = pick("Sin conexión; reintentando", "No connection; trying again", "Sem ligação; a tentar de novo", "接続できません。再試行中")
     val onTime get() = pick("En hora", "On time", "À hora", "定刻")

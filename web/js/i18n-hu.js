@@ -656,6 +656,7 @@ export const HU = {
   moreGoogleMap: "Google-térkép",
   moreNativePreview: "Natív alkalmazás (előzetes)",
   moreNativeOpen: "A natív térkép megnyitása",
+  moreClassic: "Klasszikus alkalmazás",
   moreTrainSize: "Vonatok és vonalak mérete",
   sizeSmall: "Kicsi",
   sizeMedium: "Közepes",

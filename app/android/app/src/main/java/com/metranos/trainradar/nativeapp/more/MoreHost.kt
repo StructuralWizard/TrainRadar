@@ -78,9 +78,10 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
                     activity?.let { relaunchMap(it, settings.lang, next) }
                 }
                 MoreAction.NATIVE_PREVIEW -> {
-                    // Off: back to the WebView app, which reads the switch on coming back.
-                    store.save(mapOf("native-preview" to ""))
-                    activity?.finish()
+                    // The classic app: the page loaded under this screen, or opened now.
+                    activity?.let { a ->
+                        a.startActivity(Intent(a, MainActivity::class.java).putExtra(MainActivity.EXTRA_CLASSIC, true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    }
                 }
                 MoreAction.FEEDBACK -> openLink(context, MoreModel.ISSUES_URL)
                 MoreAction.DOWNLOADS -> downloads = true

@@ -57,23 +57,28 @@ public class MainActivity extends BridgeActivity {
         openNativeFirst(savedInstanceState);
     }
 
+    /** An intent's extra: open this page (the "classic app") and not the native map first. Tests use it. */
+    public static final String EXTRA_CLASSIC = "classic";
+
     /**
-     * With "Native app (preview)" on, the app opens on the native map
-     * (docs/plan-native-android.md, step N4): started from its icon, not
-     * from a link or a widget, and not again when the screen is rebuilt.
-     * The native map works out its own arguments (NativeStart); this page
-     * loads underneath and is what Back returns to. Off by default.
+     * The app opens on the native map (docs/plan-native-android.md, step
+     * N4; native all the time since the maintainer's decision of 10
+     * December 2026): started from its icon, not from a link or a widget,
+     * and not again when the screen is rebuilt. The native map works out
+     * its own arguments (NativeStart). This page loads underneath: it is
+     * the "classic app" the native More sheet opens, for what isn't native
+     * yet, and what the widgets and links still go through.
      */
     private void openNativeFirst(Bundle savedInstanceState) {
         Intent in = getIntent();
         if (savedInstanceState != null || in == null) return;
         if (!Intent.ACTION_MAIN.equals(in.getAction()) || !in.hasCategory(Intent.CATEGORY_LAUNCHER)) return;
         try {
-            if (!NativeStart.INSTANCE.previewOn(this)) return;
+            if (in.getBooleanExtra(EXTRA_CLASSIC, false)) return;
             NativeMapArgs args = NativeStart.INSTANCE.args(this);
             Intent next = args == null ? null : NativeMapActivity.intent(this, args.toJson());
             if (next == null) return;
-            startActivity(next);
+            startActivity(next.putExtra(NativeMapActivity.EXTRA_FIRST, true));
             event("opened the native map first");
         } catch (RuntimeException e) {
             // The WebView app opens as it always did.

@@ -70,7 +70,7 @@ class SharedSettingsTest {
     private val texts = mapOf(
         "en" to """{"moreLanguage":"Language","moreLanguageValue":"English","moreSettingsPro":"TrainRadar Pro and settings",
             "moreLefty":"Left-handed","moreLeftyOn":"On","moreLeftyOff":"Off","moreTrainSize":"Train size","sizeLarge":"Large",
-            "moreNativePreview":"Native app (preview)","moreAbout":"About","moreFeedback":"Ideas and bugs","moreFeedbackSub":"On GitHub",
+            "moreNativePreview":"Native app (preview)","moreClassic":"Classic app","moreAbout":"About","moreFeedback":"Ideas and bugs","moreFeedbackSub":"On GitHub",
             "overviewLive":"{n} trains live","moreHello":"Hello, traveller!","backupDone":"Imported: {added} new favourites.",
             "backupSkipped":" {skipped} don't fit (maximum {limit}).","countryUk":"the United Kingdom","legalPrivacy":"Privacy"}""",
     )
@@ -85,7 +85,7 @@ class SharedSettingsTest {
     fun moreRowsAsTheWebApps() {
         val rows = MoreModel.rows(tx, ui())
         assertEquals(
-            listOf("more-lang", "more-settings", "more-downloads", "more-lefty", "more-train-size", "more-native-preview", "more-about", "more-feedback"),
+            listOf("more-lang", "more-settings", "more-downloads", "more-lefty", "more-train-size", "more-classic", "more-about", "more-feedback"),
             rows.map { it.tag },
         )
         assertEquals("English", rows[0].value)
