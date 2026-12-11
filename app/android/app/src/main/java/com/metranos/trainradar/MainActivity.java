@@ -99,6 +99,9 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         super.onNewIntent(intent);
+        // The icon or a widget tapped while the app is open: Android closed the
+        // native map above this page (singleTask). It opens again over it.
+        openNative(intent);
     }
 
     /** An intent's extra: open this page (the "classic app") and not the native map first. Tests use it. */
@@ -115,17 +118,6 @@ public class MainActivity extends BridgeActivity {
      */
     private void openNativeFirst(Bundle savedInstanceState) {
         if (savedInstanceState == null) openNative(getIntent());
-    }
-
-    /**
-     * The app's icon (or a widget) tapped while the app is open: Android closes the
-     * native map above this page (this activity is singleTask) and brings
-     * the page forward. The native map opens again over it.
-     */
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        openNative(intent);
     }
 
     private void openNative(Intent in) {
