@@ -872,3 +872,54 @@ emulator (Pixel 6, API 34), again at 360 dp, with large text and on a
 tablet (their own step since #314), and on Android 8; one real phone
 (Galaxy S21, Android 15). Not yet on a real phone without Google's
 services, nor on a fresh install.
+
+## A start with no WebView page (plan, 11 December 2026)
+
+Until now `MainActivity` was Capacitor's `BridgeActivity`: every start
+loaded the whole web page under the native map, which then polled the
+feeds unseen. This step keeps the page out of a normal start.
+
+**The shape**
+
+- `MainActivity` keeps its name, its launcher entry and its link filters
+  (so the home-screen icon, the pinned shortcuts, the widgets' and the
+  alerts' intents all still resolve), but becomes a small plain activity:
+  it works out what was asked for, starts the native map and finishes.
+  Tapped again while the app is open, it leaves the app as it is.
+- The native map has its own task (`taskAffinity`): the entry starts it
+  there. For the icon, Android brings that task forward untouched when it
+  exists; for a link, the entry clears it and the map opens on the link's
+  target, also when the same link is tapped twice. (With one shared task
+  Android only brought the app forward for a repeated link.)
+- The page moves to `ClassicActivity` (the same `BridgeActivity`, not
+  exported, no filters). It opens only when the native map can't (no
+  build config in the bundle, an error) and in the WebView app's tests.
+
+**What the page did at every start, and who does it now**
+
+| The page | Now |
+|---|---|
+| Wrote `widget-config` (language, history and bus addresses) for the widgets and the background check | `NativeStartup`, at the native map's start |
+| Kept `alert-config`'s language current | `NativeStartup`, when the alerts are on |
+| Asked Play for the Pro entitlement (the web's billing plugin) | The native billing (`Pro.billing`), on every resume of the map |
+| Checked Play for an app update | `InAppUpdates`, now owned by the native map |
+| Published its saved bus stops and routes for the native app | Nothing: see the risk below |
+| Handed links to the native map | `MainActivity` itself (`NativeStart.link`, since #308 and #316) |
+
+**Risks, and what was decided**
+
+- **Saved bus routes from before v3.10.0.** The WebView app kept them in
+  its own storage and has published them to the shared preferences at
+  each start since v3.10.0. Someone who updates straight from an older
+  version to this one, without ever opening v3.10.0, will not see their
+  saved bus routes in the native app: they are not deleted, but nothing
+  reads them any more. Saved bus *stops* were always in the shared
+  preferences and are unaffected. Accepted, with v3.10.0 released first.
+- **The launcher entry.** Unchanged on purpose: same component, same
+  filters. Nothing on a home screen should move.
+- **The splash.** The launcher activity keeps the launch theme; it
+  finishes at once, so the splash shows until the native map draws.
+
+**Then:** the WebView app's code, its assets and Capacitor can go once
+nobody needs the fallback; the widgets' and alerts' intents can point at
+the native map directly; the Play listing's screenshots.

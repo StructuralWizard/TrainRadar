@@ -7,7 +7,7 @@ import android.util.Log;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.activity.ComponentActivity;
 import com.google.android.play.core.appupdate.AppUpdateInfo;
 import com.google.android.play.core.appupdate.AppUpdateManager;
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
@@ -34,7 +34,7 @@ import com.google.android.play.core.install.model.UpdateAvailability;
  * Outside Play (debug builds, the emulator test, sideloaded APKs) Play
  * answers with an error and nothing happens.
  */
-final class InAppUpdates {
+public final class InAppUpdates {
     private static final String TAG = "TrainRadarUpdates";
     private static final String PREFS = "in_app_updates";
     /** Priority (0–5) from which an update is mandatory. */
@@ -42,7 +42,7 @@ final class InAppUpdates {
     /** Days before a declined flexible update is offered again. */
     static final int ASK_AGAIN_DAYS = 3;
 
-    private final AppCompatActivity activity;
+    private final ComponentActivity activity;
     private final AppUpdateManager manager;
     private final ActivityResultLauncher<IntentSenderRequest> launcher;
     private final InstallStateUpdatedListener listener;
@@ -50,7 +50,7 @@ final class InAppUpdates {
     private int offeredVersion = -1;
 
     /** Call from onCreate (before the activity starts): it registers for results. */
-    InAppUpdates(AppCompatActivity activity) {
+    public InAppUpdates(ComponentActivity activity) {
         this.activity = activity;
         this.manager = AppUpdateManagerFactory.create(activity);
         this.launcher =
@@ -58,7 +58,7 @@ final class InAppUpdates {
                         new ActivityResultContracts.StartIntentSenderForResult(),
                         result -> {
                             // Declined (or failed): don't ask again for a while.
-                            if (result.getResultCode() != AppCompatActivity.RESULT_OK && offeredVersion > 0) {
+                            if (result.getResultCode() != android.app.Activity.RESULT_OK && offeredVersion > 0) {
                                 rememberDeclined(offeredVersion);
                             }
                         });
@@ -70,14 +70,14 @@ final class InAppUpdates {
     }
 
     /** Call from onResume: check Play, and finish whatever is in progress. */
-    void check() {
+    public void check() {
         manager.getAppUpdateInfo()
                 .addOnSuccessListener(this::handle)
                 .addOnFailureListener(e -> Log.i(TAG, "no update check: " + e.getMessage()));
     }
 
     /** Call from onDestroy. */
-    void close() {
+    public void close() {
         manager.unregisterListener(listener);
         if (restartDialog != null) restartDialog.dismiss();
     }

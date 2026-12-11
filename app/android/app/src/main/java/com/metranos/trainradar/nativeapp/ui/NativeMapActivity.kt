@@ -42,6 +42,7 @@ import com.metranos.trainradar.nativeapp.pro.ProFeature
 import com.metranos.trainradar.nativeapp.pro.collectPro
 import com.metranos.trainradar.nativeapp.pro.rememberProGate
 import com.metranos.trainradar.nativeapp.start.NativeStart
+import com.metranos.trainradar.nativeapp.start.NativeStartup
 import com.metranos.trainradar.nativeapp.history.HistoryDialog
 import com.metranos.trainradar.nativeapp.history.HistoryHooks
 import com.metranos.trainradar.nativeapp.history.HistoryModel
@@ -124,6 +125,21 @@ import kotlinx.coroutines.launch
  * Not exported: only the app opens it, with arguments it checks.
  */
 class NativeMapActivity : ComponentActivity() {
+    /** Google Play's in-app updates (the WebView activity's until the start with no page). */
+    private var updates: com.metranos.trainradar.InAppUpdates? = null
+
+    override fun onResume() {
+        super.onResume()
+        updates?.check()
+        // Pro: Play is asked again, as the WebView app's billing did at each start.
+        runCatching { com.metranos.trainradar.nativeapp.pro.Pro.billing(applicationContext).refreshAsync() }
+    }
+
+    override fun onDestroy() {
+        updates?.close()
+        super.onDestroy()
+    }
+
     private lateinit var args: NativeMapArgs
     private val model: ViewModel by viewModels {
         viewModelFactory {
@@ -189,11 +205,10 @@ class NativeMapActivity : ComponentActivity() {
                         getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.STOP_FAVS_KEY, v).putString(Buses.STOP_FAVS_BY, "native").apply()
                         WidgetRefresh.now(applicationContext)
                     },
-                    // The saved routes: the WebView app's list, once it has published it (its mark).
-                    readRouteFavs = {
-                        val shared = getSharedPreferences("CapacitorStorage", MODE_PRIVATE)
-                        if (shared.contains(Buses.ROUTE_FAVS_BY)) shared.getString(Buses.ROUTE_FAVS_KEY, null) ?: "[]" else null
-                    },
+                    // The saved routes, in the shared preferences. No page loads any more to publish an older
+                    // list first (docs/plan-native-android.md, "A start with no WebView page"), so a phone
+                    // where nothing was ever published starts with none, and the star shows at once.
+                    readRouteFavs = { getSharedPreferences("CapacitorStorage", MODE_PRIVATE).getString(Buses.ROUTE_FAVS_KEY, null) ?: "[]" },
                     writeRouteFavs = { v ->
                         getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.ROUTE_FAVS_KEY, v).putString(Buses.ROUTE_FAVS_BY, "native").apply()
                     },
@@ -221,7 +236,7 @@ class NativeMapActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
-                FavModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext) })
+                FavModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext); com.metranos.trainradar.NativeShortcuts.sync(applicationContext, args.country) })
             }
         }
     }
@@ -231,7 +246,7 @@ class NativeMapActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
-                CommuteModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext) })
+                CommuteModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext); com.metranos.trainradar.NativeShortcuts.sync(applicationContext, args.country) })
             }
         }
     }
@@ -356,6 +371,12 @@ class NativeMapActivity : ComponentActivity() {
             }
         }
         val first = intent.getBooleanExtra(EXTRA_FIRST, false)
+        // What the WebView page did at start, now that none loads: the widgets' and the alerts' settings,
+        // Play's update check, and (on every resume, below) Play's answer about Pro.
+        if (savedInstanceState == null) {
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NativeStartup.run(applicationContext, args.lang, args.roots?.liveBase.orEmpty(), args.country) } }
+        }
+        updates = runCatching { com.metranos.trainradar.InAppUpdates(this) }.getOrNull()
         setContent {
             // The app's first screen: Back leaves the app, not to the page loaded underneath.
             // (Declared first: the sheets' own Back handlers, declared later, come before it.)
