@@ -226,6 +226,13 @@ object NativeScene {
         )
     }
 
+    /**
+     * The rail layers the map draws: none in bus mode, as on the website
+     * (web/main.js: "Buses only" hides the lines, the track, the stations
+     * and the notices' lines, not just the trains).
+     */
+    fun railShown(busMode: Boolean, layers: List<Scene.Layer>): List<Scene.Layer> = if (busMode) emptyList() else layers
+
     // ---- Points (canvas) ----------------------------------------------
 
     private fun pointsLayer(id: String, z: Int, minzoom: Float, maxzoom: Float, styles: List<Scene.Style>, n: Int, fill: (Scene.Layer) -> Unit): Scene.Layer {
@@ -589,10 +596,10 @@ object NativeScene {
                 }
             },
             pointsLayer("bus-heading", 45, 12f, 24f, listOf(head), headed.size) { l ->
-                headed.forEachIndexed { i, b -> at(l, i, b.lat, b.lon); l.rot[i] = b.bearing ?: 0f }
+                headed.forEachIndexed { i, b -> at(l, i, b.lat, b.lon); l.keys[i] = b.id; l.rot[i] = b.bearing ?: 0f }
             },
             pointsLayer("bus-labels", 46, 12f, 24f, listOf(chip), labelled.size) { l ->
-                labelled.forEachIndexed { i, b -> at(l, i, b.lat, b.lon); l.texts[i] = b.route }
+                labelled.forEachIndexed { i, b -> at(l, i, b.lat, b.lon); l.keys[i] = b.id; l.texts[i] = b.route }
             },
         )
     }

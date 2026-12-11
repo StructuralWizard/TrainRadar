@@ -331,13 +331,20 @@ public final class Scene {
     /**
      * Where each point of a layer starts gliding from: where the same key
      * was drawn in the layer it replaces (`t` of the way through that
-     * layer's glide), else where it is now.
+     * layer's glide), else where it is now. A point with no key has no
+     * earlier self: it starts where it is (matching the empty key sent every
+     * such point flying from one other point's place).
      */
     static void glideFrom(Layer next, Layer prev, double t, double[] fromX, double[] fromY) {
         Map<String, Integer> was = new HashMap<>(prev == null ? 0 : prev.n * 2);
-        if (prev != null && prev.isPoints()) for (int i = 0; i < prev.n; i++) was.put(prev.keys.length > i ? prev.keys[i] : "", i);
+        if (prev != null && prev.isPoints()) {
+            for (int i = 0; i < prev.n; i++) {
+                String key = prev.keys.length > i ? prev.keys[i] : "";
+                if (key != null && !key.isEmpty()) was.put(key, i);
+            }
+        }
         for (int i = 0; i < next.n; i++) {
-            Integer j = next.keys.length > i ? was.get(next.keys[i]) : null;
+            Integer j = next.keys.length > i && next.keys[i] != null ? was.get(next.keys[i]) : null;
             if (j == null || prev.gx == null || j >= prev.gx.length) {
                 fromX[i] = next.x[i];
                 fromY[i] = next.y[i];

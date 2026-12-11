@@ -82,6 +82,26 @@ public class SceneTest {
         assertEquals(next.x[1], fx[1], 0);
     }
 
+    /** Points with no key start where they are: they once all flew from the last unkeyed point's place. */
+    @Test
+    public void pointsWithoutKeysDoNotGlideFromEachOther() throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("kind", "points");
+        o.put("styles", new org.json.JSONArray("[{\"t\":\"c\"}]"));
+        o.put("data", floats(0, 0, 0, 0, 0, 5, 5, 0, 0, 0));
+        Scene.Layer prev = Scene.parse(o);
+        prev.gx = prev.x.clone();
+        prev.gy = prev.y.clone();
+        o.put("data", floats(1, 1, 0, 0, 0, 2, 2, 0, 0, 0));
+        Scene.Layer next = Scene.parse(o);
+        double[] fx = new double[2], fy = new double[2];
+        Scene.glideFrom(next, prev, 1, fx, fy);
+        assertEquals(next.x[0], fx[0], 0);
+        assertEquals(next.y[0], fy[0], 0);
+        assertEquals(next.x[1], fx[1], 0);
+        assertEquals(next.y[1], fy[1], 0);
+    }
+
     @Test
     public void pointInPolygonAndSegmentDistance() {
         double[][] square = {{0, 0, 1, 0, 1, 1, 0, 1, 0, 0}};
