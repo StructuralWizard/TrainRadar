@@ -527,14 +527,14 @@ class NativeMapActivity : ComponentActivity() {
                     }, onSave = { i ->
                         // "Save to my commutes" (step N5): the journey's trains on the commute between its ends.
                         val f = Format(webTexts, args.zone)
-                        val j = routes.journeyAt(i)
-                        val legs = j?.let { Routes.saveLegs(f, it) }
+                        val found = routes.saveLegsAt(i)
+                        val legs = found?.first
                         val all = (m as? EngineMapViewModel)?.stations().orEmpty()
                         val from = all.firstOrNull { it.id == legs?.firstOrNull()?.from }
                         val to = all.firstOrNull { it.id == legs?.lastOrNull()?.to }
-                        if (j != null && legs != null && from != null && to != null) {
+                        if (found != null && legs != null && from != null && to != null) {
                             // The days default from the day the journey leaves, in the country's time zone.
-                            val isoDay = java.time.Instant.ofEpochSecond(j.dep).atZone(f.zoneId).dayOfWeek.value
+                            val isoDay = java.time.Instant.ofEpochSecond(found.second).atZone(f.zoneId).dayOfWeek.value
                             val saved = commutes.saveJourney(
                                 CommuteStation(from.id, from.name, from.lon, from.lat), CommuteStation(to.id, to.name, to.lon, to.lat), legs, isoDay,
                             )

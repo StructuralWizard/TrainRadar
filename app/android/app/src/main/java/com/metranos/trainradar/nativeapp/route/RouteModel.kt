@@ -95,6 +95,22 @@ class RouteModel(
 
     /** "Start" on a mixed journey (its index in the list shown): it is followed by the clock, and the phone alerts before each stop to get off at. */
     /** The journey at [index] of the list shown, to save it (its trains as they were found). */
+    /** The engine's journeys last shown (the rail planner's JSON), to save one. */
+    private var railFound: String? = null
+
+    /**
+     * The trains of the journey at [index] of the list shown, to save with
+     * a commute, and when it leaves (unix seconds): a mixed journey's when
+     * that planner is showing, else the engine's. Null when it can't be saved.
+     */
+    fun saveLegsAt(index: Int): Pair<List<com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg>, Long>? {
+        if (_ui.value.options.isNotEmpty()) {
+            val j = journeyAt(index) ?: return null
+            return Routes.saveLegs(fmt, j)?.let { it to j.dep }
+        }
+        return Routes.saveLegsRail(fmt, railFound, index)
+    }
+
     fun journeyAt(index: Int): com.metranos.trainradar.nativeapp.mixed.MJourney? = ranked(mixedFound, _ui.value.option).getOrNull(index)
 
     fun go(index: Int) {
@@ -323,6 +339,7 @@ class RouteModel(
                 data.planned((a + b).map { it.lat to it.lon }, ids.first, ids.second, ms)
             }
             if (mine != seq) return@launch
+            railFound = json
             val rows = Routes.journeys(fmt, json)
             _ui.value = _ui.value.copy(
                 plan = planWhen(ms),
