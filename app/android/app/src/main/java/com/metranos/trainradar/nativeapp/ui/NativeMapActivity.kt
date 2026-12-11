@@ -17,6 +17,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -504,9 +505,6 @@ class NativeMapActivity : ComponentActivity() {
                     onForgetJourney = commutes::forgetJourney,
                     // Background alerts follow Spain's commutes (AlertsWorker).
                     alerts = args.country == "es",
-                    journeyRuns = (m as? EngineMapViewModel)?.let { em -> { legs -> em.journeyRuns(legs, Format(webTexts, args.zone)::clock) } },
-                    isoDay = java.time.LocalDate.now(Format(webTexts, args.zone).zoneId).dayOfWeek.value,
-                    delayText = Format(webTexts, args.zone)::delay,
                 ) else null
                 // Spain's delay history, from the history server the WebView app asks too.
                 val historyModel = remember {
@@ -594,6 +592,31 @@ class NativeMapActivity : ComponentActivity() {
                         }
                     }, saveNote = commuteUi.message)
                 }
+                // "Mine" in Notices and "only my commute" in Delays: the favourite stations, and with Pro the saved
+                // commutes (the stations between their ends and the lines their trains run on, from the engine).
+                val myCommutes = if (MorePro.isPro(applicationContext, PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE)), System.currentTimeMillis())) commuteUi.state.list else emptyList()
+                val favStations = favUi.items.filter { it.station }
+                val noticesMine by produceState<NoticesMine?>(null, favStations, myCommutes, noticesOpen != null) {
+                    if (favStations.isEmpty() && myCommutes.isEmpty()) {
+                        value = null
+                        return@produceState
+                    }
+                    val ids = favStations.map { it.id }.toMutableSet()
+                    val lines = HashSet<String>()
+                    val em = m as? EngineMapViewModel
+                    if (em != null && noticesOpen != null) {
+                        for (c in myCommutes) {
+                            em.readEngine { e ->
+                                val between = org.json.JSONArray(e.betweenStationsJson(c.from.id, c.to.id))
+                                for (k in 0 until between.length()) ids += between.optJSONObject(k)?.optString("id").orEmpty()
+                                val rows = org.json.JSONArray(e.commuteJson(c.from.id, c.to.id, System.currentTimeMillis(), 24 * 3600, 50))
+                                for (k in 0 until rows.length()) rows.optJSONObject(k)?.optString("route")?.takeIf { it.isNotEmpty() }?.let { lines += it }
+                            }
+                        }
+                    }
+                    ids += myCommutes.flatMap { listOf(it.from.id, it.to.id) }
+                    value = NoticesMine(ids - "", favStations.map { it.title }, lines, commutes = myCommutes.isNotEmpty())
+                }
                 if (n != null && m is EngineMapViewModel) {
                     NoticesHost(
                         n, noticesOpen, Format(webTexts, args.zone), args.zone, m::lineColor, m::regionName,
@@ -604,7 +627,8 @@ class NativeMapActivity : ComponentActivity() {
                         onTrain = m::openDeparture,
                         onStop = { s -> m.openStop(s.name, s.lat ?: Double.NaN, s.lon ?: Double.NaN) },
                         onLink = ::openLink,
-                        mine = favUi.items.filter { it.station }.takeIf { it.isNotEmpty() }?.let { st -> NoticesMine(st.map { it.id }.toSet(), st.map { it.title }) },
+                        mine = noticesMine,
+                        commutes = myCommutes.map { Triple("${it.from.name} → ${it.to.name}", it.from.id, it.to.id) },
                         // Spain: the notices the recorder saw on past days (Pro), next to the live feeds.
                         history = remember {
                             NoticesHistory.root(args.roots?.liveBase.orEmpty()).takeIf { args.country == "es" && it.isNotEmpty() }?.let { root ->

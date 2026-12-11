@@ -22,6 +22,9 @@ interface NoticesData {
     suspend fun stopped(nowMs: Long): String?
     suspend fun delayed(nowMs: Long, limit: Int): String?
 
+    /** The delayed trains between two stations (a commute's), wherever they are; null when it can't be told. */
+    suspend fun delayedBetween(nowMs: Long, limit: Int, from: String, to: String): String? = null
+
     /** A train's trainJson and tripJson, by what survives the engine reordering its trains; null when it's gone. */
     suspend fun train(tripId: String, number: String, nowMs: Long): Pair<String, String>?
 
@@ -74,7 +77,13 @@ data class NoticesUi(
 }
 
 /** The delays-now list's state: the late trains in view, worst first. */
-data class DelaysUi(val rows: List<DelayedRow> = emptyList(), val all: Boolean = false, val loaded: Boolean = false)
+data class DelaysUi(
+    val rows: List<DelayedRow> = emptyList(),
+    val all: Boolean = false,
+    val loaded: Boolean = false,
+    /** The commute the list is kept to (its ends' ids), or null. */
+    val only: Pair<String, String>? = null,
+)
 
 /**
  * Step N4's notices (main.js renderIncidents, the UK's loadUkIncidents) and
@@ -214,10 +223,25 @@ class NoticesModel(
     /** The map's view [west, south, east, north]: the list follows it. */
     fun setBounds(b: DoubleArray?) {
         bounds = b
-        if (delaysOpen) _delays.value = _delays.value.copy(rows = DelaysNow.inView(allDelayed, b))
+        if (delaysOpen && delaysOnly == null) _delays.value = _delays.value.copy(rows = DelaysNow.inView(allDelayed, b))
+    }
+
+    /** The Delays list's commute (web's delayed filter): its trains wherever they are; null for the trains in view. */
+    private var delaysOnly: Pair<String, String>? = null
+
+    fun setDelaysOnly(only: Pair<String, String>?) {
+        delaysOnly = only
+        _delays.value = _delays.value.copy(only = only, all = false)
+        viewModelScope.launch { refreshDelays() }
     }
 
     suspend fun refreshDelays() {
+        val only = delaysOnly
+        if (only != null) {
+            val rows = DelaysNow.parse(data.delayedBetween(clock(), 50, only.first, only.second) ?: "[]")
+            if (delaysOnly == only) _delays.value = _delays.value.copy(rows = rows, loaded = true)
+            return
+        }
         val json = data.delayed(clock(), DelaysNow.ENGINE_LIMIT) ?: return
         allDelayed = DelaysNow.parse(json)
         _delays.value = _delays.value.copy(rows = DelaysNow.inView(allDelayed, bounds), loaded = true)
