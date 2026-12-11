@@ -156,4 +156,7 @@
          service that reads the position while it runs. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- The get-off alert vibrates (TripService's notification). Declared by
+         a Capacitor plugin until Capacitor left; kept so nothing changes. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>
