@@ -62,5 +62,8 @@ class NoticesHistoryTest {
         // By the station's id, or by its name whatever the capitals and accents.
         assertEquals(listOf("a", "b"), mine.only(list).map { it.id })
         assertTrue(NoticesMine(emptySet(), listOf("")).only(list).isEmpty())
+        // A saved commute adds the lines its trains run on.
+        val onLine = Notice("e", "other", "", listOf("C4"), emptyList(), emptyList(), null, null)
+        assertEquals(listOf("e"), NoticesMine(emptySet(), emptyList(), lines = setOf("C4"), commutes = true).only(list + onLine).map { it.id })
     }
 }

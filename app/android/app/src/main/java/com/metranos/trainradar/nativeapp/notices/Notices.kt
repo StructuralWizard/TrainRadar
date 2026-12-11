@@ -14,10 +14,11 @@ import java.time.format.DateTimeFormatter
  * favourite-stations part): a notice at one of these stations, by its id
  * or by its name (lower case, no accents: the feed's ids don't always match).
  */
-class NoticesMine(val ids: Set<String>, names: Collection<String>) {
+class NoticesMine(val ids: Set<String>, names: Collection<String>, val lines: Set<String> = emptySet(), val commutes: Boolean = false) {
     private val names = names.map(com.metranos.trainradar.nativeapp.search.Places::fold).filter { it.isNotEmpty() }.toSet()
 
-    fun about(n: Notice): Boolean = n.stops.any { it.id in ids || com.metranos.trainradar.nativeapp.search.Places.fold(it.name) in names }
+    /** Also a notice on a line a saved commute's trains run on ([lines]); [ids] then hold the stations between each commute's ends too. */
+    fun about(n: Notice): Boolean = n.stops.any { it.id in ids || com.metranos.trainradar.nativeapp.search.Places.fold(it.name) in names } || n.lines.any { it in lines }
 
     fun only(list: List<Notice>): List<Notice> = list.filter(::about)
 }
