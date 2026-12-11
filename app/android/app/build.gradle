@@ -200,14 +200,13 @@ dependencies {
     // offered from inside the app, testers' track first.
     implementation "com.google.android.play:app-update:2.1.0"
     // Google Play Integrity: travellers' reports prove they come from the
-    // real app on a real phone (TrainRadarPlugin.integrityToken).
+    // real app on a real phone (AndroidReports).
     implementation "com.google.android.play:integrity:1.4.0"
     // Google Play services' location settings: the system's "turn on device
     // location" dialog when "My location" is tapped with the phone's location
-    // off (TrainRadarPlugin.ensureLocation). Only the settings check is used:
-    // positions still come from the WebView, and stay on the device.
+    // off (LocationReader). Positions stay on the device.
     implementation "com.google.android.gms:play-services-location:21.3.0"
-    // Google's map under the page (NativeMapPlugin; docs/plan-google-map.md):
+    // Google's map (SceneMapView; docs/plan-google-map.md):
     // the map's display only, no Places, Directions or other Google data.
     implementation "com.google.android.gms:play-services-maps:19.2.0"
     // The app's own map under the native screens (OsmMapView): OpenStreetMap's
@@ -235,7 +234,6 @@ dependencies {
     testImplementation "org.json:json:20250517"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-web:$androidxEspressoCoreVersion"
     androidTestImplementation platform("androidx.compose:compose-bom:2026.06.01")
     androidTestImplementation "androidx.compose.ui:ui-test-junit4"
     implementation project(':capacitor-cordova-android-plugins')

@@ -16,7 +16,7 @@ import com.google.android.gms.maps.model.MapStyleOptions
 /**
  * Google's map under the native screens' layers (SceneMap): a MapView, the
  * lines drawn into its tile overlays (SceneTiles) and the points on the
- * canvas above it, as NativeMapPlugin draws the web app's layers.
+ * canvas above it, as the WebView app's map plugin drew the web app's layers.
  *
  * The map's display only (no Places, Directions or other Google data); no
  * location layer.
@@ -42,7 +42,7 @@ class SceneMapView(context: Context, lat: Double, lon: Double, googleZoom: Float
         addScene()
         mapView.getMapAsync { m ->
             map = m
-            // As NativeMapPlugin: styled from JSON, not a cloud Map ID.
+            // Styled from JSON, not a cloud Map ID.
             try {
                 if (!m.setMapStyle(MapStyleOptions.loadRawResourceStyle(context, R.raw.google_map_style))) Log.w(TAG, "map style not applied")
             } catch (e: android.content.res.Resources.NotFoundException) {

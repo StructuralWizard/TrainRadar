@@ -6,7 +6,7 @@ import android.content.Context
  * The get-off alerts (TripService) for the native screens, called
  * directly instead of through the WebView's bridge (step N8): the same
  * service, the same journey description (TripRules), the same answers as
- * TrainRadarPlugin.startTrip. The phone's position stays on the phone.
+ * the WebView app's plugin did. The phone's position stays on the phone.
  */
 object NativeTrips {
     /**

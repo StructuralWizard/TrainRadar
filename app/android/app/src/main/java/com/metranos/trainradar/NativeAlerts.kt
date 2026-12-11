@@ -72,7 +72,7 @@ object NativeAlerts {
 
     /**
      * Turn the alerts on or off: the setting written, and the background
-     * check scheduled or cancelled (TrainRadarPlugin.setAlerts). [liveBase]:
+     * check scheduled or cancelled. [liveBase]:
      * Spain's live bucket, where the public summary is read.
      */
     fun set(context: Context, on: Boolean, lang: String, liveBase: String) {
