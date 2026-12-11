@@ -94,6 +94,9 @@ import com.metranos.trainradar.nativeapp.route.RouteModel
 import com.metranos.trainradar.nativeapp.notices.LocalNoticeShare
 import com.metranos.trainradar.nativeapp.notices.NoticesHooks
 import com.metranos.trainradar.nativeapp.notices.NoticesHost
+import com.metranos.trainradar.nativeapp.notices.Fetched
+import com.metranos.trainradar.nativeapp.notices.NoticesHistory
+import com.metranos.trainradar.nativeapp.notices.NoticesHistorySource
 import com.metranos.trainradar.nativeapp.notices.NoticesModel
 import com.metranos.trainradar.nativeapp.notices.NoticesSheet
 import com.metranos.trainradar.nativeapp.notices.PrefsSeenStore
@@ -553,6 +556,18 @@ class NativeMapActivity : ComponentActivity() {
                         onTrain = m::openDeparture,
                         onStop = { s -> m.openStop(s.name, s.lat ?: Double.NaN, s.lon ?: Double.NaN) },
                         onLink = ::openLink,
+                        // Spain: the notices the recorder saw on past days (Pro), next to the live feeds.
+                        history = remember {
+                            NoticesHistory.root(args.roots?.liveBase.orEmpty()).takeIf { args.country == "es" && it.isNotEmpty() }?.let { root ->
+                                val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                                NoticesHistorySource(
+                                    root, NativeStart.configText(applicationContext, "historySince"),
+                                    pro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) },
+                                    onPro = { MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang) },
+                                    get = { url -> fetched(url) },
+                                )
+                            }
+                        },
                     )
                 }
                 countries.Host(mapAvailable, m as? AreaMap)
@@ -569,6 +584,15 @@ class NativeMapActivity : ComponentActivity() {
     }
 
     /** An operator's or source's page (fixed https addresses in the code), in the browser. */
+    /** An https address's text, telling "not there" (404) from "couldn't be read". */
+    private fun fetched(url: String): Fetched = try {
+        Fetched.Text(String(com.metranos.trainradar.nativeapp.live.Https.get(url), Charsets.UTF_8))
+    } catch (e: java.io.IOException) {
+        if (e.message?.startsWith("HTTP 404") == true) Fetched.Missing else Fetched.Failed
+    } catch (e: RuntimeException) {
+        Fetched.Failed
+    }
+
     private fun openLink(url: String) {
         if (!url.startsWith("https://")) return
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
