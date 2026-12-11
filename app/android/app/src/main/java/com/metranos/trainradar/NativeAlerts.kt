@@ -37,6 +37,40 @@ object NativeAlerts {
         "{\"enabled\":$on,\"lang\":${JSONObject.quote(lang)},\"liveBase\":${JSONObject.quote(liveBase).replace("\\/", "/")},\"minor\":$MINOR,\"major\":$MAJOR}"
 
     /**
+     * A train's live state as the public summary gives it (web/js/alerts.js
+     * liveState): `{trainNo, delayMin, status}` from the engine's train.
+     */
+    fun liveRow(trainNo: String, delaySecs: Int?, canceled: Boolean): JSONObject = JSONObject()
+        .put("trainNo", trainNo)
+        .put("delayMin", if (delaySecs == null) JSONObject.NULL else Math.floor(delaySecs / 60.0 + 0.5).toInt())
+        .put("status", if (canceled) "cancelled" else "running")
+
+    /**
+     * While the app is open (main.js checkAlertsLive): the same alerts as
+     * the background check, from the trains on the map ([rows], liveRow's).
+     * The same rules, the same stored state (so neither check repeats the
+     * other's alert) and the same notification. Nothing when the alerts
+     * are off or without Pro.
+     */
+    fun checkLive(context: Context, rows: List<JSONObject>) {
+        if (rows.isEmpty()) return
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        try {
+            val cfg = JSONObject(p.getString(KEY, null) ?: "{}")
+            if (!cfg.optBoolean("enabled") || !AlertRules.isPro(p.getString("pro-entitlement", null), System.currentTimeMillis())) return
+            val state = JSONObject(p.getString("alert-state", null) ?: "{}")
+            val alerts = AlertRules.decide(
+                org.json.JSONArray(p.getString("favourites", null) ?: "[]"), org.json.JSONArray(rows), state, AlertsWorker.today(),
+                cfg.optInt("minor", MINOR), cfg.optInt("major", MAJOR), cfg.optString("lang", "es"),
+            )
+            p.edit().putString("alert-state", state.toString()).apply()
+            for (a in alerts) Notifier.show(context, a.trainNo, a.title, a.body)
+        } catch (e: JSONException) {
+            // a broken setting: no alert
+        }
+    }
+
+    /**
      * Turn the alerts on or off: the setting written, and the background
      * check scheduled or cancelled (TrainRadarPlugin.setAlerts). [liveBase]:
      * Spain's live bucket, where the public summary is read.

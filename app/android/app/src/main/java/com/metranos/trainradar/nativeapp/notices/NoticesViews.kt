@@ -137,6 +137,8 @@ fun NoticesHost(
     history: NoticesHistorySource? = null,
     /** The user's favourite stations, for the "My favourites" filter; null when there are none. */
     mine: NoticesMine? = null,
+    /** The saved commutes (Pro): "A → B" and its ends' ids, for the Delays list's chips. */
+    commutes: List<Triple<String, String, String>> = emptyList(),
 ) {
     if (open == null) return
     var onlyMine by rememberSaveable { mutableStateOf(false) }
@@ -191,7 +193,7 @@ fun NoticesHost(
                 }
                 NoticesSheet.DELAYS -> {
                     val ui by model.delays.collectAsStateWithLifecycle()
-                    DelaysPanel(ui, fmt, lineColor, onTrain = { r -> onClose(); onTrain(r.tripId, r.number) }, onShowAll = model::showAllDelays)
+                    DelaysPanel(ui, fmt, lineColor, onTrain = { r -> onClose(); onTrain(r.tripId, r.number) }, onShowAll = model::showAllDelays, commutes = commutes, onOnly = model::setDelaysOnly)
                 }
             }
         }
@@ -293,7 +295,7 @@ fun NoticesPanel(
         if (mine != null) {
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !onlyMine, onClick = { onMine(false) }, label = { Text(tx.t("delayedAll")) }, modifier = Modifier.testTag("inc-all"))
-                FilterChip(selected = onlyMine, onClick = { onMine(true) }, label = { Text(tx.t("noticesMineFavs")) }, modifier = Modifier.testTag("inc-mine"))
+                FilterChip(selected = onlyMine, onClick = { onMine(true) }, label = { Text(tx.t(if (mine.commutes) "noticesMine" else "noticesMineFavs")) }, modifier = Modifier.testTag("inc-mine"))
             }
         }
         val current = if (onlyMine && mine != null) mine.only(ui.notices) else ui.notices
@@ -460,12 +462,32 @@ private const val UPCOMING_SHOWN = 20
  * first; with none, Radi on time (brand step 7).
  */
 @Composable
-fun DelaysPanel(ui: DelaysUi, fmt: Format, lineColor: (String) -> String?, onTrain: (DelayedRow) -> Unit, onShowAll: () -> Unit) {
+fun DelaysPanel(
+    ui: DelaysUi,
+    fmt: Format,
+    lineColor: (String) -> String?,
+    onTrain: (DelayedRow) -> Unit,
+    onShowAll: () -> Unit,
+    /** The saved commutes ("A → B" with its ends' ids), for "only my commute"; empty: no chips. */
+    commutes: List<Triple<String, String, String>> = emptyList(),
+    onOnly: (Pair<String, String>?) -> Unit = {},
+) {
     val tx = fmt.tx
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("native-delays-panel")) {
         Title(tx.t("delayedTitle"))
+        if (commutes.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = ui.only == null, onClick = { onOnly(null) }, label = { Text(tx.t("delayedAll")) }, modifier = Modifier.testTag("delayed-all"))
+                for ((label, from, to) in commutes) {
+                    FilterChip(selected = ui.only == from to to, onClick = { onOnly(from to to) }, label = { Text(label, maxLines = 1) }, modifier = Modifier.testTag("delayed-commute"))
+                }
+            }
+        }
         if (!ui.loaded) return@Column Muted(tx.t("loading"))
-        if (ui.rows.isEmpty()) return@Column RadiOnTime(tx.t("noDelaysView"))
+        if (ui.rows.isEmpty()) {
+            val c = commutes.firstOrNull { ui.only == it.second to it.third }
+            return@Column RadiOnTime(if (c != null) tx.t("noDelaysCommute", "from" to c.first.substringBefore(" → "), "to" to c.first.substringAfter(" → ")) else tx.t("noDelaysView"))
+        }
         val shown = DelaysNow.shown(ui.rows, ui.all)
         shown.forEachIndexed { k, r ->
             StaggeredRow(k, "${r.tripId}|${r.number}") {
