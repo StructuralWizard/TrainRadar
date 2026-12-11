@@ -68,6 +68,9 @@ import com.metranos.trainradar.nativeapp.commute.CommuteHooks
 import com.metranos.trainradar.nativeapp.commute.CommuteModel
 import com.metranos.trainradar.nativeapp.commute.LocalCommutes
 import com.metranos.trainradar.nativeapp.favs.FavHooks
+import com.metranos.trainradar.nativeapp.trips.LocalTripLog
+import com.metranos.trainradar.nativeapp.trips.TripLogHooks
+import com.metranos.trainradar.nativeapp.trips.TripLogModel
 import com.metranos.trainradar.nativeapp.favs.FavModel
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.more.MorePro
@@ -209,6 +212,20 @@ class NativeMapActivity : ComponentActivity() {
         }
     }
 
+    /** Step N5: "I'm on this train": the trips log the WebView app keeps. */
+    private val tripLog: TripLogModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                TripLogModel(
+                    store,
+                    isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) },
+                    trainNow = { number, tripId -> (model as? EngineMapViewModel)?.trainNow(number, tripId) },
+                )
+            }
+        }
+    }
+
     /** Step N6: the journey planner, on the engine's map only. */
     private val routes: RouteModel by viewModels {
         viewModelFactory {
@@ -276,6 +293,15 @@ class NativeMapActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
+        // The trips in progress are followed while the screen shows (My trips, step N5).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(TripLogModel.TRACK_MS)
+                    tripLog.track()
+                }
+            }
+        }
         val n = if (m is EngineMapViewModel) notices else null
         if (n != null) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { n.run() } }
         setContent {
@@ -387,6 +413,7 @@ class NativeMapActivity : ComponentActivity() {
                 LifecycleStartEffect(Unit) {
                     favs.reload()
                     commutes.reload()
+                    tripLog.reload()
                     onStopOrDispose {}
                 }
                 val favHooks = if (m is EngineMapViewModel) FavHooks(favUi, favs::toggleStation, favs::toggleTrain) else null
@@ -430,7 +457,17 @@ class NativeMapActivity : ComponentActivity() {
                         onPro = { gate.open(ProFeature.HISTORY) }, onLink = ::openLink, onClose = { historyView = null },
                     )
                 }
-                CompositionLocalProvider(LocalHistory provides historyHooks, LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
+                val tripsOn by tripLog.active.collectAsStateWithLifecycle()
+                val tripHooks = if (m is EngineMapViewModel) {
+                    val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                    TripLogHooks(tripsOn, MorePro.isPro(applicationContext, store, System.currentTimeMillis())) { number, tripId ->
+                        // Without Pro: what Pro gives.
+                        if (!tripLog.toggle(number, tripId)) MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang)
+                    }
+                } else {
+                    null
+                }
+                CompositionLocalProvider(LocalTripLog provides tripHooks, LocalHistory provides historyHooks, LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
                     googleMap = googleMap,
                     osmMap = osmMap,

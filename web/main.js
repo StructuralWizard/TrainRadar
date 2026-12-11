@@ -6303,14 +6303,20 @@ loadAlertsOn();
 // Again on coming back to the app: the native app's More sheet
 // (NativeAlerts) switches the alerts in the same setting.
 onResume(() => loadAlertsOn());
-prefs
-  .get(TRIPS_KEY)
-  .then((v) => {
-    trips = parseTrips(v);
-    // Once Pro is known: arrivals missed while the app was closed.
-    setTimeout(() => fillArrivals(), 5000);
-  })
-  .catch(() => {});
+const loadTrips = () =>
+  prefs
+    .get(TRIPS_KEY)
+    .then((v) => {
+      trips = parseTrips(v);
+      renderTrips();
+    })
+    .catch(() => {});
+// Once Pro is known: arrivals missed while the app was closed.
+loadTrips().then(() => setTimeout(() => fillArrivals(), 5000));
+// Again on coming back to the app: the native app (nativeapp/trips) logs
+// and deletes trips in the same log, and one read only at start would miss
+// them, then write over them at the next save here.
+onResume(() => loadTrips());
 onResume(() => fillArrivals());
 syncNoticesSeen().catch(() => {});
 onResume(() => syncNoticesSeen().catch(() => {}));
