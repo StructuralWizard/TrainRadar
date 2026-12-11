@@ -93,7 +93,7 @@ jobs:
           apk=app/android/app/build/outputs/apk/debug/app-debug.apk
           echo "Shrunk debug APK: $(du -h "$apk" | cut -f1) ($(unzip -l "$apk" | awk '/classes[0-9]*\.dex$/ {s+=$1} END {printf "%.1f", s/1e6}') MB of code)" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Emulator smoke test (map renders, a train popup opens, cab-ride videos open)
+      - name: Emulator tests (the native screens)
         timeout-minutes: 25
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -138,14 +138,11 @@ jobs:
           done
           "$adb" logcat -c
           if ! (cd app/android && ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pshrink=true); then
-            echo "::error::app smoke test failed; the app's console and WebView messages:"
-            # The whole log goes in the artifact; here, without the plugin
-            # chatter, enough to cover both tests (a page reload or a WebView
-            # renderer restart in the first one was cut off at 150 lines).
+            echo "::error::the native screens' tests failed; the app's messages:"
+            # The whole log goes in the artifact; here, what tells a crash
+            # or a rebuilt screen apart.
             "$adb" logcat -d > logcat.txt || true
-            grep -iE "Capacitor|chromium|Console|WebView|AndroidRuntime|render|ActivityManager|ActivityTaskManager|config|relaunch" logcat.txt \
-              | grep -vE "Capacitor/Plugin|V Capacitor: callback|Line 333 - Msg|Line 349 - Msg|ViewInteraction|Handling local request" \
-              | tail -n 400
+            grep -iE "AndroidRuntime|FATAL|TestRunner|ActivityManager|ActivityTaskManager|config|relaunch" logcat.txt | tail -n 400
             exit 1
           fi
 

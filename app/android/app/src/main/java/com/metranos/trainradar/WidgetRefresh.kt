@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Redraws the widgets after the favourites, Pro or the language changed, as
- * the WebView app asks through TrainRadarPlugin.refreshWidget; for the native
+ * the WebView app asked through its plugin; for the native
  * screens, which live outside this package.
  */
 object WidgetRefresh {
