@@ -33,6 +33,10 @@ class HistoryModel(private val base: String, private val get: (url: String) -> S
         return o
     }
 
+    /** A line's last week, for the box on a train's sheet; null when it can't be read or says too little. Blocking. */
+    fun teaser(line: String, product: String?): History.Summary? =
+        runCatching { History.summarize(fetch("line", line, History.TEASER_DAYS).optJSONArray("days"), product) }.getOrNull()
+
     /** Blocking: call off the main thread. */
     fun load(v: HistoryView): HistoryUi = try {
         if (v.station) {

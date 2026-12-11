@@ -49,7 +49,9 @@ import com.metranos.trainradar.nativeapp.favs.Favs
 import com.metranos.trainradar.nativeapp.commute.CommuteChips
 import com.metranos.trainradar.nativeapp.commute.CommuteStation
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
+import com.metranos.trainradar.nativeapp.history.HistoryBox
 import com.metranos.trainradar.nativeapp.history.HistoryLink
+import com.metranos.trainradar.nativeapp.text.Format
 import com.metranos.trainradar.nativeapp.history.HistoryView
 import com.metranos.trainradar.nativeapp.trips.TripChip
 import com.metranos.trainradar.nativeapp.plan.DayRun
@@ -165,6 +167,7 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
         ReportSection(s.tripId, s.number, tx)
         // Spain: the line's and the train's past delays.
         if (s.historyLine != null && s.number.isNotEmpty()) {
+            HistoryBox(s.historyLine, s.historyProduct, Format(tx, "Europe/Madrid"))
             HistoryLink(HistoryView(false, s.number, listOf(s.route, s.number).filter { it.isNotEmpty() }.joinToString(" "), s.historyLine, s.historyProduct), tx)
         }
         s.video?.let { v ->

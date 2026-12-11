@@ -15,6 +15,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -304,6 +306,10 @@ class NativeMapActivity : ComponentActivity() {
         // A link's train or station (step N4), once: not again after a rotation.
         if (savedInstanceState == null && args.open.startsWith("busstop:")) {
             if (Buses.offered(args.country, args.bus)) buses.openLinkStop(args.open.removePrefix("busstop:"))
+        } else if (savedInstanceState == null && args.open.startsWith("busroute:")) {
+            if (Buses.offered(args.country, args.bus)) buses.openLinkRoute(args.open.removePrefix("busroute:"))
+        } else if (args.open.startsWith("commute:")) {
+            // Opened below, once the stations are in (it needs the planner).
         } else if (savedInstanceState == null && args.open.isNotEmpty()) {
             (m as? EngineMapViewModel)?.openLink(args.open)
         }
@@ -462,6 +468,27 @@ class NativeMapActivity : ComponentActivity() {
                     em.select(null)
                     routeOpen = true
                 }
+                // A commute's shortcut (trainradar://commute/<cc>/<index>): that commute's next trains, once.
+                var linkDone by rememberSaveable { mutableStateOf(false) }
+                if (args.open.startsWith("commute:") && !linkDone) {
+                    LaunchedEffect(Unit) {
+                        val em = m as? EngineMapViewModel ?: return@LaunchedEffect
+                        repeat(60) {
+                            if (em.stations().isNotEmpty()) {
+                                linkDone = true
+                                args.open.removePrefix("commute:").toIntOrNull()?.let { i ->
+                                    commutes.reload()
+                                    if (i in commutes.ui.value.state.list.indices) {
+                                        commutes.select(i)
+                                        openCommute(commutes.ui.value.state.current)
+                                    }
+                                }
+                                return@LaunchedEffect
+                            }
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                }
                 val commuteHooks = if (m is EngineMapViewModel) CommuteHooks(
                     commuteUi,
                     onFrom = commutes::from,
@@ -484,7 +511,7 @@ class NativeMapActivity : ComponentActivity() {
                         ?.let { base -> HistoryModel(base) { url -> String(com.metranos.trainradar.nativeapp.live.Https.get(url), Charsets.UTF_8) } }
                 }
                 var historyView by remember { mutableStateOf<HistoryView?>(null) }
-                val historyHooks = remember(historyModel) { historyModel?.let { HistoryHooks { v -> historyView = v } } }
+                val historyHooks = remember(historyModel) { historyModel?.let { HistoryHooks({ v -> historyView = v }, historyModel::teaser) } }
                 val hv = historyView
                 if (hv != null && historyModel != null) {
                     val gate = rememberProGate(args.lang)
