@@ -434,6 +434,22 @@ already handles, since the engine does the per-country work.
   launcher entry, icon and splash (brand steps 2 and 3), which need the
   native map to start without the WebView.
 
+## Step N5: delay alerts' switch
+
+- **`NativeAlerts`**: what `main.js` setAlerts does through the plugin.
+  The setting is the WebView app's (`alert-config` in Capacitor
+  Preferences: `enabled`, `lang`, `liveBase`, `minor`, `major`, the same
+  text), and the 15-minute check is the same unique work
+  (`AlertsWorker`, native since C5c).
+- **More's "Delay alerts" row** (`alerts-btn`, after Pro): a switch with
+  Pro, "Pro" without (it opens the Pro screen). Turning it on asks for
+  the notification permission first on Android 13 and later; refused, it
+  stays off and says so. Offered where the build has a live bucket.
+- The WebView app reads the switch again when it comes back
+  (`loadAlertsOn` on resume).
+- **Not yet:** the alerts while the app is open (the WebView app checks
+  the live engine every minute; natively only the background check runs).
+
 ## Step N6: the rail journey planner
 
 - **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,
