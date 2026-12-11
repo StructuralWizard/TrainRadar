@@ -252,7 +252,11 @@ class NativeMapActivity : ComponentActivity() {
         // A link's train or station (step N4), once: not again after a rotation.
         if (savedInstanceState == null && args.open.isNotEmpty()) (m as? EngineMapViewModel)?.openLink(args.open)
         val tx = NativeTexts(args.lang)
+        // Google's map for the country picker; for the main map, Google's
+        // when it can be shown and the phone is online, else the app's own
+        // (OpenStreetMap's data), which every phone can show.
         val mapAvailable = mapAvailable(this)
+        val googleMap = mapAvailable && online(this)
         enableEdgeToEdge()
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
@@ -371,7 +375,8 @@ class NativeMapActivity : ComponentActivity() {
                 }
                 val favHooks = if (m is EngineMapViewModel) FavHooks(favUi, favs::toggleStation, favs::toggleTrain) else null
                 CompositionLocalProvider(LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
-                    ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, mapAvailable, location,
+                    ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
+                    googleMap = googleMap,
                     onSelect = m::select,
                     onSettings = {
                         current = it
@@ -489,6 +494,7 @@ class NativeMapActivity : ComponentActivity() {
             stopped = p.getBoolean("stopped", true),
             scheduled = p.getBoolean("scheduled", true),
             satellite = p.getBoolean("satellite", false),
+            osm = p.getBoolean("osm", false),
             cab = p.getBoolean("cab", false),
         )
     }
@@ -496,7 +502,7 @@ class NativeMapActivity : ComponentActivity() {
     private fun saveSettings(s: MapSettings) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString(LayerMatrix.storeKey(args.country), s.matrix.store())
-            .putBoolean("stopped", s.stopped).putBoolean("scheduled", s.scheduled).putBoolean("satellite", s.satellite).putBoolean("cab", s.cab)
+            .putBoolean("stopped", s.stopped).putBoolean("scheduled", s.scheduled).putBoolean("satellite", s.satellite).putBoolean("osm", s.osm).putBoolean("cab", s.cab)
             .apply()
     }
 
@@ -519,6 +525,21 @@ class NativeMapActivity : ComponentActivity() {
             HttpFeedSource.isHttpsBase(live) -> HttpFeedSource(live, status)
             AssetFeedSource.isAssetDir(live) -> AssetFeedSource(context.assets, live)
             else -> null
+        }
+
+        /**
+         * The phone has a connection now. Offline, the main map is the app's
+         * own: Google's can't be counted on without one. Unknown counts as
+         * online.
+         */
+        fun online(context: Context): Boolean {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return true
+            return try {
+                val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            } catch (e: SecurityException) {
+                true
+            }
         }
 
         /** Google's map can be shown: a Maps key in the build and Google Play services. */

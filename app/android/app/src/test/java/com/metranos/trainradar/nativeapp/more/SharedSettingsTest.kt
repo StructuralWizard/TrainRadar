@@ -72,7 +72,8 @@ class SharedSettingsTest {
             "moreLefty":"Left-handed","moreLeftyOn":"On","moreLeftyOff":"Off","moreTrainSize":"Train size","sizeLarge":"Large",
             "moreNativePreview":"Native app (preview)","moreAbout":"About","moreFeedback":"Ideas and bugs","moreFeedbackSub":"On GitHub",
             "overviewLive":"{n} trains live","moreHello":"Hello, traveller!","backupDone":"Imported: {added} new favourites.",
-            "backupSkipped":" {skipped} don't fit (maximum {limit}).","countryUk":"the United Kingdom","legalPrivacy":"Privacy"}""",
+            "backupSkipped":" {skipped} don't fit (maximum {limit}).","countryUk":"the United Kingdom","legalPrivacy":"Privacy",
+            "moreAlerts":"Delay alerts","tripsTitle":"My trips","moreOn":"On","moreOff":"Off","alertsNote":"Every 15 minutes the app reads the public summary."}""",
     )
     private val tx = WebTexts("en") { texts[it] }
 
@@ -96,6 +97,21 @@ class SharedSettingsTest {
         // With N5's entry: Pro first, "Pro" while not bought.
         assertEquals("more-pro" to "Pro", MoreModel.rows(tx, ui(pro = false)).first().let { it.tag to it.value })
         assertEquals("", MoreModel.rows(tx, ui(pro = true)).first().value)
+        // Delay alerts (step N5), after Pro: a switch with Pro, "Pro" without; not offered where alerts can't be.
+        // My trips (step N5) after Pro, with "Pro" while not bought.
+        assertEquals(listOf("more-pro", "trips-btn", "more-lang"), MoreModel.rows(tx, ui(pro = true)).take(3).map { it.tag })
+        assertEquals("Pro", MoreModel.rows(tx, ui(pro = false))[1].value)
+        val on = MoreModel.rows(tx, ui(pro = true).copy(alerts = true))[2]
+        assertEquals("alerts-btn", on.tag)
+        assertEquals(true, on.on)
+        assertEquals("On", on.value)
+        assertTrue(on.sub!!.contains("15"))
+        val off = MoreModel.rows(tx, ui(pro = true).copy(alerts = false))[2]
+        assertEquals(false, off.on)
+        assertNull(off.sub)
+        val free = MoreModel.rows(tx, ui(pro = false).copy(alerts = false))[2]
+        assertEquals("Pro", free.value)
+        assertNull(free.on)
         assertEquals("412 trains live", MoreModel.headerLine(tx, ui()))
         assertEquals("Hello, traveller!", MoreModel.title(tx, MorePage.MAIN))
     }

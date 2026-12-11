@@ -29,6 +29,13 @@ class NativeTexts(private val lang: String) {
     val lines get() = pick("Líneas", "Lines", "Linhas", "路線")
     val stations get() = pick("Estaciones", "Stations", "Estações", "駅")
     val satellite get() = pick("Satélite", "Satellite", "Satélite", "航空写真")
+    val osmMap get() = pick("Mapa de OpenStreetMap", "OpenStreetMap map", "Mapa do OpenStreetMap", "OpenStreetMap の地図")
+    val osmOnly get() = pick(
+        "Sin conexión o sin el mapa de Google: se muestra el de OpenStreetMap.",
+        "Offline, or Google's map isn't available: showing OpenStreetMap's.",
+        "Sem ligação ou sem o mapa do Google: mostra-se o do OpenStreetMap.",
+        "オフライン、または Google マップを使えないため、OpenStreetMap の地図を表示しています。",
+    )
 
     // The layer matrix (web/js/i18n.js: showCommuter, kindHighSpeed…).
     val colLines get() = lines
