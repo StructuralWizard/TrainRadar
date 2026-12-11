@@ -96,6 +96,7 @@ import com.metranos.trainradar.nativeapp.route.RouteModel
 import com.metranos.trainradar.nativeapp.notices.LocalNoticeShare
 import com.metranos.trainradar.nativeapp.notices.NoticesHooks
 import com.metranos.trainradar.nativeapp.notices.NoticesHost
+import com.metranos.trainradar.nativeapp.notices.NoticesMine
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
@@ -603,6 +604,7 @@ class NativeMapActivity : ComponentActivity() {
                         onTrain = m::openDeparture,
                         onStop = { s -> m.openStop(s.name, s.lat ?: Double.NaN, s.lon ?: Double.NaN) },
                         onLink = ::openLink,
+                        mine = favUi.items.filter { it.station }.takeIf { it.isNotEmpty() }?.let { st -> NoticesMine(st.map { it.id }.toSet(), st.map { it.title }) },
                         // Spain: the notices the recorder saw on past days (Pro), next to the live feeds.
                         history = remember {
                             NoticesHistory.root(args.roots?.liveBase.orEmpty()).takeIf { args.country == "es" && it.isNotEmpty() }?.let { root ->
