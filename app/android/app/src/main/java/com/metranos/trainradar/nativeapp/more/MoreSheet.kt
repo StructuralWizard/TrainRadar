@@ -91,6 +91,9 @@ class MoreActions(
     val onExport: () -> Unit,
     val onImport: () -> Unit,
     val onDeleteAll: () -> Unit,
+    /** Travellers' reports: on or off, and "Delete my reports". */
+    val onReportsToggle: () -> Unit = {},
+    val onReportsForget: () -> Unit = {},
 )
 
 /**
@@ -416,6 +419,23 @@ private fun Para(text: String, muted: Boolean = false, tag: String? = null) {
 @Composable
 private fun SettingsPage(ui: MoreUi, tx: WebTexts, actions: MoreActions) {
     var confirm by remember { mutableStateOf(false) }
+    // Travellers' reports (the UK): on or off, which withdraws consent as
+    // easily as it was given, and deleting this phone's reports.
+    if (ui.reports != null) {
+        Heading(tx.t("reportsTitle"))
+        Para(tx.t("reportsSetting"))
+        Text(
+            tx.t(if (ui.reports) "reportsStateOn" else "reportsStateOff"),
+            Modifier.padding(horizontal = 24.dp).testTag("reports-state"),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (ui.reports) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = actions.onReportsToggle, modifier = Modifier.testTag("reports-toggle")) { Text(tx.t(if (ui.reports) "reportsTurnOff" else "reportsTurnOn")) }
+            OutlinedButton(onClick = actions.onReportsForget, modifier = Modifier.testTag("reports-forget")) { Text(tx.t("reportsForget")) }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+    }
     Heading(tx.t("backupTitle"))
     Para(tx.t("backupAuto"))
     Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

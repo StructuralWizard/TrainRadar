@@ -43,6 +43,8 @@ data class MoreUi(
     val alerts: Boolean? = null,
     /** The widget row is open: how to add one. */
     val widgetInfo: Boolean = false,
+    /** Travellers' reports are on (consent given); null where they aren't offered (outside the UK, no backend). */
+    val reports: Boolean? = null,
 )
 
 object MoreModel {
