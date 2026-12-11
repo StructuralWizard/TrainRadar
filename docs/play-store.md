@@ -1036,6 +1036,8 @@ Open data mula sa bawat bansa; nasa app ang bawat source at lisensya, sa "Mga li
 | Feature graphic | 1024 × 500 PNG | `store-assets` artifact: `feature-graphic.png` (es-ES) and `feature-graphic-en.png` (en-GB): the live map with the logo |
 | Phone screenshots (8) | 1080 × 1920 | `store-assets` artifact: `es/` for es-ES and `en/` for en-GB, in this order: map · train detail · station · notices · Pro · UK · dark mode · no account, no ads. Each is the new UI captured at 1080 × 2340 (in `raw/`) in a phone frame under a 5–7 word headline (Play takes at most 2:1, so the framed image is 1080 × 1920) |
 
+Since the app is native (3.10), the phone screenshots on the listing are the native app's, taken on a phone (Galaxy S21, the app in Spanish and in English) and cropped to 1080 × 2160: `store-assets/es-ES/phone/` and `store-assets/en-GB/phone/` on main, in this order: map · station · train · journeys · notices · delays · menu · replay. Actions → **Google Play** → `update-listings` sends them (a language without a folder keeps the screenshots it has). The **Store assets** workflow still draws the feature graphic; its screenshots are of the web page.
+
 The other 16 listings can use the English set until each has its own.
 
 ## App content (Policy → App content)
