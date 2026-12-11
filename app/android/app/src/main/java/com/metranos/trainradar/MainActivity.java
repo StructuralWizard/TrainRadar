@@ -107,16 +107,33 @@ public class MainActivity extends BridgeActivity {
     /**
      * The app opens on the native map (docs/plan-native-android.md, step
      * N4; native all the time since the maintainer's decision of 10
-     * December 2026): started from its icon, not from a link or a widget,
+     * December 2026): started from its icon or a widget, not from a link,
      * and not again when the screen is rebuilt. The native map works out
      * its own arguments (NativeStart). This page still loads underneath for
      * what the widgets and links go through; no screen opens it any more
      * (the "Classic app" row is gone: native only).
      */
     private void openNativeFirst(Bundle savedInstanceState) {
-        Intent in = getIntent();
-        if (savedInstanceState != null || in == null) return;
-        if (!Intent.ACTION_MAIN.equals(in.getAction()) || !in.hasCategory(Intent.CATEGORY_LAUNCHER)) return;
+        if (savedInstanceState == null) openNative(getIntent());
+    }
+
+    /**
+     * The app's icon (or a widget) tapped while the app is open: Android closes the
+     * native map above this page (this activity is singleTask) and brings
+     * the page forward. The native map opens again over it.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openNative(intent);
+    }
+
+    private void openNative(Intent in) {
+        if (in == null) return;
+        // A link (a shortcut, an alert, a list widget's row) goes to the page, which
+        // hands a train or a station to the native map. Everything else opens the
+        // native map: the icon, the favourites widget, the journey's notification.
+        if (Intent.ACTION_VIEW.equals(in.getAction()) && in.getData() != null) return;
         try {
             if (in.getBooleanExtra(EXTRA_CLASSIC, false)) return;
             NativeMapArgs args = NativeStart.INSTANCE.args(this);
