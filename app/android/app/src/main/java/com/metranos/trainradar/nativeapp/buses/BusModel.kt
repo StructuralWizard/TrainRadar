@@ -33,6 +33,8 @@ data class BusCard(
     val heading: String,
     val seen: String,
     val route: String,
+    /** Its route is saved (the star); null when it has no route. */
+    val routeFav: Boolean? = null,
     /** "Only route 73" / "Also route 73" / null when it has no route or is chosen already. */
     val routeAction: String?,
     val source: String,
@@ -67,6 +69,8 @@ data class BusSearchUi(
     val routes: List<RouteHit> = emptyList(),
     /** The saved stops, shown while nothing is typed. */
     val saved: List<BusStop> = emptyList(),
+    /** The saved routes, with them. */
+    val savedRoutes: List<RouteHit> = emptyList(),
 )
 
 /** A journey in the bus journey panel: its times, how long and how many changes, and its legs in words. */
@@ -117,6 +121,10 @@ class BusModel(
     /** The saved stops where the WebView app and the bus stop widget read them (Capacitor Preferences), read and written. */
     private val readStopFavs: () -> String? = { null },
     private val writeStopFavs: (String) -> Unit = {},
+    /** The saved routes, shared with the WebView app the same way. */
+    /** Null until the WebView app has published its list (its mark is there): no route is saved before, so none of its own is lost. */
+    private val readRouteFavs: () -> String? = { null },
+    private val writeRouteFavs: (String) -> Unit = {},
 ) : ViewModel() {
     private val _bikes = MutableStateFlow(BikesUi(offered = liveBase.startsWith("https://"), on = bikesStored == "1"))
 
@@ -369,6 +377,7 @@ class BusModel(
             heading = Buses.compass(bus.bearing)?.let { tx.t("busHeading", "dir" to dirs[it]) } ?: "",
             seen = if (bus.seen > 0) fmt.ago(maxOf(0.0, clock() / 1000.0 - bus.seen)) else "",
             route = bus.route,
+            routeFav = if (bus.route.isEmpty() || !routesShared) null else routeFavs.any { it.route == bus.route && it.operator == bus.operator },
             routeAction = when {
                 bus.route.isEmpty() -> null
                 bus.route in chosen -> null
@@ -520,6 +529,28 @@ class BusModel(
         _stop.value?.let { _stop.value = it.copy(fav = stopFavs.any { f -> f.id == it.id }) }
     }
 
+    private var routeFavs: List<RouteHit> = emptyList()
+
+    /** The WebView app's list is there to add to. */
+    private var routesShared = false
+
+    /** The saved routes again (coming back to the screen). */
+    fun reloadRouteFavs() {
+        val stored = readRouteFavs()
+        routesShared = stored != null
+        routeFavs = Buses.parseRouteFavs(stored)
+        _card.value?.let { c -> Buses.all(live.values).firstOrNull { it.id == c.id }?.let { _card.value = cardOf(it) } }
+    }
+
+    /** The star on a bus's card: its route saved or forgotten, with where the bus is now (the map goes there for it). */
+    fun toggleRouteFav(busId: String) {
+        val bus = Buses.all(live.values).firstOrNull { it.id == busId }?.takeIf { it.route.isNotEmpty() } ?: return
+        val stored = readRouteFavs() ?: return
+        routeFavs = Buses.toggleRouteFav(Buses.parseRouteFavs(stored), RouteHit(bus.route, bus.operator, bus.lon, bus.lat))
+        writeRouteFavs(Buses.routeFavsJson(routeFavs))
+        _card.value?.takeIf { it.id == busId }?.let { _card.value = cardOf(bus) }
+    }
+
     /** The star on a stop's sheet: saved or forgotten. */
     fun toggleStopFav(stopId: String) {
         val st = findStop(stopId) ?: return
@@ -539,7 +570,7 @@ class BusModel(
         }
         val q = query.trim()
         if (q.length < Buses.SEARCH_MIN || !Buses.searchable(q)) {
-            _search.value = BusSearchUi(query, tx.t("busSearchHint"), saved = stopFavs)
+            _search.value = BusSearchUi(query, tx.t("busSearchHint"), saved = stopFavs, savedRoutes = routeFavs)
             return
         }
         _search.value = (_search.value ?: BusSearchUi()).copy(query = query, note = tx.t("busSearchLoading"))

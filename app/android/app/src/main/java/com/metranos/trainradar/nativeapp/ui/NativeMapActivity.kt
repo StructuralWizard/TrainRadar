@@ -173,6 +173,14 @@ class NativeMapActivity : ComponentActivity() {
                         getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.STOP_FAVS_KEY, v).putString(Buses.STOP_FAVS_BY, "native").apply()
                         WidgetRefresh.now(applicationContext)
                     },
+                    // The saved routes: the WebView app's list, once it has published it (its mark).
+                    readRouteFavs = {
+                        val shared = getSharedPreferences("CapacitorStorage", MODE_PRIVATE)
+                        if (shared.contains(Buses.ROUTE_FAVS_BY)) shared.getString(Buses.ROUTE_FAVS_KEY, null) ?: "[]" else null
+                    },
+                    writeRouteFavs = { v ->
+                        getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.ROUTE_FAVS_KEY, v).putString(Buses.ROUTE_FAVS_BY, "native").apply()
+                    },
                 )
             }
         }
@@ -353,6 +361,7 @@ class NativeMapActivity : ComponentActivity() {
                     // Read the tiles only while the screen is visible.
                     LifecycleStartEffect(busMode) {
                         bm.reloadStopFavs()
+                        bm.reloadRouteFavs()
                         bm.start()
                         onStopOrDispose { bm.pause() }
                     }
@@ -365,7 +374,7 @@ class NativeMapActivity : ComponentActivity() {
                         search = bm.search.collectAsStateWithLifecycle().value, onSearch = bm::search, onPickStop = bm::pickStop, onPickRoute = bm::pickRoute,
                         focus = bm.focus.collectAsStateWithLifecycle().value,
                         journey = bm.journey.collectAsStateWithLifecycle().value, onJourneyEnd = bm::journeyEnd, onJourneyClose = bm::closeJourney,
-                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock, onStopFav = bm::toggleStopFav,
+                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock, onStopFav = bm::toggleStopFav, onRouteFav = bm::toggleRouteFav,
                     )
                 } else {
                     null

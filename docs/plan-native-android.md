@@ -667,6 +667,21 @@ Built in parts; the first is the map's Buses mode.
 - **Not yet:** saved stops and routes (with favourites, N4), the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
 
+## Step N7: saved bus routes
+
+- **The star on a bus's card** saves or forgets its route (with where the
+  bus is, which is where the map goes for it), as the WebView app's
+  `toggleBusRouteFav`. The saved routes show under the bus search while
+  nothing is typed; a tap goes to one, only that route shown.
+- **Shared the way the saved stops are.** The WebView app kept the routes
+  in its own storage only. It now publishes them in Capacitor Preferences
+  (`bus-route-favs`) at start and on each save, marked `web`
+  (`bus-route-favs-by`); the native app marks what it writes `native`,
+  and the WebView app then takes that list at start and on resume
+  (`syncBusRouteFavs`, `buses.js` reconcileBusRouteFavs). **The native
+  app offers the star only once that mark is there**, so its first save
+  can't stand in for a list it never saw.
+
 ## Step N8: the long tail
 
 - **Cab-ride videos** (`nativeapp/cab/`; `web/js/cabrides.js` ported): a

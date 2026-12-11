@@ -355,7 +355,7 @@ fun LiveMapScreen(
                     BusJourneyView(buses.journey, buses.tx, buses.onJourneyClose)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.card != null) {
-                    BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop)
+                    BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop, buses.onRouteFav)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.stop != null) {
                     StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose, buses.onJourneyEnd, buses.onStopFav)
