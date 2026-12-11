@@ -65,9 +65,9 @@ public class MainActivity extends BridgeActivity {
      * N4; native all the time since the maintainer's decision of 10
      * December 2026): started from its icon, not from a link or a widget,
      * and not again when the screen is rebuilt. The native map works out
-     * its own arguments (NativeStart). This page loads underneath: it is
-     * the "classic app" the native More sheet opens, for what isn't native
-     * yet, and what the widgets and links still go through.
+     * its own arguments (NativeStart). This page still loads underneath for
+     * what the widgets and links go through; no screen opens it any more
+     * (the "Classic app" row is gone: native only).
      */
     private void openNativeFirst(Bundle savedInstanceState) {
         Intent in = getIntent();

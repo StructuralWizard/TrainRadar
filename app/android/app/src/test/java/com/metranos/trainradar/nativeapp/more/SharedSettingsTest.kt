@@ -85,7 +85,7 @@ class SharedSettingsTest {
     fun moreRowsAsTheWebApps() {
         val rows = MoreModel.rows(tx, ui())
         assertEquals(
-            listOf("more-lang", "more-settings", "more-downloads", "more-lefty", "more-train-size", "more-classic", "more-about", "more-feedback"),
+            listOf("more-lang", "more-settings", "more-downloads", "more-lefty", "more-train-size", "more-about", "more-feedback"),
             rows.map { it.tag },
         )
         assertEquals("English", rows[0].value)
