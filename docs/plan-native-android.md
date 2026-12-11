@@ -923,3 +923,59 @@ feeds unseen. This step keeps the page out of a normal start.
 **Then:** the WebView app's code, its assets and Capacitor can go once
 nobody needs the fallback; the widgets' and alerts' intents can point at
 the native map directly; the Play listing's screenshots.
+
+## Removing the WebView app's code (plan, 11 December 2026)
+
+Since "A start with no WebView page" nothing opens the page in normal
+use. This is what removing it takes, in the order that keeps every step
+shippable. Nothing here is started.
+
+**What the native app still takes from the web bundle and Capacitor**
+
+- `assets/public/js/config.js`: the build's addresses (`NativeStart`).
+- `assets/public/data/…`: Spain's reference data bundled in the APK
+  (`DataSources`), `public/areas.json` (the country picker) and, in test
+  builds, `public/rt/` (the bundled feeds).
+- `assets/texts/<lang>.json`: made from `web/js/i18n*.js` by Gradle
+  (`i18n/texts.mjs`). The web's texts stay the one source.
+- The preferences file is named `CapacitorStorage`. It is a plain
+  `SharedPreferences` file: the name must stay, or every user's
+  favourites, commutes, trips and Pro state are lost.
+- Java the widgets and the native screens call that lives beside the
+  plugin: `TrainRadarPlugin.shortcut` / `ourLink` / `WORK`, `Notifier`,
+  `AlertsWorker`, `WidgetStore`, `InAppUpdates`.
+- Capacitor's manifest declares the `FileProvider` the trip card uses.
+
+**Steps**
+
+1. **Stand-alone assets.** A Gradle task copies `config.js`, `data/`,
+   `areas.json` (and the test feeds) into the native app's own assets
+   folder from `web/`, so the APK no longer needs `npx cap sync` to
+   have them. The native readers change one path constant each.
+2. **Cut the plugin's helpers loose.** Move `shortcut`, `ourLink` and
+   `WORK` out of `TrainRadarPlugin` into a plain class; declare the
+   `FileProvider` in the app's own manifest.
+3. **Remove the fallback.** Delete `ClassicActivity`, `MainActivity`'s
+   `classic` branch, `TrainRadarPlugin`, `NativeMapPlugin`,
+   `AppSmokeTest` and the page's emulator smoke test in CI. When the
+   native map can't open, a plain screen says so instead of the page.
+   This is the step with no way back: it should follow a release of the
+   start with no page that testers have used for a while.
+4. **Remove Capacitor and Cordova.** The `capacitor-android` and
+   `capacitor-cordova-android-plugins` projects, `app/package.json`'s
+   plugins (Preferences, Filesystem, Share, Splash, Status bar, the
+   purchase plugin), `capacitor.config`, the web bundle in
+   `assets/public` (the whole site: the APK shrinks by its size), and
+   `tools/build-app.sh`'s sync. The splash becomes the launch theme's
+   own (`core-splashscreen`), with the brand's icon (brand steps 2, 3).
+5. **Point the intents at the native map.** The widgets', the alerts'
+   and the shortcuts' intents can keep going through `MainActivity`
+   (it is small); nothing forces this step.
+
+**What must not change:** the application id, the launcher component's
+name, the preferences file's name and keys, the Play products, the
+widgets' classes (a renamed widget provider disappears from home
+screens).
+
+**Each step is its own PR**, with the release build installed on a phone
+before it merges: steps 3 and 4 change what the store bundle contains.
