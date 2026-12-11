@@ -10,7 +10,6 @@ import android.os.Build;
 import android.telephony.TelephonyManager;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
-import androidx.core.graphics.drawable.IconCompat;
 import androidx.core.location.LocationManagerCompat;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
@@ -53,7 +52,6 @@ import org.json.JSONObject;
         requestCodes = {TrainRadarPlugin.LOCATION_SETTINGS},
         permissions = {@Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})})
 public class TrainRadarPlugin extends Plugin {
-    static final String WORK = "delay-alerts";
 
     /**
      * The phone's country, for the first map the app opens: the SIM's
@@ -87,10 +85,10 @@ public class TrainRadarPlugin extends Plugin {
         if (on) {
             Notifier.ensureChannel(getContext(), call.getString("lang", "es"));
             Constraints c = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
-            wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
+            wm.enqueueUniquePeriodicWork(AlertsWorker.WORK, ExistingPeriodicWorkPolicy.KEEP,
                     new PeriodicWorkRequest.Builder(AlertsWorker.class, 15, TimeUnit.MINUTES).setConstraints(c).build());
         } else {
-            wm.cancelUniqueWork(WORK);
+            wm.cancelUniqueWork(AlertsWorker.WORK);
         }
         call.resolve();
     }
@@ -227,30 +225,6 @@ public class TrainRadarPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Only the app's own links: trainradar://station|train|commute|busstop|busroute/… */
-    static boolean ourLink(String url) {
-        return url != null && url.matches("trainradar://(station|train|commute|busstop|busroute)/[a-z]{2}/[A-Za-z0-9._%:-]{1,80}");
-    }
-
-    static IconCompat iconFor(Context ctx, String kind) {
-        int res = "train".equals(kind) ? R.drawable.ic_shortcut_train
-                : "commute".equals(kind) ? R.drawable.ic_shortcut_commute
-                : "busstop".equals(kind) || "busroute".equals(kind) ? R.drawable.ic_shortcut_bus
-                : R.drawable.ic_shortcut_station;
-        return IconCompat.createWithResource(ctx, res);
-    }
-
-    static ShortcutInfoCompat shortcut(Context ctx, String id, String label, String url, String kind) {
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(url), ctx, MainActivity.class);
-        String text = label == null || label.isEmpty() ? "TrainRadar" : label;
-        return new ShortcutInfoCompat.Builder(ctx, id)
-                .setShortLabel(text.length() > 24 ? text.substring(0, 24) : text)
-                .setLongLabel(text)
-                .setIcon(iconFor(ctx, kind))
-                .setIntent(open)
-                .build();
-    }
-
     /** Ask the launcher for a home-screen icon; resolves {pinned}. */
     @PluginMethod
     public void pinShortcut(PluginCall call) {
@@ -258,13 +232,13 @@ public class TrainRadarPlugin extends Plugin {
         String url = call.getString("url", "");
         String id = call.getString("id", "");
         JSObject r = new JSObject();
-        if (!ourLink(url) || id.isEmpty() || !ShortcutManagerCompat.isRequestPinShortcutSupported(ctx)) {
+        if (!AppLinks.ourLink(url) || id.isEmpty() || !ShortcutManagerCompat.isRequestPinShortcutSupported(ctx)) {
             r.put("pinned", false);
             call.resolve(r);
             return;
         }
         boolean ok = ShortcutManagerCompat.requestPinShortcut(ctx,
-                shortcut(ctx, id, call.getString("label", ""), url, call.getString("kind", "station")), null);
+                AppLinks.shortcut(ctx, id, call.getString("label", ""), url, call.getString("kind", "station")), null);
         r.put("pinned", ok);
         call.resolve(r);
     }
@@ -298,8 +272,8 @@ public class TrainRadarPlugin extends Plugin {
         int max = Math.min(4, ShortcutManagerCompat.getMaxShortcutCountPerActivity(ctx));
         for (int i = 0; i < items.length() && list.size() < max; i++) {
             JSONObject o = items.optJSONObject(i);
-            if (o == null || !ourLink(o.optString("url")) || o.optString("id").isEmpty()) continue;
-            list.add(shortcut(ctx, o.optString("id"), o.optString("label"), o.optString("url"), o.optString("kind")));
+            if (o == null || !AppLinks.ourLink(o.optString("url")) || o.optString("id").isEmpty()) continue;
+            list.add(AppLinks.shortcut(ctx, o.optString("id"), o.optString("label"), o.optString("url"), o.optString("kind")));
         }
         try {
             ShortcutManagerCompat.setDynamicShortcuts(ctx, list);

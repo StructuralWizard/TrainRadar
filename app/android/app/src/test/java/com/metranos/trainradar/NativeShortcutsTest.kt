@@ -21,7 +21,7 @@ class NativeShortcutsTest {
         assertEquals("Madrid-Atocha Cercanías ", items[0].label)
         assertEquals("trainradar://commute/es/0", items[2].url)
         assertEquals("train", items[3].kind)
-        assertTrue(items.all { TrainRadarPlugin.ourLink(it.url) })
+        assertTrue(items.all { AppLinks.ourLink(it.url) })
         // A train without a label is named by its number; nothing saved, nothing set.
         assertEquals("28007", NativeShortcuts.items("es", emptyList(), null, listOf("28007" to ""), link).single().label)
         assertTrue(NativeShortcuts.items("uk", emptyList(), null, emptyList(), link).isEmpty())

@@ -46,7 +46,7 @@ object NativeShortcuts {
             val max = minOf(4, ShortcutManagerCompat.getMaxShortcutCountPerActivity(context))
             ShortcutManagerCompat.setDynamicShortcuts(
                 context,
-                all.filter { TrainRadarPlugin.ourLink(it.url) }.take(max).map { TrainRadarPlugin.shortcut(context, it.id, it.label, it.url, it.kind) },
+                all.filter { AppLinks.ourLink(it.url) }.take(max).map { AppLinks.shortcut(context, it.id, it.label, it.url, it.kind) },
             )
         } catch (e: RuntimeException) {
             // Rate-limited by the launcher, or no shortcuts here: the next change tries again.

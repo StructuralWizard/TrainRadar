@@ -82,12 +82,12 @@ object NativeAlerts {
             Notifier.ensureChannel(context, lang)
             val c = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             wm.enqueueUniquePeriodicWork(
-                TrainRadarPlugin.WORK,
+                AlertsWorker.WORK,
                 ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequest.Builder(AlertsWorker::class.java, 15, TimeUnit.MINUTES).setConstraints(c).build(),
             )
         } else {
-            wm.cancelUniqueWork(TrainRadarPlugin.WORK)
+            wm.cancelUniqueWork(AlertsWorker.WORK)
         }
     }
 }
