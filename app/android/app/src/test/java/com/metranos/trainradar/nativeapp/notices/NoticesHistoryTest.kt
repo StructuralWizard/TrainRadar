@@ -53,4 +53,14 @@ class NoticesHistoryTest {
         assertEquals(ui.max, NoticesHistory.onDay(ui, LocalDate.parse("2027-01-01")).day)
         assertEquals(ui.min, NoticesHistory.onDay(ui, LocalDate.parse("2026-01-01")).day)
     }
+
+    @Test
+    fun myFavouriteStationsNotices() {
+        fun n(id: String, vararg stops: Pair<String, String>) = Notice(id, "other", "", emptyList(), emptyList(), stops.map { NoticeStop(it.first, it.second, null, null) }, null, null)
+        val list = listOf(n("a", "18000" to "Madrid-Atocha Cercanías"), n("b", "99" to "MÓSTOLES"), n("c", "35009" to "Zarzaquemada"), n("d"))
+        val mine = NoticesMine(setOf("18000"), listOf("Móstoles"))
+        // By the station's id, or by its name whatever the capitals and accents.
+        assertEquals(listOf("a", "b"), mine.only(list).map { it.id })
+        assertTrue(NoticesMine(emptySet(), listOf("")).only(list).isEmpty())
+    }
 }

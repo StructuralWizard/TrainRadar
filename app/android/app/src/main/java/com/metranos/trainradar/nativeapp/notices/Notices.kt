@@ -9,6 +9,19 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 /** A stop a notice names; [lat] and [lon] null when the stop isn't placed. */
+/**
+ * "My favourites" in the notices (web main.js mineNoticeFilter, its
+ * favourite-stations part): a notice at one of these stations, by its id
+ * or by its name (lower case, no accents: the feed's ids don't always match).
+ */
+class NoticesMine(val ids: Set<String>, names: Collection<String>) {
+    private val names = names.map(com.metranos.trainradar.nativeapp.search.Places::fold).filter { it.isNotEmpty() }.toSet()
+
+    fun about(n: Notice): Boolean = n.stops.any { it.id in ids || com.metranos.trainradar.nativeapp.search.Places.fold(it.name) in names }
+
+    fun only(list: List<Notice>): List<Notice> = list.filter(::about)
+}
+
 data class NoticeStop(val id: String, val name: String, val lat: Double?, val lon: Double?)
 
 /**

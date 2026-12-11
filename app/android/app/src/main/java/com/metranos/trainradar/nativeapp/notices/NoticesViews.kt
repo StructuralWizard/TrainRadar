@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -134,8 +135,11 @@ fun NoticesHost(
     onLink: (String) -> Unit,
     /** Notices history (Pro, Spain): null where the recorder's files aren't. */
     history: NoticesHistorySource? = null,
+    /** The user's favourite stations, for the "My favourites" filter; null when there are none. */
+    mine: NoticesMine? = null,
 ) {
     if (open == null) return
+    var onlyMine by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // The notices history, while it is open: null shows the current notices.
     var hist by remember { mutableStateOf<NoticesHistoryUi?>(null) }
@@ -173,6 +177,7 @@ fun NoticesHost(
                         onStop = { s -> onClose(); onStop(s) },
                         onTrain = { t -> onClose(); onTrain(t.tripId, t.number) },
                         onLink = onLink,
+                        mine = mine, onlyMine = onlyMine && mine != null, onMine = { onlyMine = it },
                         onHistory = if (history != null && !model.uk && !model.notYet) ({
                             if (history.pro()) {
                                 val today = LocalDate.now(fmt.zoneId)
@@ -257,6 +262,10 @@ fun NoticesPanel(
     nowMs: Long = System.currentTimeMillis(),
     /** "Notices history": past days' notices (Pro); null where it isn't offered. */
     onHistory: (() -> Unit)? = null,
+    /** "All · My favourites": the filter, whether it is on, and the choice. */
+    mine: NoticesMine? = null,
+    onlyMine: Boolean = false,
+    onMine: (Boolean) -> Unit = {},
 ) {
     val tx = fmt.tx
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("native-notices-panel")) {
@@ -281,12 +290,20 @@ fun NoticesPanel(
         Notices.ageLine(fmt, operator, ui.modifiedMs, nowMs, dayOf)?.let { (text, stale) ->
             Text(text, style = MaterialTheme.typography.bodySmall, color = if (stale) Color(DELAY_COLORS[1]) else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (ui.notices.isEmpty()) Muted(tx.t(if (ui.loaded || ui.modifiedMs != null) "noIncidents" else "incidentsLoading"))
-        NoticeList(ui.notices, tx, dayOf, regionName, isNew, onStop)
-        if (ui.upcoming.isNotEmpty()) {
-            Title("${tx.t("upcomingTitle")} (${ui.upcoming.size})")
+        if (mine != null) {
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !onlyMine, onClick = { onMine(false) }, label = { Text(tx.t("delayedAll")) }, modifier = Modifier.testTag("inc-all"))
+                FilterChip(selected = onlyMine, onClick = { onMine(true) }, label = { Text(tx.t("noticesMineFavs")) }, modifier = Modifier.testTag("inc-mine"))
+            }
+        }
+        val current = if (onlyMine && mine != null) mine.only(ui.notices) else ui.notices
+        val upcoming = if (onlyMine && mine != null) mine.only(ui.upcoming) else ui.upcoming
+        if (current.isEmpty()) Muted(tx.t(if (onlyMine && mine != null) "noIncidentsMine" else if (ui.loaded || ui.modifiedMs != null) "noIncidents" else "incidentsLoading"))
+        NoticeList(current, tx, dayOf, regionName, isNew, onStop)
+        if (upcoming.isNotEmpty()) {
+            Title("${tx.t("upcomingTitle")} (${upcoming.size})")
             Muted(tx.t("upcomingNoteEs"))
-            NoticeList(ui.upcoming, tx, dayOf, regionName, null, onStop)
+            NoticeList(upcoming, tx, dayOf, regionName, null, onStop)
         }
         if (operator == "Renfe") {
             Title(tx.t("otherSources"))
