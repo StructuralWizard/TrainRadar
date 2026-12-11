@@ -593,6 +593,21 @@ class BusModel(
         tapStop(stop.id)
     }
 
+    /**
+     * A saved stop's link (the bus stop widget, a shortcut): "<id>@<lon>,<lat>"
+     * (web buses.js busLinkId). Buses mode on, the map there, its sheet open.
+     */
+    fun openLinkStop(link: String) {
+        val id = link.substringBefore('@')
+        val at = link.substringAfter('@', "").split(',').mapNotNull { it.toDoubleOrNull() }
+        if (id.isEmpty() || at.size != 2) return
+        val (x, y) = Buses.tileXY(at[0], at[1])
+        setMode(true)
+        // The saved stops may not be read yet (the screen is just opening): its name is there.
+        reloadStopFavs()
+        pickStop(stopFavs.firstOrNull { it.id == id } ?: BusStop(id, "$x/$y", "", at[0], at[1], emptyList()))
+    }
+
     /** A route from the search: it is chosen and the map goes to it. */
     fun pickRoute(hit: RouteHit) {
         _search.value = null

@@ -39,6 +39,9 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TrainRadarPlugin.class);
         registerPlugin(NativeMapPlugin.class);
+        // A link the native map opens itself: the page underneath doesn't get it.
+        Intent linked = savedInstanceState == null ? nativeLink(getIntent()) : null;
+        if (linked != null) getIntent().setData(null);
         super.onCreate(savedInstanceState);
         event("activity created #" + (++created) + (savedInstanceState != null ? " (restored)" : ""));
         bridge.addWebViewListener(new WebViewListener() {
@@ -54,7 +57,51 @@ public class MainActivity extends BridgeActivity {
             }
         });
         updates = new InAppUpdates(this);
-        openNativeFirst(savedInstanceState);
+        if (linked != null) {
+            startActivity(linked);
+            event("opened a link on the native map");
+        } else {
+            openNativeFirst(savedInstanceState);
+        }
+    }
+
+    /**
+     * The native map for a train's, a station's or a bus stop's link (the
+     * widgets, the alerts, the home-screen shortcuts; NativeStart.link), or
+     * null: another kind of link, or the native map can't open.
+     */
+    private Intent nativeLink(Intent in) {
+        try {
+            android.net.Uri u = in == null || !Intent.ACTION_VIEW.equals(in.getAction()) ? null : in.getData();
+            if (u == null || u.getHost() == null) return null;
+            List<String> parts = new ArrayList<>();
+            parts.add(u.getHost());
+            parts.addAll(u.getPathSegments());
+            NativeStart.StartLink link = NativeStart.INSTANCE.link(u.getScheme(), parts);
+            NativeMapArgs args = link == null ? null : NativeStart.INSTANCE.args(this, link);
+            Intent next = args == null ? null : NativeMapActivity.intent(this, args.toJson());
+            return next == null ? null : next.putExtra(NativeMapActivity.EXTRA_FIRST, true);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "native link", e);
+            return null;
+        }
+    }
+
+    /** The app is open already (singleTask: the native map above this page was closed by the system for the link). */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        Intent linked = nativeLink(intent);
+        if (linked != null) {
+            startActivity(linked);
+            event("opened a link on the native map");
+            // The page underneath doesn't get the link.
+            super.onNewIntent(new Intent(this, MainActivity.class));
+            return;
+        }
+        super.onNewIntent(intent);
+        // The icon or a widget tapped while the app is open: Android closed the
+        // native map above this page (singleTask). It opens again over it.
+        openNative(intent);
     }
 
     /** An intent's extra: open this page (the "classic app") and not the native map first. Tests use it. */
@@ -71,17 +118,6 @@ public class MainActivity extends BridgeActivity {
      */
     private void openNativeFirst(Bundle savedInstanceState) {
         if (savedInstanceState == null) openNative(getIntent());
-    }
-
-    /**
-     * The app's icon (or a widget) tapped while the app is open: Android closes the
-     * native map above this page (this activity is singleTask) and brings
-     * the page forward. The native map opens again over it.
-     */
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        openNative(intent);
     }
 
     private void openNative(Intent in) {

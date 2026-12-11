@@ -101,8 +101,44 @@ object NativeStart {
         ""
     }
 
+    /** What a link asks to open (NativeMapArgs.open), in [country] when the link names one. */
+    data class StartLink(val country: String?, val open: String)
+
+    private val TRAIN = Regex("^[A-Za-z0-9._-]{1,40}$")
+    private val STATION = Regex("^[A-Za-z0-9._:-]{1,60}$")
+    private val COUNTRY = Regex("^[a-z]{2}$")
+    private val BUS_STOP = Regex("""^[A-Za-z0-9_-]{1,40}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?$""")
+
+    /**
+     * An app link the native map opens itself (web/js/native.js parseLink):
+     * `trainradar://train/<number>`, `trainradar://station/<id>`, both also
+     * with the country first (`station/de/<id>`, the home-screen shortcuts),
+     * and `trainradar://busstop/<cc>/<id>@<lon>,<lat>` (the bus stop widget).
+     * [parts] are the host and the path's pieces, decoded. Null for anything
+     * else (a commute's or a bus route's link still goes through the page).
+     */
+    fun link(scheme: String?, parts: List<String>): StartLink? {
+        if (scheme != "trainradar" || parts.size !in 2..3) return null
+        val kind = parts[0]
+        val country = if (parts.size == 3) parts[1].takeIf { COUNTRY.matches(it) } ?: return null else null
+        val id = parts.last()
+        return when {
+            kind == "train" && TRAIN.matches(id) -> StartLink(country, "train:$id")
+            kind == "station" && STATION.matches(id) -> StartLink(country, "station:$id")
+            kind == "busstop" && BUS_STOP.matches(id) -> StartLink(country, "busstop:$id")
+            else -> null
+        }
+    }
+
     /** The native map's arguments for this phone now, or null (the WebView app opens instead). */
-    fun args(context: Context): NativeMapArgs? {
+    fun args(context: Context): NativeMapArgs? = args(context, null)
+
+    /**
+     * The same, to open [link]: in the link's country when the build offers
+     * it (kept as the country shown, as the web's openLink does), else in
+     * the one shown now.
+     */
+    fun args(context: Context, link: StartLink?): NativeMapArgs? {
         val js = try {
             context.assets.open(CONFIG_ASSET).bufferedReader().use { it.readText() }
         } catch (e: java.io.IOException) {
@@ -114,6 +150,10 @@ object NativeStart {
         // The web's default language is the phone's when it has it, else English.
         val lang = s["lang"]?.takeIf { it in MoreSettings.LANGS } ?: locale.language.takeIf { it in MoreSettings.LANGS } ?: "en"
         val stored = context.getSharedPreferences(SHARED, Context.MODE_PRIVATE).getString("country", null)
-        return fromConfig(js, country(stored, locale), lang, settings.trainSize)
+        val offered = codes(js, "countries") + codes(js, "hiddenCountries")
+        val there = link?.country?.takeIf { it in offered }
+        if (there != null && there != stored) context.getSharedPreferences(SHARED, Context.MODE_PRIVATE).edit().putString("country", there).apply()
+        val a = fromConfig(js, there ?: country(stored, locale), lang, settings.trainSize) ?: return null
+        return if (link == null) a else a.copy(open = link.open)
     }
 }
