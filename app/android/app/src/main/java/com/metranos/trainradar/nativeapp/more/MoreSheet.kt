@@ -302,6 +302,7 @@ private fun iconFor(a: MoreAction): Pair<ImageVector, Color> = when (a) {
     MoreAction.TRIPS -> MoreIcons.suitcase to Color(0xFF9333EA)
     MoreAction.ALERTS -> MoreIcons.bell to Color(0xFFB91C1C)
     MoreAction.WIDGET -> MoreIcons.chart to Color(0xFF0E7490)
+    MoreAction.REPLAY -> MoreIcons.replay to Color(0xFF4338CA)
     MoreAction.LANGUAGE -> MoreIcons.globe to Brand.RadarBlue
     MoreAction.SETTINGS -> MoreIcons.settings to Color(0xFF475569)
     MoreAction.DOWNLOADS -> MoreIcons.map to Color(0xFF0369A1)

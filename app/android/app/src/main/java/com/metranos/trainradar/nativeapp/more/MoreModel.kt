@@ -6,7 +6,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 enum class MorePage { MAIN, LANGS, SETTINGS, ABOUT }
 
 /** What a row does when tapped. */
-enum class MoreAction { PRO, TRIPS, ALERTS, WIDGET, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, ABOUT, FEEDBACK }
+enum class MoreAction { PRO, TRIPS, REPLAY, ALERTS, WIDGET, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, ABOUT, FEEDBACK }
 
 /**
  * One of More's rows (web renderMore's `row()`): [tag] is the web's id, so
@@ -45,6 +45,8 @@ data class MoreUi(
     val widgetInfo: Boolean = false,
     /** Travellers' reports are on (consent given); null where they aren't offered (outside the UK, no backend). */
     val reports: Boolean? = null,
+    /** The replay can be opened here (Spain, with the recorder's files). */
+    val replay: Boolean = false,
 )
 
 object MoreModel {
@@ -82,6 +84,8 @@ object MoreModel {
         if (ui.pro != null) add(MoreRow(MoreAction.PRO, "more-pro", "TrainRadar Pro", if (ui.pro) "" else "Pro"))
         // My trips (web renderMore's "trips-btn"): the log, with Pro.
         if (ui.pro != null) add(MoreRow(MoreAction.TRIPS, "trips-btn", tx.t("tripsTitle"), if (ui.pro) "" else "Pro"))
+        // The replay (web renderMore's "replay-btn"): every train at a past moment, with Pro.
+        if (ui.pro != null && ui.replay) add(MoreRow(MoreAction.REPLAY, "replay-btn", tx.t("replayTitle"), if (ui.pro) "" else "Pro"))
         // Delay alerts (web renderMore's "alerts-btn"): a switch with Pro, else what Pro gives.
         if (ui.pro != null && ui.alerts != null) {
             add(

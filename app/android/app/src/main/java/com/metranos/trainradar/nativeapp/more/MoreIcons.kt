@@ -52,6 +52,7 @@ object MoreIcons {
     val arrowUpRight by lazy { icon("arrowUpRight", "M7 17L17 7M9 7h8v8") }
     val more by lazy { icon("menu", "M4 7h16M4 12h16M4 17h16") }
     val suitcase by lazy { icon("suitcase", "M4 8h16v11H4V8z", "M9 8V5h6v3") }
+    val replay by lazy { icon("replay", "M4 12a8 8 0 1 0 2.5-5.8", "M4 4v5h5", "M12 8v4l3 2") }
     val chart by lazy { icon("chart", "M4 20V10M10 20V4M16 20v-7M22 20H2") }
     val bell by lazy { icon("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z", "M10 20a2 2 0 0 0 4 0") }
 }

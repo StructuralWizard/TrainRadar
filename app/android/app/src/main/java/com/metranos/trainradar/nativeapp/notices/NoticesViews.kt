@@ -65,6 +65,9 @@ import com.metranos.trainradar.nativeapp.ui.theme.LocalMotion
 import com.metranos.trainradar.nativeapp.ui.theme.ProvideMotion
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -129,15 +132,39 @@ fun NoticesHost(
     onTrain: (tripId: String, number: String) -> Unit,
     onStop: (NoticeStop) -> Unit,
     onLink: (String) -> Unit,
+    /** Notices history (Pro, Spain): null where the recorder's files aren't. */
+    history: NoticesHistorySource? = null,
 ) {
     if (open == null) return
     val context = LocalContext.current
+    // The notices history, while it is open: null shows the current notices.
+    var hist by remember { mutableStateOf<NoticesHistoryUi?>(null) }
+    val histDay = hist?.day
+    if (history != null && histDay != null) {
+        LaunchedEffect(histDay) {
+            val got = withContext(Dispatchers.IO) { history.get(NoticesHistory.dayUrl(history.root, histDay)) }
+            hist = hist?.takeIf { it.day == histDay }?.let { NoticesHistory.loaded(it, got) } ?: hist
+        }
+        // The first day there is, once: the server's own, when it says.
+        LaunchedEffect(Unit) {
+            val first = withContext(Dispatchers.IO) { (history.get(NoticesHistory.firstUrl(history.root)) as? Fetched.Text)?.text }
+            NoticesHistory.firstDay(first)?.let { f -> hist = hist?.copy(min = f) }
+        }
+    }
     ModalBottomSheet(onDismissRequest = onClose) {
         ProvideMotion {
             when (open) {
                 NoticesSheet.NOTICES -> {
                     val ui by model.notices.collectAsStateWithLifecycle()
-                    NoticesPanel(
+                    val h = hist
+                    if (h != null) {
+                        NoticesHistoryPanel(
+                            h, fmt.tx, remember(fmt, zone) { dayFormatter(fmt.tx, zone) }, regionName,
+                            onLive = { hist = null },
+                            onDay = { d -> hist = NoticesHistory.onDay(h, d) },
+                            onStop = { s -> onClose(); onStop(s) },
+                        )
+                    } else NoticesPanel(
                         ui, model.uk, model.notYet, model.operator, model.country, fmt, remember(fmt, zone) { dayFormatter(fmt.tx, zone) }, regionName,
                         onMarkRead = {
                             val n = model.markAllRead()
@@ -146,12 +173,66 @@ fun NoticesHost(
                         onStop = { s -> onClose(); onStop(s) },
                         onTrain = { t -> onClose(); onTrain(t.tripId, t.number) },
                         onLink = onLink,
+                        onHistory = if (history != null && !model.uk && !model.notYet) ({
+                            if (history.pro()) {
+                                val today = LocalDate.now(fmt.zoneId)
+                                val since = runCatching { LocalDate.parse(history.since) }.getOrDefault(today)
+                                hist = NoticesHistoryUi(today, minOf(since, today), today)
+                            } else {
+                                history.onPro()
+                            }
+                        }) else null,
                     )
                 }
                 NoticesSheet.DELAYS -> {
                     val ui by model.delays.collectAsStateWithLifecycle()
                     DelaysPanel(ui, fmt, lineColor, onTrain = { r -> onClose(); onTrain(r.tripId, r.number) }, onShowAll = model::showAllDelays)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The notices history (ui.js noticesHistoryPanel): back to the current
+ * notices, the day (a day back or forward, or picked on a calendar between
+ * the first day and today), and that day's notices, newest first.
+ */
+@Composable
+fun NoticesHistoryPanel(
+    h: NoticesHistoryUi,
+    tx: WebTexts,
+    dayOf: (Long) -> String,
+    regionName: (String) -> String?,
+    onLive: () -> Unit,
+    onDay: (LocalDate) -> Unit,
+    onStop: (NoticeStop) -> Unit,
+) {
+    val context = LocalContext.current
+    val dmy = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("native-notices-history")) {
+        TextButton(onClick = onLive, modifier = Modifier.testTag("notices-live")) { Text("← ${tx.t("noticesLive")}") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { onDay(h.day.minusDays(1)) }, enabled = h.day > h.min, modifier = Modifier.testTag("notices-day-prev")) { Text("‹") }
+            OutlinedButton(
+                onClick = {
+                    android.app.DatePickerDialog(context, { _, y, m, d -> onDay(LocalDate.of(y, m + 1, d)) }, h.day.year, h.day.monthValue - 1, h.day.dayOfMonth).apply {
+                        datePicker.minDate = h.min.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                        datePicker.maxDate = h.max.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+                    }.show()
+                },
+                modifier = Modifier.testTag("notices-day").semantics { contentDescription = "${tx.t("noticesDay")}: ${h.day.format(dmy)}" },
+            ) { Text(h.day.format(dmy)) }
+            TextButton(onClick = { onDay(h.day.plusDays(1)) }, enabled = h.day < h.max, modifier = Modifier.testTag("notices-day-next")) { Text("›") }
+        }
+        Title(tx.t("noticesHistoryTitle"))
+        when {
+            h.state == NoticesHistoryUi.State.LOADING -> Muted(tx.t("replayLoading"))
+            h.state == NoticesHistoryUi.State.ERROR -> Text(tx.t("noticesError"), Modifier.testTag("notices-history-error"), color = Color(DELAY_COLORS[1]))
+            h.notices.isEmpty() -> Muted(tx.t("noticesNone", "since" to h.min.format(dmy)))
+            else -> {
+                Muted(tx.t("noticesCountDay", "n" to h.notices.size))
+                NoticeList(h.notices, tx, dayOf, regionName, null, onStop)
             }
         }
     }
@@ -174,6 +255,8 @@ fun NoticesPanel(
     onTrain: (StoppedTrain) -> Unit,
     onLink: (String) -> Unit,
     nowMs: Long = System.currentTimeMillis(),
+    /** "Notices history": past days' notices (Pro); null where it isn't offered. */
+    onHistory: (() -> Unit)? = null,
 ) {
     val tx = fmt.tx
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("native-notices-panel")) {
@@ -191,6 +274,9 @@ fun NoticesPanel(
             return@Column
         }
         Stopped(ui.stopped, fmt, nowMs, onTrain)
+        if (onHistory != null) {
+            OutlinedButton(onClick = onHistory, modifier = Modifier.padding(top = 8.dp).testTag("notices-history-btn")) { Text(tx.t("noticesHistoryBtn")) }
+        }
         Title(Notices.title(tx, operator))
         Notices.ageLine(fmt, operator, ui.modifiedMs, nowMs, dayOf)?.let { (text, stale) ->
             Text(text, style = MaterialTheme.typography.bodySmall, color = if (stale) Color(DELAY_COLORS[1]) else MaterialTheme.colorScheme.onSurfaceVariant)
