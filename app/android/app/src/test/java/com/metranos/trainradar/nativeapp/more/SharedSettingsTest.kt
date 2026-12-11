@@ -70,7 +70,7 @@ class SharedSettingsTest {
     private val texts = mapOf(
         "en" to """{"moreLanguage":"Language","moreLanguageValue":"English","moreSettingsPro":"TrainRadar Pro and settings",
             "moreLefty":"Left-handed","moreLeftyOn":"On","moreLeftyOff":"Off","moreTrainSize":"Train size","sizeLarge":"Large",
-            "moreNativePreview":"Native app (preview)","moreAbout":"About","moreFeedback":"Ideas and bugs","moreFeedbackSub":"On GitHub",
+            "moreNativePreview":"Native app (preview)","moreWidget":"Widget","moreWidgetHow":"Long-press an empty spot.","nativeSpainOnly":"Spain only for now.","moreAbout":"About","moreFeedback":"Ideas and bugs","moreFeedbackSub":"On GitHub",
             "overviewLive":"{n} trains live","moreHello":"Hello, traveller!","backupDone":"Imported: {added} new favourites.",
             "backupSkipped":" {skipped} don't fit (maximum {limit}).","countryUk":"the United Kingdom","legalPrivacy":"Privacy",
             "moreAlerts":"Delay alerts","tripsTitle":"My trips","moreOn":"On","moreOff":"Off","alertsNote":"Every 15 minutes the app reads the public summary."}""",
@@ -99,7 +99,12 @@ class SharedSettingsTest {
         assertEquals("", MoreModel.rows(tx, ui(pro = true)).first().value)
         // Delay alerts (step N5), after Pro: a switch with Pro, "Pro" without; not offered where alerts can't be.
         // My trips (step N5) after Pro, with "Pro" while not bought.
-        assertEquals(listOf("more-pro", "trips-btn", "more-lang"), MoreModel.rows(tx, ui(pro = true)).take(3).map { it.tag })
+        assertEquals(listOf("more-pro", "trips-btn", "widget-btn", "more-lang"), MoreModel.rows(tx, ui(pro = true)).take(4).map { it.tag })
+        // The widget row: "Pro" without it; with it, tapping shows how to add one (and, outside Spain, whose trains they follow).
+        assertEquals("Pro", MoreModel.rows(tx, ui(pro = false)).first { it.tag == "widget-btn" }.value)
+        assertNull(MoreModel.rows(tx, ui(pro = true)).first { it.tag == "widget-btn" }.sub)
+        assertEquals("Long-press an empty spot. Spain only for now.", MoreModel.rows(tx, ui(pro = true).copy(widgetInfo = true)).first { it.tag == "widget-btn" }.sub)
+        assertEquals("Long-press an empty spot.", MoreModel.rows(tx, ui(pro = true).copy(widgetInfo = true, country = "es")).first { it.tag == "widget-btn" }.sub)
         assertEquals("Pro", MoreModel.rows(tx, ui(pro = false))[1].value)
         val on = MoreModel.rows(tx, ui(pro = true).copy(alerts = true))[2]
         assertEquals("alerts-btn", on.tag)

@@ -6,7 +6,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 enum class MorePage { MAIN, LANGS, SETTINGS, ABOUT }
 
 /** What a row does when tapped. */
-enum class MoreAction { PRO, TRIPS, ALERTS, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
+enum class MoreAction { PRO, TRIPS, ALERTS, WIDGET, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
 
 /**
  * One of More's rows (web renderMore's `row()`): [tag] is the web's id, so
@@ -41,6 +41,8 @@ data class MoreUi(
     val message: String? = null,
     /** Delay alerts (Pro) are on; null where they can't be offered (no live bucket to read). */
     val alerts: Boolean? = null,
+    /** The widget row is open: how to add one. */
+    val widgetInfo: Boolean = false,
 )
 
 object MoreModel {
@@ -84,6 +86,11 @@ object MoreModel {
                 if (ui.pro) MoreRow(MoreAction.ALERTS, "alerts-btn", tx.t("moreAlerts"), tx.t(if (ui.alerts) "moreOn" else "moreOff"), sub = if (ui.alerts) tx.t("alertsNote") else null, on = ui.alerts)
                 else MoreRow(MoreAction.ALERTS, "alerts-btn", tx.t("moreAlerts"), "Pro"),
             )
+        }
+        // The home-screen widgets (web renderMore's "widget-btn"): how to add one, with Pro.
+        if (ui.pro != null) {
+            val how = if (ui.pro && ui.widgetInfo) listOfNotNull(tx.t("moreWidgetHow"), tx.t("nativeSpainOnly").takeIf { ui.country != "es" }).joinToString(" ") else null
+            add(MoreRow(MoreAction.WIDGET, "widget-btn", tx.t("moreWidget"), if (ui.pro) "" else "Pro", sub = how))
         }
         add(MoreRow(MoreAction.LANGUAGE, "more-lang", tx.t("moreLanguage"), tx.t("moreLanguageValue")))
         add(MoreRow(MoreAction.SETTINGS, "more-settings", tx.t("moreSettingsPro")))
