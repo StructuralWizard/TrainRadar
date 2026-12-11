@@ -296,6 +296,8 @@ private fun Staggered(index: Int, content: @Composable () -> Unit) {
 
 private fun iconFor(a: MoreAction): Pair<ImageVector, Color> = when (a) {
     MoreAction.PRO -> MoreIcons.star to Brand.Navy
+    MoreAction.TRIPS -> MoreIcons.suitcase to Color(0xFF9333EA)
+    MoreAction.ALERTS -> MoreIcons.bell to Color(0xFFB91C1C)
     MoreAction.LANGUAGE -> MoreIcons.globe to Brand.RadarBlue
     MoreAction.SETTINGS -> MoreIcons.settings to Color(0xFF475569)
     MoreAction.DOWNLOADS -> MoreIcons.map to Color(0xFF0369A1)
