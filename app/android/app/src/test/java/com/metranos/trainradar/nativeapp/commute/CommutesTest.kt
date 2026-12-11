@@ -155,4 +155,30 @@ class CommutesTest {
         // The web reads it back as a commute with its journey.
         assertEquals(j, Commutes.parse(Commutes.serialize(r.state)).current!!.journey)
     }
+
+    @Test
+    fun aSavedJourneysDaysReminderAndAlertsAreEdited() {
+        val stored = """{"v":2,"list":[{"from":{"id":"A","name":"Alpha","lon":1,"lat":2},"to":{"id":"B","name":"Beta","lon":3,"lat":4},"journey":{"legs":[{"number":"2M12","trip_id":"t1","route":"SE","from":"A","from_name":"Alpha","to":"B","to_name":"Beta","dep":"07:50","arr":"08:12","walk":0}],"days":[1,2,3,4,5],"remind":30,"notify":{"delay":true,"risk":true,"remind":true,"platform":true,"stations":true}}}],"active":0,"draft":null}"""
+        val s = Commutes.parse(stored)
+        val v = Commutes.journeyView(s.current)!!
+        assertEquals(listOf("07:50 – 08:12  SE 2M12 · Alpha → Beta"), v.legs)
+        assertEquals(listOf(1, 2, 3, 4, 5), v.days)
+        assertEquals(30, v.remind)
+        // Unchanged, it is written back byte for byte.
+        assertEquals(stored, Commutes.serialize(Commutes.updateJourney(s)))
+        // Saturday added, the reminder off, one alert off: the trains stay as stored.
+        val next = Commutes.updateJourney(Commutes.updateJourney(Commutes.updateJourney(s, days = listOf(6, 1, 2, 3, 4, 5)), remind = 0), notify = "platform" to false)
+        val out = Commutes.serialize(next)
+        assertTrue(out.contains(""""days":[1,2,3,4,5,6],"remind":0,"notify":{"delay":true,"risk":true,"remind":true,"platform":false,"stations":true}"""))
+        assertTrue(out.contains(""""legs":[{"number":"2M12","trip_id":"t1","route":"SE","from":"A","from_name":"Alpha","to":"B","to_name":"Beta","dep":"07:50","arr":"08:12","walk":0}]"""))
+        // No day left means weekdays, a reminder the web doesn't offer means 30 (commutes.js parseJourney).
+        assertEquals(listOf(1, 2, 3, 4, 5), Commutes.journeyView(Commutes.updateJourney(s, days = emptyList()).current)!!.days)
+        assertEquals(30, Commutes.journeyView(Commutes.updateJourney(s, remind = 20).current)!!.remind)
+        // Forgotten: the commute stays, without its trains.
+        val gone = Commutes.removeJourney(s)
+        assertEquals("""{"v":2,"list":[{"from":{"id":"A","name":"Alpha","lon":1,"lat":2},"to":{"id":"B","name":"Beta","lon":3,"lat":4}}],"active":0,"draft":null}""", Commutes.serialize(gone))
+        assertEquals(null, Commutes.journeyView(gone.current))
+        // A commute without trains is left alone.
+        assertEquals(gone, Commutes.updateJourney(gone, remind = 15))
+    }
 }

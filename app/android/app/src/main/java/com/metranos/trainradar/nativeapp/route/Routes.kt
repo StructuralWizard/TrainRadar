@@ -181,6 +181,8 @@ object Routes {
             delay = if (anyDelay) f.delayShort(worst) else "",
             delayClass = Format.delayClass(if (anyDelay) worst else null),
             legs = legs,
+            // The engine's journeys are trains between stations: each can be saved with a commute.
+            railOnly = rides.isNotEmpty() && rides.all { it.optString("number").isNotEmpty() && it.optString("from").isNotEmpty() && it.optString("to").isNotEmpty() },
         )
     }
 
@@ -262,6 +264,32 @@ object Routes {
             }
         }
         return out.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * The same for one of the engine's journeys (the rail planner's; web
+     * commutes.js journeyToSave): the journey at [index] of [json], with
+     * the time it leaves (unix seconds). Null when there is none.
+     */
+    fun saveLegsRail(f: Format, json: String?, index: Int): Pair<List<com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg>, Long>? {
+        if (json.isNullOrBlank() || json == "null") return null
+        val a = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return null
+        val j = a.optJSONObject(index) ?: return null
+        val out = ArrayList<com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg>()
+        var walk = 0
+        for (s in steps(j)) {
+            if (s.optString("kind") == "walk") {
+                walk += s.optInt("secs")
+                continue
+            }
+            out += com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg(
+                s.optString("number"), s.optString("trip_id"), s.optString("route"),
+                s.optString("from"), s.optString("from_name"), s.optString("to"), s.optString("to_name"),
+                f.clock(s.optLong("dep")), f.clock(s.optLong("arr")), walk,
+            )
+            walk = 0
+        }
+        return if (out.isEmpty()) null else out to j.optLong("dep")
     }
 
     private fun trainLabel(s: JSONObject) = listOf(s.optString("route"), s.optString("number")).filter { it.isNotEmpty() }.joinToString(" ")

@@ -198,7 +198,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
             } else {
                 null
             }
-            TripsDialog(prefs(context), settings.lang, tx, onLink = { openLink(context, it) }, onClose = { trips = false }, runsOf = runsOf)
+            TripsDialog(prefs(context), settings.lang, tx, onLink = { openLink(context, it) }, onClose = { trips = false }, runsOf = runsOf, site = args.site)
         }
         if (downloads) {
             // Step N8: each country the picker offers, with the site's data address for it.

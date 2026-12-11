@@ -145,7 +145,7 @@ fun RoutePanel(
                         j, isOpen, tx, onToggle = { openKey = if (isOpen) "" else j.key }, onTrain = onTrain,
                         onGo = if (ui.options.isNotEmpty()) ({ onGo(i) }) else null,
                         // Trains only: a commute's journey is the engine's (no buses in it).
-                        onSave = if (onSave != null && ui.options.isNotEmpty() && j.railOnly) ({ onSave(i) }) else null,
+                        onSave = if (onSave != null && j.railOnly) ({ onSave(i) }) else null,
                     )
                 }
             }

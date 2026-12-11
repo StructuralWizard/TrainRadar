@@ -66,6 +66,22 @@ class RoutesTest {
     ]"""
 
     @Test
+    fun theEnginesJourneysCanBeSavedWithACommute() {
+        assertTrue(Routes.journeys(f, journeys).all { it.railOnly })
+        val (legs, dep) = Routes.saveLegsRail(f, journeys, 1)!!
+        assertEquals(1797059700L, dep)
+        assertEquals(listOf("25001", "3093"), legs.map { it.number })
+        assertEquals(listOf("t2", "t3"), legs.map { it.tripId })
+        assertEquals(listOf("18000" to "17000", "17001" to "71801"), legs.map { it.from to it.to })
+        assertEquals("Madrid-Atocha Cercanías", legs[0].fromName)
+        // The walk between the two stations goes with the train after it.
+        assertEquals(listOf(0, 120), legs.map { it.walk })
+        assertEquals(f.clock(1797059700) to f.clock(1797060300), legs[0].dep to legs[0].arr)
+        assertEquals(null, Routes.saveLegsRail(f, journeys, 5))
+        assertEquals(null, Routes.saveLegsRail(f, "null", 0))
+    }
+
+    @Test
     fun journeysAsTheSheetShowsThem() {
         val rows = Routes.journeys(f, journeys)
         assertEquals(2, rows.size)

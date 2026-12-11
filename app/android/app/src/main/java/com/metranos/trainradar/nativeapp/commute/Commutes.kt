@@ -171,6 +171,60 @@ object Commutes {
         return s.copy(list = s.list.mapIndexed { i, x -> if (i == s.active) r else x })
     }
 
+    /** A saved journey as the commute list shows it: its trains, days (1 Monday … 7 Sunday), reminder and alerts. */
+    data class JourneyView(val legs: List<String>, val days: List<Int>, val remind: Int, val notify: Map<String, Boolean>)
+
+    val REMIND_CHOICES = listOf(0, 15, 30, 45, 60, 90)
+    val NOTIFY_KINDS = listOf("delay", "risk", "remind", "platform", "stations")
+
+    private fun days(v: Any?): List<Int> =
+        ((v as? List<*>)?.mapNotNull { (it as? Double)?.takeIf { d -> d == Math.floor(d) && d in 1.0..7.0 }?.toInt() }?.distinct()?.sorted() ?: emptyList())
+            .ifEmpty { listOf(1, 2, 3, 4, 5) }
+
+    private fun remind(v: Any?): Int = (v as? Double)?.toInt()?.takeIf { it.toDouble() == v && it in REMIND_CHOICES } ?: 30
+
+    private fun notify(v: Any?): Map<String, Boolean> = NOTIFY_KINDS.associateWith { k -> (v as? Map<*, *>)?.get(k) != false }
+
+    /** The commute in use's saved journey, read as commutes.js parseJourney reads it; null when it has none. */
+    fun journeyView(c: Commute?): JourneyView? {
+        val j = c?.journey as? Map<*, *> ?: return null
+        val legs = (j["legs"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.take(4) ?: return null
+        if (legs.isEmpty()) return null
+        fun text(l: Map<*, *>, k: String) = l[k] as? String ?: ""
+        val lines = legs.map { l ->
+            val train = listOf(text(l, "route"), text(l, "number")).filter { it.isNotEmpty() }.joinToString(" ")
+            "${text(l, "dep")} – ${text(l, "arr")}  $train · ${text(l, "from_name")} → ${text(l, "to_name")}"
+        }
+        return JourneyView(lines, days(j["days"]), remind(j["remind"]), notify(j["notify"]))
+    }
+
+    /**
+     * Change the commute in use's saved journey (commutes.js updateJourney):
+     * its days, its reminder or one kind of alert. The trains stay as stored;
+     * the rest is written as the web writes it (no day chosen means weekdays).
+     */
+    fun updateJourney(s: CommuteState, days: List<Int>? = null, remind: Int? = null, notify: Pair<String, Boolean>? = null): CommuteState {
+        val c = s.current ?: return s
+        val j = c.journey as? Map<*, *> ?: return s
+        if (journeyView(c) == null) return s
+        val n = notify(j["notify"]).toMutableMap()
+        if (notify != null && notify.first in NOTIFY_KINDS) n[notify.first] = notify.second
+        val next = linkedMapOf<String, Any?>(
+            "legs" to j["legs"],
+            "days" to days(days?.map { it.toDouble() } ?: j["days"]).map { it.toDouble() },
+            "remind" to remind(remind?.toDouble() ?: j["remind"]).toDouble(),
+            "notify" to LinkedHashMap<String, Any?>(n),
+        )
+        return s.copy(list = s.list.mapIndexed { i, x -> if (i == s.active) x.copy(journey = next) else x })
+    }
+
+    /** Forget the commute in use's saved journey (the commute stays). */
+    fun removeJourney(s: CommuteState): CommuteState {
+        val c = s.current ?: return s
+        if (c.journey == null) return s
+        return s.copy(list = s.list.mapIndexed { i, x -> if (i == s.active) Commute(x.from, x.to) else x })
+    }
+
     fun removeActive(s: CommuteState): CommuteState {
         if (s.current == null) return s
         val list = s.list.filterIndexed { i, _ -> i != s.active }

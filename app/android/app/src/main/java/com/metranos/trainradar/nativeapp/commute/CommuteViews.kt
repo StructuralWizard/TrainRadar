@@ -16,6 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +39,11 @@ class CommuteHooks(
     val onOpen: (Int) -> Unit,
     val onSwap: () -> Unit,
     val onRemove: () -> Unit,
+    /** The saved journey of the commute in use: its days, reminder or one alert changed; forgotten. */
+    val onJourney: (days: List<Int>?, remind: Int?, notify: Pair<String, Boolean>?) -> Unit = { _, _, _ -> },
+    val onForgetJourney: () -> Unit = {},
+    /** The background alerts follow this country's commutes (Spain's). */
+    val alerts: Boolean = false,
 )
 
 val LocalCommutes = compositionLocalOf<CommuteHooks?> { null }
@@ -105,9 +118,71 @@ fun CommuteRows(tx: WebTexts) {
                 TextButton(onClick = h.onSwap, modifier = Modifier.testTag("commute-swap")) { Text(tx.t("commuteSwap"), color = Color.White) }
                 TextButton(onClick = h.onRemove, modifier = Modifier.testTag("commute-remove")) { Text(tx.t("commuteClear"), color = Color.White) }
             }
+            Commutes.journeyView(s.current)?.let { SavedJourney(it, h, tx) }
         }
         s.draft?.let {
             Text(tx.t("commuteDraft", "station" to it.name), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = Color.White)
         }
+    }
+}
+
+/**
+ * The commute in use's saved trains (web ui.js savedJourneyBox, the part
+ * that edits): the trains, the days they run for you, the reminder and
+ * which alerts, and "Remove these trains".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts) {
+    val short = tx.t("dayShort").split(",")
+    val long = tx.t("dayLong").split(",")
+    val chip = FilterChipDefaults.filterChipColors(
+        containerColor = Color.Transparent, labelColor = Color.White,
+        selectedContainerColor = Color.White, selectedLabelColor = Color(0xFF1D4ED8),
+    )
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("journey-saved")) {
+        Text(tx.t("jSaved"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        for (l in j.legs) Text(l, Modifier.padding(vertical = 2.dp).testTag("journey-leg"), style = MaterialTheme.typography.bodySmall, color = Color.White)
+        Text(tx.t("jDays"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (d in 1..7) {
+                val on = d in j.days
+                FilterChip(
+                    selected = on,
+                    onClick = { h.onJourney(if (on) j.days - d else j.days + d, null, null) },
+                    label = { Text(short.getOrElse(d - 1) { d.toString() }) },
+                    colors = chip,
+                    modifier = Modifier.testTag("journey-day-$d").semantics { contentDescription = long.getOrElse(d - 1) { d.toString() } },
+                )
+            }
+        }
+        Text(tx.t("jRemind"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (m in Commutes.REMIND_CHOICES) {
+                FilterChip(
+                    selected = m == j.remind,
+                    onClick = { h.onJourney(null, m, null) },
+                    label = { Text(if (m == 0) tx.t("jRemindOff") else tx.t("jRemindMin", "min" to m)) },
+                    colors = chip,
+                    modifier = Modifier.testTag("journey-remind-$m"),
+                )
+            }
+        }
+        if (h.alerts) {
+            Text(tx.t("jNotify"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+            for ((kind, key) in listOf("delay" to "jNotifyDelay", "risk" to "jNotifyRisk", "remind" to "jNotifyRemind", "platform" to "jNotifyPlatform", "stations" to "jNotifyStations")) {
+                val on = j.notify[kind] != false
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch) { h.onJourney(null, null, kind to it) }.padding(vertical = 2.dp).testTag("journey-notify-$kind"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(tx.t(key), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    Switch(checked = on, onCheckedChange = null)
+                }
+            }
+        } else {
+            Text(tx.t("nativeSpainOnly"), Modifier.padding(top = 8.dp).testTag("journey-no-alerts"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+        }
+        TextButton(onClick = h.onForgetJourney, modifier = Modifier.testTag("journey-forget")) { Text(tx.t("jForget"), color = Color.White) }
     }
 }
