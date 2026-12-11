@@ -242,7 +242,11 @@ class NativeMapActivity : ComponentActivity() {
         m.setMatrix(settings.matrix, settings.scheduled)
         (m as? EngineMapViewModel)?.setCab(settings.cab)
         // A link's train or station (step N4), once: not again after a rotation.
-        if (savedInstanceState == null && args.open.isNotEmpty()) (m as? EngineMapViewModel)?.openLink(args.open)
+        if (savedInstanceState == null && args.open.startsWith("busstop:")) {
+            if (Buses.offered(args.country, args.bus)) buses.openLinkStop(args.open.removePrefix("busstop:"))
+        } else if (savedInstanceState == null && args.open.isNotEmpty()) {
+            (m as? EngineMapViewModel)?.openLink(args.open)
+        }
         val tx = NativeTexts(args.lang)
         // Google's map for the country picker; for the main map, Google's
         // when it can be shown and the phone is online, else the app's own

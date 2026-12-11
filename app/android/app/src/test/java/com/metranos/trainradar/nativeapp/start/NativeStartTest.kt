@@ -115,4 +115,22 @@ class NativeStartTest {
         assertEquals("es", NativeStart.country(null, Locale.forLanguageTag("en-US")))
         assertEquals("es", NativeStart.country("../x", Locale.forLanguageTag("en-US")))
     }
+
+    @Test
+    fun theLinksTheNativeMapOpensItself() {
+        fun link(vararg parts: String) = NativeStart.link("trainradar", parts.toList())
+        assertEquals(NativeStart.StartLink(null, "train:03020"), link("train", "03020"))
+        assertEquals(NativeStart.StartLink(null, "station:60000"), link("station", "60000"))
+        // The home-screen shortcuts name the country.
+        assertEquals(NativeStart.StartLink("de", "station:de:11000:900003201"), link("station", "de", "de:11000:900003201"))
+        assertEquals(NativeStart.StartLink("uk", "busstop:490010374D@0.00291,51.50027"), link("busstop", "uk", "490010374D@0.00291,51.50027"))
+        // Not these: a commute's or a bus route's (through the page), odd ids, other schemes.
+        assertEquals(null, link("commute", "es", "0"))
+        assertEquals(null, link("busroute", "uk", "132@0.1,51.4"))
+        assertEquals(null, link("train", "a/../b"))
+        assertEquals(null, link("station", "Germany", "x"))
+        assertEquals(null, link("busstop", "uk", "490010374D"))
+        assertEquals(null, link("train"))
+        assertEquals(null, NativeStart.link("https", listOf("train", "03020")))
+    }
 }

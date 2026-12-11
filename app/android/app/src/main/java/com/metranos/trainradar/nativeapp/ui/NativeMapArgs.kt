@@ -35,7 +35,7 @@ data class NativeMapArgs(
     val bus: String = "",
     /** The reports backend (https; web CONFIG.reportsBase), or "": sending travellers' reports (the UK). */
     val reports: String = "",
-    /** A link's target to open once the map is ready: "train:<number>" or "station:<id>" (web native.js parseLink), or "". */
+    /** A link's target to open once the map is ready: "train:<number>", "station:<id>" or "busstop:<id>@<lon>,<lat>" (web native.js parseLink), or "". */
     val open: String = "",
     /** The web's bases before applyCountry and the countries offered (the country picker), or null. */
     val roots: CountryRoots? = null,
@@ -54,7 +54,7 @@ data class NativeMapArgs(
         private val COUNTRY = Regex("^[a-z]{2}$")
 
         /** As parseLink accepts them: a train's number, or a station's id (some have colons). */
-        private val OPEN = Regex("^(train:[A-Za-z0-9._-]{1,40}|station:[A-Za-z0-9._:-]{1,60})$")
+        private val OPEN = Regex("""^(train:[A-Za-z0-9._-]{1,40}|station:[A-Za-z0-9._:-]{1,60}|busstop:[A-Za-z0-9_-]{1,40}@-?\d{1,3}(\.\d{1,6})?,-?\d{1,2}(\.\d{1,6})?)$""")
         private val LANG = Regex("^[a-zA-Z-]{2,8}$")
         private val ZONE = Regex("^[A-Za-z]+(/[A-Za-z_]+){1,2}$")
 
