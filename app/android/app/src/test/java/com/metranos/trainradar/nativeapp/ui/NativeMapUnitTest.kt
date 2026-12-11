@@ -142,4 +142,15 @@ class NativeMapUnitTest {
         val a = NativeMapArgs.parse("""{$base,"open":"station:18000"}""")!!
         assertEquals("station:18000", NativeMapArgs.parse(a.toJson())!!.open)
     }
+
+    @Test
+    fun onlyASureMatchLogsATripByItself() {
+        assertEquals(7, onboardSure("""{"status":"match","candidates":[{"index":7,"number":"28007","confidence":"high"}]}"""))
+        assertEquals(null, onboardSure("""{"status":"match","candidates":[{"index":7,"number":"28007","confidence":"medium"}]}"""))
+        // A match that isn't on the map, an ambiguous one, nothing yet.
+        assertEquals(null, onboardSure("""{"status":"match","candidates":[{"index":-1,"number":"28007","confidence":"high"}]}"""))
+        assertEquals(null, onboardSure("""{"status":"ambiguous","candidates":[{"index":7,"confidence":"high"},{"index":8,"confidence":"high"}]}"""))
+        assertEquals(null, onboardSure("""{"status":"collecting","candidates":[]}"""))
+        assertEquals(null, onboardSure("not json"))
+    }
 }
