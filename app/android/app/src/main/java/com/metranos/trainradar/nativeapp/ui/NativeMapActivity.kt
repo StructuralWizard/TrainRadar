@@ -334,6 +334,25 @@ class NativeMapActivity : ComponentActivity() {
         }
         val n = if (m is EngineMapViewModel) notices else null
         if (n != null) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { n.run() } }
+        // Spain: the delay alerts while the app is open, every minute, from the trains on the map
+        // (the background check reads the public summary every 15 minutes).
+        if (args.country == "es" && m is EngineMapViewModel) {
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        kotlinx.coroutines.delay(60_000)
+                        if (!com.metranos.trainradar.NativeAlerts.isOn(applicationContext)) continue
+                        val rows = favs.ui.value.items.filter { !it.station }.mapNotNull { f ->
+                            m.trainNow(f.id)?.let { (info, _) ->
+                                val o = org.json.JSONObject(info)
+                                com.metranos.trainradar.NativeAlerts.liveRow(f.id, if (o.has("delay") && !o.isNull("delay")) o.optInt("delay") else null, o.optBoolean("canceled"))
+                            }
+                        }
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.metranos.trainradar.NativeAlerts.checkLive(applicationContext, rows) }
+                    }
+                }
+            }
+        }
         val first = intent.getBooleanExtra(EXTRA_FIRST, false)
         setContent {
             // The app's first screen: Back leaves the app, not to the page loaded underneath.
