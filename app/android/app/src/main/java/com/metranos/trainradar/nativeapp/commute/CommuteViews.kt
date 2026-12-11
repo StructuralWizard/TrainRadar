@@ -12,6 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,6 +47,12 @@ class CommuteHooks(
     val onForgetJourney: () -> Unit = {},
     /** The background alerts follow this country's commutes (Spain's). */
     val alerts: Boolean = false,
+    /** Each leg's train today (its station's board, else the live train), or null where it can't be told; null: not shown. */
+    val journeyRuns: (suspend (List<Commutes.JourneyLeg>) -> List<Commutes.LegRun?>)? = null,
+    /** Today in the country (1 Monday … 7 Sunday). */
+    val isoDay: Int = 1,
+    /** A delay in the app's words ("+7 min", "On time"). */
+    val delayText: (Int?) -> String = { "" },
 )
 
 val LocalCommutes = compositionLocalOf<CommuteHooks?> { null }
@@ -141,8 +150,51 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
         selectedContainerColor = Color.White, selectedLabelColor = Color(0xFF1D4ED8),
     )
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("journey-saved")) {
-        Text(tx.t("jSaved"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-        for (l in j.legs) Text(l, Modifier.padding(vertical = 2.dp).testTag("journey-leg"), style = MaterialTheme.typography.bodySmall, color = Color.White)
+        // Today's state of its trains (web savedJourneyBox): read now and every minute while the block shows.
+        val legs = remember(h.ui.state) { Commutes.journeyLegs(h.ui.state.current) }
+        val runsToday = h.isoDay in j.days
+        val read = h.journeyRuns
+        val status by produceState<Commutes.JourneyStatus?>(null, legs, runsToday, read) {
+            value = null
+            if (read == null || !runsToday) return@produceState
+            while (true) {
+                value = Commutes.journeyStatus(legs, read(legs))
+                kotlinx.coroutines.delay(60_000)
+            }
+        }
+        val day = if (runsToday) tx.t("jToday") else tx.t("jNotToday", "days" to j.days.joinToString(" ") { short.getOrElse(it - 1) { _ -> it.toString() } })
+        Text("${tx.t("jSaved")} · $day", Modifier.testTag("journey-today"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        j.legs.forEachIndexed { i, l ->
+            status?.changes?.getOrNull(i - 1)?.let { c ->
+                Text(
+                    tx.t(if (c.risk) "jChangeShort" else "jChange", "station" to c.at, "min" to maxOf(0, Math.floor(c.marginSecs / 60.0 + 0.5).toInt())),
+                    Modifier.testTag("journey-change"), style = MaterialTheme.typography.bodySmall,
+                    color = if (c.risk) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.8f),
+                )
+            }
+            val run = status?.legs?.getOrNull(i)
+            val state = when {
+                run == null -> ""
+                run.canceled -> tx.t("canceled")
+                run.delay == null -> ""
+                else -> h.delayText(run.delay)
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag("journey-leg")) {
+                Text(l, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Color.White)
+                if (state.isNotEmpty()) {
+                    val late = run != null && (run.canceled || (run.delay ?: 0) >= 300)
+                    Text(state, Modifier.padding(start = 8.dp).testTag("journey-leg-state"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (late) Color(0xFFFDE68A) else Color.White)
+                }
+            }
+        }
+        status?.let { s ->
+            val warn = when {
+                s.canceledAt >= 0 -> tx.t("jCanceled", "train" to (legs.getOrNull(s.canceledAt)?.label ?: ""))
+                s.broken -> tx.t("jBroken")
+                else -> null
+            }
+            warn?.let { Text(it, Modifier.padding(top = 2.dp).testTag("journey-warn"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color(0xFFFDE68A)) }
+        }
         Text(tx.t("jDays"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (d in 1..7) {

@@ -765,6 +765,26 @@ class EngineMapViewModel(
         engine?.let { e -> runCatching { read(e) }.getOrNull() }
     }
 
+    /**
+     * Each leg's train today (web main.js journeyRuns): on its station's
+     * board by its number and its timetable time, else the live train by
+     * its number; null where neither knows it.
+     */
+    suspend fun journeyRuns(legs: List<com.metranos.trainradar.nativeapp.commute.Commutes.JourneyLeg>, clock: (Long) -> String): List<com.metranos.trainradar.nativeapp.commute.Commutes.LegRun?> =
+        legs.map { l ->
+            val n = l.number.trimStart('0')
+            val onBoard = readEngine { e ->
+                val a = org.json.JSONArray(e.stationBoardJson(l.from, System.currentTimeMillis(), 12 * 3600, 200))
+                (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+                    .firstOrNull { it.optString("number").trimStart('0') == n && clock(it.optLong("sched")) == l.dep }
+                    ?.let { com.metranos.trainradar.nativeapp.commute.Commutes.LegRun(if (it.isNull("delay")) null else it.optInt("delay"), it.optBoolean("canceled")) }
+            }
+            onBoard ?: trainNow(l.number, l.tripId.ifEmpty { null })?.let { (info, _) ->
+                val o = org.json.JSONObject(info)
+                com.metranos.trainradar.nativeapp.commute.Commutes.LegRun(if (o.isNull("delay") || !o.has("delay")) null else o.optInt("delay"), false)
+            }
+        }
+
     /** The stations loaded so far (the journey planner's ends, step N6). */
     fun stations(): List<Station> = stationIndex.values.toList()
 
