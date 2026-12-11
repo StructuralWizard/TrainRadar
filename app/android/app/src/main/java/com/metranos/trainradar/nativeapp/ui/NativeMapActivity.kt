@@ -197,7 +197,7 @@ class NativeMapActivity : ComponentActivity() {
                 TripLogModel(
                     store,
                     isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) },
-                    trainNow = { number -> (model as? EngineMapViewModel)?.trainNow(number) },
+                    trainNow = { number, tripId -> (model as? EngineMapViewModel)?.trainNow(number, tripId) },
                 )
             }
         }
@@ -391,9 +391,9 @@ class NativeMapActivity : ComponentActivity() {
                 val tripsOn by tripLog.active.collectAsStateWithLifecycle()
                 val tripHooks = if (m is EngineMapViewModel) {
                     val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
-                    TripLogHooks(tripsOn, MorePro.isPro(applicationContext, store, System.currentTimeMillis())) { number ->
+                    TripLogHooks(tripsOn, MorePro.isPro(applicationContext, store, System.currentTimeMillis())) { number, tripId ->
                         // Without Pro: what Pro gives.
-                        if (!tripLog.toggle(number)) MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang)
+                        if (!tripLog.toggle(number, tripId)) MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang)
                     }
                 } else {
                     null

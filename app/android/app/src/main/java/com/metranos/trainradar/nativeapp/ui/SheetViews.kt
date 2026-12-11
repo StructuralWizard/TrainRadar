@@ -154,7 +154,7 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
             }
         }
         // My trips (step N5): "I'm on this train".
-        TripChip(s.number, tx)
+        TripChip(s.number, s.tripId, tx)
         FavMessage()
         NoticeShareChip(s.tripId, s.number, tx)
         // Travellers' reports (the UK): the counts, and "Tell other travellers".

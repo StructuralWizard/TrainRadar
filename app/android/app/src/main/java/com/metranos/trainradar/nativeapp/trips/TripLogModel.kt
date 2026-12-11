@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
 class TripLogModel(
     private val store: KeyValues,
     private val isPro: () -> Boolean,
-    /** A train's `trainJson` and `tripJson` now, by its number; null when it isn't on the map. */
-    private val trainNow: suspend (number: String) -> Pair<String, String>?,
+    /** A train's `trainJson` and `tripJson` now, by its number (and its trip id where known); null when it isn't on the map. */
+    private val trainNow: suspend (number: String, tripId: String?) -> Pair<String, String>?,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val _active = MutableStateFlow(activeIn(read()))
@@ -53,7 +53,7 @@ class TripLogModel(
     private fun obj(json: String?): JsObject? = Js.parseOrNull(json) as? JsObject
 
     /** The button on a train's sheet. False without Pro (the caller shows what Pro gives). */
-    fun toggle(number: String): Boolean {
+    fun toggle(number: String, tripId: String? = null): Boolean {
         if (!isPro()) return false
         val trips = read()
         if (TripLog.active(trips, number) != null) {
@@ -61,7 +61,7 @@ class TripLogModel(
             return true
         }
         viewModelScope.launch {
-            val (info, route) = trainNow(number) ?: return@launch
+            val (info, route) = trainNow(number, tripId) ?: return@launch
             val i = obj(info) ?: return@launch
             // Read again: this ran after a wait.
             val now = read()
@@ -79,7 +79,7 @@ class TripLogModel(
         for (t in before) {
             if (Js.truthy(t["endedAt"])) continue
             val no = t["trainNo"] as? String ?: continue
-            live[no] = trainNow(no)?.first?.let(::obj)
+            live[no] = trainNow(no, null)?.first?.let(::obj)
         }
         // The log may have changed while the trains were asked for.
         val trips = read()
@@ -102,18 +102,20 @@ class TripLogModel(
 }
 
 /** For a train's sheet: which trains are being logged, whether Pro is there, and the button's tap. */
-class TripLogHooks(val active: Set<String>, val pro: Boolean, val onToggle: (number: String) -> Unit)
+class TripLogHooks(val active: Set<String>, val pro: Boolean, val onToggle: (number: String, tripId: String) -> Unit)
 
 val LocalTripLog = compositionLocalOf<TripLogHooks?> { null }
 
 /** "I'm on this train" / "Logging this trip · stop" on a train's sheet; "(Pro)" without it. */
 @Composable
-fun TripChip(number: String, tx: WebTexts) {
+fun TripChip(number: String, tripId: String, tx: WebTexts) {
     val h = LocalTripLog.current ?: return
+    // A train with no number (London's Underground) can't be followed in the log, which keeps a train by its number.
+    if (TripLog.num(number).isEmpty()) return
     val on = TripLog.num(number) in h.active
     FilterChip(
         selected = on,
-        onClick = { h.onToggle(number) },
+        onClick = { h.onToggle(number, tripId) },
         label = { Text(tx.t(if (on) "tripOn" else if (h.pro) "tripStart" else "tripStartPro"), maxLines = 1, softWrap = false) },
         modifier = Modifier.testTag("trip-btn"),
     )

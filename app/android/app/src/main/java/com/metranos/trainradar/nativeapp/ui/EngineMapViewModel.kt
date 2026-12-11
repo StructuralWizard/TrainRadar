@@ -772,12 +772,14 @@ class EngineMapViewModel(
      * follows a train by its number, as the web's liveTrain); null when it
      * isn't on the map.
      */
-    suspend fun trainNow(number: String): Pair<String, String>? {
+    suspend fun trainNow(number: String, tripId: String? = null): Pair<String, String>? {
         val e = engine ?: return null
         return withContext(engineThread) {
+            // The sheet knows the train's trip (main.js logTrip finds it by both); a trip in the log only its number.
+            val known = tripId?.let { e.findTrain(it, number) }?.takeIf { it >= 0 }
             val n = number.trimStart('0')
-            val hit = Search.trainHits(e.searchJson(number, 8)).firstOrNull { it.number.trimStart('0') == n } ?: return@withContext null
-            val i = e.findTrain(hit.tripId, hit.number).takeIf { it >= 0 } ?: return@withContext null
+            val i = known ?: Search.trainHits(e.searchJson(number, 8)).firstOrNull { it.number.trimStart('0') == n }
+                ?.let { e.findTrain(it.tripId, it.number) }?.takeIf { it >= 0 } ?: return@withContext null
             e.trainJson(i, System.currentTimeMillis()) to e.tripJson(i)
         }
     }

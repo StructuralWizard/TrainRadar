@@ -33,7 +33,7 @@ class TripLogModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun model(store: MemoryKeyValues, pro: Boolean = true) = TripLogModel(store, isPro = { pro }, trainNow = { train }, clock = { now })
+    private fun model(store: MemoryKeyValues, pro: Boolean = true) = TripLogModel(store, isPro = { pro }, trainNow = { _, _ -> train }, clock = { now })
 
     @Test
     fun withoutProNothingIsLogged() = runTest(dispatcher) {
