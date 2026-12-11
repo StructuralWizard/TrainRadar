@@ -94,6 +94,13 @@ import com.metranos.trainradar.nativeapp.route.RouteModel
 import com.metranos.trainradar.nativeapp.notices.LocalNoticeShare
 import com.metranos.trainradar.nativeapp.notices.NoticesHooks
 import com.metranos.trainradar.nativeapp.notices.NoticesHost
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.metranos.trainradar.nativeapp.replay.ReplayBar
+import com.metranos.trainradar.nativeapp.replay.ReplayData
+import com.metranos.trainradar.nativeapp.replay.ReplayModel
 import com.metranos.trainradar.nativeapp.notices.Fetched
 import com.metranos.trainradar.nativeapp.notices.NoticesHistory
 import com.metranos.trainradar.nativeapp.notices.NoticesHistorySource
@@ -434,6 +441,10 @@ class NativeMapActivity : ComponentActivity() {
                     tripLog.reload()
                     onStopOrDispose {}
                 }
+                // The replay (Pro, Spain): every train at a past moment, from the recorder's files next to the live feeds.
+                val replayRoot = remember { NoticesHistory.root(args.roots?.liveBase.orEmpty()).takeIf { args.country == "es" && it.isNotEmpty() && m is EngineMapViewModel } }
+                var replay by remember { mutableStateOf<ReplayModel?>(null) }
+                val rui = replay?.ui?.collectAsStateWithLifecycle()?.value
                 val favHooks = if (m is EngineMapViewModel) FavHooks(favUi, favs::toggleStation, favs::toggleTrain) else null
                 val commuteUi by commutes.ui.collectAsStateWithLifecycle()
                 // A saved commute opens the planner between its ends: the next trains, with live delays.
@@ -490,10 +501,12 @@ class NativeMapActivity : ComponentActivity() {
                     null
                 }
                 CompositionLocalProvider(LocalTripLog provides tripHooks, LocalHistory provides historyHooks, LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
-                    ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
+                    if (rui != null) ui.copy(trains = rui.trains, loading = false, offline = false, failed = false) else ui,
+                    card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
                     googleMap = googleMap,
                     osmMap = osmMap,
-                    onSelect = m::select,
+                    // A replayed train has no sheet: only the live ones open.
+                    onSelect = { k -> if (rui == null) m.select(k) },
                     onSettings = {
                         current = it
                         settings = it
@@ -572,7 +585,31 @@ class NativeMapActivity : ComponentActivity() {
                 }
                 countries.Host(mapAvailable, m as? AreaMap)
                 // More (step N4), over the map: settings shared with the WebView app, backup, About.
-                if (more) MoreHost(args, ui.trains.size.takeIf { !ui.loading && !ui.offline && !ui.failed }, onDismiss = { more = false })
+                if (more) MoreHost(
+                    args, ui.trains.size.takeIf { !ui.loading && !ui.offline && !ui.failed }, onDismiss = { more = false },
+                    onReplay = replayRoot?.let { root ->
+                        {
+                            more = false
+                            m.select(null)
+                            replay?.close()
+                            replay = ReplayModel(lifecycleScope, ReplayData(root, { url -> runCatching { com.metranos.trainradar.nativeapp.live.Https.get(url) }.getOrNull() })).also { it.start() }
+                        }
+                    },
+                )
+                // The replay's controls, over the map's foot (step N8): Back returns to the live trains.
+                val r = replay
+                if (r != null && rui != null) {
+                    androidx.activity.compose.BackHandler {
+                        r.close()
+                        replay = null
+                    }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        ReplayBar(rui, webTexts, Format(webTexts, args.zone).zoneId, r, onLive = {
+                            r.close()
+                            replay = null
+                        })
+                    }
+                }
             }
         }
     }

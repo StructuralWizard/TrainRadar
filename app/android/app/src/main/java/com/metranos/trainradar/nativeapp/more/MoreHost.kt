@@ -47,7 +47,7 @@ import java.time.Instant
  * map's live trains now, for the header.
  */
 @Composable
-fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
+fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit, onReplay: (() -> Unit)? = null) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val store = remember(context) { MoreStore(prefs(context), args.country) }
@@ -104,6 +104,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
             when (a) {
                 MoreAction.PRO -> activity?.let { entry?.open?.invoke(it, settings.lang) }
                 MoreAction.TRIPS -> if (pro == true) trips = true else activity?.let { entry?.open?.invoke(it, settings.lang) }
+                MoreAction.REPLAY -> if (pro == true) onReplay?.invoke() else activity?.let { entry?.open?.invoke(it, settings.lang) }
                 MoreAction.WIDGET -> if (pro == true) widgetInfo = !widgetInfo else activity?.let { entry?.open?.invoke(it, settings.lang) }
                 MoreAction.ALERTS -> when {
                     // Without Pro: what Pro gives.
@@ -169,6 +170,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         message = message,
         alerts = alertsOn.takeIf { alertsBase.startsWith("https://") },
         widgetInfo = widgetInfo,
+        replay = onReplay != null,
         reports = reportsOn.takeIf { reportsOffered },
     )
     BrandTheme {
