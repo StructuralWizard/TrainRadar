@@ -16,7 +16,7 @@ class TripCardTest {
     fun theCardsLinesAsTheWebDrawsThem() {
         val late = TripCard.lines(trip(""""arrDelayMin":17,"lastDelayMin":20,"estimated":false"""), tx, "https://mytrainradar.com/")
         assertEquals("AVE 3047", late.label)
-        assertEquals("Madrid-Puerta de Atocha-Almudena Grandes → Barcel", late.ends) // 48 characters, as the web cuts it
+        assertEquals("Madrid-Puerta de Atocha-Almudena Grandes → Barce", late.ends) // 48 characters, as the web cuts it
         assertEquals("09/12/2026", late.day)
         assertEquals("+17 min", late.delay)
         assertEquals(2, late.delayClass)
