@@ -18,10 +18,10 @@ class NativeTexts(private val lang: String) {
     val noData get() = pick("Sin datos de retraso", "No delay data", "Sem dados de atraso", "遅延情報なし")
     val back get() = pick("Volver", "Back", "Voltar", "戻る")
     val noMap get() = pick(
-        "El mapa de Google no está disponible en este teléfono: los trenes, en lista.",
-        "Google's map isn't available on this phone: the trains as a list.",
-        "O mapa do Google não está disponível neste telemóvel: os comboios em lista.",
-        "この端末では Google マップを使えません。列車を一覧で表示します。",
+        "El mapa no se puede mostrar en este teléfono: los trenes, en lista.",
+        "The map can't be shown on this phone: the trains as a list.",
+        "O mapa não pode ser mostrado neste telemóvel: os comboios em lista.",
+        "この端末では地図を表示できません。列車を一覧で表示します。",
     )
 
     val layers get() = pick("Capas", "Layers", "Camadas", "レイヤー")

@@ -59,6 +59,8 @@ data class JourneyRow(
     val delay: String,
     val delayClass: Int,
     val legs: List<LegRow>,
+    /** Every ride is a train (a journey that can be saved with a commute). */
+    val railOnly: Boolean = false,
 )
 
 /** Origin → destination (web/js/route.js and the journeys of sheetui.js). */
@@ -234,7 +236,32 @@ object Routes {
             delay = if (anyDelay) f.delayShort(worst) else "",
             delayClass = Format.delayClass(if (anyDelay) worst else null),
             legs = legs,
+            railOnly = rides.isNotEmpty() && rides.all { it.mode == "rail" && !it.from.id.isNullOrEmpty() && !it.to.id.isNullOrEmpty() },
         )
+    }
+
+    /**
+     * A journey's trains as a commute keeps them (commutes.js
+     * journeyToSave): each ride with the walking before it, its times as
+     * the country's clock reads them. Null when a ride isn't a train
+     * between two stations.
+     */
+    fun saveLegs(f: Format, j: com.metranos.trainradar.nativeapp.mixed.MJourney): List<com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg>? {
+        val out = ArrayList<com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg>()
+        var walk = 0L
+        for (l in j.legs) {
+            when (l) {
+                is com.metranos.trainradar.nativeapp.mixed.MLeg.Walk -> walk += l.secs
+                is com.metranos.trainradar.nativeapp.mixed.MLeg.Ride -> {
+                    val from = l.from.id ?: return null
+                    val to = l.to.id ?: return null
+                    if (l.mode != "rail") return null
+                    out += com.metranos.trainradar.nativeapp.commute.Commutes.SaveLeg(l.number, l.trip, l.route, from, l.from.name, to, l.to.name, f.clock(l.dep), f.clock(l.arr), walk.toInt())
+                    walk = 0
+                }
+            }
+        }
+        return out.takeIf { it.isNotEmpty() }
     }
 
     private fun trainLabel(s: JSONObject) = listOf(s.optString("route"), s.optString("number")).filter { it.isNotEmpty() }.joinToString(" ")

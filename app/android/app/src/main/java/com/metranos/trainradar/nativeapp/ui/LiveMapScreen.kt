@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,6 +103,7 @@ import com.metranos.trainradar.SceneBusStop
 import com.metranos.trainradar.nativeapp.buses.BusCardView
 import com.metranos.trainradar.nativeapp.buses.BusHooks
 import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.commute.CommuteRows
 import com.metranos.trainradar.nativeapp.favs.FavRows
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.buses.BusJourneyView
@@ -187,6 +189,8 @@ fun LiveMapScreen(
     onRoute: ((stationId: String?) -> Unit)? = null,
     /** Google's map can be shown now (its services are there, the phone is online); else the app's own map. */
     googleMap: Boolean = true,
+    /** The app's own map can be drawn on this phone (OpenGL ES 3); without it only Google's is used. */
+    osmMap: Boolean = true,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<CameraTarget?>(null) }
@@ -302,9 +306,9 @@ fun LiveMapScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (mapAvailable) {
+            if (mapAvailable && (googleMap || osmMap)) {
                 // Google's map, or the app's own: the other one starts where this one was.
-                val osm = settings.osm || !googleMap
+                val osm = osmMap && (settings.osm || !googleMap)
                 key(osm) { TrainMap(
                     if (buses?.mode == true) emptyList() else ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
                     osm = osm,
@@ -351,7 +355,7 @@ fun LiveMapScreen(
                     BusJourneyView(buses.journey, buses.tx, buses.onJourneyClose)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.card != null) {
-                    BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop)
+                    BusCardView(buses.card, buses.tx, buses.onRoute, buses.onClose, buses.onStop, buses.onRouteFav)
                     Spacer(Modifier.size(8.dp))
                 } else if (buses != null && buses.mode && buses.stop != null) {
                     StopSheetView(buses.stop, buses.tx, buses.onBus, buses.onClose, buses.onJourneyEnd, buses.onStopFav)
@@ -398,7 +402,7 @@ fun LiveMapScreen(
                             TextButton(onClick = onCountry, modifier = Modifier.testTag("native-country")) { Text(country.uppercase()) }
                         }
                     }
-                    if (mapAvailable) {
+                    if (mapAvailable && (googleMap || osmMap)) {
                         Surface(shape = CircleShape, shadowElevation = 3.dp) {
                             TextButton(onClick = { sheet = true }, modifier = Modifier.testTag("native-layers")) { Text(tx.layers) }
                         }
@@ -427,7 +431,8 @@ fun LiveMapScreen(
                     BusSearchResults(busSearch, buses.tx, buses.onPickStop, buses.onPickRoute)
                 }
             } else if (search != null && wtx != null && sheets != null) {
-                Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                // Above the keyboard: the panel scrolls in what is left (favourites and commutes can be long).
+                Box(Modifier.align(Alignment.TopCenter).imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (search.query.isBlank()) {
                         SearchStart(
                             tiles = listOfNotNull(
@@ -466,6 +471,8 @@ fun LiveMapScreen(
                                         }
                                     }
                                 }
+                                // The saved commutes (step N5): a tap opens one's next trains.
+                                CommuteRows(wtx)
                             },
                         )
                     } else {
@@ -485,7 +492,7 @@ fun LiveMapScreen(
     }
     if (sheet) {
         ModalBottomSheet(onDismissRequest = { sheet = false }) {
-            LayersSheet(settings, country, tx, onSettings, cabLabel = wtx?.t("cabTitle"), googleMap = googleMap)
+            LayersSheet(settings, country, tx, onSettings, cabLabel = wtx?.t("cabTitle"), googleMap = googleMap, osmMap = osmMap)
         }
     }
 }
@@ -642,7 +649,7 @@ private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit, 
  * stopped and timetable-only trains; Google's satellite imagery.
  */
 @Composable
-private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit, cabLabel: String? = null, googleMap: Boolean = true) {
+private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit, cabLabel: String? = null, googleMap: Boolean = true, osmMap: Boolean = true) {
     val m = settings.matrix
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         Text(tx.layers, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
@@ -671,9 +678,9 @@ private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts,
         SwitchRow(tx.scheduled, settings.scheduled) { onSettings(settings.copy(scheduled = it)) }
         // The one choice of map: Google's (with its satellite imagery) or OpenStreetMap's.
         if (googleMap) {
-            SwitchRow(tx.osmMap, settings.osm, "native-osm") { onSettings(settings.copy(osm = it)) }
-            if (!settings.osm) SwitchRow(tx.satellite, settings.satellite) { onSettings(settings.copy(satellite = it)) }
-        } else {
+            if (osmMap) SwitchRow(tx.osmMap, settings.osm, "native-osm") { onSettings(settings.copy(osm = it)) }
+            if (!settings.osm || !osmMap) SwitchRow(tx.satellite, settings.satellite) { onSettings(settings.copy(satellite = it)) }
+        } else if (osmMap) {
             Text(tx.osmOnly, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp).testTag("native-osm-only"))
         }
         if (cabLabel != null) SwitchRow(cabLabel, settings.cab) { onSettings(settings.copy(cab = it)) }

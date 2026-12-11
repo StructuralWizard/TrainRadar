@@ -611,9 +611,27 @@ export const BUS_STOP_FAVS_BY = "bus-stop-favs-by";
  *    written to the copy (`write`: its JSON), as it always was.
  * A copy this app wrote is never adopted, so a stale one undoes nothing.
  */
-export function reconcileBusStopFavs({ by, shared, local, first = false }) {
+export function reconcileBusStopFavs(state) {
+  return reconcileBusFavs(state, parseBusStopFavs);
+}
+/** Who wrote the shared copy of the saved bus routes last: "native" or "web". */
+export const BUS_ROUTE_FAVS_BY = "bus-route-favs-by";
+/**
+ * The same for the saved bus routes (the native app saves them from a
+ * bus's card). Their copy is new with the native app, so at start this app
+ * always publishes its list, even an empty one, and marks it "web": the
+ * native app saves a route only once that mark is there, so its first save
+ * can't stand in for a list it never saw.
+ */
+export function reconcileBusRouteFavs(state) {
+  return reconcileBusFavs(state, parseBusRouteFavs, true);
+}
+function reconcileBusFavs({ by, shared, local, first = false }, parse, publish = false) {
   const none = { adopt: null, write: null, mark: null };
-  if (by !== "native") return first && local.length ? { ...none, write: JSON.stringify(local) } : none;
+  if (by !== "native") {
+    if (first && publish) return { adopt: null, write: JSON.stringify(local), mark: "web" };
+    return first && local.length ? { ...none, write: JSON.stringify(local) } : none;
+  }
   if (typeof shared !== "string") return none;
   // A copy that doesn't read as a list is left alone: never taken as "no stops".
   try {
@@ -621,7 +639,7 @@ export function reconcileBusStopFavs({ by, shared, local, first = false }) {
   } catch {
     return none;
   }
-  return { adopt: parseBusStopFavs(shared), write: null, mark: "web" };
+  return { adopt: parse(shared), write: null, mark: "web" };
 }
 export const sameBusRoute = (a, b) => a.route === b.route && (a.operator || "") === (b.operator || "");
 

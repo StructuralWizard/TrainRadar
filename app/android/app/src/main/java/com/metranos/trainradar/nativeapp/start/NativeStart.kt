@@ -94,6 +94,13 @@ object NativeStart {
     /** "Native app (preview)" is on (the WebView app mirrors its switch in the shared settings). */
     fun previewOn(context: Context): Boolean = shared(context)["native-preview"] == "1"
 
+    /** One text of the build's config (config.js `key: "value"`), "" when missing. */
+    fun configText(context: Context, key: String): String = try {
+        text(context.assets.open(CONFIG_ASSET).bufferedReader().use { it.readText() }, key)
+    } catch (e: java.io.IOException) {
+        ""
+    }
+
     /** What a link asks to open (NativeMapArgs.open), in [country] when the link names one. */
     data class StartLink(val country: String?, val open: String)
 
