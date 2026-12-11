@@ -13,6 +13,7 @@ import com.metranos.trainradar.nativeapp.engine.Manifest
 import com.metranos.trainradar.nativeapp.engine.gunzipIfNeeded
 import com.metranos.trainradar.nativeapp.live.Https
 import com.metranos.trainradar.nativeapp.search.Station
+import com.metranos.trainradar.nativeapp.start.AppAssets
 import com.metranos.trainradar.nativeapp.text.WebTexts
 import com.metranos.trainradar.nativeapp.ui.NativeMapActivity
 import com.metranos.trainradar.nativeapp.ui.NativeMapArgs
@@ -122,7 +123,7 @@ class CountrySwitch(
     private suspend fun load(map: AreaMap?): PickerUi = withContext(Dispatchers.IO) {
         val tx = CountryTexts(webTexts())
         if (places == null && args.country != "es") {
-            places = runCatching { activity.assets.open("public/areas.json").use { Areas.parsePlaces(it.readBytes().toString(Charsets.UTF_8)) } }.getOrNull()
+            places = runCatching { activity.assets.open(AppAssets.ROOT + "areas.json").use { Areas.parsePlaces(it.readBytes().toString(Charsets.UTF_8)) } }.getOrNull()
         }
         val data = map?.areaData()
         val u = pickerUi(args, roots, tx, data?.first, data?.second ?: emptyList(), places, store.area(args.country), summaries ?: emptyMap())
@@ -133,7 +134,7 @@ class CountrySwitch(
     /** world.json for the overview: the site's (today's), else the one bundled with the app (main.js refreshOverview). */
     private suspend fun loadWorld(): Map<String, CountrySummary> = withContext(Dispatchers.IO) {
         val far = roots.remote.takeIf { it.isNotEmpty() }?.let { b -> runCatching { Https.get(b + "world.json") }.getOrNull() }
-        val bytes = far ?: roots.data.takeIf { it.isNotEmpty() }?.let { d -> runCatching { activity.assets.open("public/${d}world.json").use { it.readBytes() } }.getOrNull() }
+        val bytes = far ?: roots.data.takeIf { it.isNotEmpty() }?.let { d -> runCatching { activity.assets.open(AppAssets.ROOT + d + "world.json").use { it.readBytes() } }.getOrNull() }
         bytes?.let { b -> runCatching { Overview.parse(String(gunzipIfNeeded(b), Charsets.UTF_8)) }.getOrNull() } ?: emptyMap()
     }
 

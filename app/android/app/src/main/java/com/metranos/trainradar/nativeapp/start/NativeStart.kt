@@ -17,8 +17,8 @@ import java.util.Locale
  * language and train size both apps share (Capacitor Preferences).
  */
 object NativeStart {
-    /** The build's config, as tools/build-web.sh writes it into the bundle. */
-    const val CONFIG_ASSET = "public/js/config.js"
+    /** The build's config, as tools/build-web.sh writes it (the native app's own copy, AppAssets). */
+    const val CONFIG_ASSET = AppAssets.ROOT + "js/config.js"
     private const val SHARED = "CapacitorStorage"
 
     /** `key: "value"` in config.js (the build script sets them with the same pattern). */

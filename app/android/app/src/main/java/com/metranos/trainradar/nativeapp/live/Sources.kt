@@ -1,6 +1,7 @@
 package com.metranos.trainradar.nativeapp.live
 
 import android.content.res.AssetManager
+import com.metranos.trainradar.nativeapp.start.AppAssets
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -60,7 +61,7 @@ object Https {
 
 /**
  * The feeds bundled in the APK under the web app's files (the test build:
- * RT_FIXTURES, CONFIG.rtBase "rt/"): Capacitor keeps them in assets/public/.
+ * RT_FIXTURES, CONFIG.rtBase "rt/"): in the native app's own assets (AppAssets).
  */
 class AssetFeedSource(private val assets: AssetManager, private val dir: String) : FeedSource {
     init {
@@ -72,7 +73,7 @@ class AssetFeedSource(private val assets: AssetManager, private val dir: String)
     override fun status(nowMs: Long): String = throw UnsupportedOperationException()
 
     override fun feed(path: String, version: String?): ByteArray =
-        assets.open("public/$dir$path").use { it.readBytes() }
+        assets.open(AppAssets.ROOT + dir + path).use { it.readBytes() }
 
     companion object {
         /** A relative directory such as "rt/": no scheme, no "..", no leading slash. */
