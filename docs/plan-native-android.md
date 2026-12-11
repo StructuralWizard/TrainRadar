@@ -738,3 +738,17 @@ the build's environment); location never leaves the phone; Google's map
 display only (no Places, Directions, Geocoding or Roads); the website keeps
 its CSP and `textContent`; conventional commits and the PR template; no
 merge or release without the maintainer.
+
+## Step N5: My trips, shown
+
+- **`MyTrips`** (`nativeapp/trips/`): the parts of `web/js/trips.js` that
+  show a trip: the delay counted (at arrival, else the last seen), the
+  months (trips, late, average), a claim's text and the CSV, with their
+  tests. The log is the WebView app's (`trips`, read with `Trips.parse`).
+- **More's "My trips" row** (`trips-btn`, after Pro; "Pro" without it):
+  the months, the trips newest first, "Claim" (the facts to share, and
+  Renfe's page), "Delete trip" and "Export CSV" (through Android's share
+  sheet). A delete reads the stored log again first.
+- **Not yet:** logging a trip natively ("I'm on this train", and by
+  itself when "Am I on this train?" is sure), the arrival filled in from
+  the history server, the image card, "Delete all".
