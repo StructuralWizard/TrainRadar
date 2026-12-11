@@ -58,7 +58,7 @@ public final class InAppUpdates {
                         new ActivityResultContracts.StartIntentSenderForResult(),
                         result -> {
                             // Declined (or failed): don't ask again for a while.
-                            if (result.getResultCode() != AppCompatActivity.RESULT_OK && offeredVersion > 0) {
+                            if (result.getResultCode() != android.app.Activity.RESULT_OK && offeredVersion > 0) {
                                 rememberDeclined(offeredVersion);
                             }
                         });
