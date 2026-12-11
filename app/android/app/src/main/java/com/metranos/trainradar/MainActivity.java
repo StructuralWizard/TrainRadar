@@ -47,6 +47,11 @@ public class MainActivity extends Activity {
         } else if (!isTaskRoot()) {
             // A link while the app is open: the map opens again on what the link asks for.
             next.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        } else {
+            // The native map becomes the task's own start, not this entry's intent: Android
+            // only brings a task forward when it is asked for with the intent it began with,
+            // so the same link or widget row tapped a second time would open nothing.
+            next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         }
         startActivity(next);
         finish();
