@@ -460,9 +460,19 @@ already handles, since the engine does the per-country work.
   the months, the trips newest first, "Claim" (the facts to share, and
   Renfe's page), "Delete trip" and "Export CSV" (through Android's share
   sheet). A delete reads the stored log again first.
-- **Not yet:** logging a trip natively ("I'm on this train", and by
-  itself when "Am I on this train?" is sure), the arrival filled in from
-  the history server, the image card, "Delete all".
+- **Logging a trip** (`TripLog`, `TripLogModel`): `trips.js` startTrip,
+  updateTrip and activeTrip ported; a trip is the object the WebView app
+  writes, key for key. A train's sheet has "I'm on this train" /
+  "Logging this trip · stop" ("(Pro)" without it, opening the Pro
+  screen). While the native map shows, the trips in progress are
+  followed every 15 s: the delay at each stop reached, the arrival, and
+  a train gone from the feed for 15 minutes ended. The stored log is
+  read again before every change. The WebView app reads its log again
+  when it comes back (`loadTrips` on resume).
+- **Not yet:** a trip logged by itself when "Am I on this train?" is
+  sure, the arrival filled in from the history server, following a trip
+  while the app is closed (the WebView app's TripService), the image
+  card, "Delete all".
 
 ## Step N6: the rail journey planner
 

@@ -47,6 +47,7 @@ import com.metranos.trainradar.nativeapp.favs.FavChip
 import com.metranos.trainradar.nativeapp.favs.FavMessage
 import com.metranos.trainradar.nativeapp.favs.Favs
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
+import com.metranos.trainradar.nativeapp.trips.TripChip
 import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
 import com.metranos.trainradar.nativeapp.plan.When
@@ -152,6 +153,8 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }
         }
+        // My trips (step N5): "I'm on this train".
+        TripChip(s.number, tx)
         FavMessage()
         NoticeShareChip(s.tripId, s.number, tx)
         // Travellers' reports (the UK): the counts, and "Tell other travellers".

@@ -767,6 +767,21 @@ class EngineMapViewModel(
     /** The stations loaded so far (the journey planner's ends, step N6). */
     fun stations(): List<Station> = stationIndex.values.toList()
 
+    /**
+     * A train's `trainJson` and `tripJson` now, by its number (My trips
+     * follows a train by its number, as the web's liveTrain); null when it
+     * isn't on the map.
+     */
+    suspend fun trainNow(number: String): Pair<String, String>? {
+        val e = engine ?: return null
+        return withContext(engineThread) {
+            val n = number.trimStart('0')
+            val hit = Search.trainHits(e.searchJson(number, 8)).firstOrNull { it.number.trimStart('0') == n } ?: return@withContext null
+            val i = e.findTrain(hit.tripId, hit.number).takeIf { it >= 0 } ?: return@withContext null
+            e.trainJson(i, System.currentTimeMillis()) to e.tripJson(i)
+        }
+    }
+
     /** Whether dates can be chosen (the plan-ahead files are offered), and the plan's last day once started. */
     val planOffered: Boolean get() = planner != null
     val planUntil: String? get() = planner?.until
