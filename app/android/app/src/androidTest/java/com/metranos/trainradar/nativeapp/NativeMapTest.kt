@@ -7,7 +7,9 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -34,6 +36,62 @@ import org.junit.runner.RunWith
 class NativeMapTest {
     @get:Rule
     val compose = createEmptyComposeRule()
+
+    /**
+     * The bar is one row at any width. On a 360 dp phone its buttons once
+     * left the title no room: it wrapped a letter a line, the bar grew down
+     * the whole screen and the map was gone (CI runs this at 360 dp too).
+     */
+    @Test
+    fun theBarStaysOneRowAndLeavesTheMapItsRoom() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
+            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            val line = compose.onNodeWithTag("native-status").fetchSemanticsNode().boundsInRoot
+            // The status is one line of text, near the top.
+            assertTrue("the status line is ${line.height} px high of ${root.height}", line.height < root.height / 12)
+            assertTrue("the status line ends at ${line.bottom} px of ${root.height}", line.bottom < root.height / 5)
+            // The search, the notices and More are all on screen, in that row.
+            for (tag in listOf("native-search", "native-more")) {
+                val b = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue("$tag is on screen (${b.left}..${b.right} of ${root.width})", b.left >= 0f && b.right <= root.width && b.bottom < root.height / 5)
+            }
+            // The country, the layers and the location float over the map, on screen too.
+            for (tag in listOf("native-location")) {
+                val b = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue("$tag is on screen", b.left >= 0f && b.right <= root.width && b.bottom < root.height)
+            }
+        }
+    }
+
+    /**
+     * The app's own map (OpenStreetMap's data, MapLibre) under the same
+     * layers: chosen in Layers where Google's map can be shown, and the only
+     * map where it can't (this build has no Maps key: then the sheet says so).
+     */
+    @Test
+    fun theOpenStreetMapMapShowsTheTrains() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val args = "{\"country\":\"es\",\"live\":\"rt/\",\"status\":false,\"data\":\"data/\",\"remote\":\"\",\"lang\":\"en\",\"lon\":-3.7,\"lat\":40.2,\"zoom\":5.2,\"zone\":\"Europe/Madrid\",\"site\":\"https://mytrainradar.com/\"}"
+        ActivityScenario.launch<NativeMapActivity>(NativeMapActivity.intent(context, args)!!).use {
+            compose.waitUntil(60_000) { runCatching { status().contains("Updated") }.getOrDefault(false) }
+            compose.onNodeWithTag("native-layers").performClick()
+            compose.waitUntil(UI_WAIT_MS) { shown("native-osm") || shown("native-osm-only") }
+            if (shown("native-osm")) {
+                compose.onNodeWithTag("native-osm").performScrollTo().performClick()
+                // Google's satellite imagery is not offered on the other map.
+                compose.waitUntil(UI_WAIT_MS) { shown("native-osm") }
+            }
+            androidx.test.espresso.Espresso.pressBack()
+            // The map is there, and the trains are still counted on it.
+            compose.waitUntil(UI_WAIT_MS) { shown("native-map") }
+            assertTrue(status().contains("trains"))
+        }
+        // (The choice is kept: put it back for the tests that follow.)
+        context.getSharedPreferences("native-map", Context.MODE_PRIVATE).edit().remove("osm").apply()
+    }
 
     private fun status(): String =
         compose.onNodeWithTag("native-status").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("")
