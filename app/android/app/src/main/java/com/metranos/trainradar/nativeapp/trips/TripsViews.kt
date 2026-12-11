@@ -61,6 +61,8 @@ fun TripsDialog(
     onClose: () -> Unit,
     /** A train's runs from the history server (`train/<n>?days=4&today=1`), or null; null: arrivals aren't looked up. */
     runsOf: ((trainNo: String) -> String?)? = null,
+    /** The site (https), for the image card's footer; "" when unknown. */
+    site: String = "",
 ) {
     val context = LocalContext.current
     var trips by remember { mutableStateOf(Trips.parse(store.get(Trips.STORE_KEY))) }
@@ -138,6 +140,13 @@ fun TripsDialog(
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (r.ended) {
                                 TextButton(onClick = { claim = trips.firstOrNull { it["id"] == r.id } }, modifier = Modifier.testTag("trip-claim")) { Text(tx.t("tripClaim")) }
+                                TextButton(
+                                    onClick = {
+                                        val t = trips.firstOrNull { it["id"] == r.id }
+                                        message = if (t != null && TripCard.share(context, t, tx, site)) null else tx.t("exportError", "error" to "PNG")
+                                    },
+                                    modifier = Modifier.testTag("trip-card"),
+                                ) { Text(tx.t("tripCard")) }
                             }
                             TextButton(
                                 onClick = {
