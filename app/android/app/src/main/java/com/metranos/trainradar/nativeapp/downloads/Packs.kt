@@ -98,6 +98,35 @@ object Packs {
      * file of the country's data address by name (throws on failure).
      * [onProgress]: bytes done and in all, by the manifest's sizes.
      */
+    /** When the kept countries were last checked for a newer build (ms), in the downloads' preferences. */
+    const val RENEWED_KEY = "downloads-renewed-at"
+
+    /** At most this often: a check costs one small request per kept country. */
+    const val RENEW_EVERY_MS = 60 * 60_000L
+
+    /** The site's build stamp when it isn't the kept one's (web downloads.js newerPack); null: the same, or it can't be read. */
+    fun newer(fetch: (String) -> ByteArray, stamp: String): String? =
+        runCatching { stamp(JSONObject(String(fetch("manifest.json"), Charsets.UTF_8))) }.getOrNull()?.takeIf { it != stamp }
+
+    /**
+     * Renew the kept countries the site has a newer build of (web main.js
+     * renewDownloads): each country of [list] with an address in [bases] is
+     * asked for its manifest, and downloaded again when its stamp changed.
+     * One that fails keeps what it had. The list when something was
+     * renewed, else null.
+     */
+    fun renew(list: Map<String, Pack>, bases: Map<String, String>, dirOf: (base: String) -> File, fetchOf: (base: String) -> (String) -> ByteArray, nowMs: Long): Map<String, Pack>? {
+        var out: Map<String, Pack>? = null
+        for ((code, kept) in list) {
+            val base = bases[code]?.takeIf { it.isNotEmpty() } ?: continue
+            val fetch = fetchOf(base)
+            if (newer(fetch, kept.stamp) == null) continue
+            val fresh = runCatching { download(fetch, dirOf(base), nowMs) }.getOrNull() ?: continue
+            out = (out ?: list) + (code to fresh)
+        }
+        return out
+    }
+
     fun download(fetch: (String) -> ByteArray, dir: File, nowMs: Long, onProgress: (Long, Long) -> Unit = { _, _ -> }): Pack {
         val raw = String(fetch("manifest.json"), Charsets.UTF_8)
         val doc = JSONObject(raw)

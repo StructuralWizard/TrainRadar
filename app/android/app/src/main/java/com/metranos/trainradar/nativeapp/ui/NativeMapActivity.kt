@@ -377,6 +377,17 @@ class NativeMapActivity : ComponentActivity() {
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NativeStartup.run(applicationContext, args.lang, args.roots?.liveBase.orEmpty(), args.country) } }
         }
         updates = runCatching { com.metranos.trainradar.InAppUpdates(this) }.getOrNull()
+        // The downloaded countries renew themselves: a little after each time the screen shows.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                kotlinx.coroutines.delay(20_000)
+                val codes = (listOf(args.country) + (args.roots?.countries ?: emptyList())).distinct()
+                val bases = codes.associateWith { code -> if (code == args.country) args.remote else args.roots?.argsFor(code, args)?.remote.orEmpty() }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.metranos.trainradar.nativeapp.downloads.PackRenewal.run(applicationContext, bases) }
+                }
+            }
+        }
         setContent {
             // The app's first screen: Back leaves the app, not to the page loaded underneath.
             // (Declared first: the sheets' own Back handlers, declared later, come before it.)

@@ -6,6 +6,7 @@ import com.metranos.trainradar.nativeapp.engine.Manifest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -135,5 +136,31 @@ class PacksTest {
         assertTrue(pro[1].canGet)
         assertFalse(pro[2].canGet)
         assertEquals("Timetables ran out on 15 Dec 2026: connect to renew them", pro[0].detail)
+    }
+
+    @Test
+    fun aKeptCountryIsRenewedOnlyWhenTheSiteHasANewerBuild() {
+        val kept = Pack(1, 10, "2026-12-15", "2026-12-08:1796853218")
+        val asked = ArrayList<String>()
+        fun fetchOf(json: String?) = { base: String ->
+            { name: String ->
+                asked += base + name
+                if (name == "manifest.json") (json ?: throw IOException("offline")).toByteArray() else name.toByteArray()
+            }
+        }
+        val dirOf = { base: String -> File(tmp.root, base.trim('/').replace('/', '_')) }
+        val list = mapOf("es" to kept, "uk" to kept)
+        val bases = mapOf("es" to "es/", "fr" to "fr/") // the UK has no address here: left alone
+        // The same build: one small request, nothing downloaded.
+        assertNull(Packs.renew(list, bases, dirOf, fetchOf(manifest()), nowMs = 9))
+        assertEquals(listOf("es/manifest.json"), asked)
+        // The site can't be read: what is kept stays.
+        assertNull(Packs.renew(list, bases, dirOf, fetchOf(null), nowMs = 9))
+        // A newer build (its stamp changed): downloaded again, the other country untouched.
+        val newer = manifest().replace("1796853218", "1796939618")
+        assertEquals("2026-12-08:1796939618", Packs.newer(fetchOf(newer)("es/"), kept.stamp))
+        val out = Packs.renew(list, bases, dirOf, fetchOf(newer), nowMs = 9)!!
+        assertEquals(Pack(9, 3_390_000, "2026-12-15", "2026-12-08:1796939618"), out["es"])
+        assertEquals(kept, out["uk"])
     }
 }
