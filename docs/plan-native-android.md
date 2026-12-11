@@ -450,6 +450,20 @@ already handles, since the engine does the per-country work.
 - **Not yet:** the alerts while the app is open (the WebView app checks
   the live engine every minute; natively only the background check runs).
 
+## Step N5: My trips, shown
+
+- **`MyTrips`** (`nativeapp/trips/`): the parts of `web/js/trips.js` that
+  show a trip: the delay counted (at arrival, else the last seen), the
+  months (trips, late, average), a claim's text and the CSV, with their
+  tests. The log is the WebView app's (`trips`, read with `Trips.parse`).
+- **More's "My trips" row** (`trips-btn`, after Pro; "Pro" without it):
+  the months, the trips newest first, "Claim" (the facts to share, and
+  Renfe's page), "Delete trip" and "Export CSV" (through Android's share
+  sheet). A delete reads the stored log again first.
+- **Not yet:** logging a trip natively ("I'm on this train", and by
+  itself when "Am I on this train?" is sure), the arrival filled in from
+  the history server, the image card, "Delete all".
+
 ## Step N6: the rail journey planner
 
 - **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,
