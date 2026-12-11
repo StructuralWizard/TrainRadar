@@ -572,6 +572,8 @@ class BusModel(
         if (id.isEmpty() || at.size != 2) return
         val (x, y) = Buses.tileXY(at[0], at[1])
         setMode(true)
+        // The saved stops may not be read yet (the screen is just opening): its name is there.
+        reloadStopFavs()
         pickStop(stopFavs.firstOrNull { it.id == id } ?: BusStop(id, "$x/$y", "", at[0], at[1], emptyList()))
     }
 
