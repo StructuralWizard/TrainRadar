@@ -130,7 +130,11 @@ class NativeMapUnitTest {
         assertEquals("station:de:11000:900003201", open("station:de:11000:900003201"))
         // Anything else is dropped, and the map still opens.
         assertEquals("", open("station:../x"))
-        assertEquals("", open("commute:1"))
+        // A commute's and a saved bus route's shortcuts open natively too.
+        assertEquals("commute:1", open("commute:1"))
+        assertEquals("busroute:132@0.1,51.4", open("busroute:132@0.1,51.4"))
+        assertEquals("", open("commute:123"))
+        assertEquals("", open("busroute:a/b@0.1,51.4"))
         assertEquals("", open("train:"))
         assertEquals("", open("javascript:alert(1)"))
         assertEquals("", NativeMapArgs.parse("{$base}")!!.open)
