@@ -815,3 +815,60 @@ merge or release without the maintainer.
 - **Not yet:** logging a trip natively ("I'm on this train", and by
   itself when "Am I on this train?" is sure), the arrival filled in from
   the history server, the image card, "Delete all".
+
+## Native only: where it stands (11 December 2026)
+
+The maintainer's decision of 10 and 11 December 2026: the Android app is
+the native one for everybody, with no switch and no "Classic app" row. The
+sections above were written step by step and their "Not yet" lists are
+older than this one; this section is the current state.
+
+**Merged since those sections** (each PR's body has the detail):
+
+- The app opens on the native map from its icon, from the icon tapped
+  again, and from any start that carries no link; no screen opens the
+  WebView page (#310).
+- A train's, a station's and a bus stop's links open the native map
+  directly, in the link's country (#308). A commute's and a saved bus
+  route's shortcuts too (#316, open when this was written).
+- The app's own map draws with MapLibre's OpenGL ES build, and is not
+  created on a phone without OpenGL ES 3.0 (#294, #310).
+- Trips: "I'm on this train", "Delete all", arrivals missed while the app
+  was closed (from the history server, Pro), the image card (#310, #311,
+  #312).
+- Commutes: a journey saved with one from either planner, and its days,
+  reminder and alerts edited; "Remove these trains" (#310, #312).
+- Saved bus routes, shared with the WebView app's list (#310).
+- The delay history (Spain), and the line's 7-day box on a train (#310,
+  #316).
+- The notices history and the replay (Spain, Pro), from the recorder's
+  files next to the live feeds (#313).
+- Travellers' reports in the settings: on or off, and "Delete my reports"
+  (#311).
+- More's Widget row (#310).
+
+**Still the WebView app's, or missing:**
+
+- The page still loads under the native map at start (the activity is
+  Capacitor's): it polls the feeds unseen. A start with no WebView at all
+  needs the native activity as the launcher entry, with the app's icon and
+  splash (brand steps 2 and 3), and the widgets' and alerts' intents
+  pointed at it.
+- Today's live state of a saved journey's trains (delays, a change at
+  risk) in the commute's block.
+- A trip logged by itself when "Am I on this train?" is sure.
+- "Only my commutes" in Delays and Notices; the app opening on the
+  commute's next trains.
+- The alerts while the app is open (the background check runs natively).
+- A train found by number that isn't on the map (its history, from the
+  search).
+- The train and station widgets list Spain's favourites only, as before.
+- Satellite on the app's own map, and an offline basemap.
+- The parity and accessibility pass (step N8), the Play listing's
+  screenshots, and then removing the WebView app's code.
+
+**Testing as it is now:** the JVM tests; the device tests on CI's
+emulator (Pixel 6, API 34), again at 360 dp, with large text and on a
+tablet (their own step since #314), and on Android 8; one real phone
+(Galaxy S21, Android 15). Not yet on a real phone without Google's
+services, nor on a fresh install.
