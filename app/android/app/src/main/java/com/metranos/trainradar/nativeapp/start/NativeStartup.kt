@@ -24,9 +24,11 @@ object NativeStartup {
     /**
      * At the native map's start: `widget-config` in the app's language (the
      * widgets are redrawn when it changed), and the alerts' setting in that
-     * language too when they are on. [liveBase]: Spain's live bucket.
+     * language too when they are on, and the launcher's shortcuts for
+     * [country]. [liveBase]: Spain's live bucket.
      */
-    fun run(context: Context, lang: String, liveBase: String) {
+    fun run(context: Context, lang: String, liveBase: String, country: String) {
+        com.metranos.trainradar.NativeShortcuts.sync(context, country)
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val next = widgetConfig(lang, NativeStart.configText(context, "apiBase"), NativeStart.configText(context, "busBase"))
         if (p.getString(WIDGET_CONFIG, null) != next) {
