@@ -181,4 +181,27 @@ class CommutesTest {
         // A commute without trains is left alone.
         assertEquals(gone, Commutes.updateJourney(gone, remind = 15))
     }
+
+    @Test
+    fun todaysStateOfASavedJourney() {
+        fun leg(n: String, from: String, dep: String, arr: String, walk: Int = 0) = Commutes.JourneyLeg(n, "t$n", "R $n", from, "Station $from", dep, arr, walk)
+        val legs = listOf(leg("1", "A", "07:50", "08:12"), leg("2", "B", "08:20", "09:00", walk = 120))
+        // On time: 8 minutes less 2 of walking.
+        val ok = Commutes.journeyStatus(legs, listOf(Commutes.LegRun(0, false), Commutes.LegRun(null, false)))
+        assertEquals(listOf(Commutes.JourneyChange("Station B", 360, false)), ok.changes)
+        assertFalse(ok.broken)
+        // The first train 4 minutes late: 2 minutes left, at risk; 7 late: it can't be made.
+        assertTrue(Commutes.journeyStatus(legs, listOf(Commutes.LegRun(240, false), null)).changes.single().risk)
+        val missed = Commutes.journeyStatus(legs, listOf(Commutes.LegRun(420, false), null))
+        assertEquals(-60, missed.changes.single().marginSecs)
+        assertTrue(missed.broken)
+        // The second train late too gives the time back; a cancelled train breaks it.
+        assertFalse(Commutes.journeyStatus(legs, listOf(Commutes.LegRun(420, false), Commutes.LegRun(600, false))).broken)
+        val gone = Commutes.journeyStatus(legs, listOf(null, Commutes.LegRun(null, true)))
+        assertTrue(gone.broken)
+        assertEquals(1, gone.canceledAt)
+        // Across midnight the next train is the next day's.
+        val night = listOf(leg("3", "A", "23:40", "23:58"), leg("4", "B", "00:10", "00:40"))
+        assertEquals(720, Commutes.journeyStatus(night, emptyList()).changes.single().marginSecs)
+    }
 }

@@ -503,6 +503,9 @@ class NativeMapActivity : ComponentActivity() {
                     onForgetJourney = commutes::forgetJourney,
                     // Background alerts follow Spain's commutes (AlertsWorker).
                     alerts = args.country == "es",
+                    journeyRuns = (m as? EngineMapViewModel)?.let { em -> { legs -> em.journeyRuns(legs, Format(webTexts, args.zone)::clock) } },
+                    isoDay = java.time.LocalDate.now(Format(webTexts, args.zone).zoneId).dayOfWeek.value,
+                    delayText = Format(webTexts, args.zone)::delay,
                 ) else null
                 // Spain's delay history, from the history server the WebView app asks too.
                 val historyModel = remember {

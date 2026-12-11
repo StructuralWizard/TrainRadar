@@ -171,6 +171,52 @@ object Commutes {
         return s.copy(list = s.list.mapIndexed { i, x -> if (i == s.active) r else x })
     }
 
+    /** One train of a saved journey, for today's state: who it is and its timetable times ("HH:MM"). */
+    data class JourneyLeg(val number: String, val tripId: String, val label: String, val from: String, val fromName: String, val dep: String, val arr: String, val walk: Int)
+
+    /** A leg's train today: its delay (seconds, null when not known) and whether it is cancelled. */
+    data class LegRun(val delay: Int?, val canceled: Boolean)
+
+    /** A change between two legs today: where, the minutes left once the delays are counted, and whether that is too few. */
+    data class JourneyChange(val at: String, val marginSecs: Int, val risk: Boolean)
+
+    /** Today's state of a saved journey (commutes.js journeyStatus). */
+    data class JourneyStatus(val legs: List<LegRun>, val changes: List<JourneyChange>, val broken: Boolean) {
+        /** The first cancelled train's index, or -1. */
+        val canceledAt: Int get() = legs.indexOfFirst { it.canceled }
+    }
+
+    fun journeyLegs(c: Commute?): List<JourneyLeg> {
+        val j = c?.journey as? Map<*, *> ?: return emptyList()
+        return ((j["legs"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.take(4) ?: emptyList()).map { l ->
+            fun text(k: String) = l[k] as? String ?: ""
+            JourneyLeg(
+                text("number"), text("trip_id"), listOf(text("route"), text("number")).filter { it.isNotEmpty() }.joinToString(" "),
+                text("from"), text("from_name").ifEmpty { text("from") }, text("dep"), text("arr"), ((l["walk"] as? Double) ?: 0.0).toInt(),
+            )
+        }
+    }
+
+    private fun minutes(hm: String): Int = (hm.take(2).toIntOrNull() ?: 0) * 60 + (hm.drop(3).take(2).toIntOrNull() ?: 0)
+
+    /**
+     * [runs]`[i]` is leg i's train today, or null when not known. A change
+     * is at risk under [minChange] seconds; a cancelled train or a change
+     * that can't be made breaks the journey.
+     */
+    fun journeyStatus(legs: List<JourneyLeg>, runs: List<LegRun?>, minChange: Int = 5 * 60): JourneyStatus {
+        val now = legs.indices.map { runs.getOrNull(it) ?: LegRun(null, false) }
+        val changes = (1 until legs.size).map { i ->
+            // Across midnight: a time before the previous one is the next day.
+            var dep = minutes(legs[i].dep) * 60
+            val arr = minutes(legs[i - 1].arr) * 60
+            if (dep < arr - 12 * 3600) dep += 86_400
+            val margin = dep + (now[i].delay ?: 0) - (arr + (now[i - 1].delay ?: 0)) - legs[i].walk
+            JourneyChange(legs[i].fromName, margin, margin < minChange)
+        }
+        return JourneyStatus(now, changes, now.any { it.canceled } || changes.any { it.marginSecs < 0 })
+    }
+
     /** A saved journey as the commute list shows it: its trains, days (1 Monday … 7 Sunday), reminder and alerts. */
     data class JourneyView(val legs: List<String>, val days: List<Int>, val remind: Int, val notify: Map<String, Boolean>)
 
