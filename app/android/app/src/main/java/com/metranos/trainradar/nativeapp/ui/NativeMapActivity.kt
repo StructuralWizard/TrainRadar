@@ -35,6 +35,15 @@ import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
 import com.metranos.trainradar.nativeapp.more.MoreHost
 import com.metranos.trainradar.nativeapp.pro.Pro
+import com.metranos.trainradar.nativeapp.pro.ProFeature
+import com.metranos.trainradar.nativeapp.pro.collectPro
+import com.metranos.trainradar.nativeapp.pro.rememberProGate
+import com.metranos.trainradar.nativeapp.start.NativeStart
+import com.metranos.trainradar.nativeapp.history.HistoryDialog
+import com.metranos.trainradar.nativeapp.history.HistoryHooks
+import com.metranos.trainradar.nativeapp.history.HistoryModel
+import com.metranos.trainradar.nativeapp.history.HistoryView
+import com.metranos.trainradar.nativeapp.history.LocalHistory
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
 import com.metranos.trainradar.nativeapp.engine.CachedDataSource
@@ -404,7 +413,24 @@ class NativeMapActivity : ComponentActivity() {
                     onSwap = commutes::swap,
                     onRemove = commutes::remove,
                 ) else null
-                CompositionLocalProvider(LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
+                // Spain's delay history, from the history server the WebView app asks too.
+                val historyModel = remember {
+                    NativeStart.configText(applicationContext, "apiBase")
+                        .takeIf { args.country == "es" && it.startsWith("https://") && it.endsWith("/") }
+                        ?.let { base -> HistoryModel(base) { url -> String(com.metranos.trainradar.nativeapp.live.Https.get(url), Charsets.UTF_8) } }
+                }
+                var historyView by remember { mutableStateOf<HistoryView?>(null) }
+                val historyHooks = remember(historyModel) { historyModel?.let { HistoryHooks { v -> historyView = v } } }
+                val hv = historyView
+                if (hv != null && historyModel != null) {
+                    val gate = rememberProGate(args.lang)
+                    val pro by gate.collectPro()
+                    HistoryDialog(
+                        hv, historyModel, pro, remember { NativeStart.configText(applicationContext, "historySince") }, Format(webTexts, args.zone),
+                        onPro = { gate.open(ProFeature.HISTORY) }, onLink = ::openLink, onClose = { historyView = null },
+                    )
+                }
+                CompositionLocalProvider(LocalHistory provides historyHooks, LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
                     googleMap = googleMap,
                     osmMap = osmMap,

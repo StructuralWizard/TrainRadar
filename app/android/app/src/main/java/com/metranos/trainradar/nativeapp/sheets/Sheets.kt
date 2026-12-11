@@ -57,6 +57,9 @@ data class TrainSheet(
     val share: Share,
     /** "Watch from the cab": a video of the stretch the train is on, or null. */
     val video: com.metranos.trainradar.nativeapp.cab.CabVideo? = null,
+    /** The history API's key of its line and its kind of service (Spain), or null. */
+    val historyLine: String? = null,
+    val historyProduct: String? = null,
 )
 
 /** A row of a station's board: departures (or trains ending here), or trains on their way. */
@@ -279,6 +282,8 @@ object Sheets {
             sources = sources,
             sourceLink = sourceLink,
             share = Share(title, tx.t("shareTrain", "train" to title), site?.let { "$it?train=${enc(number)}" }),
+            historyLine = if (timetableOnly) null else info.str("history_line"),
+            historyProduct = info.str("history_product"),
         )
     }
 
