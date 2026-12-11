@@ -29,6 +29,7 @@ import com.metranos.trainradar.nativeapp.search.TrainHit
 import com.metranos.trainradar.nativeapp.sheets.Sheets
 import com.metranos.trainradar.nativeapp.text.Format
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -867,10 +868,18 @@ class EngineMapViewModel(
     }
 
     override fun onCleared() {
-        // UniFFI frees the engine once the calls in flight have returned.
-        engine?.close()
+        // Closed on the engine's own thread, after the call in flight there:
+        // this model's scope is cancelled already, but a block that had
+        // started keeps running until it next suspends, and closing the
+        // engine from here under it threw "NativeEngine object has already
+        // been destroyed" (seen in CI on 11 December 2026).
+        val closing = engine
         engine = null
-        planner?.close()
+        val plans = planner
+        CoroutineScope(engineThread).launch {
+            closing?.close()
+            plans?.close()
+        }
     }
 
     companion object {
