@@ -70,7 +70,7 @@ class CabRidesTest {
 
     @Test
     fun readsTheBundledList() {
-        val f = File("src/main/assets/public/data/cabrides.json")
+        val f = File("../../www/data/cabrides.json")
         if (!f.isFile) return
         val real = CabRides.parse(f.readText())!!
         assertTrue(!real.isEmpty)

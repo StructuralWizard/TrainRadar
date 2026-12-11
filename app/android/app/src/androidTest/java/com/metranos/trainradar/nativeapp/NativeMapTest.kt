@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 /**
  * The native map (docs/plan-native-android.md, steps N0 and N1) on the test
  * build's bundled data and feeds (DATA_DIR, RT_FIXTURES: the APK's
- * public/data/ and public/rt/): the engine loads them and the screen shows
+ * native/data/ and native/rt/): the engine loads them and the screen shows
  * the trains, on Google's map when the build has a Maps key, else as a list
  * (CI builds have none).
  */

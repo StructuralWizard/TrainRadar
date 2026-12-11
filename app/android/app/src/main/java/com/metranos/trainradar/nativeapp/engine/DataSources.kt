@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import com.metranos.trainradar.nativeapp.live.AssetFeedSource
 import com.metranos.trainradar.nativeapp.live.HttpFeedSource
 import com.metranos.trainradar.nativeapp.live.Https
+import com.metranos.trainradar.nativeapp.start.AppAssets
 import java.io.ByteArrayInputStream
 import java.util.zip.GZIPInputStream
 
@@ -15,7 +16,7 @@ fun gunzipIfNeeded(bytes: ByteArray): ByteArray =
         bytes
     }
 
-/** The reference data bundled in the APK (the web app's `data/`, in assets/public/). */
+/** The reference data bundled in the APK (the site's `data/`, in the native app's own assets: AppAssets). */
 class AssetDataSource(private val assets: AssetManager, private val dir: String) : DataSource {
     init {
         require(AssetFeedSource.isAssetDir(dir)) { "not a bundled directory" }
@@ -25,7 +26,7 @@ class AssetDataSource(private val assets: AssetManager, private val dir: String)
 
     override fun file(name: String): ByteArray = gunzipIfNeeded(read(name))
 
-    private fun read(name: String): ByteArray = assets.open("public/$dir$name").use { it.readBytes() }
+    private fun read(name: String): ByteArray = assets.open(AppAssets.ROOT + dir + name).use { it.readBytes() }
 }
 
 /** The site's `data/` over HTTPS (CONFIG.remoteDataBase): newer than the APK's after a week. */
