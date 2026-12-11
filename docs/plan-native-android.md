@@ -453,10 +453,16 @@ already handles, since the engine does the per-country work.
   now reads its commutes again when it comes back (`loadCommutes` on
   resume), as it does its favourites, so a commute saved natively isn't
   missed and then written over.
+- **"Save to my commutes"** on a journey in the planner (trains only):
+  its exact trains are saved on the commute between its ends
+  (`commutes.js` journeyToSave and saveJourney ported: the days default
+  from the day it leaves, a reminder 30 minutes before, every alert on),
+  written as the WebView app writes a saved journey. With Pro; without
+  it, the Pro screen. A journey already saved on that commute is
+  replaced, as in the WebView app.
 - **Not yet:** the app opening on the commute in use's next trains; a
-  journey's exact trains saved or edited natively ("Save to my
-  commutes"); the Commute row in More; "only my commutes" in Delays and
-  Notices.
+  saved journey's days, reminder and alerts edited natively; the Commute
+  row in More; "only my commutes" in Delays and Notices.
 ## Step N4: the native app's own start
 
 - **`NativeStart`** (`nativeapp/start/`): the native map's arguments
