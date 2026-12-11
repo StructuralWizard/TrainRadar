@@ -1,6 +1,9 @@
 package com.metranos.trainradar.nativeapp
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -45,7 +48,7 @@ class HistoryViewsTest {
             listOf(PastRun("2026-12-08", 3, false, null, null), PastRun("2026-12-09", null, true, null, null)),
         )
         compose.setContent {
-            BrandTheme { Column { HistoryBody(ui, History.ranges(false), "2026-11-04", now, f, onRange = { asked += "${it.days} ${it.locked}" }, onLink = { asked += it }) } }
+            BrandTheme { Column(Modifier.verticalScroll(rememberScrollState())) { HistoryBody(ui, History.ranges(false), "2026-11-04", now, f, onRange = { asked += "${it.days} ${it.locked}" }, onLink = { asked += it }) } }
         }
         compose.onNodeWithTag("history-name").assertTextContains("C3 28007")
         compose.onNodeWithTag("history-range-7").assertIsSelected()
