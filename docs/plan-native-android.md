@@ -342,7 +342,7 @@ maps, Google's by default and the app's own, and that is the one choice
 of map it offers.
 
 - **`OsmMapView`**: OpenStreetMap's data drawn by MapLibre Native
-  (`org.maplibre.gl:android-sdk`), with the style the website uses
+  (`org.maplibre.gl:android-sdk-opengl`), with the style the website uses
   (OpenFreeMap's Positron: free vector tiles, no key). It shows:
   - where Google's map can't be shown (no Google Play services, as on
     some phones sold in Asia, or a build with no Maps key);
