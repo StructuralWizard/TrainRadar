@@ -65,6 +65,21 @@ class CommuteModel(
         return true
     }
 
+    /**
+     * "Save to my commutes" on a journey: its trains saved on the commute
+     * between its ends. The message says what happened; false without Pro
+     * (the caller shows what Pro gives).
+     */
+    fun saveJourney(from: CommuteStation, to: CommuteStation, legs: List<Commutes.SaveLeg>, isoDay: Int): Boolean {
+        if (!isPro()) return false
+        val r = Commutes.saveJourney(Commutes.parse(store.get(key)), from, to, Commutes.journeyToSave(legs, isoDay))
+        when {
+            r.full -> _ui.value = _ui.value.copy(message = tx.t("jFull", "n" to Commutes.MAX))
+            r.added -> save(r.state, tx.t("jSavedOk", "from" to from.name, "to" to to.name))
+        }
+        return true
+    }
+
     fun select(i: Int) = save(Commutes.select(Commutes.parse(store.get(key)), i))
 
     fun swap() = save(Commutes.swapActive(Commutes.parse(store.get(key))))

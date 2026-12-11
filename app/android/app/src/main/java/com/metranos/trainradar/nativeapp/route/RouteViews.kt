@@ -53,7 +53,18 @@ import com.metranos.trainradar.nativeapp.ui.theme.ProvideMotion
 /** The planner over the map (step N6): a sheet while [open]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RouteHost(model: RouteModel, open: Boolean, tx: WebTexts, onClose: () -> Unit, onTrain: (tripId: String, number: String) -> Unit, onGoLocation: () -> Unit = {}) {
+fun RouteHost(
+    model: RouteModel,
+    open: Boolean,
+    tx: WebTexts,
+    onClose: () -> Unit,
+    onTrain: (tripId: String, number: String) -> Unit,
+    onGoLocation: () -> Unit = {},
+    /** "Save to my commutes" on the journey at an index (step N5); null where commutes aren't. */
+    onSave: ((Int) -> Unit)? = null,
+    /** What the last save said ("Saved to your commutes: …"). */
+    saveNote: String? = null,
+) {
     if (!open) return
     DisposableEffect(Unit) { onDispose { model.close() } }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -63,6 +74,7 @@ fun RouteHost(model: RouteModel, open: Boolean, tx: WebTexts, onClose: () -> Uni
             RoutePanel(
                 ui, suggest, tx,
                 onType = model::type, onPick = model::pick, onPickPlace = model::pickPlace, onOption = model::setOption,
+                onSave = onSave, saveNote = saveNote,
                 onGo = model::go, onStopGo = model::stopGo, onGoLocation = onGoLocation, onSwap = model::swap, onWhen = model::setWhen, onClose = onClose,
                 onTrain = { t, n -> onClose(); onTrain(t, n) },
             )
@@ -85,6 +97,8 @@ fun RoutePanel(
     onPickPlace: (RouteField, com.metranos.trainradar.nativeapp.mixed.MPlace) -> Unit = { _, _ -> },
     onOption: (String) -> Unit = {},
     onGo: (Int) -> Unit = {},
+    onSave: ((Int) -> Unit)? = null,
+    saveNote: String? = null,
     onStopGo: () -> Unit = {},
     onGoLocation: () -> Unit = {},
 ) {
@@ -121,12 +135,18 @@ fun RoutePanel(
             }
             ui.none != null -> Text(ui.none, Modifier.padding(top = 12.dp).testTag("route-none"), style = MaterialTheme.typography.bodyMedium)
             rows.isNotEmpty() -> {
+                saveNote?.let { Text(it, Modifier.padding(top = 8.dp).testTag("route-save-note"), style = MaterialTheme.typography.bodySmall) }
                 Text(ui.count, Modifier.padding(top = 12.dp, bottom = 4.dp).testTag("route-count"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // The journey the user opened stays open across the minute's refresh (by its trains).
                 var openKey by rememberSaveable { mutableStateOf<String?>(null) }
                 rows.forEachIndexed { i, j ->
                     val isOpen = if (openKey != null) openKey == j.key else i == 0 && rows.size == 1
-                    JourneyView(j, isOpen, tx, onToggle = { openKey = if (isOpen) "" else j.key }, onTrain = onTrain, onGo = if (ui.options.isNotEmpty()) ({ onGo(i) }) else null)
+                    JourneyView(
+                        j, isOpen, tx, onToggle = { openKey = if (isOpen) "" else j.key }, onTrain = onTrain,
+                        onGo = if (ui.options.isNotEmpty()) ({ onGo(i) }) else null,
+                        // Trains only: a commute's journey is the engine's (no buses in it).
+                        onSave = if (onSave != null && ui.options.isNotEmpty() && j.railOnly) ({ onSave(i) }) else null,
+                    )
                 }
             }
         }
@@ -174,7 +194,7 @@ private fun Suggestions(s: RouteSuggest, tx: WebTexts, onPick: (RouteField, Plac
 private fun tone(cls: Int) = Color(DELAY_COLORS[cls.coerceIn(0, 3)])
 
 @Composable
-private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: () -> Unit, onTrain: (String, String) -> Unit, onGo: (() -> Unit)? = null) {
+private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: () -> Unit, onTrain: (String, String) -> Unit, onGo: (() -> Unit)? = null, onSave: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().testTag("journey")) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp).testTag("journey-row"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -215,6 +235,7 @@ private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: ()
             }
         }
         if (open && onGo != null) TextButton(onClick = onGo, modifier = Modifier.testTag("journey-go")) { Text(tx.t("journeyStart")) }
+        if (open && onSave != null) TextButton(onClick = onSave, modifier = Modifier.testTag("journey-save")) { Text(tx.t("routeSave")) }
         HorizontalDivider()
     }
 }

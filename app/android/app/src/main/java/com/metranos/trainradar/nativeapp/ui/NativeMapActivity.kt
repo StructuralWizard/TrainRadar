@@ -64,6 +64,8 @@ import com.metranos.trainradar.nativeapp.mixed.EngineMixed
 import com.metranos.trainradar.NativeTrips
 import com.metranos.trainradar.WidgetRefresh
 import com.metranos.trainradar.nativeapp.commute.Commute
+import com.metranos.trainradar.nativeapp.route.Routes
+import com.metranos.trainradar.nativeapp.commute.CommuteStation
 import com.metranos.trainradar.nativeapp.commute.CommuteHooks
 import com.metranos.trainradar.nativeapp.commute.CommuteModel
 import com.metranos.trainradar.nativeapp.commute.LocalCommutes
@@ -518,7 +520,24 @@ class NativeMapActivity : ComponentActivity() {
                             kotlinx.coroutines.delay(8_000)
                             routes.startGoAlerts()
                         }
-                    })
+                    }, onSave = { i ->
+                        // "Save to my commutes" (step N5): the journey's trains on the commute between its ends.
+                        val f = Format(webTexts, args.zone)
+                        val j = routes.journeyAt(i)
+                        val legs = j?.let { Routes.saveLegs(f, it) }
+                        val all = (m as? EngineMapViewModel)?.stations().orEmpty()
+                        val from = all.firstOrNull { it.id == legs?.firstOrNull()?.from }
+                        val to = all.firstOrNull { it.id == legs?.lastOrNull()?.to }
+                        if (j != null && legs != null && from != null && to != null) {
+                            // The days default from the day the journey leaves, in the country's time zone.
+                            val isoDay = java.time.Instant.ofEpochSecond(j.dep).atZone(f.zoneId).dayOfWeek.value
+                            val saved = commutes.saveJourney(
+                                CommuteStation(from.id, from.name, from.lon, from.lat), CommuteStation(to.id, to.name, to.lon, to.lat), legs, isoDay,
+                            )
+                            // Without Pro: what Pro gives.
+                            if (!saved) MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang)
+                        }
+                    }, saveNote = commuteUi.message)
                 }
                 if (n != null && m is EngineMapViewModel) {
                     NoticesHost(

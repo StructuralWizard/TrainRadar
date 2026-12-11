@@ -94,6 +94,9 @@ class RouteModel(
     private var goJob: Job? = null
 
     /** "Start" on a mixed journey (its index in the list shown): it is followed by the clock, and the phone alerts before each stop to get off at. */
+    /** The journey at [index] of the list shown, to save it (its trains as they were found). */
+    fun journeyAt(index: Int): com.metranos.trainradar.nativeapp.mixed.MJourney? = ranked(mixedFound, _ui.value.option).getOrNull(index)
+
     fun go(index: Int) {
         val j = ranked(mixedFound, _ui.value.option).getOrNull(index) ?: return
         going = j

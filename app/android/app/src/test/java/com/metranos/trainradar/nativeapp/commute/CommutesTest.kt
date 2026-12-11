@@ -107,4 +107,52 @@ class CommutesTest {
         // A journey with no legs isn't one.
         assertNull(Commutes.parse("""{"v":2,"list":[{"from":{"id":"1","name":"A"},"to":{"id":"2","name":"B"},"journey":{"legs":[]}}],"active":0,"draft":null}""").current!!.journey)
     }
+
+    private val leg = Commutes.SaveLeg("03020", "T1", "AVE", "18000", "Madrid-Puerta de Atocha", "60000", "Madrid-Chamartín", "08:00", "08:15")
+
+    @Test
+    fun aJourneyToSaveIsTheWebsObject() {
+        // JSON.stringify(parseJourney(…)) of commutes.js for one train on a weekday.
+        assertEquals(
+            """{"legs":[{"number":"03020","trip_id":"T1","route":"AVE","from":"18000","from_name":"Madrid-Puerta de Atocha","to":"60000","to_name":"Madrid-Chamartín","dep":"08:00","arr":"08:15","walk":0}],"days":[1,2,3,4,5],"remind":30,"notify":{"delay":true,"risk":true,"remind":true,"platform":true,"stations":true}}""",
+            com.metranos.trainradar.nativeapp.more.Js.stringify(Commutes.journeyToSave(listOf(leg), 3)),
+        )
+        // A weekend journey is for that day; a walk before a train is kept in seconds.
+        val sat = Commutes.journeyToSave(listOf(leg, leg.copy(number = "18021", walk = 240)), 6)!!
+        assertEquals(listOf(6.0), sat["days"])
+        assertTrue(com.metranos.trainradar.nativeapp.more.Js.stringify(sat).contains(""""walk":240"""))
+        // What the web wouldn't keep: no train, five trains, an id or a time out of shape.
+        assertNull(Commutes.journeyToSave(emptyList(), 1))
+        assertNull(Commutes.journeyToSave(List(5) { leg }, 1))
+        assertNull(Commutes.journeyToSave(listOf(leg.copy(number = "")), 1))
+        assertNull(Commutes.journeyToSave(listOf(leg.copy(from = "a b")), 1))
+        assertNull(Commutes.journeyToSave(listOf(leg.copy(dep = "8:00")), 1))
+        assertNull(Commutes.journeyToSave(listOf(leg.copy(arr = "24:00")), 1))
+    }
+
+    @Test
+    fun savingAJourneyAddsItsCommuteOrReplacesItsJourney() {
+        val j = Commutes.journeyToSave(listOf(leg), 1)
+        // A new commute, in use, with the journey.
+        val r = Commutes.saveJourney(CommuteState(), a, b, j)
+        assertTrue(r.added)
+        assertEquals(0, r.state.active)
+        assertEquals(j, r.state.current!!.journey)
+        // The same ends again: the journey is replaced, no second commute; another commute's is untouched.
+        val other = Commutes.saveJourney(r.state, b, c, j).state
+        val j2 = Commutes.journeyToSave(listOf(leg.copy(dep = "09:00", arr = "09:15")), 1)
+        val again = Commutes.saveJourney(other, a, b, j2)
+        assertEquals(2, again.state.list.size)
+        assertEquals(0, again.state.active)
+        assertEquals(j2, again.state.list[0].journey)
+        assertEquals(j, again.state.list[1].journey)
+        // Nothing to save, the same station at both ends, the list full.
+        assertFalse(Commutes.saveJourney(CommuteState(), a, b, null).added)
+        assertFalse(Commutes.saveJourney(CommuteState(), a, a, j).added)
+        var full = CommuteState()
+        for (i in 0 until Commutes.MAX) full = Commutes.setDestination(Commutes.setOrigin(full, a), CommuteStation("x$i", "X$i", 0.0, 0.0)).state
+        assertTrue(Commutes.saveJourney(full, b, c, j).full)
+        // The web reads it back as a commute with its journey.
+        assertEquals(j, Commutes.parse(Commutes.serialize(r.state)).current!!.journey)
+    }
 }
