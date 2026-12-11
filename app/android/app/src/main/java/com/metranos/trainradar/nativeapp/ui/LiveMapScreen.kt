@@ -49,6 +49,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,11 +86,12 @@ import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.search.SearchUi
 import com.metranos.trainradar.nativeapp.search.TrainHit
 import com.metranos.trainradar.nativeapp.text.WebTexts
-import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.metranos.trainradar.LayerMatrix
 import com.metranos.trainradar.NativeTexts
 import com.metranos.trainradar.Scene
+import com.metranos.trainradar.OsmMapView
+import com.metranos.trainradar.SceneMap
 import com.metranos.trainradar.SceneMapView
 import com.metranos.trainradar.SceneTrain
 import com.metranos.trainradar.NativeScene
@@ -125,6 +128,8 @@ data class MapSettings(
     val stopped: Boolean = true,
     val scheduled: Boolean = true,
     val satellite: Boolean = false,
+    /** The app's own map (OpenStreetMap's data, MapLibre) instead of Google's, by choice. */
+    val osm: Boolean = false,
     /** "Videos from the cab": the stretches filmed, on the map. */
     val cab: Boolean = false,
 )
@@ -180,6 +185,8 @@ fun LiveMapScreen(
     buses: BusHooks? = null,
     /** Step N6: the journey planner, from a station (its id) or with no end chosen (null). */
     onRoute: ((stationId: String?) -> Unit)? = null,
+    /** Google's map can be shown now (its services are there, the phone is online); else the app's own map. */
+    googleMap: Boolean = true,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<CameraTarget?>(null) }
@@ -248,6 +255,7 @@ fun LiveMapScreen(
             target = CameraTarget(near.lat, near.lon, 14f, (target?.seq ?: 0) + 1)
         }
     }
+    val lastCamera = remember { doubleArrayOf(start.lat, start.lon, start.zoom.toDouble()) }
     Scaffold(
         topBar = {
             if (busSearch != null) {
@@ -295,8 +303,12 @@ fun LiveMapScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (mapAvailable) {
-                TrainMap(
+                // Google's map, or the app's own: the other one starts where this one was.
+                val osm = settings.osm || !googleMap
+                key(osm) { TrainMap(
                     if (buses?.mode == true) emptyList() else ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
+                    osm = osm,
+                    last = lastCamera,
                     onStation = { id -> sheets?.onStation?.invoke(id) },
                     onBounds = { b ->
                         notices?.onBounds?.invoke(b)
@@ -304,7 +316,7 @@ fun LiveMapScreen(
                     },
                     buses = buses,
                     pingLoops = LocalMotion.current.loops,
-                )
+                ) }
             } else {
                 TrainList(ui.trains, tx)
             }
@@ -476,7 +488,7 @@ fun LiveMapScreen(
     }
     if (sheet) {
         ModalBottomSheet(onDismissRequest = { sheet = false }) {
-            LayersSheet(settings, country, tx, onSettings, cabLabel = wtx?.t("cabTitle"))
+            LayersSheet(settings, country, tx, onSettings, cabLabel = wtx?.t("cabTitle"), googleMap = googleMap)
         }
     }
 }
@@ -499,6 +511,10 @@ private fun TrainMap(
     start: CameraStart,
     sizeFactor: Double,
     onSelect: (String?) -> Unit,
+    /** The app's own map (OsmMapView) instead of Google's. */
+    osm: Boolean = false,
+    /** Where the map last was: latitude, longitude, Google zoom. Kept up to date here. */
+    last: DoubleArray = doubleArrayOf(start.lat, start.lon, start.zoom.toDouble()),
     onStation: (String) -> Unit,
     onBounds: (DoubleArray) -> Unit,
     buses: BusHooks? = null,
@@ -509,15 +525,36 @@ private fun TrainMap(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Google's map with #255's renderers over it (SceneMapView): lines in
     // tiles; trains, arrows, labels, rings and stations on the canvas above.
-    val view = remember { SceneMapView(context, CameraPosition.fromLatLngZoom(LatLng(start.lat, start.lon), start.zoom)) }
+    // Or the app's own map under the same layers (OsmMapView). A change of
+    // map makes the view anew, where the screen last was.
+    // ([last]: latitude, longitude, Google zoom; the caller keys this on [osm].)
+    val owner = LocalLifecycleOwner.current
+    val view: SceneMap = remember {
+        if (osm) OsmMapView(context, last[0], last[1], last[2].toFloat(), OsmMapView.STYLE_URL)
+        else SceneMapView(context, last[0], last[1], last[2].toFloat())
+    }
     DisposableEffect(lifecycle) {
         lifecycle.addObserver(view)
-        onDispose { lifecycle.removeObserver(view) }
+        onDispose {
+            lifecycle.removeObserver(view)
+            // Leaving for the other map while the screen lives: this one is
+            // closed here (the screen's own end reaches it as an observer).
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+                view.onPause(owner)
+                view.onStop(owner)
+                view.onDestroy(owner)
+            }
+        }
     }
     SideEffect {
         view.onTrainTap = onSelect
         view.onStationTap = onStation
-        view.onViewBounds = onBounds
+        view.onViewBounds = { b ->
+            last[0] = (b[1] + b[3]) / 2
+            last[1] = (b[0] + b[2]) / 2
+            last[2] = b[4] + 1
+            onBounds(b)
+        }
         view.onBusTap = { id -> buses?.onBus?.invoke(id) }
         view.onBusStopTap = { id -> buses?.onStop?.invoke(id) }
         view.onBikeTap = { id -> buses?.onDock?.invoke(id) }
@@ -608,7 +645,7 @@ private fun SearchBar(query: String, tx: WebTexts, onSearch: (String?) -> Unit, 
  * stopped and timetable-only trains; Google's satellite imagery.
  */
 @Composable
-private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit, cabLabel: String? = null) {
+private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts, onSettings: (MapSettings) -> Unit, cabLabel: String? = null, googleMap: Boolean = true) {
     val m = settings.matrix
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         Text(tx.layers, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
@@ -635,16 +672,22 @@ private fun LayersSheet(settings: MapSettings, country: String, tx: NativeTexts,
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SwitchRow(tx.stopped, settings.stopped) { onSettings(settings.copy(stopped = it)) }
         SwitchRow(tx.scheduled, settings.scheduled) { onSettings(settings.copy(scheduled = it)) }
-        SwitchRow(tx.satellite, settings.satellite) { onSettings(settings.copy(satellite = it)) }
+        // The one choice of map: Google's (with its satellite imagery) or OpenStreetMap's.
+        if (googleMap) {
+            SwitchRow(tx.osmMap, settings.osm, "native-osm") { onSettings(settings.copy(osm = it)) }
+            if (!settings.osm) SwitchRow(tx.satellite, settings.satellite) { onSettings(settings.copy(satellite = it)) }
+        } else {
+            Text(tx.osmOnly, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp).testTag("native-osm-only"))
+        }
         if (cabLabel != null) SwitchRow(cabLabel, settings.cab) { onSettings(settings.copy(cab = it)) }
     }
 }
 
 @Composable
-private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, on: Boolean, tag: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = onChange)
+        Switch(checked = on, onCheckedChange = onChange, modifier = if (tag != null) Modifier.testTag(tag) else Modifier)
     }
 }
 

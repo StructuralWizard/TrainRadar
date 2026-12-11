@@ -6,7 +6,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 enum class MorePage { MAIN, LANGS, SETTINGS, ABOUT }
 
 /** What a row does when tapped. */
-enum class MoreAction { PRO, ALERTS, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
+enum class MoreAction { PRO, TRIPS, ALERTS, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
 
 /**
  * One of More's rows (web renderMore's `row()`): [tag] is the web's id, so
@@ -76,6 +76,8 @@ object MoreModel {
         val s = ui.settings
         val onOff = { on: Boolean -> tx.t(if (on) "moreLeftyOn" else "moreLeftyOff") }
         if (ui.pro != null) add(MoreRow(MoreAction.PRO, "more-pro", "TrainRadar Pro", if (ui.pro) "" else "Pro"))
+        // My trips (web renderMore's "trips-btn"): the log, with Pro.
+        if (ui.pro != null) add(MoreRow(MoreAction.TRIPS, "trips-btn", tx.t("tripsTitle"), if (ui.pro) "" else "Pro"))
         // Delay alerts (web renderMore's "alerts-btn"): a switch with Pro, else what Pro gives.
         if (ui.pro != null && ui.alerts != null) {
             add(
