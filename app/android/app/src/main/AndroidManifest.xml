@@ -142,6 +142,9 @@
          "Use my location"; it never leaves the phone. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the phone is online: offline, the native map is the app's own
+         (OpenStreetMap's data) and not Google's. No location, no identifiers. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
