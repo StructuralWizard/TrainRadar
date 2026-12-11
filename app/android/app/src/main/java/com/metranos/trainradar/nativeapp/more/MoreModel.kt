@@ -6,7 +6,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 enum class MorePage { MAIN, LANGS, SETTINGS, ABOUT }
 
 /** What a row does when tapped. */
-enum class MoreAction { PRO, TRIPS, ALERTS, WIDGET, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
+enum class MoreAction { PRO, TRIPS, ALERTS, WIDGET, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, ABOUT, FEEDBACK }
 
 /**
  * One of More's rows (web renderMore's `row()`): [tag] is the web's id, so
@@ -97,8 +97,6 @@ object MoreModel {
         add(MoreRow(MoreAction.DOWNLOADS, "more-downloads", tx.t("downloadsTitle")))
         add(MoreRow(MoreAction.LEFTY, "more-lefty", tx.t("moreLefty"), onOff(s.lefty), on = s.lefty))
         add(MoreRow(MoreAction.TRAIN_SIZE, "more-train-size", tx.t("moreTrainSize"), tx.t(MoreSettings.SIZE_LABELS.getValue(s.trainSize))))
-        // The WebView app, for what isn't native yet (the switch of the preview's time is gone).
-        add(MoreRow(MoreAction.NATIVE_PREVIEW, "more-classic", tx.t("moreClassic")))
         add(MoreRow(MoreAction.ABOUT, "more-about", tx.t("moreAbout")))
         add(MoreRow(MoreAction.FEEDBACK, "more-feedback", tx.t("moreFeedback"), sub = tx.t("moreFeedbackSub"), external = true))
     }
