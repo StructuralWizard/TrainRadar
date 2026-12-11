@@ -886,6 +886,11 @@ feeds unseen. This step keeps the page out of a normal start.
   alerts' intents all still resolve), but becomes a small plain activity:
   it works out what was asked for, starts the native map and finishes.
   Tapped again while the app is open, it leaves the app as it is.
+- The native map has its own task (`taskAffinity`): the entry starts it
+  there. For the icon, Android brings that task forward untouched when it
+  exists; for a link, the entry clears it and the map opens on the link's
+  target, also when the same link is tapped twice. (With one shared task
+  Android only brought the app forward for a repeated link.)
 - The page moves to `ClassicActivity` (the same `BridgeActivity`, not
   exported, no filters). It opens only when the native map can't (no
   build config in the bundle, an error) and in the WebView app's tests.
