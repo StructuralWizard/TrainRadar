@@ -28,6 +28,8 @@ import org.json.JSONObject;
  */
 public class AlertsWorker extends Worker {
     /** Capacitor Preferences' file: the app's settings and favourites. */
+    /** The periodic check's unique name in WorkManager (it must not change: a renamed one would run twice). */
+    static final String WORK = "delay-alerts";
     static final String PREFS = "CapacitorStorage";
     static final int MAX_BYTES = 2_000_000;
 
