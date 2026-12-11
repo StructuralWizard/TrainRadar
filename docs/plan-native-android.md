@@ -470,6 +470,28 @@ of map it offers.
   launcher entry, icon and splash (brand steps 2 and 3), which need the
   native map to start without the WebView.
 
+## Step N4: the native app's own start
+
+- **`NativeStart`** (`nativeapp/start/`): the native map's arguments
+  without the web page. Until now only the page knew the build's
+  addresses and handed them over. They are read from the same file the
+  page reads, `public/js/config.js` in the bundle (the values
+  `tools/build-web.sh` writes: `liveBase`, `rtBase`, `dataBase`,
+  `remoteDataBase`, `busBase`, `reportsBase`, `siteUrl`, `countries`,
+  `hiddenCountries`), then pointed at the country as `CountryRoots.argsFor`
+  does for the picker. The country, language and train size are the ones
+  both apps share (Capacitor Preferences: `country`, `web-settings`);
+  with no country yet, the phone's if offered, else Spain.
+- **Opening on the native map.** With "Native app (preview)" on,
+  `MainActivity` starts the native map as it is created, when the app was
+  started from its icon (not from a link or a widget, and not when the
+  screen is rebuilt). The page still loads underneath: Back returns to
+  it, and the widgets, links and the features not yet native keep
+  working. With the preview off (the default) nothing changes.
+- **Not yet:** a start with no WebView at all (the native app's own
+  launcher entry, icon and splash, brand steps 2 and 3); the last view
+  restored.
+
 ## Step N6: the rail journey planner
 
 - **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,
