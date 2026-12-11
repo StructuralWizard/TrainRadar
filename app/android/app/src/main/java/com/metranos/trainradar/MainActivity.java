@@ -16,7 +16,7 @@ import java.util.List;
  * page"): the launcher's icon, the app links, the widgets, the alerts and
  * the shortcuts all still come here, so nothing on a home screen changes.
  * It loads no page: it works out what was asked for, starts the native
- * map and finishes. The WebView app (ClassicActivity) opens only when the
+ * map (in the map's own task) and finishes. The WebView app (ClassicActivity) opens only when the
  * native map can't, or when asked for by the tests' extra.
  */
 public class MainActivity extends Activity {
@@ -25,18 +25,16 @@ public class MainActivity extends Activity {
     /** An intent's extra: open the WebView app and not the native map. Tests use it. */
     public static final String EXTRA_CLASSIC = "classic";
 
+    /** An intent's extra: start the native map over, whatever is open ("Delete all my data"). */
+    public static final String EXTRA_FRESH = "fresh";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Intent in = getIntent();
         boolean classic = in != null && in.getBooleanExtra(EXTRA_CLASSIC, false);
         NativeStart.StartLink link = classic ? null : link(in);
-        // The icon (or a widget with no link) while the app is open: Android
-        // has brought the app forward with this on top. The app stays as it is.
-        if (!classic && link == null && !isTaskRoot()) {
-            finish();
-            return;
-        }
+        boolean fresh = in != null && in.getBooleanExtra(EXTRA_FRESH, false);
         Intent next = classic ? null : nativeMap(link);
         if (next == null) {
             next = new Intent(this, ClassicActivity.class);
@@ -44,14 +42,14 @@ public class MainActivity extends Activity {
                 next.setAction(in.getAction()).setData(in.getData());
                 if (in.getExtras() != null) next.putExtras(in.getExtras());
             }
-        } else if (!isTaskRoot()) {
-            // A link while the app is open: the map opens again on what the link asks for.
-            next.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        } else {
-            // The native map becomes the task's own start, not this entry's intent: Android
-            // only brings a task forward when it is asked for with the intent it began with,
-            // so the same link or widget row tapped a second time would open nothing.
+        } else if (link != null || fresh) {
+            // A link (or a start over): the map opens again, on what was asked for.
             next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        } else {
+            // The icon, or a widget with no link. The native map lives in its own task
+            // (its taskAffinity in the manifest): when the app is open Android brings that
+            // task forward as it is, and otherwise the map starts.
+            next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
         startActivity(next);
         finish();

@@ -33,6 +33,8 @@
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
             android:exported="true">
 
             <intent-filter>
@@ -72,6 +74,7 @@
              (preview)" is switched on. -->
         <activity
             android:name=".nativeapp.ui.NativeMapActivity"
+            android:taskAffinity="com.metranos.trainradar.map"
             android:exported="false"
             android:theme="@style/AppTheme.NoActionBar" />
 

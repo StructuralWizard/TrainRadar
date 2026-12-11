@@ -293,7 +293,7 @@ private fun deleteAll(activity: Activity) {
     activity.getSharedPreferences(NATIVE_MAP_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     runCatching { WebStorage.getInstance().deleteAllData() }
     runCatching { WidgetRefresh.now(activity) }
-    val start = Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    val start = Intent(activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_FRESH, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     activity.startActivity(start)
     activity.finish()
 }
