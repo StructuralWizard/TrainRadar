@@ -148,6 +148,37 @@ jobs:
               | tail -n 400
             exit 1
           fi
+          # A small phone: the same emulator made 360 dp wide (1080 px at
+          # 480 dpi), the commonest width and narrower than the Pixel's 411.
+          # The native screens' tests again: on 10 December 2026 the native
+          # map was blank on a 360 dp phone and no test saw it.
+          apks=app/android/app/build/outputs/apk
+          "$adb" install -r -t "$apks/debug/app-debug.apk" > /dev/null
+          "$adb" install -r -t "$apks/androidTest/debug/app-debug-androidTest.apk" > /dev/null
+          "$adb" shell wm size 1080x2400
+          "$adb" shell wm density 480
+          "$adb" logcat -c || true
+          tools/ci/instrument-native.sh "360 dp wide" narrow.txt
+          # Large text on that small phone (the system's font size at 1.3):
+          # the hardest case for a row of buttons or a line of text.
+          "$adb" shell settings put system font_scale 1.3
+          "$adb" logcat -c || true
+          tools/ci/instrument-native.sh "360 dp wide, large text" large-text.txt
+          "$adb" shell settings put system font_scale 1.0
+          # A tablet: 800 dp wide (1600 px at 320 dpi), upright.
+          "$adb" shell wm size 1600x2560
+          "$adb" shell wm density 320
+          "$adb" logcat -c || true
+          tools/ci/instrument-native.sh "tablet, 800 dp wide" tablet.txt
+      # For the old-Android job below: the same two APKs.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.apks.outcome == 'success'
+        with:
+          name: android-test-apks
+          path: |
+            app/android/app/build/outputs/apk/debug/app-debug.apk
+            app/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure() || cancelled()
         with:
@@ -156,6 +187,9 @@ jobs:
             app/android/app/build/reports/androidTests
             emulator.log
             logcat.txt
+            narrow.txt
+            large-text.txt
+            tablet.txt
           retention-days: 7
 
       # Try-out build: the deployed site's reference data and the live feeds,
@@ -188,3 +222,67 @@ jobs:
           name: trainradar-debug-apk
           path: trainradar-debug.apk
           retention-days: 14
+
+  # The oldest Android the app installs on (minSdkVersion 26, Android 8.0):
+  # the native screens' tests on it, with the APKs built above. Only the
+  # native screens: this emulator's WebView is from 2017 and does not run
+  # the WebView app, which real Android 8 phones run with an updated one.
+  old:
+    name: native screens on Android 8 (oldest supported)
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-test-apks
+          path: apks
+      - name: Emulator (Android 8.0) and the native screens' tests
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-26;google_apis;x86_64"
+          "$sdk/sdkmanager" "emulator" "platform-tools" "platforms;android-26" "$image" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n old -k "$image" -d pixel --force
+          "$ANDROID_HOME/emulator/emulator" -avd old -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -memory 2048 -accel on > emulator.log 2>&1 &
+          emu=$!
+          adb="$ANDROID_HOME/platform-tools/adb"
+          booted=""
+          for i in $(seq 1 60); do
+            if ! kill -0 "$emu" 2>/dev/null; then echo "::error::the emulator exited"; break; fi
+            if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+              booted=yes; break
+            fi
+            sleep 10
+          done
+          if [ -z "$booted" ]; then
+            echo "::error::the emulator didn't boot; its log:"
+            tail -n 80 emulator.log
+            exit 1
+          fi
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$adb" shell settings put global "$s" 0
+          done
+          find apks -name '*.apk'
+          "$adb" install -r -t "$(find apks -name app-debug.apk)" > /dev/null
+          "$adb" install -r -t "$(find apks -name app-debug-androidTest.apk)" > /dev/null
+          "$adb" logcat -c || true
+          tools/ci/instrument-native.sh "Android 8.0" old.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() || cancelled()
+        with:
+          name: android-old-test-reports
+          path: |
+            emulator.log
+            old.txt
+            logcat.txt
+          retention-days: 7
