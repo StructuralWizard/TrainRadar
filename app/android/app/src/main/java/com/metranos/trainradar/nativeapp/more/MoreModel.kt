@@ -6,7 +6,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 enum class MorePage { MAIN, LANGS, SETTINGS, ABOUT }
 
 /** What a row does when tapped. */
-enum class MoreAction { PRO, TRIPS, ALERTS, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, NATIVE_PREVIEW, ABOUT, FEEDBACK }
+enum class MoreAction { PRO, TRIPS, ALERTS, WIDGET, LANGUAGE, SETTINGS, DOWNLOADS, LEFTY, TRAIN_SIZE, ABOUT, FEEDBACK }
 
 /**
  * One of More's rows (web renderMore's `row()`): [tag] is the web's id, so
@@ -41,6 +41,8 @@ data class MoreUi(
     val message: String? = null,
     /** Delay alerts (Pro) are on; null where they can't be offered (no live bucket to read). */
     val alerts: Boolean? = null,
+    /** The widget row is open: how to add one. */
+    val widgetInfo: Boolean = false,
 )
 
 object MoreModel {
@@ -85,12 +87,16 @@ object MoreModel {
                 else MoreRow(MoreAction.ALERTS, "alerts-btn", tx.t("moreAlerts"), "Pro"),
             )
         }
+        // The home-screen widgets (web renderMore's "widget-btn"): how to add one, with Pro.
+        if (ui.pro != null) {
+            val how = if (ui.pro && ui.widgetInfo) listOfNotNull(tx.t("moreWidgetHow"), tx.t("nativeSpainOnly").takeIf { ui.country != "es" }).joinToString(" ") else null
+            add(MoreRow(MoreAction.WIDGET, "widget-btn", tx.t("moreWidget"), if (ui.pro) "" else "Pro", sub = how))
+        }
         add(MoreRow(MoreAction.LANGUAGE, "more-lang", tx.t("moreLanguage"), tx.t("moreLanguageValue")))
         add(MoreRow(MoreAction.SETTINGS, "more-settings", tx.t("moreSettingsPro")))
         add(MoreRow(MoreAction.DOWNLOADS, "more-downloads", tx.t("downloadsTitle")))
         add(MoreRow(MoreAction.LEFTY, "more-lefty", tx.t("moreLefty"), onOff(s.lefty), on = s.lefty))
         add(MoreRow(MoreAction.TRAIN_SIZE, "more-train-size", tx.t("moreTrainSize"), tx.t(MoreSettings.SIZE_LABELS.getValue(s.trainSize))))
-        add(MoreRow(MoreAction.NATIVE_PREVIEW, "more-native-preview", tx.t("moreNativePreview"), onOff(s.nativePreview), on = s.nativePreview))
         add(MoreRow(MoreAction.ABOUT, "more-about", tx.t("moreAbout")))
         add(MoreRow(MoreAction.FEEDBACK, "more-feedback", tx.t("moreFeedback"), sub = tx.t("moreFeedbackSub"), external = true))
     }

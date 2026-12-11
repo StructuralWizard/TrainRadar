@@ -83,11 +83,13 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         if (granted) setAlerts(true) else message = tx.t("alertsDenied")
     }
 
+    var widgetInfo by remember { mutableStateOf(false) }
     val actions = MoreActions(
         onRow = { a ->
             when (a) {
                 MoreAction.PRO -> activity?.let { entry?.open?.invoke(it, settings.lang) }
                 MoreAction.TRIPS -> if (pro == true) trips = true else activity?.let { entry?.open?.invoke(it, settings.lang) }
+                MoreAction.WIDGET -> if (pro == true) widgetInfo = !widgetInfo else activity?.let { entry?.open?.invoke(it, settings.lang) }
                 MoreAction.ALERTS -> when {
                     // Without Pro: what Pro gives.
                     pro != true -> activity?.let { entry?.open?.invoke(it, settings.lang) }
@@ -105,11 +107,6 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
                     val next = settings.nextTrainSize()
                     store.save(mapOf("train-size" to next))
                     activity?.let { relaunchMap(it, settings.lang, next) }
-                }
-                MoreAction.NATIVE_PREVIEW -> {
-                    // Off: back to the WebView app, which reads the switch on coming back.
-                    store.save(mapOf("native-preview" to ""))
-                    activity?.finish()
                 }
                 MoreAction.FEEDBACK -> openLink(context, MoreModel.ISSUES_URL)
                 MoreAction.DOWNLOADS -> downloads = true
@@ -138,6 +135,7 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
         version = remember(context) { versionName(context) },
         message = message,
         alerts = alertsOn.takeIf { alertsBase.startsWith("https://") },
+        widgetInfo = widgetInfo,
     )
     BrandTheme {
         MoreSheet(

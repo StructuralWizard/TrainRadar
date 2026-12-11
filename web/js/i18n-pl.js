@@ -656,6 +656,7 @@ export const PL = {
   moreGoogleMap: "Mapa Google",
   moreNativePreview: "Aplikacja natywna (podgląd)",
   moreNativeOpen: "Otwórz natywną mapę",
+  moreClassic: "Klasyczna aplikacja",
   moreTrainSize: "Rozmiar pociągów i linii",
   sizeSmall: "Mały",
   sizeMedium: "Średni",

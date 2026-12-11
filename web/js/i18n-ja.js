@@ -654,6 +654,7 @@ export const JA = {
   moreGoogleMap: "Google の地図",
   moreNativePreview: "ネイティブ版アプリ（プレビュー）",
   moreNativeOpen: "ネイティブ版の地図を開く",
+  moreClassic: "従来版アプリ",
   moreTrainSize: "列車と路線のサイズ",
   sizeSmall: "小",
   sizeMedium: "中",

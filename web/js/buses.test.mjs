@@ -385,3 +385,23 @@ test("the WebView app takes only the saved stops the native app wrote", async ()
   assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: "{not json", local }), none);
   assert.deepEqual(reconcileBusStopFavs({ by: "native", shared: '{"id":"490X"}', local }), none);
 });
+
+test("the saved bus routes are published at start, and taken only when the native app wrote them", async () => {
+  const { reconcileBusRouteFavs, parseBusRouteFavs } = await import("./buses.js");
+  const local = parseBusRouteFavs(JSON.stringify([{ route: "38", operator: "Arriva London", lon: -0.12, lat: 51.5 }]));
+  const native = JSON.stringify([{ route: "73", operator: "Arriva London", lon: -0.1, lat: 51.53 }, { route: "38", operator: "Arriva London", lon: -0.12, lat: 51.5 }]);
+  const none = { adopt: null, write: null, mark: null };
+  // At start the list is published and marked, an empty one too: the native app saves only once the mark is there.
+  assert.deepEqual(reconcileBusRouteFavs({ by: null, shared: null, local, first: true }), { adopt: null, write: JSON.stringify(local), mark: "web" });
+  assert.deepEqual(reconcileBusRouteFavs({ by: null, shared: null, local: [], first: true }), { adopt: null, write: "[]", mark: "web" });
+  assert.deepEqual(reconcileBusRouteFavs({ by: "web", shared: null, local, first: true }), { adopt: null, write: JSON.stringify(local), mark: "web" });
+  // On coming back, with nothing from the native app: nothing happens.
+  assert.deepEqual(reconcileBusRouteFavs({ by: "web", shared: native, local }), none);
+  // The native app saved a route: its list is taken, at start too, and never written over first.
+  const taken = reconcileBusRouteFavs({ by: "native", shared: native, local, first: true });
+  assert.deepEqual(taken.adopt.map((r) => r.route), ["73", "38"]);
+  assert.equal(taken.write, null);
+  assert.equal(taken.mark, "web");
+  // A copy that doesn't read as a list is left alone.
+  assert.deepEqual(reconcileBusRouteFavs({ by: "native", shared: "{oops", local }), none);
+});

@@ -52,7 +52,7 @@ class BusViewsTest {
 
     @Test
     fun aBusCardAndAStopSheet() {
-        val card = BusCard("b1", "Bus 24", "TfL", "Heading E", "10 s ago", "24", "Only route 24", "Live position from the Bus Open Data Service (Department for Transport).")
+        val card = BusCard("b1", "Bus 24", "TfL", "Heading E", "10 s ago", "24", false, "Only route 24", "Live position from the Bus Open Data Service (Department for Transport).")
         val stop = StopSheet(
             "490S", "Trafalgar Square (Stop S)", listOf("24", "9"),
             departures = listOf(StopRow("08:05", "24", "towards Pimlico")), departuresNote = null,

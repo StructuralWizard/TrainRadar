@@ -656,6 +656,7 @@ export const NB = {
   moreGoogleMap: "Google-kart",
   moreNativePreview: "Native app (forhåndsvisning)",
   moreNativeOpen: "Åpne det native kartet",
+  moreClassic: "Klassisk app",
   moreTrainSize: "Størrelse på tog og linjer",
   sizeSmall: "Liten",
   sizeMedium: "Middels",

@@ -35,6 +35,15 @@ import com.metranos.trainradar.nativeapp.country.CountrySwitch
 import com.metranos.trainradar.nativeapp.location.LocationReader
 import com.metranos.trainradar.nativeapp.more.MoreHost
 import com.metranos.trainradar.nativeapp.pro.Pro
+import com.metranos.trainradar.nativeapp.pro.ProFeature
+import com.metranos.trainradar.nativeapp.pro.collectPro
+import com.metranos.trainradar.nativeapp.pro.rememberProGate
+import com.metranos.trainradar.nativeapp.start.NativeStart
+import com.metranos.trainradar.nativeapp.history.HistoryDialog
+import com.metranos.trainradar.nativeapp.history.HistoryHooks
+import com.metranos.trainradar.nativeapp.history.HistoryModel
+import com.metranos.trainradar.nativeapp.history.HistoryView
+import com.metranos.trainradar.nativeapp.history.LocalHistory
 import kotlinx.coroutines.Job
 import com.metranos.trainradar.nativeapp.engine.AssetDataSource
 import com.metranos.trainradar.nativeapp.engine.CachedDataSource
@@ -55,10 +64,15 @@ import com.metranos.trainradar.nativeapp.mixed.EngineMixed
 import com.metranos.trainradar.NativeTrips
 import com.metranos.trainradar.WidgetRefresh
 import com.metranos.trainradar.nativeapp.commute.Commute
+import com.metranos.trainradar.nativeapp.route.Routes
+import com.metranos.trainradar.nativeapp.commute.CommuteStation
 import com.metranos.trainradar.nativeapp.commute.CommuteHooks
 import com.metranos.trainradar.nativeapp.commute.CommuteModel
 import com.metranos.trainradar.nativeapp.commute.LocalCommutes
 import com.metranos.trainradar.nativeapp.favs.FavHooks
+import com.metranos.trainradar.nativeapp.trips.LocalTripLog
+import com.metranos.trainradar.nativeapp.trips.TripLogHooks
+import com.metranos.trainradar.nativeapp.trips.TripLogModel
 import com.metranos.trainradar.nativeapp.favs.FavModel
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.more.MorePro
@@ -161,6 +175,14 @@ class NativeMapActivity : ComponentActivity() {
                         getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.STOP_FAVS_KEY, v).putString(Buses.STOP_FAVS_BY, "native").apply()
                         WidgetRefresh.now(applicationContext)
                     },
+                    // The saved routes: the WebView app's list, once it has published it (its mark).
+                    readRouteFavs = {
+                        val shared = getSharedPreferences("CapacitorStorage", MODE_PRIVATE)
+                        if (shared.contains(Buses.ROUTE_FAVS_BY)) shared.getString(Buses.ROUTE_FAVS_KEY, null) ?: "[]" else null
+                    },
+                    writeRouteFavs = { v ->
+                        getSharedPreferences("CapacitorStorage", MODE_PRIVATE).edit().putString(Buses.ROUTE_FAVS_KEY, v).putString(Buses.ROUTE_FAVS_BY, "native").apply()
+                    },
                 )
             }
         }
@@ -196,6 +218,20 @@ class NativeMapActivity : ComponentActivity() {
             initializer {
                 val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
                 CommuteModel(store, args.country, webTexts, isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) }, onSaved = { WidgetRefresh.now(applicationContext) })
+            }
+        }
+    }
+
+    /** Step N5: "I'm on this train": the trips log the WebView app keeps. */
+    private val tripLog: TripLogModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                TripLogModel(
+                    store,
+                    isPro = { MorePro.isPro(applicationContext, store, System.currentTimeMillis()) },
+                    trainNow = { number, tripId -> (model as? EngineMapViewModel)?.trainNow(number, tripId) },
+                )
             }
         }
     }
@@ -263,12 +299,26 @@ class NativeMapActivity : ComponentActivity() {
         // (OpenStreetMap's data), which every phone can show.
         val mapAvailable = mapAvailable(this)
         val googleMap = mapAvailable && online(this)
+        val osmMap = osmCapable(this)
         enableEdgeToEdge()
         // Read the feeds only while the screen is visible.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { m.run() } }
+        // The trips in progress are followed while the screen shows (My trips, step N5).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(TripLogModel.TRACK_MS)
+                    tripLog.track()
+                }
+            }
+        }
         val n = if (m is EngineMapViewModel) notices else null
         if (n != null) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { n.run() } }
+        val first = intent.getBooleanExtra(EXTRA_FIRST, false)
         setContent {
+            // The app's first screen: Back leaves the app, not to the page loaded underneath.
+            // (Declared first: the sheets' own Back handlers, declared later, come before it.)
+            androidx.activity.compose.BackHandler(enabled = first) { finishAffinity() }
             // The brand theme: colours, Nunito and Inter, motion that follows "Remove animations".
             BrandTheme {
                 val ui by m.ui.collectAsStateWithLifecycle()
@@ -313,6 +363,7 @@ class NativeMapActivity : ComponentActivity() {
                     // Read the tiles only while the screen is visible.
                     LifecycleStartEffect(busMode) {
                         bm.reloadStopFavs()
+                        bm.reloadRouteFavs()
                         bm.start()
                         onStopOrDispose { bm.pause() }
                     }
@@ -325,7 +376,7 @@ class NativeMapActivity : ComponentActivity() {
                         search = bm.search.collectAsStateWithLifecycle().value, onSearch = bm::search, onPickStop = bm::pickStop, onPickRoute = bm::pickRoute,
                         focus = bm.focus.collectAsStateWithLifecycle().value,
                         journey = bm.journey.collectAsStateWithLifecycle().value, onJourneyEnd = bm::journeyEnd, onJourneyClose = bm::closeJourney,
-                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock, onStopFav = bm::toggleStopFav,
+                        bikes = bikesUi, onBikes = bm::setBikes, onDock = bm::tapDock, onStopFav = bm::toggleStopFav, onRouteFav = bm::toggleRouteFav,
                     )
                 } else {
                     null
@@ -377,6 +428,7 @@ class NativeMapActivity : ComponentActivity() {
                 LifecycleStartEffect(Unit) {
                     favs.reload()
                     commutes.reload()
+                    tripLog.reload()
                     onStopOrDispose {}
                 }
                 val favHooks = if (m is EngineMapViewModel) FavHooks(favUi, favs::toggleStation, favs::toggleTrain) else null
@@ -403,9 +455,37 @@ class NativeMapActivity : ComponentActivity() {
                     onSwap = commutes::swap,
                     onRemove = commutes::remove,
                 ) else null
-                CompositionLocalProvider(LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
+                // Spain's delay history, from the history server the WebView app asks too.
+                val historyModel = remember {
+                    NativeStart.configText(applicationContext, "apiBase")
+                        .takeIf { args.country == "es" && it.startsWith("https://") && it.endsWith("/") }
+                        ?.let { base -> HistoryModel(base) { url -> String(com.metranos.trainradar.nativeapp.live.Https.get(url), Charsets.UTF_8) } }
+                }
+                var historyView by remember { mutableStateOf<HistoryView?>(null) }
+                val historyHooks = remember(historyModel) { historyModel?.let { HistoryHooks { v -> historyView = v } } }
+                val hv = historyView
+                if (hv != null && historyModel != null) {
+                    val gate = rememberProGate(args.lang)
+                    val pro by gate.collectPro()
+                    HistoryDialog(
+                        hv, historyModel, pro, remember { NativeStart.configText(applicationContext, "historySince") }, Format(webTexts, args.zone),
+                        onPro = { gate.open(ProFeature.HISTORY) }, onLink = ::openLink, onClose = { historyView = null },
+                    )
+                }
+                val tripsOn by tripLog.active.collectAsStateWithLifecycle()
+                val tripHooks = if (m is EngineMapViewModel) {
+                    val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
+                    TripLogHooks(tripsOn, MorePro.isPro(applicationContext, store, System.currentTimeMillis())) { number, tripId ->
+                        // Without Pro: what Pro gives.
+                        if (!tripLog.toggle(number, tripId)) MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang)
+                    }
+                } else {
+                    null
+                }
+                CompositionLocalProvider(LocalTripLog provides tripHooks, LocalHistory provides historyHooks, LocalCommutes provides commuteHooks, LocalFavs provides favHooks, LocalNoticeShare provides shareNotice, LocalReports provides reportHooks, LocalStepFree provides stepFree) { LiveMapScreen(
                     ui, card, layers, near, current, args.country, args.start, args.sizeFactor, tx, true, location,
                     googleMap = googleMap,
+                    osmMap = osmMap,
                     onSelect = m::select,
                     onSettings = {
                         current = it
@@ -415,7 +495,8 @@ class NativeMapActivity : ComponentActivity() {
                         (m as? EngineMapViewModel)?.setCab(it.cab)
                     },
                     onLocation = ::toggleLocation,
-                    onBack = { finish() },
+                    onBack = { if (first) finishAffinity() else finish() },
+                    showBack = !first,
                     sheets = sheets,
                     notices = hooks,
                     onMore = { more = true },
@@ -439,7 +520,24 @@ class NativeMapActivity : ComponentActivity() {
                             kotlinx.coroutines.delay(8_000)
                             routes.startGoAlerts()
                         }
-                    })
+                    }, onSave = { i ->
+                        // "Save to my commutes" (step N5): the journey's trains on the commute between its ends.
+                        val f = Format(webTexts, args.zone)
+                        val j = routes.journeyAt(i)
+                        val legs = j?.let { Routes.saveLegs(f, it) }
+                        val all = (m as? EngineMapViewModel)?.stations().orEmpty()
+                        val from = all.firstOrNull { it.id == legs?.firstOrNull()?.from }
+                        val to = all.firstOrNull { it.id == legs?.lastOrNull()?.to }
+                        if (j != null && legs != null && from != null && to != null) {
+                            // The days default from the day the journey leaves, in the country's time zone.
+                            val isoDay = java.time.Instant.ofEpochSecond(j.dep).atZone(f.zoneId).dayOfWeek.value
+                            val saved = commutes.saveJourney(
+                                CommuteStation(from.id, from.name, from.lon, from.lat), CommuteStation(to.id, to.name, to.lon, to.lat), legs, isoDay,
+                            )
+                            // Without Pro: what Pro gives.
+                            if (!saved) MorePro.entry?.open?.invoke(this@NativeMapActivity, args.lang)
+                        }
+                    }, saveNote = commuteUi.message)
                 }
                 if (n != null && m is EngineMapViewModel) {
                     NoticesHost(
@@ -541,6 +639,9 @@ class NativeMapActivity : ComponentActivity() {
         /** The web app's arguments, as JSON (NativeMapArgs). */
         const val EXTRA_ARGS = "args"
 
+        /** The app opened on this screen (MainActivity): it is the app's first screen, and Back leaves the app. */
+        const val EXTRA_FIRST = "first"
+
         private const val KEY_META = "com.google.android.geo.API_KEY"
 
         /** The intent that opens it; null when the arguments aren't ones it accepts. */
@@ -569,6 +670,16 @@ class NativeMapActivity : ComponentActivity() {
             } catch (e: SecurityException) {
                 true
             }
+        }
+
+        /**
+         * The app's own map can be drawn: MapLibre's OpenGL ES build needs
+         * OpenGL ES 3.0, and stops the app on a phone without it. There the
+         * map isn't created at all (Google's only, or the trains as a list).
+         */
+        fun osmCapable(context: Context): Boolean {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return false
+            return am.deviceConfigurationInfo.reqGlEsVersion >= 0x00030000
         }
 
         /** Google's map can be shown: a Maps key in the build and Google Play services. */

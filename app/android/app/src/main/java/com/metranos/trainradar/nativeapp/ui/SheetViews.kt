@@ -49,6 +49,9 @@ import com.metranos.trainradar.nativeapp.favs.Favs
 import com.metranos.trainradar.nativeapp.commute.CommuteChips
 import com.metranos.trainradar.nativeapp.commute.CommuteStation
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
+import com.metranos.trainradar.nativeapp.history.HistoryLink
+import com.metranos.trainradar.nativeapp.history.HistoryView
+import com.metranos.trainradar.nativeapp.trips.TripChip
 import com.metranos.trainradar.nativeapp.plan.DayRun
 import com.metranos.trainradar.nativeapp.plan.TrainDayList
 import com.metranos.trainradar.nativeapp.plan.When
@@ -154,10 +157,16 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }
         }
+        // My trips (step N5): "I'm on this train".
+        TripChip(s.number, s.tripId, tx)
         FavMessage()
         NoticeShareChip(s.tripId, s.number, tx)
         // Travellers' reports (the UK): the counts, and "Tell other travellers".
         ReportSection(s.tripId, s.number, tx)
+        // Spain: the line's and the train's past delays.
+        if (s.historyLine != null && s.number.isNotEmpty()) {
+            HistoryLink(HistoryView(false, s.number, listOf(s.route, s.number).filter { it.isNotEmpty() }.joinToString(" "), s.historyLine, s.historyProduct), tx)
+        }
         s.video?.let { v ->
             SectionTitle(tx.t("cabTrain"))
             CabRow(v, a.onLink)
@@ -268,6 +277,7 @@ fun StationSheetView(s: StationSheet, arriving: Boolean, back: String?, tx: WebT
         }
         // Commutes (step N5): "I leave from here" / "I go here".
         CommuteChips(CommuteStation(s.id, s.name, s.lon, s.lat), tx)
+        HistoryLink(HistoryView(true, s.id, tx.t("histTitleStation", "name" to s.name)), tx)
         a.onRouteFrom?.let { go ->
             TextButton(onClick = { go(s.id) }, modifier = Modifier.testTag("station-route")) { Text(tx.t("routeFromHere")) }
         }

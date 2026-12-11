@@ -101,6 +101,65 @@ object Commutes {
         return CommuteAdded(CommuteState(list, list.size - 1, null), true)
     }
 
+    private val ID = Regex("^[A-Za-z0-9._-]{1,40}$")
+    private val HM = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+
+    /** One train of a journey to save: its ids, its ends, and its times as "HH:MM" in the country's time zone. */
+    data class SaveLeg(
+        val number: String,
+        val tripId: String,
+        val route: String,
+        val from: String,
+        val fromName: String,
+        val to: String,
+        val toName: String,
+        val dep: String,
+        val arr: String,
+        /** Walking before this train (a change to a nearby station), seconds. */
+        val walk: Int = 0,
+    )
+
+    /**
+     * A journey as the web saves one (commutes.js journeyToSave and
+     * parseJourney): its trains, the days (weekdays, or that weekend day:
+     * [isoDay] 1 Monday … 7 Sunday), a reminder 30 minutes before and every
+     * alert on. Null when it isn't one the web would keep: no train or more
+     * than four, an id or a time out of shape.
+     */
+    fun journeyToSave(legs: List<SaveLeg>, isoDay: Int): JsObject? {
+        if (legs.isEmpty() || legs.size > 4) return null
+        if (legs.any { !ID.matches(it.number) || !ID.matches(it.from) || !ID.matches(it.to) || !HM.matches(it.dep) || !HM.matches(it.arr) }) return null
+        val out = legs.map { l ->
+            linkedMapOf<String, Any?>(
+                "number" to l.number, "trip_id" to l.tripId.take(80), "route" to l.route.take(20),
+                "from" to l.from, "from_name" to l.fromName.take(80), "to" to l.to, "to_name" to l.toName.take(80),
+                "dep" to l.dep, "arr" to l.arr, "walk" to (if (l.walk in 1..3599) l.walk else 0).toDouble(),
+            )
+        }
+        val days = if (isoDay <= 5) listOf(1.0, 2.0, 3.0, 4.0, 5.0) else listOf(isoDay.toDouble())
+        return linkedMapOf(
+            "legs" to out,
+            "days" to days,
+            "remind" to 30.0,
+            "notify" to linkedMapOf<String, Any?>("delay" to true, "risk" to true, "remind" to true, "platform" to true, "stations" to true),
+        )
+    }
+
+    /**
+     * Save [journey] on the commute between [from] and [to], adding the
+     * commute when it is new (commutes.js saveJourney). It becomes the one
+     * in use; a journey already saved on it is replaced, as in the web.
+     */
+    fun saveJourney(s: CommuteState, from: CommuteStation, to: CommuteStation, journey: JsObject?): CommuteAdded {
+        if (journey == null || from.id == to.id) return CommuteAdded(s, false)
+        val c = Commute(from, to, journey)
+        val at = s.list.indexOfFirst { it.key == c.key }
+        if (at >= 0) return CommuteAdded(s.copy(list = s.list.mapIndexed { i, x -> if (i == at) x.copy(journey = journey) else x }, active = at), true)
+        if (s.list.size >= MAX) return CommuteAdded(s, added = false, full = true)
+        val list = s.list + c
+        return CommuteAdded(s.copy(list = list, active = list.size - 1), true)
+    }
+
     fun select(s: CommuteState, i: Int): CommuteState = if (i in s.list.indices) s.copy(active = i) else s
 
     /** Swap the commute in use's ends (the saved reverse, if there is one; a saved journey stays with its way). */

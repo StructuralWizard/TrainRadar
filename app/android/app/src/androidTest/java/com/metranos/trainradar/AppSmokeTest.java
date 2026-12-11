@@ -38,7 +38,11 @@ public class AppSmokeTest {
             "JSON.stringify({ navigation: (performance.getEntriesByType('navigation')[0] || {}).type, sinceLoadMs: Math.round(performance.now()) })";
 
     @Rule
-    public ActivityScenarioRule<MainActivity> rule = new ActivityScenarioRule<>(MainActivity.class);
+    public ActivityScenarioRule<MainActivity> rule = new ActivityScenarioRule<>(
+            // The WebView page itself: the app would open on the native map first.
+            new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .setClass(androidx.test.core.app.ApplicationProvider.getApplicationContext(), MainActivity.class)
+                    .putExtra(MainActivity.EXTRA_CLASSIC, true));
 
     /** Whether this test marked its page (markPage), so a reload can be told. */
     private static boolean marked;

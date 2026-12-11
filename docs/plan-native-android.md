@@ -530,6 +530,31 @@ of map it offers.
   launcher entry, icon and splash, brand steps 2 and 3); the last view
   restored.
 
+## Native all the time (no switch)
+
+The maintainer's decision of 10 December 2026: "I don't want to have a
+toggle. I only want the app to be native." From this step the Android app
+**is** the native one:
+
+- **It opens on the native map**, always (`MainActivity.openNativeFirst`
+  no longer asks the preview's switch). There the bar has no arrow back,
+  its title is "TrainRadar", and Back leaves the app.
+- **The switch is gone** from both More sheets ("Native app (preview)").
+  The stored `native-preview` value is no longer read.
+- **The WebView app is the "classic app"**: the native More sheet's
+  "Classic app" row (`more-classic`, text `moreClassic` in every
+  language) brings it to the front, for what isn't native yet (below).
+  Its own More keeps "Open the native map". The page still loads under
+  the native map at start: the widgets, the shortcuts and the links go
+  through it, and a train's or a station's link then opens natively.
+- **Tests** of the WebView app start it with the `classic` extra.
+
+Still only in the classic app when this was written: logging a trip
+("I'm on this train"), a journey's exact trains saved with a commute,
+saved bus routes, the delay history, the replay and the notices history
+(Spain), sending a traveller's report's "Delete my reports", the image
+card, and Google's map in the WebView.
+
 ## Step N6: the rail journey planner
 
 - **Origin → destination** (`nativeapp/route/`; `web/js/route.js`,
@@ -641,6 +666,21 @@ Built in parts; the first is the map's Buses mode.
   backend) isn't built.
 - **Not yet:** saved stops and routes (with favourites, N4), the step-free option (it needs the stations' access data), the coverage shade when zoomed out; mixed rail-and-bus journeys
   and "Go" mode; travellers' reports.
+
+## Step N7: saved bus routes
+
+- **The star on a bus's card** saves or forgets its route (with where the
+  bus is, which is where the map goes for it), as the WebView app's
+  `toggleBusRouteFav`. The saved routes show under the bus search while
+  nothing is typed; a tap goes to one, only that route shown.
+- **Shared the way the saved stops are.** The WebView app kept the routes
+  in its own storage only. It now publishes them in Capacitor Preferences
+  (`bus-route-favs`) at start and on each save, marked `web`
+  (`bus-route-favs-by`); the native app marks what it writes `native`,
+  and the WebView app then takes that list at start and on resume
+  (`syncBusRouteFavs`, `buses.js` reconcileBusRouteFavs). **The native
+  app offers the star only once that mark is there**, so its first save
+  can't stand in for a list it never saw.
 
 ## Step N8: the long tail
 

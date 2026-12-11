@@ -19,7 +19,7 @@ import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo,
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks, tripForAlerts } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, BUS_STOP_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, reconcileBusRouteFavs, BUS_STOP_FAVS_BY, BUS_ROUTE_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1832,12 +1832,29 @@ async function syncBusStopFavs(first = false) {
   renderFavourites();
 }
 let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
+// The saved bus routes, shared with the native app the same way (its star
+// on a bus's card): a copy in Preferences, taken here only when the native
+// app wrote it (`bus-route-favs-by`: "native").
+async function syncBusRouteFavs(first = false) {
+  if (CONFIG.platform !== "android") return;
+  const by = await prefs.get(BUS_ROUTE_FAVS_BY).catch(() => null);
+  const shared = by === "native" ? await prefs.get(BUS_ROUTE_FAVS_KEY).catch(() => null) : null;
+  const r = reconcileBusRouteFavs({ by, shared, local: busRouteFavs, first });
+  if (r.write !== null) await prefs.set(BUS_ROUTE_FAVS_KEY, r.write).catch(() => {});
+  if (r.mark) await prefs.set(BUS_ROUTE_FAVS_BY, r.mark).catch(() => {});
+  if (!r.adopt) return;
+  busRouteFavs = r.adopt;
+  store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
+  renderFavourites();
+}
 function saveBusFavs() {
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
   store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
   if (CONFIG.platform === "android") {
     prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
     prefs.set(BUS_STOP_FAVS_BY, "web").catch(() => {});
+    prefs.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs)).catch(() => {});
+    prefs.set(BUS_ROUTE_FAVS_BY, "web").catch(() => {});
   }
   haptic?.();
   renderBusChips(); // the panel's list of saved stops
@@ -4480,12 +4497,13 @@ function setGoogleMap(on) {
  * has "Open the native map": this country's trains on a native screen, the
  * engine and its data as here. The WebView app stays the app. */
 const NATIVE_PREVIEW_KEY = "native-preview";
+/** The Android app is the native one (the maintainer's decision of 10
+ * December 2026: native all the time, no switch): it opens on the native
+ * map, and a train's or a station's link goes there. This page is the
+ * "classic app", reached from the native More sheet, for what isn't native
+ * yet. The stored switch of the preview's time is no longer read. */
 function nativePreviewOn() {
-  return googleMapOffered && store.get(NATIVE_PREVIEW_KEY) === "1";
-}
-function setNativePreview(on) {
-  store.set(NATIVE_PREVIEW_KEY, on ? "1" : "");
-  renderMore();
+  return CONFIG.platform === "android" && appNative.available();
 }
 function openNativeMap(open = "") {
   // This country's bases (applyCountry): the live bucket with its
@@ -4571,9 +4589,6 @@ function renderMore() {
       row("train", t(lang, "moreTrainSize"), t(lang, SIZE_LABELS[trainSize()]), nextTrainSize, "more-train-size"),
       googleMapOffered
         ? row("map", t(lang, "moreGoogleMap"), t(lang, store.get(GOOGLE_MAP_KEY) === "1" ? "moreLeftyOn" : "moreLeftyOff"), () => setGoogleMap(store.get(GOOGLE_MAP_KEY) !== "1"), "more-google-map", { "aria-pressed": String(store.get(GOOGLE_MAP_KEY) === "1") })
-        : null,
-      googleMapOffered
-        ? row("train", t(lang, "moreNativePreview"), t(lang, nativePreviewOn() ? "moreLeftyOn" : "moreLeftyOff"), () => setNativePreview(!nativePreviewOn()), "more-native-preview", { "aria-pressed": String(nativePreviewOn()) })
         : null,
       nativePreviewOn() ? row("map", t(lang, "moreNativeOpen"), "", openNativeMap, "more-native-open") : null,
       row("info", t(lang, "moreAbout"), "", () => {
@@ -6303,14 +6318,20 @@ loadAlertsOn();
 // Again on coming back to the app: the native app's More sheet
 // (NativeAlerts) switches the alerts in the same setting.
 onResume(() => loadAlertsOn());
-prefs
-  .get(TRIPS_KEY)
-  .then((v) => {
-    trips = parseTrips(v);
-    // Once Pro is known: arrivals missed while the app was closed.
-    setTimeout(() => fillArrivals(), 5000);
-  })
-  .catch(() => {});
+const loadTrips = () =>
+  prefs
+    .get(TRIPS_KEY)
+    .then((v) => {
+      trips = parseTrips(v);
+      renderTrips();
+    })
+    .catch(() => {});
+// Once Pro is known: arrivals missed while the app was closed.
+loadTrips().then(() => setTimeout(() => fillArrivals(), 5000));
+// Again on coming back to the app: the native app (nativeapp/trips) logs
+// and deletes trips in the same log, and one read only at start would miss
+// them, then write over them at the next save here.
+onResume(() => loadTrips());
 onResume(() => fillArrivals());
 syncNoticesSeen().catch(() => {});
 onResume(() => syncNoticesSeen().catch(() => {}));
@@ -6340,6 +6361,8 @@ onResume(() => pullSharedSettings());
 syncReports().catch(() => {});
 syncBusStopFavs(true).catch(() => {});
 onResume(() => syncBusStopFavs().catch(() => {}));
+syncBusRouteFavs(true).catch(() => {});
+onResume(() => syncBusRouteFavs().catch(() => {}));
 onResume(() => syncReports().catch(() => {}));
 // Back from the native map with another country chosen there: show it here too.
 if (ANDROID)

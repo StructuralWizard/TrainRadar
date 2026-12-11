@@ -657,6 +657,7 @@ export const ZH = {
   moreGoogleMap: "Google 地图",
   moreNativePreview: "原生应用（预览）",
   moreNativeOpen: "打开原生地图",
+  moreClassic: "经典版应用",
   moreTrainSize: "列车和线路大小",
   sizeSmall: "小",
   sizeMedium: "中",

@@ -94,6 +94,13 @@ object NativeStart {
     /** "Native app (preview)" is on (the WebView app mirrors its switch in the shared settings). */
     fun previewOn(context: Context): Boolean = shared(context)["native-preview"] == "1"
 
+    /** One text of the build's config (config.js `key: "value"`), "" when missing. */
+    fun configText(context: Context, key: String): String = try {
+        text(context.assets.open(CONFIG_ASSET).bufferedReader().use { it.readText() }, key)
+    } catch (e: java.io.IOException) {
+        ""
+    }
+
     /** The native map's arguments for this phone now, or null (the WebView app opens instead). */
     fun args(context: Context): NativeMapArgs? {
         val js = try {
