@@ -496,6 +496,40 @@ object Buses {
     fun toggleStopFav(list: List<BusStop>, stop: BusStop): List<BusStop> =
         if (list.any { it.id == stop.id }) list.filter { it.id != stop.id } else (listOf(stop.copy(routes = emptyList())) + list).take(FAVS_MAX)
 
+    // ---- Saved bus routes (the bus card's star), newest first ----
+
+    const val ROUTE_FAVS_KEY = "bus-route-favs"
+
+    /** Who wrote the saved routes last, as [STOP_FAVS_BY]. */
+    const val ROUTE_FAVS_BY = "bus-route-favs-by"
+    private val FAV_ROUTE = Regex("^[A-Za-z0-9 ._-]{1,12}$")
+
+    /** The saved routes as the web keeps them (`[{route, operator, lon, lat}]`: where the map goes for one), thirty at most. */
+    fun parseRouteFavs(json: String?): List<RouteHit> {
+        val a = runCatching { JSONArray(json ?: "[]") }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { f ->
+            val route = if (f.isNull("route")) "" else f.optString("route")
+            val lon = f.optDouble("lon")
+            val lat = f.optDouble("lat")
+            if (f.opt("route") !is String || !FAV_ROUTE.matches(route) || !lon.isFinite() || !lat.isFinite()) return@mapNotNull null
+            RouteHit(route, (if (f.isNull("operator")) "" else f.optString("operator")).take(80), lon, lat)
+        }.take(FAVS_MAX)
+    }
+
+    /** As the web writes them. */
+    fun routeFavsJson(list: List<RouteHit>): String {
+        val a = JSONArray()
+        for (r in list) a.put(JSONObject().put("route", r.route).put("operator", r.operator).put("lon", r.lon).put("lat", r.lat))
+        return a.toString()
+    }
+
+    /** buses.js sameBusRoute: the same number run by the same operator. */
+    fun sameRoute(a: RouteHit, b: RouteHit) = a.route == b.route && a.operator == b.operator
+
+    /** Save or forget a route: a new one goes first; thirty at most. */
+    fun toggleRouteFav(list: List<RouteHit>, r: RouteHit): List<RouteHit> =
+        if (list.any { sameRoute(it, r) }) list.filter { !sameRoute(it, r) } else (listOf(r) + list).take(FAVS_MAX)
+
     // ---- Search (the Worker's /v1/search) ----
 
     const val SEARCH_MIN = 2

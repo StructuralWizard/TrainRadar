@@ -19,7 +19,7 @@ import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo,
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks, tripForAlerts } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, BUS_STOP_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, reconcileBusRouteFavs, BUS_STOP_FAVS_BY, BUS_ROUTE_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
@@ -1832,12 +1832,29 @@ async function syncBusStopFavs(first = false) {
   renderFavourites();
 }
 let busRouteFavs = parseBusRouteFavs(store.get(BUS_ROUTE_FAVS_KEY));
+// The saved bus routes, shared with the native app the same way (its star
+// on a bus's card): a copy in Preferences, taken here only when the native
+// app wrote it (`bus-route-favs-by`: "native").
+async function syncBusRouteFavs(first = false) {
+  if (CONFIG.platform !== "android") return;
+  const by = await prefs.get(BUS_ROUTE_FAVS_BY).catch(() => null);
+  const shared = by === "native" ? await prefs.get(BUS_ROUTE_FAVS_KEY).catch(() => null) : null;
+  const r = reconcileBusRouteFavs({ by, shared, local: busRouteFavs, first });
+  if (r.write !== null) await prefs.set(BUS_ROUTE_FAVS_KEY, r.write).catch(() => {});
+  if (r.mark) await prefs.set(BUS_ROUTE_FAVS_BY, r.mark).catch(() => {});
+  if (!r.adopt) return;
+  busRouteFavs = r.adopt;
+  store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
+  renderFavourites();
+}
 function saveBusFavs() {
   store.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs));
   store.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs));
   if (CONFIG.platform === "android") {
     prefs.set(BUS_STOP_FAVS_KEY, JSON.stringify(busStopFavs)).catch(() => {});
     prefs.set(BUS_STOP_FAVS_BY, "web").catch(() => {});
+    prefs.set(BUS_ROUTE_FAVS_KEY, JSON.stringify(busRouteFavs)).catch(() => {});
+    prefs.set(BUS_ROUTE_FAVS_BY, "web").catch(() => {});
   }
   haptic?.();
   renderBusChips(); // the panel's list of saved stops
@@ -6329,6 +6346,8 @@ onResume(() => pullSharedSettings());
 syncReports().catch(() => {});
 syncBusStopFavs(true).catch(() => {});
 onResume(() => syncBusStopFavs().catch(() => {}));
+syncBusRouteFavs(true).catch(() => {});
+onResume(() => syncBusRouteFavs().catch(() => {}));
 onResume(() => syncReports().catch(() => {}));
 // Back from the native map with another country chosen there: show it here too.
 if (ANDROID)
