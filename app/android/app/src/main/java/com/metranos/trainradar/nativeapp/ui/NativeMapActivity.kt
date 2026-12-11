@@ -522,6 +522,9 @@ class NativeMapActivity : ComponentActivity() {
                     )
                 }
                 val tripsOn by tripLog.active.collectAsStateWithLifecycle()
+                // "Am I on this train?" sure of it: the trip logs itself (Pro).
+                val sure = near?.sure
+                LaunchedEffect(sure) { sure?.let { tripLog.auto(it.first, it.second) } }
                 val tripHooks = if (m is EngineMapViewModel) {
                     val store = PrefsKeyValues(getSharedPreferences("CapacitorStorage", MODE_PRIVATE))
                     TripLogHooks(tripsOn, MorePro.isPro(applicationContext, store, System.currentTimeMillis())) { number, tripId ->

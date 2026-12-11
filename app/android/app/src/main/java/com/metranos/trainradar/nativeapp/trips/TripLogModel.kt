@@ -71,6 +71,22 @@ class TripLogModel(
         return true
     }
 
+    /**
+     * "Am I on this train?" is sure (main.js: logged by itself, Pro): the
+     * trip starts as if its button had been tapped, marked "onboard"; not
+     * when that train's trip is already in progress.
+     */
+    fun auto(number: String, tripId: String?) {
+        if (!isPro() || number.isEmpty() || TripLog.active(read(), number) != null) return
+        viewModelScope.launch {
+            val (info, route) = trainNow(number, tripId?.ifEmpty { null }) ?: return@launch
+            val i = obj(info) ?: return@launch
+            val now = read()
+            val next = TripLog.start(now, i, obj(route), clock().toDouble(), "onboard")
+            if (next !== now) save(next)
+        }
+    }
+
     /** Follow the trips in progress (the caller calls this every 15 s or so). */
     suspend fun track() {
         if (!isPro() || _active.value.isEmpty()) return

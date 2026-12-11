@@ -98,6 +98,8 @@ data class NearUi(
     val onboard: String? = null,
     /** The matched train's key, to open it. */
     val onboardKey: String? = null,
+    /** The train the phone is surely on (a match with high confidence): its number and trip, for the trip log. */
+    val sure: Pair<String, String>? = null,
 )
 
 /** The engine's nearestStationsJson. */
@@ -114,6 +116,18 @@ fun nearStations(json: String): List<NearStation> {
  * sentence, and the best candidate's key when it is a match. [titleOf]
  * names a train by its engine index ("Train 2K36 · LM"), [keyOf] gives its key.
  */
+/**
+ * The engine's onboardJson when it is sure (main.js: a match, its first
+ * candidate of high confidence and on the map): that train's engine index,
+ * or null.
+ */
+fun onboardSure(json: String): Int? {
+    val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
+    if (o.optString("status") != "match") return null
+    val first = o.optJSONArray("candidates")?.optJSONObject(0) ?: return null
+    return first.optInt("index", -1).takeIf { it >= 0 && first.optString("confidence") == "high" }
+}
+
 fun onboardSentence(json: String, tx: NativeTexts, titleOf: (Int) -> String?, keyOf: (Int) -> String?): Pair<String?, String?> {
     val o = JSONObject(json)
     val cands = o.optJSONArray("candidates") ?: JSONArray()
@@ -724,7 +738,10 @@ class EngineMapViewModel(
             val (sentence, key) = runCatching {
                 onboardSentence(e.onboardJson(), tx, { i -> if (i < 0) null else cardFromTrainJson(e.trainJson(i, now), tx)?.title }, { i -> keyAt[i] })
             }.getOrDefault(null to null)
-            _near.value = NearUi(lat, lon, accuracyM, stations, sentence, key)
+            val sure = runCatching {
+                onboardSure(e.onboardJson())?.let { i -> JSONObject(e.trainJson(i, now)).let { t -> t.optString("number").takeIf { n -> n.isNotEmpty() }?.let { n -> n to t.optString("trip_id") } } }
+            }.getOrNull()
+            _near.value = NearUi(lat, lon, accuracyM, stations, sentence, key, sure)
         }
     }
 
