@@ -21,6 +21,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.metranos.trainradar.nativeapp.history.History
+import com.metranos.trainradar.nativeapp.live.Https
+import com.metranos.trainradar.nativeapp.start.NativeStart
 import kotlinx.coroutines.launch
 import com.metranos.trainradar.nativeapp.reports.AndroidReports
 import com.metranos.trainradar.nativeapp.reports.PrefsReportsStore
@@ -187,7 +190,16 @@ fun MoreHost(args: NativeMapArgs, liveTrains: Int?, onDismiss: () -> Unit) {
                 onLink = { openLink(context, it) },
             )
         }
-        if (trips) TripsDialog(prefs(context), settings.lang, tx, onLink = { openLink(context, it) }, onClose = { trips = false })
+        if (trips) {
+            // Missed arrivals (Pro): from the history server the delay history asks, in Spain's builds.
+            val api = remember(context) { NativeStart.configText(context, "apiBase").takeIf { it.startsWith("https://") && it.endsWith("/") } }
+            val runsOf: ((String) -> String?)? = if (pro == true && api != null) {
+                { n -> runCatching { String(Https.get(History.url(api, "train", n, 4) + "&today=1"), Charsets.UTF_8) }.getOrNull() }
+            } else {
+                null
+            }
+            TripsDialog(prefs(context), settings.lang, tx, onLink = { openLink(context, it) }, onClose = { trips = false }, runsOf = runsOf)
+        }
         if (downloads) {
             // Step N8: each country the picker offers, with the site's data address for it.
             val countries = remember(settings.lang) {
