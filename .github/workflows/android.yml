@@ -148,6 +148,15 @@ jobs:
               | tail -n 400
             exit 1
           fi
+
+      # Its own step with its own time limit: on 11 December 2026 the smoke
+      # test and these three passes together ran past 25 minutes twice on a
+      # slow runner, in the last pass, with every test before it passed. The
+      # emulator started above keeps running between steps.
+      - name: Native screens at 360 dp, with large text and on a tablet
+        timeout-minutes: 25
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
           # A small phone: the same emulator made 360 dp wide (1080 px at
           # 480 dpi), the commonest width and narrower than the Pixel's 411.
           # The native screens' tests again: on 10 December 2026 the native
