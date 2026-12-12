@@ -76,12 +76,11 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/package-lock.json') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
       - name: Unit tests (alert rules) and the test APKs
         id: apks
         run: |
-          (cd app && npm ci --no-audit --no-fund && npx cap sync android)
           # Gradle and its libraries are downloaded, and the servers time out
           # now and then: try a few times (what was downloaded is kept).
           for i in 1 2 3; do

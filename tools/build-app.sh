@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the Android app's web bundle with the deployed site's reference data
-# and the live feeds, then copy it into the Android project (app/android).
+# Build the Android app's bundle (app/www) with the deployed site's reference
+# data and the live feeds. Gradle copies what the native app reads from it
+# (the addresses, the places, the reference data) into the APK.
 # Used by CI (try-out APK) and by the maintainer for release builds
 # (docs/android.md).
 #   LIVE_BASE=https://live.example API_BASE=https://api.example tools/build-app.sh
@@ -46,5 +47,4 @@ rm -rf app/www
 # newer ones when it starts (the bundled copy is for starting offline).
 RT_BASE="${LIVE_BASE%/}/rt/" LIVE_BASE="$LIVE_BASE" API_BASE="${API_BASE:-}" REMOTE_DATA="${SITE%/}/data/" \
   APP_VERSION="${APP_VERSION:-}" TARGET=android DIST=app/www DATA_DIR="$data" tools/build-web.sh
-(cd app && npm ci --no-audit --no-fund && npx cap sync android)
-echo "app/android ready: cd app/android && ./gradlew assembleDebug (or bundleRelease)"
+echo "app/www ready: cd app/android && ./gradlew assembleDebug (or bundleRelease)"

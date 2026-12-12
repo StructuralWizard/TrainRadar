@@ -1,6 +1,6 @@
 apply plugin: 'com.android.application'
 // The native app (docs/plan-native-android.md): Kotlin and Compose, beside
-// the Java and the WebView app.
+// the Java (widgets, alerts, the map's renderers).
 apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
@@ -21,6 +21,10 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     // The NDK that builds the engine (crates/engine-ffi, below).
     ndkVersion = "28.2.13676358"
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
     defaultConfig {
         applicationId "com.metranos.trainradar"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -37,17 +41,12 @@ android {
         // for Android. Without it the app keeps its own map (MapLibre), as
         // CI's builds do.
         manifestPlaceholders = [mapsApiKey: mapsApiKey()]
-        aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-        }
     }
     buildTypes {
         // Code shrinking (R8) and unused resources removed: about half of
         // the bundle was Java code, mostly libraries' unused classes. What
-        // is loaded by name (Capacitor and Cordova plugins, our classes,
-        // widgets and workers) is kept in proguard-rules.pro. CI's emulator
+        // is loaded by name (our classes, widgets and workers) is kept in
+        // proguard-rules.pro. CI's emulator
         // test runs a shrunk debug build (-Pshrink=true) to check them.
         release {
             minifyEnabled true
@@ -151,9 +150,9 @@ def webTexts = tasks.register("webTexts", Exec) {
 // The native app's own files (AppAssets.kt): the build's addresses, the
 // country picker's places, the bundled reference data and, in test builds,
 // the bundled feeds, copied from the built web bundle (app/www, made by
-// tools/build-web.sh with TARGET=android) into assets/native/. The native
-// screens read these, not the WebView app's copy in assets/public/
-// (docs/plan-native-android.md, "Removing the WebView app's code", step 1).
+// tools/build-web.sh with TARGET=android) into assets/native/. Nothing else
+// of the bundle goes into the APK (docs/plan-native-android.md, "Removing
+// the WebView app's code", steps 1 and 4).
 def nativeAssets = tasks.register("nativeAssets") {
     description = "Copies the build's config and data into the native app's own assets."
     def www = new File(repoRoot, "app/www")
@@ -175,25 +174,21 @@ def nativeAssets = tasks.register("nativeAssets") {
 
 tasks.named("preBuild") { dependsOn engineBindings, webTexts, nativeAssets }
 
-// Java 21, as capacitor.build.gradle sets for the Java code.
+// Java 21, as compileOptions sets for the Java code.
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
     }
 }
 
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
-}
-
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    implementation project(':capacitor-android')
+    // Google Play Billing (GooglePlayStore.kt): TrainRadar Pro's purchase.
+    // The version the purchase plugin brought before Capacitor left.
+    implementation "com.android.billingclient:billing:9.0.0"
     // Delay alerts: the 15-minute background check (phase C5c).
     implementation "androidx.work:work-runtime:2.10.0"
     // Google Play in-app updates (InAppUpdates.java): newer versions are
@@ -236,16 +231,4 @@ dependencies {
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     androidTestImplementation platform("androidx.compose:compose-bom:2026.06.01")
     androidTestImplementation "androidx.compose.ui:ui-test-junit4"
-    implementation project(':capacitor-cordova-android-plugins')
-}
-
-apply from: 'capacitor.build.gradle'
-
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
