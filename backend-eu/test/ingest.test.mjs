@@ -511,3 +511,32 @@ test("saved state (Germany, Denmark, Poland): at most every 2 minutes per file",
   assert.equal(persistDue("de/rt/state.json", PERSIST_EVERY_MS), true);
   resetPersist();
 });
+
+test("a file made of parts is listed in the status, so the apps download it", async () => {
+  const { SE, resetRailTrips } = await import("../src/sweden.js");
+  resetRailTrips();
+  const fetchFn = async (url) =>
+    url.endsWith("rail-trips.txt") ? new Response("t1\nt2\n", { status: 200 }) : new Response(feed(tripUpdate("a", url.includes("/skane/") ? "t1" : "t2", null)), { status: 200 });
+  const LIVE = fakeBucket();
+  const env = { LIVE, SE_TRAFIKLAB_RT_KEY: "se-key", SE_ENABLED: "true" };
+  const state = { ...emptyState(), minute: 0 };
+  const t0 = Date.parse("2026-12-12T00:00:00Z");
+  const s0 = await runCycle({ state, env, fetchFn, now: t0, country: SE });
+  assert.equal(s0.fetched, "tu_skane.pb");
+  assert.ok(LIVE.store.has("se/rt/trip_updates.pb"));
+  // The whole file by the name the apps ask for, beside its parts.
+  assert.deepEqual(s0.feeds["trip_updates.pb"], { ok: true, fetchedAt: new Date(t0).toISOString(), renfeLastModified: new Date(t0).toUTCString() });
+  assert.equal(s0.feeds["tu_skane.pb"].renfeLastModified, new Date(t0).toUTCString());
+  // A turn with no call (backing off): still listed, unchanged, so the apps keep what they have.
+  state.nextAt = t0 + 3_600_000;
+  const s1 = await runCycle({ state, env, fetchFn, now: t0 + 60_000, country: SE });
+  assert.equal(s1.skipped, true);
+  assert.equal(s1.feeds["trip_updates.pb"].renfeLastModified, new Date(t0).toUTCString());
+  // A state saved before the whole's time was recorded: its newest part's time.
+  delete state.wholes;
+  const s2 = await runCycle({ state, env, fetchFn, now: t0 + 120_000, country: SE });
+  assert.equal(s2.feeds["trip_updates.pb"].renfeLastModified, new Date(t0).toUTCString());
+  // A country with no such file lists none.
+  const ie = await runCycle({ state: { ...emptyState(), minute: 1 }, env: { LIVE: fakeBucket(), IE_NTA_API_KEY: "k" }, fetchFn: async () => new Response(feed(tripUpdate("a", "6065_100", "DUB-CORK-O")), { status: 200 }), now: t0 });
+  assert.deepEqual(Object.keys(ie.feeds), ["trip_updates.pb"]);
+});
