@@ -278,7 +278,8 @@ fun LiveMapScreen(
                         // One line each: a narrow phone must never wrap them (the bar would grow down the screen).
                         Text(tx.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         Text(
-                            subtitle(ui, tx),
+                            // Bus mode shows no trains: their count and update time go too (web/app.css).
+                            if (buses?.mode == true) "" else subtitle(ui, tx),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             softWrap = false,
