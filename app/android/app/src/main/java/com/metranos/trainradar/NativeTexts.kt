@@ -3,7 +3,8 @@ package com.metranos.trainradar
 /**
  * The native screens' texts in the language chosen in the app, through
  * [Tr] (Spanish, English, Portuguese and Japanese written here; the other
- * languages from TrTable by the English text, else English). Step N0 has a
+ * languages from TrTable by the English text: tools/i18n/android/<lang>.json, then
+ * tools/i18n/android-table.py; NativeTextsTest fails when one is missing). Step N0 has a
  * handful; the plan (docs/plan-native-android.md) generates Android string
  * resources from web/js/i18n*.js for the screens that follow.
  */
