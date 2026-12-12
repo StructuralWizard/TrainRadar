@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +54,8 @@ import com.metranos.trainradar.nativeapp.ui.theme.Brand
 import com.metranos.trainradar.nativeapp.ui.theme.BrandType
 import com.metranos.trainradar.nativeapp.ui.theme.LocalMotion
 import com.metranos.trainradar.nativeapp.ui.theme.Motion
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
 
 /** What the Pro screen's buttons do. */
 class ProActions(
@@ -80,7 +81,8 @@ fun ProScreen(state: ProState, tx: WebTexts, feature: ProFeature?, actions: ProA
     val buyLifetime = { if (state.entitlement.state == EntitlementState.ACTIVE) confirmLifetime = true else actions.onBuy(life!!.product.id) }
 
     Surface(Modifier.fillMaxSize().testTag("pro-screen"), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        // The status bar keeps the banner's navy behind its white icons while the rest scrolls.
+        Column(Modifier.fillMaxSize().background(Brand.Navy).statusBarsPadding().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Banner(state, tx, actions.onBack)
             Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -88,7 +90,7 @@ fun ProScreen(state: ProState, tx: WebTexts, feature: ProFeature?, actions: ProA
                     Modifier.testTag("pro-state"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (state.pro) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (state.pro) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (state.pro) accentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (state.pending && !state.pro) Note(tx.t("proPending"), Modifier.testTag("pro-pending"))
 
@@ -179,7 +181,7 @@ internal fun tipKey(p: ProProduct) = "tip_" + p.id
 /** The Navy Pro banner: back, the title, Radi (waving; cheering once Pro is on). */
 @Composable
 private fun Banner(state: ProState, tx: WebTexts, onBack: () -> Unit) {
-    Box(Modifier.fillMaxWidth().background(Brand.Navy).statusBarsPadding().padding(bottom = 20.dp)) {
+    Box(Modifier.fillMaxWidth().background(Brand.Navy).padding(bottom = 20.dp)) {
         IconButton(onClick = onBack, Modifier.padding(4.dp).testTag("pro-back")) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tx.t("close"), tint = Color.White)
         }
@@ -235,12 +237,12 @@ private fun Features(tx: WebTexts, first: ProFeature?) {
         order.forEach { f ->
             val asked = f == first
             Row(if (asked) Modifier.testTag("pro-feature-asked") else Modifier) {
-                Text("•  ", color = MaterialTheme.colorScheme.primary)
+                Text("•  ", color = accentTextColor())
                 Text(
                     tx.t(f.textKey),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (asked) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (asked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    color = if (asked) accentTextColor() else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
