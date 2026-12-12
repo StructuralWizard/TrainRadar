@@ -69,7 +69,7 @@ const findMoving = () => page.evaluate(() => {
   for (let i = 0; i < p.length / 6; i++) {
     const info = JSON.parse(engine.trainJson(i, Date.now()));
     if (info.feed !== "vp_cer" || !info.next_stop || !(info.speed_kmh > 20)) continue;
-    if (!best || info.next_arrival > best.next) best = { i, number: info.number, next: info.next_arrival };
+    if (!best || info.next_arrival > best.next) best = { number: info.number, next: info.next_arrival };
   }
   return best;
 });
@@ -78,11 +78,20 @@ const findMoving = () => page.evaluate(() => {
 let pick = null;
 for (let i = 0; i < 20 && !(pick = await findMoving()); i++) await page.waitForTimeout(1000);
 if (!pick) await fail("no moving Cercanías train in the demo in 20 s");
+// By its number, not its place in the list: trains come and go while we
+// ride, and the same place may then be another train, standing somewhere.
 const follow = async () => {
-  const p = await page.evaluate((i) => {
-    const q = window.__trainradar.engine.positions(Date.now());
-    return { latitude: q[i * 6 + 1] + 0.0002, longitude: q[i * 6], accuracy: 20 };
-  }, pick.i);
+  const p = await page.evaluate((number) => {
+    const { engine } = window.__trainradar;
+    const now = Date.now();
+    const q = engine.positions(now);
+    for (let i = 0; i < q.length / 6; i++) {
+      const info = JSON.parse(engine.trainJson(i, now));
+      if (info.feed === "vp_cer" && info.number === number) return { latitude: q[i * 6 + 1] + 0.0002, longitude: q[i * 6], accuracy: 20 };
+    }
+    return null;
+  }, pick.number);
+  if (!p) await fail(`train ${pick.number} left the map while we followed it`);
   await ctx.setGeolocation(p);
 };
 await follow();
