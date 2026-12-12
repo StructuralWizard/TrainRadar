@@ -30,7 +30,6 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -71,6 +70,9 @@ import com.metranos.trainradar.nativeapp.sheets.StationSheet
 import com.metranos.trainradar.nativeapp.sheets.StopKind
 import com.metranos.trainradar.nativeapp.sheets.TrainSheet
 import com.metranos.trainradar.nativeapp.text.WebTexts
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
+import com.metranos.trainradar.nativeapp.ui.theme.delayTextColor
 
 /** The sheets' actions, from the screen to the view model. */
 class SheetActions(
@@ -94,8 +96,8 @@ class SheetActions(
 
 private val BRAND = Color(0xFF2563EB)
 
-/** The delay's tone (sheetui.js tone-*): text colour for each band. */
-private fun toneColor(cls: Int): Color = Color(DELAY_COLORS[cls.coerceIn(0, 3)])
+/** How much of the map's colour a delay pill has behind its text. */
+internal const val PILL_TINT = 0.14f
 
 /** A route's badge in its line colour (sheetui.js lineBadge). */
 @Composable
@@ -110,9 +112,10 @@ fun LineBadge(route: String, color: String?) {
 
 @Composable
 fun DelayPill(p: Pill) {
-    val c = toneColor(p.cls)
-    Box(Modifier.background(c.copy(alpha = 0.14f), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-        Text(p.text, color = c, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+    // A tint of the map's colour behind, the theme's own text colour on it.
+    val tint = Color(DELAY_COLORS[p.cls.coerceIn(0, 3)]).copy(alpha = PILL_TINT)
+    Box(Modifier.background(tint, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(p.text, color = delayTextColor(p.cls), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -151,7 +154,7 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
             Box(Modifier.padding(top = 6.dp)) { DelayPill(s.pill) }
             IconButton(onClick = a.onClose) { Icon(Icons.Filled.Close, contentDescription = tx.t("close")) }
         }
-        for (al in s.alerts) Text(al, color = toneColor(2), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        for (al in s.alerts) Text(al, color = delayTextColor(2), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(selected = following, onClick = a.onFollow, label = { Text(tx.t(if (following) "following" else "follow")) }, modifier = Modifier.testTag("follow-btn"))
             LocalFavs.current?.let { favs -> FavChip(Favs.trainKey(s.number), tx) { favs.onTrain(s.number, s.title) } }
@@ -204,7 +207,7 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
                         },
                     )
                     r.late?.let { l ->
-                        Text(if (l > 0) "+$l" else "0", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium, color = toneColor(if (l >= 15) 2 else if (l >= 5) 1 else 0))
+                        Text(if (l > 0) "+$l" else "0", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelMedium, color = delayTextColor(if (l >= 15) 2 else if (l >= 5) 1 else 0))
                     }
                 }
             }
@@ -340,7 +343,7 @@ fun SearchResults(s: SearchUi, tx: WebTexts, onTrain: (TrainHit) -> Unit, onPlac
                 Text(
                     tx.t("trainDayOpen", "n" to n),
                     Modifier.fillMaxWidth().clickable { onTrainDay(n) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("search-trainday"),
-                    color = MaterialTheme.colorScheme.primary,
+                    color = accentTextColor(),
                 )
             }
             for (h in s.trains) {
@@ -392,7 +395,7 @@ private fun CabRow(v: com.metranos.trainradar.nativeapp.cab.CabVideo, onLink: (S
             Text(v.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(v.channel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(v.label, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(v.label, Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, color = accentTextColor())
     }
 }
 

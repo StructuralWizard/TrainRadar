@@ -1,6 +1,7 @@
 package com.metranos.trainradar.nativeapp.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -80,6 +81,17 @@ object BrandType {
 }
 
 /**
+ * The brand's colours for each theme. `primary` is for what is filled with
+ * the accent (buttons, "New", switches), white on blue in both; accent text
+ * takes [accentTextColor], as Radar Blue is hard to read on dark.
+ */
+fun brandColors(dark: Boolean): ColorScheme = if (dark) {
+    darkColorScheme(primary = Brand.RadarBlue, onPrimary = Color.White, secondary = Brand.Headlamp)
+} else {
+    lightColorScheme(primary = Brand.BrandBlue, onPrimary = Color.White, secondary = Brand.NightLine)
+}
+
+/**
  * The native app's brand theme: the system's light or dark colours with the
  * brand blue as accent, the brand type, and the motion that follows "Remove
  * animations". Screens move onto it one by one, with their brand step
@@ -87,12 +99,7 @@ object BrandType {
  */
 @Composable
 fun BrandTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (dark) {
-        darkColorScheme(primary = Brand.RadarBlue, onPrimary = Color.White, secondary = Brand.Headlamp)
-    } else {
-        lightColorScheme(primary = Brand.BrandBlue, onPrimary = Color.White, secondary = Brand.NightLine)
-    }
-    MaterialTheme(colorScheme = colors, typography = BrandType.typography()) {
+    MaterialTheme(colorScheme = brandColors(dark), typography = BrandType.typography()) {
         ProvideMotion(content)
     }
 }

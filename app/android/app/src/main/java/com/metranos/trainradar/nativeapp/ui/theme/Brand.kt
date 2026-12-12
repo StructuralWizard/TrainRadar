@@ -13,6 +13,8 @@ object Brand {
     val RadarBlue = Color(0xFF2563EB)
     /** The UI accent, unchanged. */
     val BrandBlue = Color(0xFF1D4ED8)
+    /** The UI accent as text on dark (web/app.css `--tr-brand` there); fills stay [RadarBlue]. */
+    val DarkAccent = Color(0xFF60A5FA)
     val NightLine = Color(0xFF1E3A8A)
     /** The Pro banner. */
     val Navy = Color(0xFF0B1B4D)

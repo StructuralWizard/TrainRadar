@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,11 +58,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metranos.trainradar.R
 import com.metranos.trainradar.nativeapp.text.Format
 import com.metranos.trainradar.nativeapp.text.WebTexts
-import com.metranos.trainradar.nativeapp.ui.DELAY_COLORS
 import com.metranos.trainradar.nativeapp.ui.DelayPill
 import com.metranos.trainradar.nativeapp.ui.LineBadge
 import com.metranos.trainradar.nativeapp.ui.theme.LocalMotion
 import com.metranos.trainradar.nativeapp.ui.theme.ProvideMotion
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
+import com.metranos.trainradar.nativeapp.ui.theme.delayTextColor
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -235,7 +236,7 @@ fun NoticesHistoryPanel(
         Title(tx.t("noticesHistoryTitle"))
         when {
             h.state == NoticesHistoryUi.State.LOADING -> Muted(tx.t("replayLoading"))
-            h.state == NoticesHistoryUi.State.ERROR -> Text(tx.t("noticesError"), Modifier.testTag("notices-history-error"), color = Color(DELAY_COLORS[1]))
+            h.state == NoticesHistoryUi.State.ERROR -> Text(tx.t("noticesError"), Modifier.testTag("notices-history-error"), color = delayTextColor(1))
             h.notices.isEmpty() -> Muted(tx.t("noticesNone", "since" to h.min.format(dmy)))
             else -> {
                 Muted(tx.t("noticesCountDay", "n" to h.notices.size))
@@ -290,7 +291,7 @@ fun NoticesPanel(
         }
         Title(Notices.title(tx, operator))
         Notices.ageLine(fmt, operator, ui.modifiedMs, nowMs, dayOf)?.let { (text, stale) ->
-            Text(text, style = MaterialTheme.typography.bodySmall, color = if (stale) Color(DELAY_COLORS[1]) else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = if (stale) delayTextColor(1) else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mine != null) {
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -357,7 +358,7 @@ private fun NoticeList(list: List<Notice>, tx: WebTexts, dayOf: (Long) -> String
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (s in n.stops) {
                             if (s.lat != null && s.lon != null) {
-                                Text(s.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { onStop(s) }.padding(vertical = 4.dp))
+                                Text(s.name, style = MaterialTheme.typography.bodySmall, color = accentTextColor(), modifier = Modifier.clickable { onStop(s) }.padding(vertical = 4.dp))
                             } else {
                                 Text(s.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
                             }
@@ -390,13 +391,13 @@ private fun Stopped(list: List<StoppedTrain>, fmt: Format, nowMs: Long, onTrain:
         return
     }
     for ((n, a, b) in Notices.clusters(list)) {
-        Text(tx.t("stoppedCluster", "n" to n, "a" to a, "b" to b), style = MaterialTheme.typography.bodySmall, color = Color(DELAY_COLORS[1]))
+        Text(tx.t("stoppedCluster", "n" to n, "a" to a, "b" to b), style = MaterialTheme.typography.bodySmall, color = delayTextColor(1))
     }
     list.forEachIndexed { k, t ->
         StaggeredRow(k, "${t.tripId}|${t.number}") {
             Row(Modifier.fillMaxWidth().clickable { onTrain(t) }.padding(vertical = 6.dp).testTag("stopped-train"), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(t.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(t.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = accentTextColor())
                     Text(
                         "${t.after} – ${t.before} · ${fmt.duration(nowMs / 1000.0 - t.since)}${if (t.confirmed) "" else " (?)"}",
                         style = MaterialTheme.typography.bodySmall,

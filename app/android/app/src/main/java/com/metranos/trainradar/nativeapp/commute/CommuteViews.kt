@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -32,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metranos.trainradar.nativeapp.text.WebTexts
 import com.metranos.trainradar.nativeapp.ui.theme.BrandType
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.TextTones
 
 /** Commutes for the sheets and the search; null where there are none (the first screens' map). */
 class CommuteHooks(
@@ -99,7 +100,7 @@ fun CommuteRows(tx: WebTexts) {
     val h = LocalCommutes.current ?: return
     val s = h.ui.state
     Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("commute-rows")) {
-        Text(tx.t("commuteTitle"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(tx.t("commuteTitle"), style = MaterialTheme.typography.labelMedium, color = TextTones.BlueSoft)
         if (s.list.isEmpty()) {
             Text(
                 s.draft?.let { tx.t("commuteDraft", "station" to it.name) } ?: tx.t("commuteHelp"),
@@ -163,13 +164,13 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
             }
         }
         val day = if (runsToday) tx.t("jToday") else tx.t("jNotToday", "days" to j.days.joinToString(" ") { short.getOrElse(it - 1) { _ -> it.toString() } })
-        Text("${tx.t("jSaved")} · $day", Modifier.testTag("journey-today"), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        Text("${tx.t("jSaved")} · $day", Modifier.testTag("journey-today"), style = MaterialTheme.typography.labelMedium, color = TextTones.BlueSoft)
         j.legs.forEachIndexed { i, l ->
             status?.changes?.getOrNull(i - 1)?.let { c ->
                 Text(
                     tx.t(if (c.risk) "jChangeShort" else "jChange", "station" to c.at, "min" to maxOf(0, Math.floor(c.marginSecs / 60.0 + 0.5).toInt())),
                     Modifier.testTag("journey-change"), style = MaterialTheme.typography.bodySmall,
-                    color = if (c.risk) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.8f),
+                    color = if (c.risk) TextTones.BlueWarning else TextTones.BlueSoft,
                 )
             }
             val run = status?.legs?.getOrNull(i)
@@ -183,7 +184,7 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
                 Text(l, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Color.White)
                 if (state.isNotEmpty()) {
                     val late = run != null && (run.canceled || (run.delay ?: 0) >= 300)
-                    Text(state, Modifier.padding(start = 8.dp).testTag("journey-leg-state"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (late) Color(0xFFFDE68A) else Color.White)
+                    Text(state, Modifier.padding(start = 8.dp).testTag("journey-leg-state"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (late) TextTones.BlueWarning else Color.White)
                 }
             }
         }
@@ -193,9 +194,9 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
                 s.broken -> tx.t("jBroken")
                 else -> null
             }
-            warn?.let { Text(it, Modifier.padding(top = 2.dp).testTag("journey-warn"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color(0xFFFDE68A)) }
+            warn?.let { Text(it, Modifier.padding(top = 2.dp).testTag("journey-warn"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = TextTones.BlueWarning) }
         }
-        Text(tx.t("jDays"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(tx.t("jDays"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = TextTones.BlueSoft)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (d in 1..7) {
                 val on = d in j.days
@@ -208,7 +209,7 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
                 )
             }
         }
-        Text(tx.t("jRemind"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(tx.t("jRemind"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = TextTones.BlueSoft)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (m in Commutes.REMIND_CHOICES) {
                 FilterChip(
@@ -221,7 +222,7 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
             }
         }
         if (h.alerts) {
-            Text(tx.t("jNotify"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+            Text(tx.t("jNotify"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = TextTones.BlueSoft)
             for ((kind, key) in listOf("delay" to "jNotifyDelay", "risk" to "jNotifyRisk", "remind" to "jNotifyRemind", "platform" to "jNotifyPlatform", "stations" to "jNotifyStations")) {
                 val on = j.notify[kind] != false
                 Row(
@@ -233,7 +234,7 @@ private fun SavedJourney(j: Commutes.JourneyView, h: CommuteHooks, tx: WebTexts)
                 }
             }
         } else {
-            Text(tx.t("nativeSpainOnly"), Modifier.padding(top = 8.dp).testTag("journey-no-alerts"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+            Text(tx.t("nativeSpainOnly"), Modifier.padding(top = 8.dp).testTag("journey-no-alerts"), style = MaterialTheme.typography.bodySmall, color = TextTones.BlueSoft)
         }
         TextButton(onClick = h.onForgetJourney, modifier = Modifier.testTag("journey-forget")) { Text(tx.t("jForget"), color = Color.White) }
     }

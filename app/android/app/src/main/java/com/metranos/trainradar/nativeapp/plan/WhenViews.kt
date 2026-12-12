@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -20,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Surface
 import com.metranos.trainradar.nativeapp.text.WebTexts
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
@@ -96,7 +98,7 @@ fun WhenRow(w: When, tx: WebTexts, onChange: (Long?) -> Unit, nowMs: () -> Long 
                     state.selectedDateMillis?.let { at(java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 }) { Text("OK") }
             },
-        ) { DatePicker(state) }
+        ) { DatePicker(state, colors = DatePickerDefaults.colors(todayContentColor = accentTextColor())) }
     }
     if (pickTime) {
         val state = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
@@ -143,7 +145,7 @@ fun TrainDayList(number: String, runs: List<DayRun>?, w: When, tx: WebTexts, onS
                     Modifier.fillMaxWidth().clickable(enabled = s.id.isNotEmpty()) { onStop(s.id, s.dep) }.padding(vertical = 6.dp).testTag("trainday-stop"),
                 ) {
                     Text(s.time, Modifier.width(52.dp), fontWeight = FontWeight.Bold)
-                    Text(s.name, color = MaterialTheme.colorScheme.primary)
+                    Text(s.name, color = accentTextColor())
                 }
                 HorizontalDivider(Modifier.padding(end = 12.dp))
             }
