@@ -406,3 +406,26 @@ test("the saved bus routes are published at start, and taken only when the nativ
   // A copy that doesn't read as a list is left alone.
   assert.deepEqual(reconcileBusRouteFavs({ by: "native", shared: "{oops", local }), none);
 });
+
+test("the area London's docks cover, to shade zoomed out: every dock inside, none far from one", async () => {
+  const { bikesAreaGeoJson, bikesGeoJson } = await import("./buses.js");
+  // A lopsided town: a block of docks and an arm to the east.
+  const d = [];
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 5; y++) d.push([`${x}/${y}`, "", -14000 + x * 400, 5150000 + y * 300, 1, 0, 1]);
+  for (let x = 1; x < 6; x++) d.push([`arm${x}`, "", -10800 + x * 900, 5150600, 1, 0, 1]);
+  const docks = bikesGeoJson({ d });
+  const { features } = bikesAreaGeoJson(docks);
+  assert.equal(features.length, 1);
+  const ring = features[0].geometry.coordinates[0];
+  assert.equal(ring.length, 37);
+  assert.deepEqual(ring[0], ring[36], "closed");
+  const inside = ([x, y]) => ring.slice(1).reduce((c, [x2, y2], i) => {
+    const [x1, y1] = ring[i];
+    return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !c : c;
+  }, false);
+  for (const f of docks.features) assert.ok(inside(f.geometry.coordinates), f.properties.id);
+  assert.ok(!inside([-0.07, 51.53]), "north of the arm: no docks, no shade");
+  // Too few docks for an area, or no file.
+  assert.deepEqual(bikesAreaGeoJson(bikesGeoJson({ d: d.slice(0, 2) })).features, []);
+  assert.deepEqual(bikesAreaGeoJson(bikesGeoJson(null)).features, []);
+});

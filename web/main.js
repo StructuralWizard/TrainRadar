@@ -19,13 +19,13 @@ import { PLACE_ICON, busJourneyResults, journeyTaxis, downloadsPanel, journeyGo,
 import { countInView, delayedInView } from "./js/onscreen.js";
 import { busGraph, journeyTiles, planBusJourneys } from "./js/busjourney.js";
 import { OPTIONS as JOURNEY_OPTIONS, journeyStep, planMixed, rankJourneys, taxiLinks, tripForAlerts } from "./js/mixed.js";
-import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, reconcileBusRouteFavs, BUS_STOP_FAVS_BY, BUS_ROUTE_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
+import { BUS_EVERY_MS, BUS_ZOOM, LABEL_ZOOM, MAX_ROUTES, NIGHT, NOTICES_EVERY_MS, NOTICES_KEY, noticesUrl, routeNotices, ROUTES_ZOOM, MODE_KEY, ROUTE_COLORS, TIP_KEY, busMode, busesComing, parseJourneyPlaces, BIKES_EVERY_MS, BIKES_KEY, BIKES_ZOOM, bikesAreaGeoJson, bikesGeoJson, parsePlaces, placesUrl, guessTrip, pastStopUrl, routeStopsNear, tripsAboutNow, BUS_FAVS_MAX, parseBusRouteFavs, parseBusSearch, parseBusStopFavs, reconcileBusStopFavs, reconcileBusRouteFavs, BUS_STOP_FAVS_BY, BUS_ROUTE_FAVS_BY, sameBusRoute, searchUrl, searchable, busesGeoJson, busesInView, nearestStops, routesOf, busesOffered, londonHour, coveragePoints, coverageUrl, departures, findBus, findBusByTrip, findStop, linesGeoJson, linesUrl, stopName, stopUrl, stopsGeoJson, tileKeyOf, tileUrl, tilesAround, tilesFor, tripProgress, tripUrl, isLondonStop, arrivalsUrl, parseArrivals, withArrivals } from "./js/buses.js";
 import { loadRides, ridesGeoJson, videoForTrain, videosAt } from "./js/cabrides.js";
 import { endStations } from "./js/route.js";
 import { Planner } from "./js/planner.js";
 import { Locator, circlePolygon } from "./js/location.js";
 import { LANGS, pickLang, t } from "./js/i18n.js";
-import { addBikeLayers, ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, setTrainSize, TRAIN_SIZES, DEFAULT_TRAIN_SIZE, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
+import { BIKE_LAYERS, addBikeLayers, ARROW_ZOOM, BUS_LAYERS, BUS_LINE_COLOR, FLAG, SERVICE_COLORS, OVERVIEW_ZOOM, TRAIN_LAYERS, addBusLayers, addCountries, addLayers, addOverview, overviewNetwork, scheduledNow, createMap, emptyGeoJson, maplibregl, pointGeoJson, setBasemap, setMapLanguage, setTrainSize, TRAIN_SIZES, DEFAULT_TRAIN_SIZE, trainsGeoJson, TRACK_OPACITY } from "./js/map.js";
 import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
@@ -477,12 +477,17 @@ function loadBikes(force = false) {
   bikesAt = now;
   fetch(`${CONFIG.liveBase}bikes.json?t=${Math.floor(now / 60_000)}`)
     .then((r) => (r.ok ? r.json() : null))
-    .then((doc) => doc && map.getSource("bike-docks")?.setData(bikesGeoJson(doc)))
+    .then((doc) => {
+      if (!doc) return;
+      const docks = bikesGeoJson(doc);
+      map.getSource("bike-docks")?.setData(docks);
+      map.getSource("bike-area")?.setData(bikesAreaGeoJson(docks));
+    })
     .catch(() => {});
 }
 function applyBikes() {
   if (!map?.getLayer("bike-docks")) return;
-  for (const id of ["bike-docks", "bike-docks-n"]) map.setLayoutProperty(id, "visibility", BUS_OFFERED && showBikes ? "visible" : "none");
+  for (const id of BIKE_LAYERS) map.setLayoutProperty(id, "visibility", BUS_OFFERED && showBikes ? "visible" : "none");
   if (!showBikes) bikePop?.remove();
   loadBikes(true);
 }
