@@ -1330,6 +1330,8 @@ function showIncidents(filter = null) {
   renderIncidents();
 }
 
+/** A commuter network's name: "Cercanías Madrid" in Spain; elsewhere the region's own name. */
+const networkName = (name) => (ES && name ? t(lang, "cercanias", { region: name }) : name);
 function regionName(code) {
   return ref?.region(code)?.name || "";
 }
@@ -2248,7 +2250,7 @@ function showPopup(open = false) {
   const body = trainPopup(
     lang,
     info,
-    regionName(info.region),
+    networkName(regionName(info.region)),
     (i) =>
       showIncidents({
         label: i.route,
@@ -2611,7 +2613,7 @@ function showTrainSheet(info, open, now) {
         showPopup(true);
       },
     },
-    regionName: regionName(info.region),
+    network: networkName(regionName(info.region)),
     lineColor: lineColors.get(`${info.region}|${route}`) || lineColors.get(`|${route}`),
     stops: trip?.stops,
     redraw: () => showPopup(true),
@@ -2970,7 +2972,7 @@ function showStationSheet(f, regions, refresh) {
   const nucleo = regions.find((r) => r.code !== "ld");
   const routes = [...new Set(board.map((r) => r.route).filter(Boolean))].slice(0, 6);
   const sub = [];
-  if (nucleo) sub.push(t(lang, "cercanias", { region: nucleo.name }));
+  if (nucleo) sub.push(networkName(nucleo.name));
   if (userFix) sub.push(t(lang, "awayDistance", { d: formatDistance(lang, distanceM(userFix, { lat, lon })) }));
   const redraw = () => showStation(f, { refresh: true });
   const region = nucleo?.code || "";

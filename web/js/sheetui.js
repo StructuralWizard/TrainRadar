@@ -110,7 +110,7 @@ function withIcons(rows) {
 }
 
 /**
- * The train sheet. `o`: { regionName, lineColor, stops (tripJson), now (ms),
+ * The train sheet. `o`: { network (its name, as shown), lineColor, stops (tripJson), now (ms),
  * onClose, fav {on, onToggle}, notify {on, onToggle} | {href}, onShare,
  * notice {open, kinds, label(kind), onToggle, onPick(kind)} ("Compartir aviso"),
  * onStop(stop {name, lon, lat}) (a stop opens its station), back {label, onBack},
@@ -137,7 +137,7 @@ export function trainSheet(lang, info, o = {}) {
   // times), the platform and how fresh the position is. Empty parts are left out.
   const stopsAll = Array.isArray(o.stops) ? o.stops : [];
   const sub = [];
-  if (info.feed === "vp_cer" && o.regionName) sub.push(t(lang, "cercanias", { region: o.regionName }));
+  if (info.feed === "vp_cer" && o.network) sub.push(o.network);
   else if (info.origin && stopsAll.length > 1) {
     sub.push(`${info.origin} ${formatClock(stopsAll[0].time)}`, `${info.destination || stopsAll[stopsAll.length - 1].name} ${formatClock(stopsAll[stopsAll.length - 1].time)}`);
   }

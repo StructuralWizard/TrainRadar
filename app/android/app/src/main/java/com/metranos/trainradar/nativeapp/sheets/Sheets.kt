@@ -4,6 +4,7 @@ import com.metranos.trainradar.nativeapp.search.Places
 import com.metranos.trainradar.nativeapp.search.Station
 import com.metranos.trainradar.nativeapp.text.Format
 import com.metranos.trainradar.nativeapp.text.Format.Companion.roundHalfUp
+import com.metranos.trainradar.nativeapp.text.WebTexts
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -144,7 +145,7 @@ object Sheets {
 
     /**
      * The train sheet from the engine's `trainJson` and `tripJson`.
-     * [regionName] names its Cercanías network; [all]: every stop, not the
+     * [network] names its network ([Sheets.network]); [all]: every stop, not the
      * last passed and the next five; [lineColor] a route's colour.
      */
     fun train(
@@ -152,7 +153,7 @@ object Sheets {
         trainJson: String,
         tripJson: String?,
         nowMs: Long,
-        regionName: String?,
+        network: String?,
         site: String?,
         all: Boolean = false,
         lineColor: (String) -> String? = { null },
@@ -170,7 +171,7 @@ object Sheets {
 
         // Sub-line: where it runs, the platform, how fresh the position is.
         val sub = ArrayList<String>()
-        if (info.optString("feed") == "vp_cer" && regionName != null) sub += tx.t("cercanias", "region" to regionName)
+        if (info.optString("feed") == "vp_cer" && network != null) sub += network
         else if (origin != null && stopsAll.size > 1) {
             sub += "$origin ${f.clock(stopsAll.first().time)}"
             sub += "${info.str("destination") ?: stopsAll.last().name} ${f.clock(stopsAll.last().time)}"
@@ -235,7 +236,7 @@ object Sheets {
         if (delay != null || info.has("delay")) {
             val src = when {
                 delaySource.isEmpty() -> ""
-                placed || (op != "Renfe" && op in PLACED_SOURCES && delaySource == "renfe") -> " (${tx.t("sourceBy", "by" to placedSource(op).by)})"
+                placed || (op != "Renfe" && delaySource == "renfe") -> " (${tx.t("sourceBy", "by" to publisher(op))})"
                 delaySource == "renfe" -> " (${tx.t("sourceRenfe")})"
                 else -> " (${tx.t("sourceEstimated")})"
             }
@@ -316,7 +317,13 @@ object Sheets {
 
     private fun isPlaced(info: JSONObject) = info.optString("feed") == "timetable" && !info.optBoolean("timetable_only")
 
-    private fun placedSource(op: String) = PLACED_SOURCES[op] ?: PLACED_SOURCES.getValue("National Rail")
+    /** Operators whose name on the sheet isn't their code in the data. */
+    private val OPERATOR_NAMES = mapOf("TfNSW" to "Transport for NSW", "AT" to "Auckland Transport")
+
+    /** Who publishes [op]'s trains and delays: never another operator's name (it was Renfe's or Network Rail's for those not listed). */
+    private fun publisher(op: String) = PLACED_SOURCES[op]?.by ?: OPERATOR_NAMES[op] ?: op
+
+    private fun delayBy(tx: WebTexts, op: String) = "${tx.t("delay")}: ${tx.t("sourceBy", "by" to publisher(op))}."
 
     /** ui.js sourceNote: the sources' sentence and the operator's live page (label, address). */
     fun sourceNote(f: Format, info: JSONObject): Pair<String, Pair<String, String>?> {
@@ -324,8 +331,12 @@ object Sheets {
         val op = info.optString("operator")
         val delaySource = info.optString("delay_source")
         if (isPlaced(info)) {
-            val src = placedSource(op)
-            val parts = arrayListOf(tx.t(if (src.by == "Network Rail") "srcUkPos" else "srcPlacedPos"))
+            val src = PLACED_SOURCES[op]
+            val parts = arrayListOf(tx.t(if (src?.by == "Network Rail") "srcUkPos" else "srcPlacedPos"))
+            if (src == null) {
+                if (delaySource.isNotEmpty()) parts += delayBy(tx, op)
+                return parts.joinToString(" ") to null
+            }
             if (delaySource.isNotEmpty()) parts += tx.t(src.delay)
             parts += tx.t(src.timetable)
             return parts.joinToString(" ") to src.link?.let { (k, url) -> "${tx.t(k)} ↗" to url }
@@ -337,6 +348,12 @@ object Sheets {
             parts += tx.t(gps.timetable)
             return parts.joinToString(" ") to null
         }
+        // Any other operator (Toei, Transport for NSW…): its GPS, its delay or ours.
+        if (op.isNotEmpty() && op != "Renfe") {
+            val parts = arrayListOf(tx.t("srcGpsPos", "by" to publisher(op)))
+            if (delaySource == "renfe") parts += delayBy(tx, op) else if (delaySource.isNotEmpty()) parts += tx.t("srcDelayEstimated")
+            return parts.joinToString(" ") to null
+        }
         val cer = info.optString("feed") == "vp_cer"
         val parts = arrayListOf(tx.t(if (cer) "srcPosCer" else "srcPosLd"))
         if (delaySource == "renfe") parts += tx.t("srcDelayRenfe") else if (delaySource.isNotEmpty()) parts += tx.t("srcDelayEstimated")
@@ -344,6 +361,9 @@ object Sheets {
         val site = if (cer) "https://tiempo-real.renfe.com/" else "https://tiempo-real.largorecorrido.renfe.com/"
         return parts.joinToString(" ") to ("${tx.t(if (cer) "linkRenfe" else "linkRenfeLd")} ↗" to site)
     }
+
+    /** A commuter network's name: "Cercanías Madrid" in Spain; elsewhere the region's own name, "Great Britain". */
+    fun network(tx: WebTexts, country: String, region: String): String = if (country == "es") tx.t("cercanias", "region" to region) else region
 
     /**
      * The station sheet from the engine's `stationBoardJson` (the next 3
@@ -359,7 +379,7 @@ object Sheets {
         boardJson: String,
         approachingJson: String,
         nowMs: Long,
-        regionName: String?,
+        network: String?,
         awayM: Double?,
         site: String?,
         lineColor: (String) -> String? = { null },
@@ -404,7 +424,7 @@ object Sheets {
             )
         }
         val routes = board.map { it.optString("route") }.filter { it.isNotEmpty() }.distinct().take(6).map { it to cleanColor(lineColor(it)) }
-        val meta = listOfNotNull(regionName?.let { tx.t("cercanias", "region" to it) }, awayM?.let { tx.t("awayDistance", "d" to f.distance(it)) }).joinToString(" · ")
+        val meta = listOfNotNull(network, awayM?.let { tx.t("awayDistance", "d" to f.distance(it)) }).joinToString(" · ")
         return StationSheet(
             id, name, lat, lon, routes, meta, departures, arriving,
             Share(name, tx.t("shareStation", "station" to name), site?.let { "$it?station=${enc(id)}" }),

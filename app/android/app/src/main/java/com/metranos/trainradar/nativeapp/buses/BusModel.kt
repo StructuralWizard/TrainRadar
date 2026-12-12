@@ -293,7 +293,12 @@ class BusModel(
         publish()
         // An open card follows its bus; an open stop its buses on their way.
         _card.value?.let { c -> Buses.all(live.values).firstOrNull { it.id == c.id }?.let { _card.value = cardOf(it) } }
-        _stop.value?.let { s -> findStop(s.id)?.let { st -> _stop.value = s.copy(coming = comingRows(st)) } }
+        // (A stop opened by a link to one that isn't saved gets its name and routes now.)
+        _stop.value?.let { s ->
+            findStop(s.id)?.let { st ->
+                _stop.value = s.copy(name = s.name.ifEmpty { st.name }, routes = s.routes.ifEmpty { st.routes.map { it.number }.distinct() }, coming = comingRows(st))
+            }
+        }
     }
 
     private fun publish() {

@@ -124,12 +124,22 @@ const PLACED_SOURCES = {
   DSB: { by: "Rejseplanen", delay: "srcDkDelay", timetable: "srcDkTimetable", link: null },
   DB: { by: "DB", delay: "srcDeDelay", timetable: "srcDeTimetable", link: null },
 };
-const placedSource = (info) => PLACED_SOURCES[info.operator] || PLACED_SOURCES["National Rail"];
+/** Operators whose name on the sheet isn't their code in the data. */
+const OPERATOR_NAMES = { TfNSW: "Transport for NSW", AT: "Auckland Transport" };
+/** Who publishes a train and its delay: never another operator's name (it
+ * was Renfe's or Network Rail's for those not listed). */
+export const publisher = (op) => PLACED_SOURCES[op]?.by || OPERATOR_NAMES[op] || op;
+const delayBy = (lang, op) => `${t(lang, "delay")}: ${t(lang, "sourceBy", { by: publisher(op) })}.`;
+const sourcesBox = (lang, parts) => el("details", { class: "small muted sources" }, el("summary", {}, t(lang, "dataSources")), parts.join(" "));
 
 function sourceNote(lang, info) {
   if (isPlaced(info)) {
-    const src = placedSource(info);
-    const parts = [t(lang, src.by === "Network Rail" ? "srcUkPos" : "srcPlacedPos")];
+    const src = PLACED_SOURCES[info.operator];
+    const parts = [t(lang, src?.by === "Network Rail" ? "srcUkPos" : "srcPlacedPos")];
+    if (!src) {
+      if (info.delay_source) parts.push(delayBy(lang, info.operator));
+      return [sourcesBox(lang, parts)];
+    }
     if (info.delay_source) parts.push(t(lang, src.delay));
     parts.push(t(lang, src.timetable));
     return [
@@ -144,6 +154,13 @@ function sourceNote(lang, info) {
     if (info.delay_source) parts.push(t(lang, gps.delay));
     parts.push(t(lang, gps.timetable));
     return [el("details", { class: "small muted sources" }, el("summary", {}, t(lang, "dataSources")), parts.join(" "))];
+  }
+  // Any other operator (Toei, Transport for NSW…): its GPS, its delay or ours.
+  if (info.operator && info.operator !== "Renfe") {
+    const own = [t(lang, "srcGpsPos", { by: publisher(info.operator) })];
+    if (info.delay_source === "renfe") own.push(delayBy(lang, info.operator));
+    else if (info.delay_source) own.push(t(lang, "srcDelayEstimated"));
+    return [sourcesBox(lang, own)];
   }
   const parts = [];
   parts.push(t(lang, info.feed === "vp_cer" ? "srcPosCer" : "srcPosLd"));
@@ -343,14 +360,14 @@ export function aboutPanel(lang, { spain = true, countryName = "", credit = "", 
   return out;
 }
 
-export function trainPopup(lang, info, regionName, onIncidents, opts = {}) {
+export function trainPopup(lang, info, network, onIncidents, opts = {}) {
   const { fav = null, onShare = null, trip = null } = opts;
   const title = el(
     "div",
     { class: "popup-title", style: info.timetable_only ? `color:${SCHEDULED_COLOR}` : null },
     trainTitle(info),
   );
-  const sub = trainSub(lang, info, regionName);
+  const sub = trainSub(lang, info, network);
   return el(
     "div",
     { class: "popup" },
@@ -401,9 +418,9 @@ export function trainAlerts(lang, info, onIncidents) {
 }
 
 /** "Cercanías Madrid · Vía 6". */
-export function trainSub(lang, info, regionName) {
+export function trainSub(lang, info, network) {
   const sub = [];
-  if (info.feed === "vp_cer" && regionName) sub.push(t(lang, "cercanias", { region: regionName }));
+  if (info.feed === "vp_cer" && network) sub.push(network);
   if (info.platform) sub.push(t(lang, "platform", { p: info.platform }));
   return sub;
 }
@@ -444,7 +461,7 @@ export function trainRows(
       t(lang, "delay"),
       el("strong", { style: `color:${COLORS[cls]}` }, formatDelay(lang, info.delay)),
       info.delay_source
-        ? el("span", { class: "muted" }, ` (${isPlaced(info) || (info.operator !== "Renfe" && PLACED_SOURCES[info.operator] && info.delay_source === "renfe") ? t(lang, "sourceBy", { by: placedSource(info).by }) : t(lang, info.delay_source === "renfe" ? "sourceRenfe" : "sourceEstimated")})`)
+        ? el("span", { class: "muted" }, ` (${isPlaced(info) || (info.operator && info.operator !== "Renfe" && info.delay_source === "renfe") ? t(lang, "sourceBy", { by: publisher(info.operator) }) : t(lang, info.delay_source === "renfe" ? "sourceRenfe" : "sourceEstimated")})`)
         : "",
     ),
   );
