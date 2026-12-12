@@ -103,6 +103,7 @@ import com.metranos.trainradar.SceneBusStop
 import com.metranos.trainradar.nativeapp.buses.BusCardView
 import com.metranos.trainradar.nativeapp.buses.BusHooks
 import com.metranos.trainradar.nativeapp.buses.BusModeSwitch
+import com.metranos.trainradar.nativeapp.buses.Buses
 import com.metranos.trainradar.nativeapp.commute.CommuteRows
 import com.metranos.trainradar.nativeapp.favs.FavRows
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
@@ -114,6 +115,9 @@ import java.util.Date
 
 /** The map's delay colours (web/js/map.js COLORS): on time, 5–14 min, 15+, no data. */
 val DELAY_COLORS = longArrayOf(0xFF15803D, 0xFFB45309, 0xFFB91C1C, 0xFF64748B)
+
+/** What the country button takes at the map's top right, kept clear of the Trains / Buses chips. */
+private val COUNTRY_BUTTON_SPACE = 80.dp
 
 /** How many trains in each delay class. */
 fun countsByClass(trains: List<MapTrain>): IntArray {
@@ -394,7 +398,7 @@ fun LiveMapScreen(
                 // (Not in Buses mode: the trains are hidden there, and so are their counts.)
                 if (ui.trains.isNotEmpty() && detail == null && buses?.mode != true) Box(if (notices != null) Modifier.clickable(onClick = notices.onDelays).testTag("native-delays") else Modifier) { Legend(ui.trains, tx) }
             }
-            if (buses != null && search == null && busSearch == null) BusModeSwitch(buses, Modifier.align(Alignment.TopStart).padding(8.dp))
+            if (buses != null && search == null && busSearch == null) BusModeSwitch(buses, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = COUNTRY_BUTTON_SPACE))
             // The map's own buttons, as the WebView app floats them on the right.
             if (search == null && busSearch == null) {
                 Column(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -570,6 +574,9 @@ private fun TrainMap(
     LaunchedEffect(docks) {
         view.setBikes(if (docks == null) emptyList() else NativeScene.bikeDocks(docks.map { SceneBikeDock(it.id, it.lat, it.lon, it.bikes) }))
     }
+    // Its tiles are drawn again only when the docks' places change, not with each count of bikes.
+    val bikeArea = remember(docks) { docks?.let { Buses.bikesArea(it) } }
+    LaunchedEffect(bikeArea) { view.setBikeArea(bikeArea?.let { NativeScene.bikeArea(it) } ?: emptyList()) }
     // Buses mode: the buses, their routes' lines and stops instead of the trains.
     val busUi = buses?.takeIf { it.mode }?.ui
     LaunchedEffect(busUi) {

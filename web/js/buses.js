@@ -662,7 +662,8 @@ export function parsePlaces(doc) {
 // ── London's cycle hire docks (TfL, Santander Cycles) ───────────────────
 export const BIKES_KEY = "bike-docks";
 export const BIKES_EVERY_MS = 2 * 60_000;
-export const BIKES_ZOOM = 12;
+/** The docks show from the zoom the buses do. */
+export const BIKES_ZOOM = BUS_ZOOM;
 /** The UK Worker's uk/rt/bikes.json → GeoJSON points {id, name, bikes,
  * ebikes, spaces, n: the number drawn (bikes to take)}. */
 export function bikesGeoJson(doc) {

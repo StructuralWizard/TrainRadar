@@ -11,6 +11,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.tan
 
 /** One live bus from a tile row: `[id, route, lon, lat, bearing, seen (s), trip, route id, operator]`. */
@@ -448,6 +449,8 @@ object Buses {
     // ---- London's cycle hire docks (TfL, Santander Cycles) ----
 
     const val BIKES_KEY = "bike-docks"
+    /** The docks show from the zoom the buses do (web BIKES_ZOOM). */
+    const val BIKES_ZOOM = BUS_ZOOM
     const val BIKES_EVERY_MS = 2 * 60_000L
 
     /** The UK live bucket's bikes.json (`{d: [[id, name, lon, lat, bikes, ebikes, spaces]]}`, places in 1e-5 degrees), malformed rows dropped. */
@@ -460,6 +463,32 @@ object Buses {
             if (r.length() < 7 || lon.isNaN() || lat.isNaN()) return@mapNotNull null
             fun n(k: Int) = maxOf(0, r.optInt(k, 0))
             BikeDock(r.optString(0), (if (r.isNull(1)) "" else r.optString(1)).take(80), lon / 1e5, lat / 1e5, n(4), n(5), n(6))
+        }
+    }
+
+    /**
+     * The area the docks cover (buses.js bikesAreaGeoJson, the same shape),
+     * to shade while they are too far out to draw: round the docks' centre,
+     * every 10 degrees, as far as the farthest dock near that direction and
+     * 500 m more. A closed ring `[lon, lat, …]`; null with fewer than 3 docks.
+     */
+    fun bikesArea(docks: List<BikeDock>, directions: Int = 36, marginM: Double = 500.0): List<Double>? {
+        if (docks.size < 3) return null
+        val lon0 = docks.sumOf { it.lon } / docks.size
+        val lat0 = docks.sumOf { it.lat } / docks.size
+        val mLat = 111_320.0 // metres in a degree of latitude
+        val mLon = mLat * cos(Math.toRadians(lat0))
+        val step = 2 * Math.PI / directions
+        val far = DoubleArray(directions)
+        for (d in docks) {
+            val x = (d.lon - lon0) * mLon
+            val y = (d.lat - lat0) * mLat
+            val before = floor((atan2(y, x) + 2 * Math.PI) % (2 * Math.PI) / step).toInt() % directions
+            for (i in intArrayOf(before, (before + 1) % directions)) far[i] = maxOf(far[i], hypot(x, y))
+        }
+        return (0..directions).flatMap { k ->
+            val i = k % directions
+            listOf(lon0 + (far[i] + marginM) * cos(i * step) / mLon, lat0 + (far[i] + marginM) * sin(i * step) / mLat)
         }
     }
 

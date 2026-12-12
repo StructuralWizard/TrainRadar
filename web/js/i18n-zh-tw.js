@@ -469,7 +469,7 @@ export const ZH_TW = {
   goGetOffSoon: "準備在 {to} 下車（{route}）",
   goAlertsOn: "手機會在每個下車站前提醒您。您的位置不會離開手機。",
   goAlertsLocation: "開啟「我的位置」以便在到站前收到提醒",
-  bikeDocksGroup: "自行車",
+  bikeDocksGroup: "倫敦自行車",
   bikeDocksSwitch: "Santander Cycles 租借站（倫敦）",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} 輛自行車（{e} 輛電動）",

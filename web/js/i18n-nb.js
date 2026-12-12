@@ -467,7 +467,7 @@ export const NB = {
   goGetOffSoon: "Gjør deg klar til å gå av {route}: {to}",
   goAlertsOn: "Telefonen varsler før hver holdeplass der du skal av. Posisjonen din forlater ikke telefonen.",
   goAlertsLocation: "Slå på Min posisjon for å bli varslet før holdeplassen din",
-  bikeDocksGroup: "Sykler",
+  bikeDocksGroup: "Sykler i London",
   bikeDocksSwitch: "Santander Cycles-stasjoner (London)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} sykler ({e} elektriske)",

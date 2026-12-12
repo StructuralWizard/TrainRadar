@@ -467,7 +467,7 @@ export const DA = {
   goGetOffSoon: "Gør klar til at stå af {route}: {to}",
   goAlertsOn: "Telefonen giver besked før hvert stoppested, hvor du skal af. Din position forlader ikke telefonen.",
   goAlertsLocation: "Slå Min placering til for at få besked før dit stoppested",
-  bikeDocksGroup: "Cykler",
+  bikeDocksGroup: "Cykler i London",
   bikeDocksSwitch: "Santander Cycles-stationer (London)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} cykler ({e} elektriske)",

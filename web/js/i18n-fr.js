@@ -467,7 +467,7 @@ export const FR = {
   goGetOffSoon: "Préparez-vous à descendre du {route} : {to}",
   goAlertsOn: "Votre téléphone vous préviendra avant chaque arrêt où descendre. Votre position ne quitte pas le téléphone.",
   goAlertsLocation: "Activez Ma position pour être prévenu avant votre arrêt",
-  bikeDocksGroup: "Vélos",
+  bikeDocksGroup: "Vélos de Londres",
   bikeDocksSwitch: "Stations Santander Cycles (Londres)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} vélos ({e} électriques)",

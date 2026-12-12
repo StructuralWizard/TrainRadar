@@ -467,7 +467,7 @@ export const CS = {
   goGetOffSoon: "Připravte se vystoupit z {route}: {to}",
   goAlertsOn: "Telefon vás upozorní před každou zastávkou, kde vystupujete. Vaše poloha telefon neopouští.",
   goAlertsLocation: "Zapněte Moji polohu, abyste dostali upozornění před svou zastávkou",
-  bikeDocksGroup: "Kola",
+  bikeDocksGroup: "Londýnská kola",
   bikeDocksSwitch: "Stanice Santander Cycles (Londýn)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} kol ({e} elektrických)",

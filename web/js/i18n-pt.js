@@ -465,7 +465,7 @@ export const PT = {
   goGetOffSoon: "Prepare-se para sair do {route}: {to}",
   goAlertsOn: "O telemóvel avisa antes de cada paragem em que deve sair. A sua posição não sai do telemóvel.",
   goAlertsLocation: "Ative A minha localização para ser avisado antes da sua paragem",
-  bikeDocksGroup: "Bicicletas",
+  bikeDocksGroup: "Bicicletas de Londres",
   bikeDocksSwitch: "Estações Santander Cycles (Londres)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} bicicletas ({e} elétricas)",

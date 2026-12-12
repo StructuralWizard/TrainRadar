@@ -107,6 +107,11 @@ abstract class SceneMap(context: Context) : FrameLayout(context), DefaultLifecyc
         setLayers(NativeScene.BIKE_LAYERS, next)
     }
 
+    /** The area the docks cover, shaded zoomed out (NativeScene.bikeArea), or none. */
+    fun setBikeArea(next: List<Scene.Layer>) {
+        setLayers(NativeScene.BIKE_AREA_LAYERS, next)
+    }
+
     /** The user's position, or none. Drawn only. */
     fun setUser(lat: Double?, lon: Double?, accuracyM: Double) {
         setLayers(USER_LAYERS, if (lat == null || lon == null) emptyList() else NativeScene.user(lat, lon, accuracyM))
