@@ -163,11 +163,11 @@ Open data from each country; every source and licence is in the app under "Data 
 ### pt-PT
 
 - **App name** (≤ 30): `TrainRadar: comboios ao vivo`
-- **Short description** (≤ 80): `Comboios de Portugal num mapa, e de mais 25 países, muitos com atrasos ao vivo.`
+- **Short description** (≤ 80): `Comboios de 26 países num mapa, muitos com atrasos ao vivo.`
 - **Full description** (≤ 4000):
 
 ```
-O TrainRadar mostra num mapa os comboios da CP em todo o país (Alfa Pendular, Intercidades, Regionais e os urbanos de Lisboa, Porto e Coimbra), a Fertagus e o Metropolitano de Lisboa. Em Portugal os operadores não publicam dados ao vivo, por isso cada comboio é posicionado pelo seu horário e assinalado como tal. Nos países com dados ao vivo, os comboios têm a cor do atraso: verde, a horas; âmbar, 5 minutos ou mais; vermelho, 15 ou mais.
+O TrainRadar mostra comboios de 26 países num mapa. Em Portugal, para já, os da Fertagus e do Metropolitano de Lisboa; os da CP não estão incluídos. Estes operadores não publicam dados ao vivo, por isso cada comboio é posicionado pelo seu horário e assinalado como tal. Nos países com dados ao vivo, os comboios têm a cor do atraso: verde, a horas; âmbar, 5 minutos ou mais; vermelho, 15 ou mais.
 
 E em mais 25 países: Espanha, Reino Unido, Irlanda, França, Alemanha, Itália, Suíça, Países Baixos, Polónia, Japão e outros. Um toque muda de país.
 
@@ -180,7 +180,6 @@ NO MAPA
 • Trajetos diretos ou com transbordos, e horários até 9 semanas à frente.
 • Estou neste comboio?: com a sua localização, a app descobre em que comboio vai (a sua localização nunca sai do telemóvel).
 • Partilhar aviso: diga aos seus grupos que o seu comboio vai atrasado, está parado ou ainda não passou.
-• Vídeos da cabina: em muitas estações portuguesas, vídeos do YouTube filmados da cabina, que abrem no momento em que o comboio lá passa.
 • Em Inglaterra: todos os autocarros em direto no mapa, com as próximas partidas de cada paragem e, em Londres, as chegadas em direto da TfL.
 • Na Grã-Bretanha: viagens porta a porta de comboio, metro e autocarro, com os percursos a pé, opção sem degraus em Londres e um aviso antes da paragem em que deve sair.
 • Transferências: guarde os horários de um país no telemóvel e planeie viagens sem ligação (um país grátis; mais com Pro).
@@ -202,7 +201,7 @@ PRIVACIDADE
 Sem contas, sem anúncios, sem rastreio. Os seus favoritos e viagens ficam só no seu telemóvel (e na cópia de segurança do Android). O TrainRadar é de código aberto: https://github.com/StructuralWizard/TrainRadar
 
 DADOS
-Dados abertos de cada país; todas as fontes e licenças estão na app, em “Licenças dos dados e atribuição”. Portugal: horários da CP – Comboios de Portugal (cp.pt), da Fertagus (CC BY 4.0) e do Metropolitano de Lisboa (dados.gov.pt, CC BY). Espanha: Renfe Operadora (CC BY 4.0) e o Ponto de Acesso Nacional de Espanha (MITRAMS). Mapa © contribuidores do OpenStreetMap, OpenFreeMap. O TrainRadar não está associado à CP, à Fertagus, ao Metropolitano de Lisboa, à Renfe nem a nenhum outro operador; os dados podem conter erros e atrasos.
+Dados abertos de cada país; todas as fontes e licenças estão na app, em “Licenças dos dados e atribuição”. Portugal: horários da Fertagus (CC BY 4.0) e do Metropolitano de Lisboa (dados.gov.pt, CC BY). Espanha: Renfe Operadora (CC BY 4.0) e o Ponto de Acesso Nacional de Espanha (MITRAMS). Mapa © contribuidores do OpenStreetMap, OpenFreeMap. O TrainRadar não está associado à CP, à Fertagus, ao Metropolitano de Lisboa, à Renfe nem a nenhum outro operador; os dados podem conter erros e atrasos.
 ```
 
 ### ja-JP
