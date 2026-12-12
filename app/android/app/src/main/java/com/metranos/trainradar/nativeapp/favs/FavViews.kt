@@ -27,6 +27,7 @@ import com.metranos.trainradar.nativeapp.text.WebTexts
 import com.metranos.trainradar.nativeapp.ui.theme.BrandType
 import com.metranos.trainradar.nativeapp.ui.theme.LocalMotion
 import com.metranos.trainradar.nativeapp.ui.theme.Motion
+import com.metranos.trainradar.nativeapp.ui.theme.TextTones
 
 /** Favourites for the sheets and the search: the list and what a tap on the star does; null where there are none. */
 class FavHooks(
@@ -81,7 +82,7 @@ fun FavRows(items: List<FavItem>, tx: WebTexts, onOpen: (FavItem) -> Unit) {
         for ((station, title) in listOf(true to "favStations", false to "favTrains")) {
             val rows = items.filter { it.station == station }
             if (rows.isEmpty()) continue
-            Text(tx.t(title), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+            Text(tx.t(title), style = MaterialTheme.typography.labelMedium, color = TextTones.BlueSoft)
             for (f in rows) {
                 Row(Modifier.fillMaxWidth().clickable { onOpen(f) }.padding(vertical = 8.dp).testTag("fav-row")) {
                     Text("★ " + f.title, style = BrandType.tile, color = Color.White, fontWeight = FontWeight.Bold)

@@ -36,10 +36,10 @@ import org.json.JSONObject;
  */
 public class Widget extends AppWidgetProvider {
     static final int[] ROWS = {R.id.row0, R.id.row1, R.id.row2, R.id.row3};
-    static final int GREEN = Color.rgb(22, 163, 74);
-    static final int AMBER = Color.rgb(217, 119, 6);
-    static final int RED = Color.rgb(220, 38, 38);
-    static final int GREY = Color.rgb(107, 114, 128);
+    static final int GREEN = Color.rgb(22, 101, 52);
+    static final int AMBER = Color.rgb(154, 52, 18);
+    static final int RED = Color.rgb(153, 27, 27);
+    static final int GREY = Color.rgb(71, 85, 105);
 
     static final String PERIODIC = "widget-refresh";
     /** A cached summary younger than this is used as it is. */

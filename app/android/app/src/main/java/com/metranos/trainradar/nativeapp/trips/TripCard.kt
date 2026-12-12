@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import com.metranos.trainradar.nativeapp.more.JsObject
 import com.metranos.trainradar.nativeapp.text.WebTexts
+import com.metranos.trainradar.nativeapp.ui.theme.TextTones
 import java.io.File
 
 /**
@@ -18,7 +19,6 @@ import java.io.File
 object TripCard {
     const val W = 1080
     const val H = 608
-    private val COLORS = intArrayOf(0xFF16A34A.toInt(), 0xFFF59E0B.toInt(), 0xFFDC2626.toInt(), 0xFF6B7280.toInt())
 
     /** The card's texts, top to bottom: the train, its ends, its day, the delay, the footer. */
     data class Lines(val label: String, val ends: String, val day: String, val delay: String, val delayClass: Int, val footer: String)
@@ -55,7 +55,7 @@ object TripCard {
         say(l.label, 200f, 64f, 0xFF111827.toInt(), true)
         say(l.ends, 262f, 36f, 0xFF374151.toInt(), false)
         say(l.day, 314f, 36f, 0xFF374151.toInt(), false)
-        say(l.delay, 470f, 120f, COLORS[l.delayClass], true)
+        say(l.delay, 470f, 120f, TextTones.onWhite(l.delayClass), true)
         say(l.footer, 560f, 28f, 0xFF6B7280.toInt(), false)
         return bmp
     }

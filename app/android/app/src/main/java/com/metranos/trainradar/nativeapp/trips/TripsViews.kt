@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
@@ -45,6 +44,7 @@ import com.metranos.trainradar.nativeapp.more.JsObject
 import com.metranos.trainradar.nativeapp.more.KeyValues
 import com.metranos.trainradar.nativeapp.more.Trips
 import com.metranos.trainradar.nativeapp.text.WebTexts
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
 
 /**
  * My trips (Pro; web ui.js tripsPanel and claimBox): the months, the trips

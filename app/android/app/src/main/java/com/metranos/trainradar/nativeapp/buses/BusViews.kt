@@ -23,7 +23,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.metranos.trainradar.nativeapp.text.WebTexts
 import com.metranos.trainradar.nativeapp.ui.LineBadge
 import com.metranos.trainradar.nativeapp.ui.SheetFrame
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
 
 /** Buses mode on the screen (step N7): what it shows and what its taps do. */
 class BusHooks(

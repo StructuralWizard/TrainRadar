@@ -24,8 +24,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,9 +45,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metranos.trainradar.nativeapp.plan.WhenRow
 import com.metranos.trainradar.nativeapp.search.PlaceHit
 import com.metranos.trainradar.nativeapp.text.WebTexts
-import com.metranos.trainradar.nativeapp.ui.DELAY_COLORS
 import com.metranos.trainradar.nativeapp.ui.theme.BrandType
 import com.metranos.trainradar.nativeapp.ui.theme.ProvideMotion
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
+import com.metranos.trainradar.nativeapp.ui.theme.delayTextColor
 
 /** The planner over the map (step N6): a sheet while [open]. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -161,6 +162,7 @@ private fun EndField(field: RouteField, label: String, text: String, tag: String
         label = { Text(label) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag(tag),
+        colors = OutlinedTextFieldDefaults.colors(focusedLabelColor = accentTextColor()),
     )
 }
 
@@ -191,8 +193,6 @@ private fun Suggestions(s: RouteSuggest, tx: WebTexts, onPick: (RouteField, Plac
     }
 }
 
-private fun tone(cls: Int) = Color(DELAY_COLORS[cls.coerceIn(0, 3)])
-
 @Composable
 private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: () -> Unit, onTrain: (String, String) -> Unit, onGo: (() -> Unit)? = null, onSave: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().testTag("journey")) {
@@ -203,9 +203,9 @@ private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: ()
                     Text(j.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(j.trains, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (j.atRisk) Text(tx.t("routeRisk"), style = MaterialTheme.typography.bodySmall, color = tone(2), modifier = Modifier.testTag("journey-risk"))
+                if (j.atRisk) Text(tx.t("routeRisk"), style = MaterialTheme.typography.bodySmall, color = delayTextColor(2), modifier = Modifier.testTag("journey-risk"))
             }
-            if (j.delay.isNotEmpty()) Text(j.delay, color = tone(j.delayClass), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+            if (j.delay.isNotEmpty()) Text(j.delay, color = delayTextColor(j.delayClass), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
             Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
         if (open) {
@@ -214,7 +214,7 @@ private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: ()
                 is LegRow.Change -> Text(
                     l.text, Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp).testTag("journey-change"),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (l.atRisk) tone(2) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (l.atRisk) delayTextColor(2) else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 is LegRow.Ride -> Row(
                     Modifier.fillMaxWidth()
@@ -229,7 +229,7 @@ private fun JourneyView(j: JourneyRow, open: Boolean, tx: WebTexts, onToggle: ()
                         Text(listOf(l.train, l.towards).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                         Text(l.stations, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (l.delay.isNotEmpty()) Text(l.delay, color = tone(l.delayClass), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+                    if (l.delay.isNotEmpty()) Text(l.delay, color = delayTextColor(l.delayClass), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
                     if (l.live) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 }
             }

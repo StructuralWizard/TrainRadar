@@ -40,7 +40,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +77,8 @@ import com.metranos.trainradar.nativeapp.ui.theme.Brand
 import com.metranos.trainradar.nativeapp.ui.theme.BrandType
 import com.metranos.trainradar.nativeapp.ui.theme.LocalMotion
 import com.metranos.trainradar.nativeapp.ui.theme.Motion
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -391,7 +392,7 @@ private fun LangsPage(current: String, langName: (String) -> String, onLang: (St
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(langName(code), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                if (code == current) Text("✓", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                if (code == current) Text("✓", style = MaterialTheme.typography.bodyLarge, color = accentTextColor())
             }
         }
     }
@@ -429,7 +430,7 @@ private fun SettingsPage(ui: MoreUi, tx: WebTexts, actions: MoreActions) {
             tx.t(if (ui.reports) "reportsStateOn" else "reportsStateOff"),
             Modifier.padding(horizontal = 24.dp).testTag("reports-state"),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (ui.reports) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (ui.reports) accentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = actions.onReportsToggle, modifier = Modifier.testTag("reports-toggle")) { Text(tx.t(if (ui.reports) "reportsTurnOff" else "reportsTurnOn")) }
@@ -477,7 +478,7 @@ private fun LinkRow(label: String, url: String, onLink: (String) -> Unit) {
     Text(
         "$label ↗",
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.primary,
+        color = accentTextColor(),
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onLink(url) }.padding(horizontal = 24.dp, vertical = 10.dp),
     )
 }
@@ -492,7 +493,7 @@ private fun AboutPage(ui: MoreUi, tx: WebTexts, onLink: (String) -> Unit) {
     } else {
         // The country's sources and licences: a fixed text of the app's, with its links.
         Heading(tx.t("aboutData"))
-        val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+        val link = TextLinkStyles(SpanStyle(color = accentTextColor(), textDecoration = TextDecoration.Underline))
         Text(
             AnnotatedString.fromHtml(tx.t(MoreModel.creditKey(ui.country)), linkStyles = link),
             style = MaterialTheme.typography.bodySmall,

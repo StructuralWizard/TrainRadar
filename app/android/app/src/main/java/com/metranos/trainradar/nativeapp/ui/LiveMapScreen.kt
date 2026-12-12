@@ -41,7 +41,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -109,6 +108,8 @@ import com.metranos.trainradar.nativeapp.favs.LocalFavs
 import com.metranos.trainradar.nativeapp.buses.BusJourneyView
 import com.metranos.trainradar.nativeapp.buses.BusSearchResults
 import com.metranos.trainradar.nativeapp.buses.StopSheetView
+import com.metranos.trainradar.nativeapp.ui.theme.TextButton
+import com.metranos.trainradar.nativeapp.ui.theme.accentTextColor
 import java.text.DateFormat
 import java.util.Date
 
@@ -715,7 +716,7 @@ private fun Near(near: NearUi, tx: NativeTexts, onStation: (NearStation) -> Unit
                 Text(
                     near.onboard,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (key != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                    color = if (key != null) accentTextColor() else Color.Unspecified,
                     modifier = if (key != null) Modifier.clickable { onTrain(key) } else Modifier,
                 )
             }

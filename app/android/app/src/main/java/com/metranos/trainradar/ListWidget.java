@@ -267,7 +267,7 @@ public abstract class ListWidget extends AppWidgetProvider {
         }
     }
 
-    /** " +5'" / "a su hora" / "cancelado", coloured like the map. */
+    /** " +5'" / "a su hora" / "cancelado", in the delay text colours. */
     static void status(SpannableStringBuilder s, boolean canceled, Integer delayMin, String lang, boolean full) {
         String text;
         int color;
