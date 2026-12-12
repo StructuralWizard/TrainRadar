@@ -276,7 +276,7 @@ private fun openLink(context: Context, url: String) {
 private fun relaunchMap(activity: Activity, lang: String, size: String) {
     val a = NativeMapArgs.parse(activity.intent.getStringExtra(NativeMapActivity.EXTRA_ARGS)) ?: return
     val next = Intent(activity, activity.javaClass).putExtra(NativeMapActivity.EXTRA_ARGS, a.copy(lang = lang, size = size).toJson())
-    activity.startActivity(next)
+    activity.startActivity(NativeMapActivity.keepFirst(next, activity))
     activity.finish()
     @Suppress("DEPRECATION")
     activity.overridePendingTransition(0, 0)

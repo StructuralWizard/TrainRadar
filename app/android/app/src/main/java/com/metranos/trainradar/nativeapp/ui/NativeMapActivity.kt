@@ -824,6 +824,15 @@ class NativeMapActivity : ComponentActivity() {
         /** The app opened on this screen (MainActivity): it is the app's first screen, and Back leaves the app. */
         const val EXTRA_FIRST = "first"
 
+        /**
+         * The map opened again in place of [from] (another country, language
+         * or train size): it is still the app's first screen if [from] was,
+         * so it shows no arrow back (the arrow appeared after a country
+         * switch, and left the app).
+         */
+        fun keepFirst(next: Intent, from: android.app.Activity): Intent =
+            next.putExtra(EXTRA_FIRST, from.intent?.getBooleanExtra(EXTRA_FIRST, false) == true)
+
         private const val KEY_META = "com.google.android.geo.API_KEY"
 
         /** The intent that opens it; null when the arguments aren't ones it accepts. */

@@ -96,7 +96,7 @@ class CountrySwitch(
         val next = roots.argsFor(code, args) ?: return close()
         store.setCountry(code)
         val intent = NativeMapActivity.intent(activity, next.toJson()) ?: return close()
-        activity.startActivity(intent)
+        activity.startActivity(NativeMapActivity.keepFirst(intent, activity))
         activity.finish()
         fade()
     }
