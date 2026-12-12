@@ -403,3 +403,18 @@ test("the check keeps the uptime history in the Durable Object, a key per feed",
   const t = timeline(await ops.loadUptime(), NOW + 1_200_000);
   assert.equal(t.rows.find((r) => r.key === "ie").down, 1_000_000);
 });
+
+test("a country polled every 15 minutes is slow, not stopped, until it misses two turns", () => {
+  const Q = 15 * 60_000;
+  const be = (at, trips, alerts) => ({
+    be: { updatedAt: iso(at), ok: true, everyMs: Q, callsToday: 90, dailyCap: 120, feeds: { "trip_updates.pb": { ok: true, fetchedAt: iso(trips), everyMs: Q }, "alerts.pb": { ok: true, fetchedAt: iso(alerts), everyMs: 12 * Q } } },
+  });
+  const ids = (statuses) => problems({ statuses, now: NOW }).map((p) => p.id).sort();
+  // Just before its next turn, an alerts turn having taken the last one.
+  assert.deepEqual(ids(be(16, 31, 181)), []);
+  assert.equal(health(be(16, 31, 181), NOW).be.s, "ok");
+  // Really stopped, or a feed really missing: still told.
+  assert.deepEqual(ids(be(40, 40, 40)), ["be:stale"]);
+  assert.equal(health(be(40, 40, 40), NOW).be.s, "stale");
+  assert.deepEqual(ids(be(1, 60, 300)), ["be:feed:alerts.pb", "be:feed:trip_updates.pb"]);
+});

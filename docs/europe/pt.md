@@ -17,6 +17,10 @@ servers.
 Checked 2026-11-22: the CP and Fertagus GTFS files were downloaded and inspected, and the pages
 below were read at source.
 
+**12 December 2026:** the maintainer has no permission from CP, so `PT_ENABLED` stays `false` and no
+Portuguese data is published. Fertagus and Lisbon Metro have open licences; they could be shown
+alone with `PT_CP_ENABLED` = `false`.
+
 ## Summary
 
 | | |

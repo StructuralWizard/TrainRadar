@@ -56,7 +56,7 @@ means we need written permission first.
 | Sweden | key | key | partial | key | key | key | — | quotas | 3 |
 | Denmark | registration | registration | — | probably | — | — | — | MitID login | 3 |
 | Poland | key | key | — | planned only | key | PDF | — | terms unread | 3 |
-| Belgium | key, **non-commercial** | key, **non-commercial** | — | unverified | key | open (long-term) | — | SNCB's permission | 3 |
+| Belgium | key, SNCB's permission | key, SNCB's permission | — | unverified | key | open (long-term) | — | 100 live calls a day | 3 |
 | Hungary | registration | registration (probably) | maybe | — | web | web | — | terms unknown | 4 |
 | Austria | account; open once a year | — | — | — | — | web | — | no live data | 4 |
 | Czechia | open (NeTEx) | — | — | — | web | web | — | no live data; NeTEx reader | 4 |
@@ -87,7 +87,7 @@ The waves below are built as about seven grouped merges (M1–M7), listed in
 3. **Wave 3:** keys, quotas, terms to read, or a permission:
    - Germany, the biggest;
    - Sweden, Denmark and Poland;
-   - Belgium, once SNCB allows commercial use.
+   - Belgium, with SNCB's written permission (12 December 2026).
 4. **Wave 4:** timetables only, unless the letters bring live data.
    - Austria, Hungary, Czechia (after the NeTEx reader), Slovakia, Slovenia, Croatia, Romania (after
      its XML reader) and the Baltic states.

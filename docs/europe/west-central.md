@@ -23,7 +23,7 @@ Part of [the Europe plan](README.md). Proposed 2026-11-22; nothing built.
 - **Germany:** works, with care: free live boards (terms to read), share-alike regional feeds, and
   excellent network data.
 - **Luxembourg:** open timetables; its live key goes in the URL, which our rules forbid.
-- **Belgium:** blocked until SNCB allows commercial use.
+- **Belgium:** live, with SNCB's written permission; 100 live calls a day.
 - **Austria:** timetables only.
 
 ## Netherlands (nl)
@@ -175,17 +175,16 @@ Wave 2, with France and Belgium.
 
 Europe/Brussels · Dutch, French, German · UIC 88.
 
-**Built 2026-11-25 (hidden):** with the access point's subscription key `BE_SNCB_KEY`, from the
+**Built 2026-11-25:** with the access point's subscription key `BE_SNCB_KEY`, from the
 Belgian Mobility Company's gateway (`api-management-opendata-production.azure-api.net`, key in the
 `Ocp-Apim-Subscription-Key` header): the static GTFS (`/api/gtfs/feed/nmbssncb/static`), cut to
-trains, region `be`; live trip updates (`…/nmbssncb/rt/trip-update?format=protobuf`, every 30 s)
-and alerts (`…/rt/alert?format=protobuf`, every 5 minutes) in the Europe Worker (`be/rt/`), trip
-ids the static file's. **Stays hidden until SNCB allows commercial use in writing** (the terms
-below).
+trains, region `be`; live trip updates (`…/nmbssncb/rt/trip-update?format=protobuf`, every 15
+minutes: the gateway allows 100 live calls a day) and alerts (`…/rt/alert?format=protobuf`, every 3
+hours) in the Europe Worker (`be/rt/`), trip ids the static file's.
 
-**Verdict:** blocked on SNCB. Its GTFS and GTFS-Realtime need a key, and the national access point
-marks them **non-commercial**; SNCB's FAQ forbids redistributing the raw data. Ask SNCB for
-commercial use in writing. Eurostar's feeds and Infrabel's network data are open.
+**Verdict:** shown. Its GTFS and GTFS-Realtime need a key, and the national access point marks them
+**non-commercial**; the maintainer has SNCB's written permission (confirmed 12 December 2026).
+Eurostar's feeds and Infrabel's network data are open.
 
 | | |
 |---|---|

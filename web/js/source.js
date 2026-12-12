@@ -7,6 +7,14 @@
 // failures it falls back to the pass-through Worker for 10 minutes, then
 // tries live again.
 
+/** From how old (seconds) live data is marked stale, and said not to arrive:
+ * 2 and 5 minutes, or two turns and a minute of a country the poller asks
+ * less often (Belgium, every 15 minutes: `everyMs` in its status). */
+export function ageLimits(everyMs) {
+  const slow = Number(everyMs) > 60_000 ? (2 * Number(everyMs)) / 1000 + 60 : 0;
+  return { stale: Math.max(120, slow), down: Math.max(300, slow) };
+}
+
 export const STATUS_EVERY_MS = 10_000;
 export const FAILS_TO_FALLBACK = 3;
 export const FALLBACK_MS = 10 * 60_000;
