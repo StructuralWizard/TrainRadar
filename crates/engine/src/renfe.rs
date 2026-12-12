@@ -130,6 +130,7 @@ impl SourceAdapter for Renfe {
                                     s.stop_id.clone().unwrap_or_default(),
                                     ev.and_then(|e| e.delay),
                                     ev.and_then(|e| e.time),
+                                    s.stop_sequence,
                                 )
                             })
                             .collect();

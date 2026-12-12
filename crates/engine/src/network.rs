@@ -8,7 +8,7 @@ use trainradar_proto::refdata::{
     FormatError, GeometryFile, NO_LEG, StationsFile, StopTime, TimetableFile, TripRec, decode_file,
 };
 use trainradar_proto::time::Zone;
-use trainradar_proto::time::{madrid_day, service_day_base};
+use trainradar_proto::time::madrid_day;
 
 /// A trip on a specific service day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -702,7 +702,8 @@ impl Network {
                 if !runs_on(&r.tt.header, trip, day) {
                     continue;
                 }
-                let start = service_day_base(day) + i64::from(trip.start);
+                // In the region's own time: Tokyo's 08:00 is not Madrid's.
+                let start = r.day_base(day) + i64::from(trip.start);
                 // Trains report positions up to ~50 min before departure while
                 // waiting at the origin; allow 60 min early to 6 h late.
                 let (lo, hi) = (start - 3_600, start + dur + 6 * 3_600);
@@ -999,6 +1000,17 @@ pub mod tests {
             n.runs_of_number("190", nov)[0].1,
             nov * 86_400 + 9 * 3_600 - 11 * 3_600
         );
+    }
+
+    #[test]
+    fn live_records_match_runs_in_the_regions_time() {
+        // Trip 100 leaves at 08:00 in Tokyo: midnight in Madrid (8 h behind
+        // in winter).
+        let mut n = sample_network();
+        n.set_region_zone("10", "Asia/Tokyo").unwrap();
+        let m = n.match_trip("1004D100C3", "", local(0, 5)).unwrap();
+        assert_eq!(m.start_utc, local(0, 0));
+        assert!(n.match_trip("1004D100C3", "", local(8, 5)).is_none());
     }
 
     #[test]
