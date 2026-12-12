@@ -1,5 +1,6 @@
 package com.metranos.trainradar
 
+import com.metranos.trainradar.nativeapp.buses.Buses
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -427,14 +428,36 @@ object NativeScene {
     // ---- Bike docks (London, step N7) --------------------------------
 
     val BIKE_LAYERS = setOf("bike-docks", "bike-docks-n")
+    val BIKE_AREA_LAYERS = setOf("bike-area", "bike-area-line")
+
+    /**
+     * The area the docks cover (web/js/map.js "bike-area"), shaded until
+     * they show themselves, under the track: [ring] `[lon, lat, …]`, closed.
+     * In the tiles, like the track: the canvas is over it.
+     */
+    fun bikeArea(ring: List<Double>): List<Scene.Layer> {
+        val xy = DoubleArray(ring.size) { i -> if (i % 2 == 0) MapMath.mercX(ring[i]) else MapMath.mercY(ring[i]) }
+        val shape = listOf(Item(arrayOf(xy), 0))
+        val shade = Scene.Style.of(JSONObject()).apply {
+            t = "f"
+            col = colour(BIKE_GREEN, 0.18)
+            out = colour(0x00000000)
+        }
+        return listOf(
+            shapesLayer("bike-area", 1, listOf(shade), shape, group = "bikes").apply { kind = "fills" },
+            shapesLayer("bike-area-line", 2, listOf(line(num(1.5), colour(BIKE_GREEN, 0.6))), shape, group = "bikes"),
+        ).onEach { it.maxzoom = Buses.BIKES_ZOOM.toFloat() }
+    }
+
+    private const val BIKE_GREEN = 0xFF15803D
 
     /**
      * London's cycle hire docks (web/js/map.js addBikeLayers): a disc from
-     * zoom 12, green with bikes to take and grey without, and from zoom
+     * the zoom the buses show from, green with bikes to take and grey without, and from zoom
      * 14.5 the number of bikes on it.
      */
     fun bikeDocks(docks: List<SceneBikeDock>): List<Scene.Layer> {
-        val discs = listOf(0xFF15803D, 0xFF6B7280).map { c ->
+        val discs = listOf(BIKE_GREEN, 0xFF6B7280).map { c ->
             Scene.Style.of(JSONObject()).apply {
                 t = "c"
                 r = curve(doubleArrayOf(12.0, 3.0, 15.0, 10.0))
@@ -450,7 +473,7 @@ object NativeScene {
             thalo = colour(0x00000000)
         }
         return listOf(
-            pointsLayer("bike-docks", 37, 12f, 24f, discs, docks.size) { l ->
+            pointsLayer("bike-docks", 37, Buses.BIKES_ZOOM.toFloat(), 24f, discs, docks.size) { l ->
                 docks.forEachIndexed { i, d ->
                     l.x[i] = MapMath.mercX(d.lon); l.y[i] = MapMath.mercY(d.lat)
                     l.keys[i] = d.id

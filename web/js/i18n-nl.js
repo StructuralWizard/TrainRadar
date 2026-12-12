@@ -467,7 +467,7 @@ export const NL = {
   goGetOffSoon: "Maak je klaar om uit te stappen uit {route}: {to}",
   goAlertsOn: "Je telefoon waarschuwt je vóór elke halte waar je uitstapt. Je locatie verlaat de telefoon niet.",
   goAlertsLocation: "Zet Mijn locatie aan om vóór je halte gewaarschuwd te worden",
-  bikeDocksGroup: "Fietsen",
+  bikeDocksGroup: "Fietsen in Londen",
   bikeDocksSwitch: "Santander Cycles-stations (Londen)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} fietsen ({e} elektrisch)",

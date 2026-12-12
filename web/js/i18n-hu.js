@@ -467,7 +467,7 @@ export const HU = {
   goGetOffSoon: "Készüljön a leszállásra ({route}): {to}",
   goAlertsOn: "A telefon jelez minden megálló előtt, ahol le kell szállnia. A tartózkodási helye nem hagyja el a telefont.",
   goAlertsLocation: "Kapcsolja be a Saját hely funkciót, hogy jelezzünk a megállója előtt",
-  bikeDocksGroup: "Kerékpárok",
+  bikeDocksGroup: "Londoni bringák",
   bikeDocksSwitch: "Santander Cycles állomások (London)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} kerékpár ({e} elektromos)",

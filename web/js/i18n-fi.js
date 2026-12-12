@@ -467,7 +467,7 @@ export const FI = {
   goGetOffSoon: "Valmistaudu jäämään pois linjalta {route}: {to}",
   goAlertsOn: "Puhelin ilmoittaa ennen jokaista pysäkkiä, jolla jäät pois. Sijaintisi ei poistu puhelimesta.",
   goAlertsLocation: "Ota Oma sijainti käyttöön saadaksesi ilmoituksen ennen pysäkkiäsi",
-  bikeDocksGroup: "Pyörät",
+  bikeDocksGroup: "Lontoon pyörät",
   bikeDocksSwitch: "Santander Cycles -asemat (Lontoo)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} pyörää ({e} sähköpyörää)",

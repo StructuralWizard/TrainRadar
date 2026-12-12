@@ -467,7 +467,7 @@ export const PL = {
   goGetOffSoon: "Przygotuj się do wysiadania z {route}: {to}",
   goAlertsOn: "Telefon powiadomi Cię przed każdym przystankiem, na którym wysiadasz. Twoja lokalizacja nie opuszcza telefonu.",
   goAlertsLocation: "Włącz Moją lokalizację, aby dostać powiadomienie przed swoim przystankiem",
-  bikeDocksGroup: "Rowery",
+  bikeDocksGroup: "Rowery w Londynie",
   bikeDocksSwitch: "Stacje Santander Cycles (Londyn)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "Rowery: {n} (elektryczne: {e})",

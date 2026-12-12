@@ -481,7 +481,7 @@ export const TL = {
   goGetOffSoon: "Maghanda nang bumaba sa {route}: {to}",
   goAlertsOn: "Aabisuhan ka ng telepono bago ang bawat hintuang bababaan mo. Hindi umaalis sa telepono ang iyong posisyon.",
   goAlertsLocation: "I-on ang Aking lokasyon para maabisuhan bago ang iyong hintuan",
-  bikeDocksGroup: "Mga bisikleta",
+  bikeDocksGroup: "Bisikleta sa London",
   bikeDocksSwitch: "Mga dock ng Santander Cycles (London)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} bisikleta ({e} de-kuryente)",

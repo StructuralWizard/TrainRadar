@@ -465,7 +465,7 @@ export const JA = {
   goGetOffSoon: "{route} の降車準備：{to}",
   goAlertsOn: "降車する停留所・駅の手前で端末がお知らせします。位置情報は端末の外に出ません。",
   goAlertsLocation: "降車前のお知らせには「現在地」をオンにしてください",
-  bikeDocksGroup: "自転車",
+  bikeDocksGroup: "ロンドンの自転車",
   bikeDocksSwitch: "サンタンデール・サイクルズのポート（ロンドン）",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "自転車 {n} 台（電動 {e} 台）",

@@ -8,6 +8,22 @@ import org.junit.Test
 
 class NativeSceneTest {
     @Test
+    fun theBikeDocksShowFromTheZoomTheBusesDo() {
+        val docks = NativeScene.bikeDocks(listOf(SceneBikeDock("1", 51.5, -0.1, 3))).first { it.id == "bike-docks" }
+        val buses = NativeScene.buses(emptyList(), emptyList(), listOf(SceneBus("b", "12", 51.5, -0.1, null)), emptyList(), null, null).first { it.id == "buses" }
+        assertEquals(buses.minzoom, docks.minzoom, 0f)
+        // Below it, the shade over the area they cover: under the track, in the tiles.
+        val area = NativeScene.bikeArea(listOf(-0.2, 51.5, 0.0, 51.5, -0.1, 51.6, -0.2, 51.5))
+        assertEquals(NativeScene.BIKE_AREA_LAYERS, area.map { it.id }.toSet())
+        assertEquals(listOf("fills", "lines"), area.map { it.kind })
+        for (l in area) {
+            assertEquals(docks.minzoom, l.maxzoom, 0f)
+            assertEquals("tile", l.mode)
+            assertTrue(l.z < 10)
+        }
+    }
+
+    @Test
     fun zoomCurvesAsMapLibreInterpolates() {
         val stops = doubleArrayOf(5.0, 2.5, 6.0, 4.0, 9.0, 5.5)
         assertEquals(2.5, NativeScene.interpolate(stops, 0.0), 1e-9) // clamped below

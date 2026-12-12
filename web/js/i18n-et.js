@@ -467,7 +467,7 @@ export const ET = {
   goGetOffSoon: "Valmistu väljuma liinilt {route}: {to}",
   goAlertsOn: "Telefon annab märku enne iga peatust, kus väljud. Sinu asukoht ei lahku telefonist.",
   goAlertsLocation: "Lülita sisse Minu asukoht, et saada märguanne enne oma peatust",
-  bikeDocksGroup: "Jalgrattad",
+  bikeDocksGroup: "Londoni rattad",
   bikeDocksSwitch: "Santander Cyclesi jaamad (London)",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} jalgratast ({e} elektrilist)",

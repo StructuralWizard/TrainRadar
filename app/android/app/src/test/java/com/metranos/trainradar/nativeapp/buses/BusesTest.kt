@@ -18,6 +18,21 @@ import org.junit.Test
 /** The buses' tiles and facts (web buses.test.mjs), and Buses mode on a fake Worker. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BusesTest {
+    /** The same lopsided town as the website's test: a block of docks and an arm to the east. */
+    @Test
+    fun theAreaTheDocksCoverHoldsThemAll() {
+        fun dock(lon: Int, lat: Int) = Buses.parseBikes("""{"d":[["x","",$lon,$lat,1,0,1]]}""").single()
+        val docks = (0 until 8).flatMap { x -> (0 until 5).map { y -> dock(-14000 + x * 400, 5150000 + y * 300) } } + (1 until 6).map { dock(-10800 + it * 900, 5150600) }
+        val ring = Buses.bikesArea(docks)!!.chunked(2)
+        assertEquals(37, ring.size)
+        assertEquals(ring.first(), ring.last())
+        fun inside(x: Double, y: Double): Boolean = ring.zipWithNext().count { (a, b) ->
+            (a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]
+        } % 2 == 1
+        for (d in docks) assertTrue("${d.lon} ${d.lat}", inside(d.lon, d.lat))
+        assertFalse(inside(-0.07, 51.53)) // north of the arm: no docks, no shade
+    }
+
     // Trafalgar Square, London: zoom-11 tile 1023/681.
     private val london = doubleArrayOf(-0.14, 51.48, -0.11, 51.5075, 14.0)
 
@@ -268,6 +283,7 @@ class BusesTest {
         assertEquals(-0.1096, docks[0].lon, 1e-9)
         assertEquals(5, docks[0].bikes)
         assertTrue(Buses.parseBikes("x").isEmpty())
+        assertNull(Buses.bikesArea(docks))
 
         val saved = ArrayList<String>()
         val asked = ArrayList<String>()

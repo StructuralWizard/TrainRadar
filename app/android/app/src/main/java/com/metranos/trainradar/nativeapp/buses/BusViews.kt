@@ -75,7 +75,8 @@ fun BusModeSwitch(h: BusHooks, modifier: Modifier = Modifier) {
     val label = h.tx.t("modeLabel")
     Column(modifier) {
         Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.semantics { contentDescription = label }) {
-            Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // The bikes go to a second line where the three don't fit.
+            FlowRow(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(!h.mode, { h.onMode(false) }, { Text(h.tx.t("modeTrains")) }, Modifier.testTag("mode-trains"))
                 FilterChip(h.mode, { h.onMode(true) }, { Text(h.tx.t("modeBuses")) }, Modifier.testTag("mode-buses"))
                 if (h.bikes.offered) {

@@ -468,7 +468,7 @@ export const ZH = {
   goGetOffSoon: "准备在 {to} 下车（{route}）",
   goAlertsOn: "手机会在每个下车站前提醒您。您的位置不会离开手机。",
   goAlertsLocation: "开启“我的位置”以便在到站前收到提醒",
-  bikeDocksGroup: "自行车",
+  bikeDocksGroup: "伦敦自行车",
   bikeDocksSwitch: "Santander Cycles 租赁点（伦敦）",
   bikeDocksSource: "Powered by TfL Open Data.",
   bikeDockBikes: "{n} 辆自行车（{e} 辆电动）",
