@@ -1,7 +1,7 @@
 // Run with: node --test web/js/source.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FAILS_TO_FALLBACK, FALLBACK_MS, SourceSwitch, changedFeeds, feedUrl } from "./source.js";
+import { FAILS_TO_FALLBACK, FALLBACK_MS, SourceSwitch, ageLimits, changedFeeds, feedUrl } from "./source.js";
 import { BANNER_FROM_VISIT, MAX_DISMISSALS, SNOOZE_MS, appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./visits.js";
 
 test("falls back to the pass-through after 3 failures, back to live after 10 min", () => {
@@ -90,4 +90,12 @@ test("visit counter survives broken storage", () => {
   assert.equal(showAppBanner(broken, 3, { playUrl: "x", platform: "web" }, "desktop"), true);
   dismissAppBanner(broken); // no throw
   assert.equal(countVisit(undefined), 1);
+});
+
+test("live data's age: a country polled every 15 minutes isn't down between two calls", () => {
+  assert.deepEqual(ageLimits(undefined), { stale: 120, down: 300 });
+  assert.deepEqual(ageLimits(30_000), { stale: 120, down: 300 });
+  // An alerts turn can make the delays wait for two.
+  const be = ageLimits(15 * 60_000);
+  assert.ok(be.stale > 30 * 60 && be.down > 30 * 60 && be.down < 45 * 60);
 });

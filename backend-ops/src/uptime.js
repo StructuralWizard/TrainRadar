@@ -17,7 +17,7 @@
 // Only changes are kept: [[time, state, why]] per key ("es",
 // "es/trip_updates.pb"), for KEEP_MS.
 
-import { DISABLED_MS, FAILING_MS, STALE_STATUS_MS } from "./rules.js";
+import { DISABLED_MS, failingMs, staleStatusMs } from "./rules.js";
 
 const MIN = 60_000;
 export const KEEP_MS = 14 * 24 * 60 * MIN;
@@ -49,7 +49,7 @@ export function health(statuses, now) {
       out[cc] = { s: "off" };
       continue;
     }
-    if (now - at > STALE_STATUS_MS) {
+    if (now - at > staleStatusMs(st)) {
       out[cc] = { s: "stale", why: `ingest stopped: status not updated for ${mins(now - at)}`, since: at };
       continue;
     }
@@ -62,7 +62,7 @@ export function health(statuses, now) {
       const key = `${cc}/${name}`;
       if (!isSecondary(name)) main.push(name);
       let state = { s: "ok" };
-      if (got && now - got > FAILING_MS) {
+      if (got && now - got > failingMs(st, f)) {
         state = { s: "fail", why: `not fetched for ${mins(now - got)}`, since: got };
       } else if (f?.ok === false) {
         // Never fetched: refused from the start (a key, a subscription).

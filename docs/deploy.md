@@ -336,8 +336,10 @@ material changes reviewed again.
 
 - **Turning it on:** **`BE_ENABLED`** = `true` (the timetable) and **`BE_LIVE_ENABLED`** = `true`
   (SNCB's trip updates and alerts in the `eu` Worker), with `BE_SNCB_KEY`; `?country=be`.
-- **Hidden:** SNCB's feeds are marked non-commercial; keep it hidden until SNCB says otherwise in
-  writing (docs/europe/west-central.md).
+- **Terms:** SNCB's feeds are marked non-commercial; the maintainer has SNCB's written permission
+  (confirmed 12 December 2026, docs/europe/west-central.md).
+- **Quota:** the gateway allows 100 live calls a day, so the Worker calls every 15 minutes (96 a
+  day): delays every 15 minutes, alerts every 3 hours.
 
 ## New South Wales (Australia)
 

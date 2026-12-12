@@ -4,9 +4,9 @@
 // Ocp-Apim-Subscription-Key header. Its trip ids are the static GTFS's
 // (the same gateway's /nmbssncb/static, the deploy's timetable).
 //
-// Terms: the national access point marks SNCB's feeds non-commercial and
-// SNCB's FAQ forbids redistributing the raw data (docs/europe/west-central.md):
-// Belgium stays hidden until SNCB allows commercial use in writing.
+// Terms: the national access point marks SNCB's feeds non-commercial; the
+// maintainer has SNCB's written permission (confirmed 12 December 2026,
+// docs/europe/west-central.md).
 
 const CLIENT = "Metranos-TrainRadar";
 
@@ -14,12 +14,14 @@ export const BE = {
   code: "be",
   prefix: "be/rt/",
   base: "https://api-management-opendata-production.azure-api.net/api/gtfs/feed/nmbssncb/rt/",
-  // Trip updates every 30 s (SNCB refreshes them about that often), alerts
-  // every 5 minutes in their place.
-  cycleMs: 30_000,
+  // The gateway allows 100 live calls a day (refused from the 101st, until
+  // midnight UTC): one every 15 minutes is 96, so delays last all day. (Every
+  // 30 s until Dec 2026: the day's calls were spent by 00:50 UTC.) Alerts
+  // take one turn in 12, every 3 hours; delays then wait 30 minutes.
+  cycleMs: 15 * 60_000,
   feeds: [
     { name: "trip_updates.pb", path: "trip-update?format=protobuf", every: 1 },
-    { name: "alerts.pb", path: "alert?format=protobuf", every: 10 },
+    { name: "alerts.pb", path: "alert?format=protobuf", every: 12 },
   ],
   source: "SNCB/NMBS, GTFS-Realtime via the Belgian Mobility Company's open data gateway",
   // The Worker's BE_ENABLED is set from the GitHub variable BE_LIVE_ENABLED.

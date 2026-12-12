@@ -19,6 +19,9 @@ export const WORLD_KEY = "world/live.json";
 export const EVERY_MIN = 10;
 /** A status older than this isn't live any more. */
 export const STALE_MS = 15 * 60_000;
+/** The same for one status: a country polled slowly (Belgium, every 15
+ * minutes) has two of its turns, and a little, before it isn't live. */
+export const staleMs = (st) => Math.max(STALE_MS, 2 * (Number(st?.everyMs) || 0) + 60_000);
 
 /** How many trains a status.json says have live data: the largest trip
  * updates or vehicle positions feed's kept entities; null when it doesn't
@@ -39,7 +42,7 @@ export async function writeWorld(env, now = Date.now()) {
       if (!o) continue;
       const st = JSON.parse(await o.text());
       const at = Date.parse(st.updatedAt || st.generatedAt || "") || null;
-      const fresh = at !== null && now - at < STALE_MS;
+      const fresh = at !== null && now - at < staleMs(st);
       countries[code] = { live: fresh ? liveCount(st) : null, ok: fresh && st.ok !== false, updatedAt: at ? new Date(at).toISOString() : null };
     } catch {
       countries[code] = { live: null, ok: false, updatedAt: null };

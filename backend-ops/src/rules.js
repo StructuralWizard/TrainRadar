@@ -20,6 +20,11 @@ const MIN = 60_000;
 export const STALE_STATUS_MS = 15 * MIN;
 /** A feed failing, or not fetched, for this long. */
 export const FAILING_MS = 30 * MIN;
+/** Both limits for one country, or one of its feeds: one polled slowly
+ * (Belgium, every 15 minutes: `everyMs` in its status) has two of its turns,
+ * and a check's time, first. */
+export const staleStatusMs = (st) => Math.max(STALE_STATUS_MS, 2 * (Number(st?.everyMs) || 0) + 5 * MIN);
+export const failingMs = (st, f) => Math.max(FAILING_MS, (Number(f?.everyMs) || 0) + 2 * (Number(st?.everyMs) || 0) + 5 * MIN);
 /** A status older than this belongs to a country that's switched off: no alerts. */
 export const DISABLED_MS = 7 * 24 * 60 * MIN;
 /** Reference data older than this: the nightly deploy didn't refresh it. */
@@ -40,7 +45,7 @@ export function problems({ statuses = {}, manifests = {}, now }) {
   for (const [cc, st] of Object.entries(statuses)) {
     const at = when(st);
     if (!st || !at || now - at > DISABLED_MS) continue; // off, or never on
-    if (now - at > STALE_STATUS_MS) {
+    if (now - at > staleStatusMs(st)) {
       add("stale", cc, `its ingest stopped: status not updated for ${mins(now - at)}`);
       continue;
     }
@@ -50,7 +55,7 @@ export function problems({ statuses = {}, manifests = {}, now }) {
     }
     for (const [name, f] of Object.entries(st.feeds || {})) {
       const got = Date.parse(f?.fetchedAt || "") || null;
-      if (got && now - got > FAILING_MS) add(`feed:${name}`, cc, `${name} not fetched for ${mins(now - got)}`);
+      if (got && now - got > failingMs(st, f)) add(`feed:${name}`, cc, `${name} not fetched for ${mins(now - got)}`);
     }
     if (st.dailyCap && st.callsToday >= QUOTA_SHARE * st.dailyCap) {
       add("quota", cc, `${st.callsToday} of its ${st.dailyCap} calls today (${Math.round((100 * st.callsToday) / st.dailyCap)} %)`);

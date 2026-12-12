@@ -4889,7 +4889,8 @@ function renderLegend() {
 }
 
 /** The line under the chips while a country's live data isn't arriving
- * (older than 5 minutes); hidden again by itself when it does. Not right
+ * (older than 5 minutes, or two turns where the server asks less often:
+ * Feeds.ageLimits); hidden again by itself when it does. Not right
  * after the app comes back to the front: its first status read (within
  * 10 s) may bring everything up to date. Everything it needs is inside: the
  * language setup draws the chips before this part of the module has run. */
@@ -4903,7 +4904,7 @@ function renderLiveDown(last, age, now) {
       if (document.visibilityState === "visible") renderLiveDown.visibleSince = Date.now();
     });
   }
-  const down = age > 300 && now - renderLiveDown.visibleSince > 30_000;
+  const down = age > (feeds?.ageLimits().down ?? 300) && now - renderLiveDown.visibleSince > 30_000;
   line.hidden = !down;
   if (!down) return;
   // Who sends the country's live data: the notices' operator, or its source.
@@ -4940,7 +4941,7 @@ function renderLiveChip(st, now) {
   }
   const last = feeds?.lastUpdate() || 0;
   const age = last ? (now - last) / 1000 : Infinity;
-  const state = feeds?.failing() ? "bad" : age > 120 ? "stale" : "ok";
+  const state = feeds?.failing() ? "bad" : age > (feeds?.ageLimits().stale ?? 120) ? "stale" : "ok";
   renderLiveDown(last, age, now);
   // Trains by timetable (Northern Ireland's, OUIGO's) are counted in the
   // delays sheet, not here: the chip stays one short line.

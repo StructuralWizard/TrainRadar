@@ -62,6 +62,12 @@ export const REFUSED_REST_MS = 30 * 60_000;
  * banning us; the planned rates are within each provider's quota. */
 export const dailyCap = (country) => country.dailyMax ?? Math.ceil((1.25 * 86_400_000) / country.cycleMs);
 
+/** How often a feed's turn comes, in ms: its `every`, or the whole round. */
+export function feedEveryMs(country, name) {
+  const turns = country.rotate ? country.feeds.length : country.feeds.find((f) => f.name === name)?.every || 1;
+  return country.cycleMs * turns;
+}
+
 /** The pause a 429 or 503 asks for (its Retry-After, seconds or a date), in
  * ms; null when it doesn't say. */
 export function retryAfterMs(value, now = Date.now()) {
@@ -239,6 +245,9 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
     updatedAt: at,
     callsToday: state.calls?.n || 0,
     dailyCap: dailyCap(country),
+    // Its planned pace, so a slow country (Belgium, every 15 minutes) isn't
+    // taken for a stopped one (world.js, backend-ops).
+    everyMs: country.cycleMs,
     ok: cycle.ok,
     error: cycle.error,
     skipped: cycle.skipped,
@@ -250,7 +259,7 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
     // The same shape as Spain's and the UK's (renfeLastModified is the
     // field the app reads for "this file changed").
     feeds: Object.fromEntries(
-      wholes.concat(Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes, ...(f.ok === false && f.error ? { error: f.error } : {}) }])),
+      wholes.concat(Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, everyMs: feedEveryMs(country, name), renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes, ...(f.ok === false && f.error ? { error: f.error } : {}) }])),
     ),
   };
   // Quiet cycles: a feed fetched and unchanged (failures and skipped turns

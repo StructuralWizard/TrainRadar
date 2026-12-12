@@ -6,7 +6,7 @@
 //   than it refreshes, jitter, exponential backoff.
 // Nothing is fetched while the tab is hidden.
 import { FeedPoller } from "../pkg/engine.js";
-import { STATUS_EVERY_MS, SourceSwitch, changedFeeds, feedUrl } from "./source.js";
+import { STATUS_EVERY_MS, SourceSwitch, ageLimits, changedFeeds, feedUrl } from "./source.js";
 
 const FIXES_EVERY_MS = 60_000;
 
@@ -19,6 +19,7 @@ export class Feeds {
     this.onError = onError;
     this.source = new SourceSwitch({ live, fallback: base });
     this.statusTimer = 0;
+    this.everyMs = 0; // the poller's pace, from status.json (0: not said)
     this.fixesAt = 0; // last read of fixes.tsv (live mode)
     this.feeds = JSON.parse(engine.feedsJson()).map((f) => ({
       ...f,
@@ -49,6 +50,7 @@ export class Feeds {
       const r = await fetch(`${this.source.live}status.json?t=${Math.floor(now / STATUS_EVERY_MS)}`);
       if (!r.ok) throw new Error(`status HTTP ${r.status}`);
       const status = await r.json();
+      this.everyMs = status.everyMs;
       await this.fixes(now);
       const seen = Object.fromEntries(this.feeds.map((f) => [f.path, f.seenLm]));
       for (const c of changedFeeds(status, seen)) {
@@ -156,6 +158,11 @@ export class Feeds {
     // The UK has no positions feed (plan 3): its trip updates then.
     const vp = this.feeds.filter((f) => f.key.startsWith("vp"));
     return Math.max(0, ...(vp.length ? vp : this.feeds).map((f) => f.last));
+  }
+
+  /** When live data counts as stale, and as not arriving (seconds). */
+  ageLimits() {
+    return ageLimits(this.everyMs);
   }
 
   /** Last-Modified (ms) of a feed, as reported by Renfe, if known. */
