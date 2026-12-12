@@ -1,7 +1,7 @@
 //! Live state: realtime records matched to trips, with delays and positions
 //! interpolated between (possibly sparse) GPS fixes.
 
-use crate::network::{Match, Network};
+use crate::network::{Match, Network, TripRef};
 use crate::schedule::{advance_from_fix, delay_at, next_stop};
 use crate::source::{FeedData, RtTripUpdate, RtVehicle};
 use std::collections::HashMap;
@@ -188,7 +188,7 @@ fn scheduled_trains(
         let behind = r.behind_at(now);
         let today = madrid_day(now - behind);
         for (ti, trip) in r.tt.trips.iter().enumerate() {
-            let tref = crate::network::TripRef {
+            let tref = TripRef {
                 region: ri as u16,
                 trip: ti as u32,
             };
@@ -211,8 +211,6 @@ fn scheduled_trains(
             if tu.is_some_and(|u| u.canceled) {
                 continue;
             }
-            let delay = tu.and_then(|u| u.delay);
-            let late = i64::from(delay.unwrap_or(0).max(0));
             for day in [today - 1, today] {
                 if !crate::network::runs_on(&r.tt.header, trip, day) {
                     continue;
@@ -222,6 +220,12 @@ fn scheduled_trains(
                     continue;
                 }
                 let start = r.day_base(day) + i64::from(trip.start);
+                // The run's delay: the feed's, else from its times.
+                let delay = tu.and_then(|u| {
+                    u.delay
+                        .or_else(|| delay_from_times(net, tref, start, u, now))
+                });
+                let late = i64::from(delay.unwrap_or(0).max(0));
                 if now < start || now > start + dur + late {
                     continue;
                 }
@@ -264,6 +268,42 @@ fn scheduled_trains(
         }
     }
     out
+}
+
+/// A time this far from the timetable's is a wrong run or stop, not a delay.
+const MAX_DELAY_FROM_TIMES_SECS: i64 = 6 * 3_600;
+
+/// Delay of a trip update that gives times but no delays (Toei, Tokyo): the
+/// time it gives at a stop minus the timetable's there, for the run of
+/// `trip` that starts at `start_utc`. At the next stop the train reaches
+/// (the first time not yet past), else at the last one with a time.
+fn delay_from_times(
+    net: &Network,
+    trip: TripRef,
+    start_utc: i64,
+    u: &RtTripUpdate,
+    now: i64,
+) -> Option<i32> {
+    let st = net.schedule(trip);
+    let timed = || u.stops.iter().filter_map(|s| Some((s, s.2?)));
+    let (stop, time) = timed()
+        .find(|&(_, t)| t >= now)
+        .or_else(|| timed().next_back())?;
+    let planned = |i: usize| start_utc + i64::from(st[i].arrival);
+    let pos = if stop.0.is_empty() {
+        // No stop id (Toei): stop_sequence, which counts from 1 there as in
+        // its timetable.
+        (stop.3? as usize)
+            .checked_sub(1)
+            .filter(|&i| i < st.len())?
+    } else {
+        // A stop the trip calls at twice: the call nearest the time given.
+        (0..st.len())
+            .filter(|&i| net.stop_id(trip, i) == stop.0)
+            .min_by_key(|&i| (time - planned(i)).abs())?
+    };
+    let delay = time - planned(pos);
+    (delay.abs() <= MAX_DELAY_FROM_TIMES_SECS).then_some(delay as i32)
 }
 
 /// What we remember about one vehicle's recent positions.
@@ -530,7 +570,15 @@ impl Live {
                         .get(r.tt.trip_id(net.trip(m.trip)).as_str())
                         .copied()
                 });
-                let (delay, delay_source) = match (tu.and_then(|u| u.delay), matched, fix_along) {
+                // The feed's delay, else from the times it gives (not for a
+                // cancelled trip: it has none).
+                let tu_delay = tu.and_then(|u| {
+                    u.delay.or_else(|| {
+                        let m = matched.filter(|_| !u.canceled)?;
+                        delay_from_times(net, m.trip, m.start_utc, u, now)
+                    })
+                });
+                let (delay, delay_source) = match (tu_delay, matched, fix_along) {
                     (Some(d), _, _) => (Some(d), Some(DelaySource::TripUpdate)),
                     (None, Some(m), Some(d)) => {
                         let t = (fix_time - m.start_utc) as f64;
@@ -782,6 +830,106 @@ mod tests {
         assert_eq!(t.delay_source, Some(DelaySource::TripUpdate));
         assert_eq!(t.fix_time, now, "same position: still the old fix");
         assert_eq!(live.views(&net, now + 90, false)[0].fix_age_secs, 90);
+    }
+
+    /// A trip update for trip 100 with stop times only, as (stop id,
+    /// stop_sequence, arrival time).
+    fn times_only(stops: &[(&str, Option<u32>, i64)]) -> FeedData {
+        FeedData::TripUpdates(vec![RtTripUpdate {
+            updated: None,
+            trip_id: "1004D100C3".into(),
+            accessible: None,
+            delay: None,
+            canceled: false,
+            stops: stops
+                .iter()
+                .map(|&(id, seq, t)| (id.to_owned(), None, Some(t), seq))
+                .collect(),
+        }])
+    }
+
+    #[test]
+    fn a_trip_update_with_times_only_gives_the_delay() {
+        let net = sample_network();
+        let now = local(8, 5);
+        let vp = || FeedData::Vehicles(vec![vehicle("1004D100C3", 40.38, Some(now))]);
+        // Left A on time (past), due at B (08:10) and C (08:21) 3 min late:
+        // the delay at the next stop, B.
+        let mut live = Live::default();
+        live.ingest(
+            &net,
+            "tu_jp",
+            times_only(&[
+                ("A", None, local(8, 0)),
+                ("B", None, local(8, 13)),
+                ("C", None, local(8, 25)),
+            ]),
+            now,
+        );
+        live.ingest(&net, "vp_jp", vp(), now);
+        assert_eq!(live.trains[0].delay, Some(180));
+        assert_eq!(live.trains[0].delay_source, Some(DelaySource::TripUpdate));
+
+        // Toei's: no stop ids, stop_sequence from 1. All its times past:
+        // the last one (C, 08:21, a minute early).
+        let mut live = Live::default();
+        live.ingest(
+            &net,
+            "tu_jp",
+            times_only(&[("", Some(2), local(8, 4)), ("", Some(3), local(8, 20))]),
+            local(8, 30),
+        );
+        live.ingest(&net, "vp_jp", vp(), local(8, 30));
+        assert_eq!(live.trains[0].delay, Some(-60));
+        assert_eq!(live.trains[0].delay_source, Some(DelaySource::TripUpdate));
+
+        // A delay in the feed wins over its times.
+        let mut live = Live::default();
+        let FeedData::TripUpdates(mut us) = times_only(&[("B", None, local(8, 13))]) else {
+            unreachable!()
+        };
+        us[0].delay = Some(300);
+        live.ingest(&net, "tu_jp", FeedData::TripUpdates(us), now);
+        live.ingest(&net, "vp_jp", vp(), now);
+        assert_eq!(live.trains[0].delay, Some(300));
+
+        // A stop the trip doesn't call at, a sequence past its end, or a
+        // time hours from the timetable's: as before, the GPS estimate.
+        for stop in [
+            ("Z", None, local(8, 13)),
+            ("", Some(4), local(8, 13)),
+            ("", None, local(8, 13)),
+            ("B", None, local(15, 0)),
+        ] {
+            let mut live = Live::default();
+            live.ingest(&net, "tu_jp", times_only(&[stop]), now);
+            live.ingest(&net, "vp_jp", vp(), now);
+            assert_eq!(
+                live.trains[0].delay_source,
+                Some(DelaySource::Gps),
+                "{stop:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_train_placed_by_timetable_takes_its_delay_from_times() {
+        use crate::network::tests::sample_timetable;
+        let mut tt = sample_timetable();
+        tt.region = "nl".into();
+        let mut net = crate::network::Network::default();
+        net.load_timetable(&trainradar_proto::encode(&tt).unwrap())
+            .unwrap();
+        // 08:05, due at B (08:10) at 08:14: 4 min late, so still at A.
+        let now = local(8, 5);
+        let mut live = Live::default();
+        live.ingest(&net, "tu_nl", times_only(&[("B", None, local(8, 14))]), now);
+        assert_eq!(live.trains.len(), 1);
+        assert!(live.trains[0].scheduled);
+        assert_eq!(live.trains[0].delay, Some(240));
+        assert_eq!(live.trains[0].delay_source, Some(DelaySource::TripUpdate));
+        let v = &live.views(&net, now, false)[0];
+        assert!((v.coord.lat - 40.39).abs() < 2e-3, "{:?}", v.coord);
     }
 
     #[test]

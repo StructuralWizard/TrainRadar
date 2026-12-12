@@ -50,6 +50,11 @@ pub struct RtVehicle {
     pub status: Option<i32>,
 }
 
+/// One stop of a trip update: (stop id, arrival delay seconds, arrival unix
+/// time, stop_sequence). Toei (Tokyo) gives no stop ids and no delays: only
+/// the sequence and the time.
+pub type RtStop = (String, Option<i32>, Option<i64>, Option<u32>);
+
 /// A trip update, normalised.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RtTripUpdate {
@@ -59,8 +64,7 @@ pub struct RtTripUpdate {
     pub canceled: bool,
     /// Wheelchair accessible vehicle, if the feed says.
     pub accessible: Option<bool>,
-    /// (stop id, arrival delay seconds, arrival unix time).
-    pub stops: Vec<(String, Option<i32>, Option<i64>)>,
+    pub stops: Vec<RtStop>,
     /// When the operator's data for this trip was last updated (the feed's
     /// trip timestamp, unix seconds): in the UK, the latest TRUST movement.
     pub updated: Option<i64>,
