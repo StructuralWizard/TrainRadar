@@ -38,6 +38,28 @@ class SheetsTest {
         assertTrue(Sheets.upcomingStops(emptyList(), "B", 0, now).isEmpty())
     }
 
+    /** Toei's, Transport for NSW's or the Underground's trains are never credited to Renfe or Network Rail. */
+    @Test
+    fun anOperatorNotListedIsCreditedByItsOwnName() {
+        val texts = """{"srcGpsPos":"Position: GPS published by {by}.","srcPlacedPos":"Position: estimated.","srcUkPos":"Position: Network Rail.",
+            "srcPosCer":"Position: Renfe.","srcUkDelay":"Delay: Network Rail.","srcUkTimetable":"Timetable: Network Rail.","delay":"Delay","sourceBy":"from {by}",
+            "srcDelayEstimated":"Delay: estimated by TrainRadar.","linkNationalRail":"National Rail","linkRenfe":"Renfe live"}"""
+        val g = Format(WebTexts("en") { if (it == "en") texts else null }, "Europe/Madrid")
+        fun note(op: String, feed: String, by: String) = Sheets.sourceNote(g, JSONObject().put("operator", op).put("feed", feed).put("delay_source", by))
+        assertEquals("Position: GPS published by Toei. Delay: from Toei." to null, note("Toei", "vp_cer", "renfe"))
+        assertEquals("Position: GPS published by Transport for NSW. Delay: estimated by TrainRadar." to null, note("TfNSW", "vp_cer", "position"))
+        assertEquals("Position: estimated. Delay: from TfL." to null, note("TfL", "timetable", "renfe"))
+        assertTrue(note("National Rail", "timetable", "renfe").first.contains("Network Rail"))
+        assertTrue(note("Renfe", "vp_cer", "renfe").first.contains("Renfe"))
+    }
+
+    /** "Cercanías" is Spain's own word: no "Cercanías Great Britain". */
+    @Test
+    fun onlySpainsNetworksAreCercanias() {
+        assertEquals("Cercanías Madrid", Sheets.network(f.tx, "es", "Madrid"))
+        assertEquals("Great Britain", Sheets.network(f.tx, "uk", "Great Britain"))
+    }
+
     @Test
     fun longDistanceTrainsStayOnABoardFullOfCercanias() {
         val rows = (0 until 30).map { JSONObject().put("n", "C$it").put("region", "madrid").put("sched", it * 60) } +
@@ -61,7 +83,7 @@ class SheetsTest {
 
     @Test
     fun theTrainSheetAsTheWebShowsIt() {
-        val s = Sheets.train(f, train, trip(10), now * 1000, "Madrid", "https://mytrainradar.com/") { if (it == "C5") "#FFCC00" else null }!!
+        val s = Sheets.train(f, train, trip(10), now * 1000, Sheets.network(f.tx, "es", "Madrid"), "https://mytrainradar.com/") { if (it == "C5") "#FFCC00" else null }!!
         assertEquals("21345", s.title)
         assertEquals("C5", s.route)
         assertEquals("#ffcc00", s.routeColor)
@@ -79,7 +101,7 @@ class SheetsTest {
         assertEquals("https://tiempo-real.renfe.com/", s.sourceLink?.second)
         assertEquals(Share("C5 21345", "C5 21345 live on TrainRadar", "https://mytrainradar.com/?train=21345"), s.share)
         // Every stop.
-        val all = Sheets.train(f, train, trip(10), now * 1000, "Madrid", null, all = true)!!
+        val all = Sheets.train(f, train, trip(10), now * 1000, Sheets.network(f.tx, "es", "Madrid"), null, all = true)!!
         assertEquals(10 + 1, all.stops.size)
         assertNull(all.showAll)
         assertNull(all.share.url)
@@ -102,7 +124,7 @@ class SheetsTest {
             {"trip_id":"b","route":"AVE","number":"3100","other_end":"Sevilla","terminates":true,"sched":${now + 600},"delay":null,"expected":${now + 600},"canceled":false,"live":false,"region":"ld"},
             {"trip_id":"c","route":"C1","number":"1","other_end":"Príncipe Pío","terminates":false,"sched":${now + 60},"delay":0,"expected":${now + 60},"canceled":true,"live":true,"region":"10"}]"""
         val approaching = """[{"index":4,"trip_id":"t1","number":"21345","route":"C5","destination":"Humanes","delay":420,"eta":${now + 240},"distance_m":3200}]"""
-        val s = Sheets.station(f, "60000", "Atocha", 40.4, -3.69, board, approaching, now * 1000, "Madrid", 1500.0, "https://mytrainradar.com/")
+        val s = Sheets.station(f, "60000", "Atocha", 40.4, -3.69, board, approaching, now * 1000, Sheets.network(f.tx, "es", "Madrid"), 1500.0, "https://mytrainradar.com/")
         assertEquals("Cercanías Madrid · 1.5 km away", s.meta)
         assertEquals(listOf("C5", "AVE", "C1"), s.routes.map { it.first })
         val d = s.departures

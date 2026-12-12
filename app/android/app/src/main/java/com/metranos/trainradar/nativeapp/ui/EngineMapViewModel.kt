@@ -439,7 +439,7 @@ class EngineMapViewModel(
                 val cached = tripCache
                 val trip = if (cached != null && cached.first == "${o.tripId}|${o.number}" && cached.second == delay) cached.third else e.tripJson(i)
                 tripCache = Triple("${o.tripId}|${o.number}", delay, trip)
-                val region = info.optString("region").takeIf { it.isNotEmpty() }?.let { manifest?.region(it)?.name }
+                val region = info.optString("region").takeIf { it.isNotEmpty() }?.let { manifest?.region(it)?.name }?.let { Sheets.network(f.tx, country, it) }
                 val sheet = Sheets.train(f, json, trip, now, region, site, o.all) { colors[it] } ?: return
                 val video = cabRides()?.videoForTrain(Sheets.tripStops(trip), info.optString("next_stop").takeIf { it.isNotEmpty() }, now / 1000)
                 _detail.value = Detail.Train(sheet.copy(video = video), keyAt[i], info.optDouble("lat"), info.optDouble("lon"), back)
@@ -447,7 +447,7 @@ class EngineMapViewModel(
             is Open.Station -> {
                 val st = stationIndex[o.id] ?: return
                 stationAt = now
-                val region = manifest?.regions?.firstOrNull { it.code != "ld" && it.near(st.lat, st.lon, 0.05) }?.name
+                val region = manifest?.regions?.firstOrNull { it.code != "ld" && it.near(st.lat, st.lon, 0.05) }?.name?.let { Sheets.network(f.tx, country, it) }
                 val away = lastFix?.let { (lat, lon) -> Places.km(lat, lon, st.lat, st.lon) * 1000 }
                 val whenMs = o.whenMs
                 if (whenMs != null) {
