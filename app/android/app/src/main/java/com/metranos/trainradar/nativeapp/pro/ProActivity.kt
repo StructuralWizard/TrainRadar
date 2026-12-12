@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -28,7 +29,8 @@ class ProActivity : ComponentActivity() {
         val lang = intent.getStringExtra(EXTRA_LANG).orEmpty().ifEmpty { "es" }
         val feature = ProFeature.of(intent.getStringExtra(EXTRA_FEATURE))
         val tx = WebTexts.fromAssets(assets, lang)
-        enableEdgeToEdge()
+        // White icons: the status bar is on the navy banner in both themes.
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             BrandTheme {
                 val state by billing.state.collectAsStateWithLifecycle()
