@@ -3,6 +3,7 @@
 
 use crate::live::Live;
 use crate::network::{Network, TripRef};
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use trainradar_proto::LatLon;
 use trainradar_proto::refdata::StationRec;
@@ -66,6 +67,70 @@ impl BoardRow {
     }
 }
 
+/// What makes two rows of a list the same train, though the timetable has it
+/// twice: the number, the time here, where it goes to, where it comes from
+/// if the row says so, and whether it's cancelled. Renfe publishes some
+/// trains under two ids (Intercity 192), and CIS JŘ's timetable has changed
+/// trains beside the ones they replace.
+/// Portions that go elsewhere stay apart, and so does a cancelled one, so
+/// that no cancellation is hidden. `None` without a number.
+type TrainKey = (String, i64, Option<u32>, u32, bool);
+
+fn train_key(
+    net: &Network,
+    trip: TripRef,
+    number: &str,
+    time: i64,
+    says_from: bool,
+    canceled: bool,
+) -> Option<TrainKey> {
+    let from = net.stop_gids(trip).next().filter(|_| says_from);
+    let to = net.stop_gids(trip).last()?;
+    (!number.is_empty()).then(|| (number.to_owned(), time, from, to, canceled))
+}
+
+/// Keep one row per train ([`TrainKey`]), where its first one was: the one
+/// that ranks highest, always the same of two alike.
+fn one_per_train<T, R: Ord>(
+    rows: Vec<T>,
+    key: impl Fn(&T) -> Option<TrainKey>,
+    rank: impl Fn(&T) -> R,
+) -> Vec<T> {
+    let mut at: HashMap<TrainKey, usize> = HashMap::new();
+    let mut out: Vec<T> = Vec::with_capacity(rows.len());
+    for row in rows {
+        if let Some(k) = key(&row) {
+            if let Some(&i) = at.get(&k) {
+                if rank(&row) > rank(&out[i]) {
+                    out[i] = row;
+                }
+                continue;
+            }
+            at.insert(k, out.len());
+        }
+        out.push(row);
+    }
+    out
+}
+
+/// A board's rows, one per train: the one with live data (a delay, else on
+/// the map), then the first by trip id.
+fn one_row_per_train<T>(net: &Network, rows: Vec<T>, of: impl Fn(&T) -> &BoardRow) -> Vec<T> {
+    one_per_train(
+        rows,
+        |t| {
+            let r = of(t);
+            let arrives = r.terminates || r.by_arrival;
+            let time = if arrives { r.sched_arr } else { r.sched_dep };
+            train_key(net, r.trip, &r.number, time, arrives, r.canceled)
+        },
+        |t| {
+            let r = of(t);
+            (r.delay.is_some(), r.live, Reverse(r.trip_id.clone()))
+        },
+    )
+}
+
 /// Trains calling at a station from now until `horizon_secs` ahead, in
 /// timetable order (only those not yet gone, counting their delay). Uses loaded timetables only (the web app loads the
 /// Cercanías núcleo around the user first).
@@ -77,7 +142,10 @@ pub fn board(
     horizon_secs: i64,
     limit: usize,
 ) -> Vec<BoardRow> {
-    board_of(net, live, station_id, now, horizon_secs, limit, false)
+    let rows = board_of(net, live, station_id, now, horizon_secs, false);
+    let mut rows = one_row_per_train(net, rows, |r| r);
+    rows.truncate(limit);
+    rows
 }
 
 /// Trains arriving at a station (not those starting there), by scheduled
@@ -90,16 +158,19 @@ pub fn arrivals(
     horizon_secs: i64,
     limit: usize,
 ) -> Vec<BoardRow> {
-    board_of(net, live, station_id, now, horizon_secs, limit, true)
+    let rows = board_of(net, live, station_id, now, horizon_secs, true);
+    let mut rows = one_row_per_train(net, rows, |r| r);
+    rows.truncate(limit);
+    rows
 }
 
+/// Every row of a board, a train the timetable has twice included.
 fn board_of(
     net: &Network,
     live: &Live,
     station_id: &str,
     now: i64,
     horizon_secs: i64,
-    limit: usize,
     by_arrival: bool,
 ) -> Vec<BoardRow> {
     // Delays of trains currently on the map, by (trip, service day).
@@ -184,7 +255,6 @@ fn board_of(
             r.sched_dep
         }
     });
-    rows.truncate(limit);
     rows
 }
 
@@ -256,7 +326,7 @@ pub fn commute(
         return Vec::new();
     }
     let mut out = Vec::new();
-    for row in board(net, live, from, now, horizon_secs, usize::MAX) {
+    for row in board_of(net, live, from, now, horizon_secs, false) {
         if row.terminates {
             continue;
         }
@@ -278,10 +348,9 @@ pub fn commute(
                 board: row,
             });
         }
-        if out.len() >= limit {
-            break;
-        }
     }
+    let mut out = one_row_per_train(net, out, |c| &c.board);
+    out.truncate(limit);
     out
 }
 
@@ -290,6 +359,8 @@ pub fn commute(
 pub struct Approaching {
     /// Index into `Live::trains` (as in `Engine::positions`).
     pub index: usize,
+    /// Timetabled arrival there (unix seconds).
+    pub sched_arr: i64,
     pub eta: i64,
     pub distance_m: f64,
     pub delay: Option<i32>,
@@ -317,19 +388,39 @@ pub fn approaching(
         }) else {
             continue;
         };
-        let eta = m.start_utc + i64::from(st[pos].arrival) + i64::from(t.delay.unwrap_or(0));
+        let sched_arr = m.start_utc + i64::from(st[pos].arrival);
+        let eta = sched_arr + i64::from(t.delay.unwrap_or(0));
         if eta - now > horizon_secs {
             continue;
         }
         out.push(Approaching {
             index: v.index,
+            sched_arr,
             eta: eta.max(now),
             distance_m: f64::from(st[pos].dist_m) - along,
             delay: t.delay,
         });
     }
     out.sort_by_key(|a| a.eta);
-    out
+    // One row per train, as on the boards.
+    one_per_train(
+        out,
+        |a| {
+            let t = &live.trains[a.index];
+            let m = t.matched?;
+            // Its timetabled time: two copies differ by their delay.
+            let number = crate::network::train_number(net.trip(m.trip));
+            train_key(net, m.trip, &number, a.sched_arr, false, t.canceled)
+        },
+        |a| {
+            let t = &live.trains[a.index];
+            (
+                a.delay.is_some(),
+                !t.scheduled,
+                Reverse(t.rt.trip_id.clone()),
+            )
+        },
+    )
 }
 
 #[cfg(test)]
@@ -415,6 +506,131 @@ mod tests {
         // Departed trains drop off; the horizon limits the far end.
         let later = board(&net, &live, "B", local(8, 30), 15 * 60, 10);
         assert!(later.is_empty(), "{later:?}");
+    }
+
+    /// The sample timetable with train 190 (A–B–C, B at 09:11) under these
+    /// ids, each (id, pattern): pattern 1 ends at B, 2 starts there.
+    fn twice(ids: &[(&str, u32)]) -> Network {
+        let mut tt = sample_timetable();
+        let mut p1 = tt.patterns[0].clone();
+        p1.stops.truncate(2);
+        p1.run.truncate(2);
+        p1.dwell.truncate(2);
+        p1.dist_m.truncate(2);
+        let mut p2 = tt.patterns[0].clone();
+        p2.stops.remove(0);
+        for v in [&mut p2.run, &mut p2.dwell, &mut p2.dist_m] {
+            v.remove(0);
+            v[0] = 0;
+        }
+        tt.patterns.extend([p1, p2]);
+        let t = tt.trips[2].clone();
+        tt.trips.truncate(2);
+        for &(id, pattern) in ids {
+            let mut t = t.clone();
+            (t.id_rest, t.pattern) = (id.into(), pattern);
+            t.start += if pattern == 2 { 11 * 60 } else { 0 };
+            tt.trips.push(t);
+        }
+        let mut net = Network::default();
+        net.load_timetable(&encode(&tt).unwrap()).unwrap();
+        net
+    }
+
+    fn updates(of: &[(&str, Option<i32>, bool)]) -> FeedData {
+        FeedData::TripUpdates(
+            of.iter()
+                .map(|&(id, delay, canceled)| RtTripUpdate {
+                    updated: None,
+                    trip_id: id.into(),
+                    accessible: None,
+                    delay,
+                    canceled,
+                    stops: vec![],
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn a_train_listed_twice_has_one_row() {
+        let now = local(8, 55);
+        let ids = |net: &Network, feed: &[(&str, Option<i32>, bool)]| {
+            let mut live = Live::default();
+            live.ingest(net, "tu_ld", updates(feed), now);
+            let of = |rows: Vec<BoardRow>| -> Vec<String> {
+                rows.into_iter().map(|r| r.trip_id).collect()
+            };
+            let dep = of(board(net, &live, "A", now, 3_600, 10));
+            assert_eq!(dep, of(arrivals(net, &live, "C", now, 3_600, 10)));
+            let there = commute(net, &live, "A", "C", now, 3_600, 10);
+            assert_eq!(dep, of(there.into_iter().map(|c| c.board).collect()));
+            dep
+        };
+        // The same train twice: one row, the same whichever comes first.
+        for order in [["X1", "X2"], ["X2", "X1"]] {
+            let net = twice(&order.map(|id| (id, 0)));
+            assert_eq!(ids(&net, &[]), ["X1"]);
+            // The one with live data, whichever it is; with both, X1.
+            assert_eq!(ids(&net, &[("X1", Some(60), false)]), ["X1"]);
+            assert_eq!(ids(&net, &[("X2", Some(60), false)]), ["X2"]);
+            let both = [("X1", Some(60), false), ("X2", Some(120), false)];
+            assert_eq!(ids(&net, &both), ["X1"]);
+            // One cancelled: both stay, so the cancellation shows.
+            assert_eq!(ids(&net, &[("X2", None, true)]).len(), 2);
+        }
+        // The limit counts trains, not copies.
+        let net = twice(&[("X1", 0), ("X2", 0)]);
+        assert_eq!(board(&net, &Live::default(), "A", now, 3_600, 1).len(), 1);
+    }
+
+    #[test]
+    fn portions_to_other_places_keep_their_rows() {
+        let now = local(8, 55);
+        // X1 goes on to C, X2 only to B.
+        let net = twice(&[("X1", 0), ("X2", 1)]);
+        let live = Live::default();
+        let rows = board(&net, &live, "A", now, 3_600, 10);
+        let ends: Vec<_> = rows.iter().map(|r| r.other_end.as_str()).collect();
+        assert_eq!(ends, ["Stop C", "Stop B"]);
+        // Arriving at B both come from A: still two trains.
+        assert_eq!(arrivals(&net, &live, "B", now, 3_600, 10).len(), 2);
+        // To C only X1 will do.
+        let there = commute(&net, &live, "A", "C", now, 3_600, 10);
+        assert_eq!(there.len(), 1);
+        assert_eq!(there[0].board.trip_id, "X1");
+        // X1 from A and X2 from B run on as one train: one departure from
+        // B, but two arrivals where the board says where from.
+        let net = twice(&[("X1", 0), ("X2", 2)]);
+        assert_eq!(board(&net, &live, "B", now, 3_600, 10).len(), 1);
+        assert_eq!(arrivals(&net, &live, "C", now, 3_600, 10).len(), 2);
+        let froms = board(&net, &live, "C", now, 3_600, 10);
+        assert_eq!(froms.len(), 2);
+        assert_ne!(froms[0].other_end, froms[1].other_end);
+    }
+
+    #[test]
+    fn a_train_on_the_map_twice_arrives_once() {
+        // A country placed by timetable: both copies are on the map.
+        let mut tt = sample_timetable();
+        tt.region = "nl".into();
+        let mut copy = tt.trips[2].clone();
+        copy.id_rest = "X2".into();
+        tt.trips.push(copy);
+        let mut net = Network::default();
+        net.load_timetable(&encode(&tt).unwrap()).unwrap();
+        let now = local(9, 5);
+        let mut live = Live::default();
+        live.ingest(&net, "tu_nl", updates(&[]), now);
+        let copies = live.trains.iter().filter(|t| t.rt.train_number == "190");
+        assert_eq!(copies.count(), 2);
+        assert_eq!(approaching(&net, &live, "B", now, 3_600).len(), 1);
+        // The one with a delay.
+        live.ingest(&net, "tu_nl", updates(&[("X2", Some(120), false)]), now);
+        let a = approaching(&net, &live, "B", now, 3_600);
+        assert_eq!(a.len(), 1);
+        assert_eq!(live.trains[a[0].index].rt.trip_id, "X2");
+        assert_eq!(a[0].sched_arr, local(9, 10));
     }
 
     #[test]
