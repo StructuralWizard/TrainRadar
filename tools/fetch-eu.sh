@@ -149,8 +149,20 @@ case "$cc" in
     region=netherlands ;;
   sk)
     # The national catalogue's download address for ŽSR's dataset
-    # ("Grafikon vlakovej dopravy vo formáte GTFS").
-    get "ŽSR (data.slovensko.sk)" "https://data.slovensko.sk/download?id=556da5af-9e8a-4674-95f8-d0005299fe90" "$dir/gtfs.zip"
+    # ("Grafikon vlakovej dopravy vo formáte GTFS"). Each timetable year's
+    # file gets a new address (13 Dec 2026), so the catalogue is asked for
+    # the dataset's current one; without an answer, the last one known.
+    url=$(curl -fsSL --retry 3 --retry-delay 15 --max-time 60 -A "$client (+https://mytrainradar.com)" \
+      -H "Accept: application/sparql-results+json" -G "https://data.slovensko.sk/api/sparql" --data-urlencode \
+      'query=SELECT ?u WHERE { <https://data.gov.sk/set/ebeeedf1-aca2-451a-bdc0-35d536714888> <http://www.w3.org/ns/dcat#distribution> ?d . ?d <http://www.w3.org/ns/dcat#downloadURL> ?u }' |
+      python3 -I -c '
+import json, re, sys
+urls = [b["u"]["value"] for b in json.load(sys.stdin)["results"]["bindings"]]
+print(next(u for u in urls if re.fullmatch(r"https://data\.slovensko\.sk/download\?id=[0-9a-f-]{36}", u)))' 2>/dev/null) || {
+      url="https://data.slovensko.sk/download?id=9f1751af-dd3d-4720-b558-12f15248ca3d"
+      echo "::warning::ŽSR: the catalogue didn't give the timetable's address: using the last one known." >&2
+    }
+    get "ŽSR (data.slovensko.sk)" "$url" "$dir/gtfs.zip"
     region=slovakia ;;
   ee)
     get "Elron (public transport register)" https://eu-gtfs.remix.com/elron.zip "$dir/gtfs.zip"
@@ -221,10 +233,20 @@ except Exception as e:
     sys.exit("Mobilitätsverbünde login failed: " + str(getattr(e, "code", "")) + " " + type(e).__name__)
 ')
     api=https://data.mobilitaetsverbuende.at/api/public/v1/data-sets/66
-    # The file is per timetable year; from mid-December, next year's.
+    # The file is per timetable year, named after the year it ends in. The
+    # portal says which is current (public, no login): the old year's still
+    # downloads after the change in mid-December, with no trains left. Then
+    # this year's, next year's and last year's, should it not say.
     year=$(date -u +%Y)
+    current=$(curl -fsSL --retry 3 --retry-delay 15 --max-time 60 -A "$client (+https://mytrainradar.com)" "$api" |
+      python3 -I -c '
+import json, sys
+print(min(int(v["year"]) for v in json.load(sys.stdin)["activeVersions"] if v.get("active")))' 2>/dev/null) || {
+      current=""
+      echo "::warning::Mobilitätsverbünde: the portal didn't say which timetable year is current." >&2
+    }
     got=""
-    for y in "$year" $((year + 1)) $((year - 1)); do
+    for y in $current "$year" $((year + 1)) $((year - 1)); do
       if printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -fsSL --retry 3 --retry-delay 15 \
           -A "$client (+https://mytrainradar.com)" -o "$dir/download.zip" -K - "$api/$y/file"; then
         got=$y; break
