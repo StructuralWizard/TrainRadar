@@ -935,10 +935,17 @@ function addBusImages(map, colors) {
  * STOP_NAME_ZOOM. With routes chosen (`c` on their features), their lines
  * and buses show from `routesZoom` already, to follow a route across town.
  */
+export const BIKE_LAYERS = ["bike-area", "bike-area-line", "bike-docks", "bike-docks-n"];
 /** London's cycle hire docks: a green disc with the bikes to take (grey
- * when there are none), from `minZoom`; hidden until switched on. */
+ * when there are none), from `minZoom`; further out, a shade over the area
+ * they cover, under the track. Hidden until switched on. */
 export function addBikeLayers(map, minZoom) {
   if (map.getSource("bike-docks")) return;
+  const below = map.getLayer("track-md-casing") ? "track-md-casing" : undefined;
+  const area = { source: "bike-area", maxzoom: minZoom, layout: { visibility: "none" } };
+  map.addSource("bike-area", { type: "geojson", data: empty() });
+  map.addLayer({ id: "bike-area", type: "fill", ...area, paint: { "fill-color": "#15803d", "fill-opacity": 0.18 } }, below);
+  map.addLayer({ id: "bike-area-line", type: "line", ...area, paint: { "line-color": "#15803d", "line-width": 1.5, "line-opacity": 0.6 } }, below);
   map.addSource("bike-docks", { type: "geojson", data: empty() });
   map.addLayer({
     id: "bike-docks",

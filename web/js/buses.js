@@ -675,6 +675,29 @@ export function bikesGeoJson(doc) {
   return { type: "FeatureCollection", features };
 }
 
+/** The area the docks (bikesGeoJson) cover, as one polygon to shade while
+ * they are too far out to draw: round the docks' centre, every 10 degrees,
+ * as far as the farthest dock near that direction and 500 m more. The
+ * Android app draws the same shape. No features with fewer than 3 docks. */
+export function bikesAreaGeoJson(docks, directions = 36, marginM = 500) {
+  const points = (docks?.features || []).map((f) => f.geometry.coordinates);
+  if (points.length < 3) return { type: "FeatureCollection", features: [] };
+  const mean = (i) => points.reduce((sum, p) => sum + p[i], 0) / points.length;
+  const [lon0, lat0] = [mean(0), mean(1)];
+  const mLat = 111_320; // metres in a degree of latitude
+  const mLon = mLat * Math.cos((lat0 * Math.PI) / 180);
+  const step = (2 * Math.PI) / directions;
+  const far = new Array(directions).fill(0);
+  for (const [lon, lat] of points) {
+    const [x, y] = [(lon - lon0) * mLon, (lat - lat0) * mLat];
+    const before = Math.floor(((Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI)) / step) % directions;
+    for (const i of [before, (before + 1) % directions]) far[i] = Math.max(far[i], Math.hypot(x, y));
+  }
+  const ring = far.map((m, i) => [lon0 + ((m + marginM) * Math.cos(i * step)) / mLon, lat0 + ((m + marginM) * Math.sin(i * step)) / mLat]);
+  ring.push(ring[0]);
+  return { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Polygon", coordinates: [ring] }, properties: {} }] };
+}
+
 /** The places saved for journeys (kept on the device) → [{kind, id, key,
  * name, lon, lat}], malformed ones dropped, twelve at most. */
 export function parseJourneyPlaces(json) {
