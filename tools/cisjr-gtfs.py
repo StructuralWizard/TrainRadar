@@ -26,7 +26,8 @@ publication of a path replacing the earlier one), or from CZPTT's base
 (`JR2027.ZIP`) while a new year's NeTEx one isn't out (2027's wasn't on the
 day before it started; the two hold the same trains), minus the CZPTT
 cancellations of the days built (a cancellation counts only if it's newer
-than the path it cancels). One trip per path and its operating days in the
+than the path it cancels) and of the days a newer path has the same train
+(drop_replaced). One trip per path and its operating days in the
 window, `trip_id` = the path's id (`PA/0054/KT----10018A/00/2027/` →
 `KT10018A-00-2027`); stops are the stations where it stops for passengers.
 
@@ -393,6 +394,33 @@ def hms(n):
     return f"{n // 3600:02d}:{n % 3600 // 60:02d}:{n % 60:02d}"
 
 
+# A changed path may run hours off the one it replaces, but not half a day.
+SAME_RUN_S = 6 * 3600
+
+
+def drop_replaced(journeys):
+    """Take from each path the days a newer one runs its train: the same
+    number and operator, and two stops or more in common within SAME_RUN_S
+    (two portions that only meet at a station both stay; so do last night's
+    train from midnight on and tonight's, when a timetable year starts with
+    the first as a path of its own). A path changed for works is
+    published anew and the old one cancelled, but that cancellation may have
+    been published months before (see download). → days dropped."""
+    trains = collections.defaultdict(list)
+    for pa, (published, days, info, stops) in journeys.items():
+        if info["number"] and days:
+            trains[info["number"], info["operator"]].append((published, pa, days, {s[0]: s[3] for s in stops}))
+    dropped = 0
+    for paths in trains.values():
+        paths.sort(key=lambda p: p[:2], reverse=True)
+        for i, (_, _, days, stops) in enumerate(paths):
+            for _, _, newer, its in paths[:i]:
+                if sum(abs(t - its[s]) <= SAME_RUN_S for s, t in stops.items() if s in its) >= 2:
+                    dropped += len(days & newer)
+                    days -= newer
+    return dropped
+
+
 def convert(netex_zips, cancel_files, stations_path, window):
     """GTFS tables and counts."""
     journeys = {}  # pa → (published, days, info, stops)
@@ -417,6 +445,7 @@ def convert(netex_zips, cancel_files, stations_path, window):
         if j and when >= j[0] and days & j[1]:
             counts["cancelled_days"] += len(days & j[1])
             j[1].difference_update(days)
+    counts["replaced_days"] = drop_replaced(journeys)
     by_code, by_name = osm_stations(stations_path)
     how = collections.Counter()
     placed = {}
@@ -591,6 +620,25 @@ def self_test():
     assert parse_czptt(xml, {day + dt.timedelta(days=1)}) == []
     cancel = train("CZCanceledPTTMessage", "<CZPTTCancelation>2026-12-01T10:00:00</CZPTTCancelation>", "001")
     assert cancellation(cancel) == (pa, "2026-12-01T10:00:00", {day + dt.timedelta(days=2)})
+
+    # Replaced on its second day; a portion that only shares Praha; another
+    # number; the same train a day apart; and none at all.
+    d = [day + dt.timedelta(days=i) for i in range(3)]
+
+    def path(published, on, *at, number="1", hour=0):
+        t = hour * 3600
+        return published, {d[i] for i in on}, {"number": number, "operator": "ČD"}, [(s, s, t, t, 1) for s in at]
+    paths = {
+        "old": path("2026-01", (0, 1, 2), "Beroun", "Karlštejn", "Praha"),
+        "new": path("2026-02", (1,), "Beroun", "Praha"),
+        "portion": path("2026-03", (0, 1, 2), "Praha", "Kolín"),
+        "other": path("2026-04", (0, 1, 2), "Beroun", "Praha", number="2"),
+        "tonight": path("2025-12", (0, 1, 2), "Beroun", "Praha", hour=23),
+        "no number": path("2026-05", (0, 1, 2), "Beroun", "Praha", number=""),
+    }
+    assert drop_replaced(paths) == 1
+    assert {k: len(v[1]) for k, v in paths.items()} == {"old": 2, "new": 1, "portion": 3, "other": 3, "tonight": 3, "no number": 3}
+    assert paths["old"][1] == {d[0], d[2]}
     print("self-test: ok")
     return 0
 
@@ -628,6 +676,7 @@ def main(argv):
     cats = ", ".join(f"{k.split(':')[1]} {v}" for k, v in sorted(c.items()) if k.startswith("categories:"))
     print(f"{out}: {c['files']} NeTEx files, {c['journeys']} paths in the window, {c['trips']} trips "
           f"({cats}), {c['stations']} stations; {c['cancelled_days']} days cancelled, "
+          f"{c['replaced_days']} replaced by a newer path, "
           f"{c['all_cancelled']} paths cancelled on every day, {c['short']} too short")
     print("stations placed: " + ", ".join(f"{k} {v}" for k, v in how.most_common())
           + f"; {c['stops_without_position']} stop calls dropped")
