@@ -83,8 +83,9 @@ Europe/Bratislava · Slovak · UIC 56.
 **Built (M4, 2026-11-22): the timetable.** `data/sk/` behind `SK_ENABLED`, opened with
 `?country=sk`. ŽSR's GTFS has moved to the national catalogue: data.slovensko.sk's download
 `?id=556da5af-…` (CC BY, valid 14 Dec 2025–12 Dec 2026, updated 13 Nov 2026). 2,239 trains in the
-window (Os, REX, R, EC, RJ…), by timetable; 133 on the map on a Sunday noon. Watch for the 2027
-file: the resource id may change with it.
+window (Os, REX, R, EC, RJ…), by timetable; 133 on the map on a Sunday noon. The 2027
+file (13 Dec 2026–11 Dec 2027) has a new id, `9f1751af-…`, in the same dataset: `fetch-eu.sh` asks
+the catalogue for the dataset's current address.
 
 **Verdict:** a CC0 GTFS that may be out of date; no live data (ŽSR forbids reusing its live
 map).
