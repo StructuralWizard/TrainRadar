@@ -214,11 +214,20 @@ fn height_in(h: &[f32], f: f64) -> f32 {
     h[i] + (h[i + 1] - h[i]) * w
 }
 
+/// The longest run of digits at a trip id's start that is a train's number;
+/// longer ones are the data's own keys (Sweden's "400000000000015036").
+const NUMBER_MAX: usize = 8;
+
+/// A trip's train number: its short name, else the number its id starts
+/// with; empty when it has none.
 pub fn train_number(t: &TripRec) -> String {
     if !t.short_name.is_empty() {
         return t.short_name.trim_start_matches('0').to_owned();
     }
     let digits: String = t.id_rest.chars().take_while(char::is_ascii_digit).collect();
+    if digits.len() > NUMBER_MAX {
+        return String::new();
+    }
     digits.trim_start_matches('0').to_owned()
 }
 
@@ -944,6 +953,13 @@ pub mod tests {
         let tt = sample_timetable();
         assert_eq!(train_number(&tt.trips[0]), "100");
         assert_eq!(train_number(&tt.trips[2]), "190");
+        // The data's own key is not a train's number.
+        let mut t = tt.trips[0].clone();
+        t.short_name = String::new();
+        t.id_rest = "400000000000015036".into();
+        assert_eq!(train_number(&t), "");
+        t.short_name = "51093".into();
+        assert_eq!(train_number(&t), "51093");
     }
 
     #[test]

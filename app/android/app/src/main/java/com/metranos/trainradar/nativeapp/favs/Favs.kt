@@ -80,6 +80,7 @@ class FavModel(
     fun toggleTrain(number: String, label: String) = toggle(Favs.train(number, label))
 
     private fun toggle(f: JsObject) {
+        if (!Favourites.canSave(f)) return
         val limit = if (isPro()) Int.MAX_VALUE else Favourites.FREE_LIMIT
         val r = Favs.toggle(Favourites.parse(store.get(key)), f, limit)
         if (r.full) {

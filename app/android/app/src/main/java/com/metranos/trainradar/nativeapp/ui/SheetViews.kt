@@ -48,6 +48,7 @@ import com.metranos.trainradar.nativeapp.favs.Favs
 import com.metranos.trainradar.nativeapp.commute.CommuteChips
 import com.metranos.trainradar.nativeapp.commute.CommuteStation
 import com.metranos.trainradar.nativeapp.favs.LocalFavs
+import com.metranos.trainradar.nativeapp.more.Favourites
 import com.metranos.trainradar.nativeapp.history.HistoryBox
 import com.metranos.trainradar.nativeapp.history.HistoryLink
 import com.metranos.trainradar.nativeapp.text.Format
@@ -157,7 +158,8 @@ fun TrainSheetView(s: TrainSheet, back: String?, following: Boolean, tx: WebText
         for (al in s.alerts) Text(al, color = delayTextColor(2), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(selected = following, onClick = a.onFollow, label = { Text(tx.t(if (following) "following" else "follow")) }, modifier = Modifier.testTag("follow-btn"))
-            LocalFavs.current?.let { favs -> FavChip(Favs.trainKey(s.number), tx) { favs.onTrain(s.number, s.title) } }
+            // (A train with no number can't be saved: the list keeps it by that.)
+            LocalFavs.current?.takeIf { Favourites.canSave(Favs.train(s.number, s.title)) }?.let { favs -> FavChip(Favs.trainKey(s.number), tx) { favs.onTrain(s.number, s.title) } }
             IconButton(onClick = { a.onShare(s.share.title, listOfNotNull(s.share.text, s.share.url).joinToString(" ")) }) {
                 Icon(Icons.Filled.Share, contentDescription = tx.t("share"))
             }

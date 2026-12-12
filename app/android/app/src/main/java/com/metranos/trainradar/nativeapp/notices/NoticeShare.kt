@@ -53,7 +53,7 @@ object NoticeShare {
         return "${parts.joinToString(" · ")}\n${tx.t("noticeVia")}"
     }
 
-    /** The train's page on the site (main.js noticeAction), or null without one. */
+    /** The train's page on the site (format.js trainUrl), or null without a site; the site's own for a train with no number. */
     fun url(site: String?, number: String): String? =
-        site?.let { "$it?train=${URLEncoder.encode(number, "UTF-8").replace("+", "%20")}" }
+        site?.let { if (number.isEmpty()) it else "$it?train=${URLEncoder.encode(number, "UTF-8").replace("+", "%20")}" }
 }

@@ -101,6 +101,13 @@ class ReportsModelTest {
         assertEquals(1, reader.ui.value.counts.size)
         assertFalse(reader.ui.value.canReport)
         reader.hide()
+        // A train with no number: its counts show, but the backend would refuse a report without it.
+        val unnumbered = model(Io(), Store())
+        unnumbered.show("T123", "")
+        runCurrent()
+        assertEquals(1, unnumbered.ui.value.counts.size)
+        assertFalse(unnumbered.ui.value.canReport)
+        unnumbered.hide()
         val spain = model(Io(), Store(), country = "es")
         spain.show("T123", "1A23")
         runCurrent()

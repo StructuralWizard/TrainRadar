@@ -41,6 +41,22 @@ class FavsTest {
         assertEquals("train:3112", Favs.trainKey("03112"))
     }
 
+    /** A train with no number (Lisbon's metro, most of Sweden) can't be saved: all of those would look saved. */
+    @Test
+    fun aTrainWithNoNumberIsNotSaved() {
+        val none = Favs.train("", "Az")
+        assertFalse(Favourites.canSave(none))
+        assertTrue(Favourites.canSave(Favs.train("2C65", "GW 2C65")))
+        assertTrue(Favourites.canSave(Favs.station("18000", "Atocha", -3.69, 40.4)))
+        // What it refuses is what would be dropped on the next read.
+        assertEquals(emptyList<Any>(), Favourites.parse(Favourites.serialize(listOf(none))))
+        val store = Store()
+        val m = FavModel(store, "pt", tx, isPro = { false })
+        m.toggleTrain("", "Az")
+        assertTrue(store.map.isEmpty())
+        assertTrue(m.ui.value.items.isEmpty())
+    }
+
     @Test
     fun stationsFirstThenTrains() {
         val list = listOf(Favs.train("1", "T1"), Favs.station("s1", "S1", 1.0, 2.0), Favs.train("2", "T2"), Favs.station("s2", "S2", 3.0, 4.0))

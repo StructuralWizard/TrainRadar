@@ -80,6 +80,9 @@ export function formatDay(lang, unixSecs) {
   return (dayFmt[lang] || dayFmt.es).format(new Date(unixSecs * 1000)).replace(".", "");
 }
 
+/** A train's page on the site, to share; the site's own for a train with no number. */
+export const trainUrl = (site, number) => (number ? `${site}?train=${encodeURIComponent(number)}` : site);
+
 /**
  * The small label next to a train on the map: "C5 +12" for Cercanías (the
  * line says enough), "AVE 3047 +3" for the rest; no delay part when on
