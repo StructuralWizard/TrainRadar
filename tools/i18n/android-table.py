@@ -4,7 +4,7 @@
     python3 -I tools/i18n/android-table.py
 
 Each JSON file maps the English text of a Tr.pick(...) call (notifications
-and widgets) to its translation in that language; Spanish, English,
+and widgets) or of NativeTexts.kt (the native screens) to its translation in that language; Spanish, English,
 Portuguese and Japanese stay in the Java code. A text missing from a file
 shows in English. Re-run after adding a Tr.pick text or a language.
 """
@@ -20,6 +20,8 @@ JAVA = ROOT / "app/android/app/src/main/java/com/metranos/trainradar"
 OUT = JAVA / "TrTable.java"
 LIT = r'"(?:[^"\\]|\\.)*"'
 CALL = re.compile(r"Tr\.pick\(\s*[\w.()]+\s*,\s*" + LIT + r"\s*,\s*(" + LIT + r")", re.S)
+# NativeTexts.kt, the native screens' texts: pick(es, en, pt, ja).
+KOTLIN = re.compile(r"(?<![\w.])pick\(\s*" + LIT + r"\s*,\s*(" + LIT + r")", re.S)
 
 
 def english():
@@ -28,14 +30,16 @@ def english():
     for f in JAVA.glob("*.java"):
         for m in CALL.findall(f.read_text("utf-8")):
             out.add(json.loads(m))
+    for m in KOTLIN.findall((JAVA / "NativeTexts.kt").read_text("utf-8")):
+        out.add(json.loads(m))
     return out
 
 
 def fmt(s):
-    """Java's %-placeholders, in order, positional ones by number."""
+    """Java's %-placeholders, in order, positional ones by number; and {named} ones."""
     found = re.findall(r"%(?:(\d+)\$)?([sd])", s)
     pos = [(int(n) if n else i + 1, t) for i, (n, t) in enumerate(found)]
-    return sorted(pos)
+    return sorted(pos), sorted(re.findall(r"\{\w+\}", s))
 
 
 def method(lang):
