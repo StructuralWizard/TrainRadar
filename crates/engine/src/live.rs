@@ -418,10 +418,35 @@ fn key(v: &RtVehicle) -> String {
 }
 
 impl Live {
+    /// Give every live record the timetable's id for its trip, where the feed
+    /// uses another version's (Sydney, [`Network::timetable_id`]), so its
+    /// train isn't drawn twice and its delay reaches the boards.
+    fn adopt_timetable_ids(&mut self, net: &Network, now: i64) {
+        for v in self.vehicles.values_mut().flatten() {
+            if let Some(id) = net.timetable_id(&v.trip_id, now) {
+                let seen = self.seen.remove(&key(v));
+                v.trip_id = id;
+                if let Some(s) = seen {
+                    self.seen.insert(key(v), s);
+                }
+            }
+        }
+        for u in self.updates.values_mut().flatten() {
+            if let Some(id) = net.timetable_id(&u.trip_id, now) {
+                u.trip_id = id;
+            }
+        }
+    }
+
     /// Store a decoded feed and rebuild the train list.
     pub fn ingest(&mut self, net: &Network, feed: &'static str, data: FeedData, now: i64) {
         match data {
-            FeedData::Vehicles(v) => {
+            FeedData::Vehicles(mut v) => {
+                for x in &mut v {
+                    if let Some(id) = net.timetable_id(&x.trip_id, now) {
+                        x.trip_id = id;
+                    }
+                }
                 for x in &v {
                     let (lat, lon) = ((x.lat * 1e5) as i32, (x.lon * 1e5) as i32);
                     let ft = x
@@ -539,6 +564,7 @@ impl Live {
     /// Re-match every vehicle (also call after loading a timetable).
     pub fn rebuild(&mut self, net: &Network, now: i64) {
         self.now = now;
+        self.adopt_timetable_ids(net, now);
         let updates: HashMap<&str, &RtTripUpdate> = self
             .updates
             .values()
@@ -930,6 +956,53 @@ mod tests {
         assert_eq!(live.trains[0].delay_source, Some(DelaySource::TripUpdate));
         let v = &live.views(&net, now, false)[0];
         assert!((v.coord.lat - 40.39).abs() < 2e-3, "{:?}", v.coord);
+    }
+
+    #[test]
+    fn sydney_trains_show_once_when_the_feed_is_a_version_ahead() {
+        use crate::network::tests::sample_timetable;
+        let mut tt = sample_timetable();
+        tt.region = "au-nsw".into();
+        (tt.trips[0].service, tt.trips[0].id_rest) = (None, "308A.1478.143.2.H.8.93724998".into());
+        let mut net = crate::network::Network::default();
+        let now = local(8, 5);
+        let mut live = Live::default();
+        let feeds = |live: &mut Live, net: &Network, at: i64, lat: f64| {
+            let id = "308A.1478.144.2.H.8.93724998";
+            let u = RtTripUpdate {
+                updated: None,
+                trip_id: id.into(),
+                accessible: None,
+                delay: Some(240),
+                canceled: false,
+                stops: vec![],
+            };
+            live.ingest(net, "tu_au", FeedData::TripUpdates(vec![u]), at);
+            let v = FeedData::Vehicles(vec![vehicle(id, lat, Some(at))]);
+            live.ingest(net, "vp_au", v, at);
+        };
+        // The feeds may arrive before the timetable.
+        feeds(&mut live, &net, now, 40.38);
+        net.load_timetable(&trainradar_proto::encode(&tt).unwrap())
+            .unwrap();
+        live.rebuild(&net, now);
+        let check = |live: &Live| {
+            let own: Vec<_> = live
+                .trains
+                .iter()
+                .filter(|t| t.matched.is_some_and(|m| m.trip.trip == 0))
+                .collect();
+            assert_eq!(own.len(), 1);
+            assert!(!own[0].scheduled && own[0].matched.unwrap().exact);
+            assert_eq!(own[0].delay, Some(240));
+            assert!(live.trains.iter().all(|t| t.matched.is_some()));
+            assert!(live.trip_update("308A.1478.143.2.H.8.93724998").is_some());
+        };
+        check(&live);
+        // The next fix keeps what the first one taught us: its speed.
+        feeds(&mut live, &net, now + 60, 40.375);
+        check(&live);
+        assert!(live.trains.iter().any(|t| t.measured_speed.is_some()));
     }
 
     #[test]
