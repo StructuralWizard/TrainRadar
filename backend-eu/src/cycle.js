@@ -214,10 +214,26 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
       }
       await env.LIVE.put(country.prefix + part, concat(parts), { httpMetadata: { contentType: "application/x-protobuf", cacheControl: CACHE } });
       puts[part] = now;
+      (state.wholes ||= {})[part] = new Date(now).toUTCString();
       delete state.stale[part];
     } catch {
       // next cycle
     }
+  }
+  // The files made of parts, as the apps ask for them: the apps download
+  // only what the status lists, by name, when its renfeLastModified changes.
+  // Without these lines they never fetched trip_updates.pb in Denmark or
+  // Sweden, nor Australia's and New Zealand's files (no delays, no "Updated").
+  const newest = (dates) => dates.filter(Boolean).sort((x, y) => Date.parse(x) - Date.parse(y)).at(-1);
+  const wholes = [];
+  for (const [whole, names] of Object.entries(country.parts || {})) {
+    const got = names.map((name) => state.feeds[name]).filter((f) => f?.lm);
+    const written = state.wholes?.[whole];
+    // No part fetched yet, or the first whole still to be written: not listed.
+    if (!got.length || (!written && state.stale?.[whole])) continue;
+    // Checked as lately as its newest part; changed when it was last put
+    // together (before this was recorded: when its newest part changed).
+    wholes.push([whole, { ok: got.some((f) => f.ok), fetchedAt: newest(got.map((f) => f.fetchedAt)), renfeLastModified: written || newest(got.map((f) => f.lm)) }]);
   }
   const status = {
     updatedAt: at,
@@ -234,7 +250,7 @@ export async function runCycle({ state, env, fetchFn = fetch, now = Date.now(), 
     // The same shape as Spain's and the UK's (renfeLastModified is the
     // field the app reads for "this file changed").
     feeds: Object.fromEntries(
-      Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes, ...(f.ok === false && f.error ? { error: f.error } : {}) }]),
+      wholes.concat(Object.entries(state.feeds).map(([name, f]) => [name, { ok: f.ok, fetchedAt: f.fetchedAt, renfeLastModified: f.lm, entities: f.entities, kept: f.kept, bytes: f.bytes, ...(f.ok === false && f.error ? { error: f.error } : {}) }])),
     ),
   };
   // Quiet cycles: a feed fetched and unchanged (failures and skipped turns
