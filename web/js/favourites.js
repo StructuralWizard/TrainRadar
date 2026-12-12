@@ -10,6 +10,10 @@ export function favKey(f) {
   return f.type === "train" ? `train:${String(f.number).replace(/^0+/, "")}` : `station:${f.id}`;
 }
 
+/** Whether `f` can be kept: a train with no number can't (the list keeps a
+ * train by it, and every other one without would look saved). */
+export const canSave = (f) => ID.test(String((f?.type === "train" ? f.number : f?.id) ?? ""));
+
 /** Saved favourites, dropping anything malformed. */
 export function parseFavourites(json) {
   let list;
@@ -44,6 +48,7 @@ export function isFavourite(list, f) {
 /** Add or remove `f`. Returns `{list, added, full}`; `full` means it wasn't
  * added because the limit is reached. */
 export function toggleFavourite(list, f, limit = FREE_LIMIT) {
+  if (!canSave(f)) return { list, added: false, full: false };
   if (isFavourite(list, f)) return { list: list.filter((x) => favKey(x) !== favKey(f)), added: false, full: false };
   if (list.length >= limit) return { list, added: false, full: true };
   return { list: [...list, f], added: true, full: false };

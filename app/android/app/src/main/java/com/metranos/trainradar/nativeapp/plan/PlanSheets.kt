@@ -97,12 +97,13 @@ object PlanSheets {
                 route = route,
                 routeColor = Sheets.cleanColor(lineColor(route)),
                 dest = r.optString("other_end"),
-                sub = f.tx.t("trainNo", "n" to r.optString("number")),
+                sub = Sheets.trainNo(f.tx, r.optString("number")),
                 pill = Pill("", 3),
                 canceled = false,
                 tripId = r.optString("trip_id"),
                 number = r.optString("number"),
-                index = PLANNED_INDEX,
+                // A train's day is looked up by its number: without one the row opens nothing.
+                index = PLANNED_INDEX.takeIf { r.optString("number").isNotEmpty() },
             )
         }
 
@@ -114,7 +115,7 @@ object PlanSheets {
                 route = route,
                 routeColor = Sheets.cleanColor(lineColor(route)),
                 dest = f.tx.t("fromOrigin", "origin" to r.optString("other_end")),
-                sub = f.tx.t("trainNo", "n" to r.optString("number")),
+                sub = Sheets.trainNo(f.tx, r.optString("number")),
                 pill = Pill("", 3),
                 canceled = false,
                 tripId = r.optString("trip_id"),

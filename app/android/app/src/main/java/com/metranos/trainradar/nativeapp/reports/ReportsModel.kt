@@ -138,7 +138,8 @@ class ReportsModel(
         val canSend = sends && doc?.optBoolean("on") == true && info != null && !info.optBoolean("canceled")
         _ui.value = _ui.value.copy(
             counts = counts.map { it.copy(canDispute = it.canDispute && canSend && store.consent) },
-            canReport = canSend,
+            // The backend takes a report by the train's number too (backend-reports rules.js).
+            canReport = canSend && number.isNotEmpty(),
             kinds = Reports.KINDS.keys.toList(),
             canUndo = lastSent?.let { it.trip == u.tripId && clock() - it.at < Reports.UNDO_MS } ?: false,
         )

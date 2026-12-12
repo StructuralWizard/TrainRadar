@@ -7,7 +7,7 @@ import { COUNTRY_INFO, COUNTRY_KEY, applyCountry, areaKey, areaName, areasOf, pi
 import { RefData, TFL_REGION, offersTflLayer } from "./js/data.js";
 import { COLS, TFL_ROWS, anyOn, classRow, classStationRows, loadMatrix, rowsFor, storeMatrix, ukLineRow, ukStationRows, ukTrainRow } from "./js/layermatrix.js";
 import { Feeds } from "./js/feeds.js";
-import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel } from "./js/format.js";
+import { formatAgo, formatCount, formatDelay, formatDistance, formatMedian, trainLabel, trainUrl } from "./js/format.js";
 import { Sheets, isPhone } from "./js/sheet.js";
 import { COMMUNITIES, PROVINCES, cityBox, fold, matchRange, parseRoute, placeByCode, searchPlaces } from "./js/places.js";
 import { icon } from "./js/icons.js";
@@ -30,7 +30,7 @@ import { formatClock, setTimeZone } from "./js/format.js";
 import { appLink, countVisit, deviceKind, dismissAppBanner, showAppBanner } from "./js/visits.js";
 import { ReplayData, madridToMs, msToMadrid, replayGeoJson, replayRoot } from "./js/replay.js";
 import { FREE_DAYS, HistoryApi, HistoryCache, RANGES, dailySeries, rangeBefore, renfeOfficialUrl } from "./js/history.js";
-import { FREE_LIMIT, STORAGE_KEY, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
+import { FREE_LIMIT, STORAGE_KEY, canSave, favKey, favouritesInOrder, isFavourite, moveFavourite, neighbourFavourite, parseFavourites, toggleFavourite } from "./js/favourites.js";
 import { decodeView, encodeView } from "./js/lastview.js";
 import { GoogleMapView, HIDDEN_STYLE, nativeMapAvailable } from "./js/nativemap.js";
 import { MapView } from "./js/mapview.js";
@@ -864,7 +864,7 @@ function renderNear(force = false) {
   const onboard = JSON.parse(engine.onboardJson());
   // Sure you're on a train: log the trip (Pro).
   const top = onboard.candidates?.[0];
-  if (CONFIG.pro && onboard.status === "match" && top?.confidence === "high" && top.index >= 0 && !activeTrip(trips, top.number)) {
+  if (CONFIG.pro && onboard.status === "match" && top?.confidence === "high" && top.index >= 0 && top.number && !activeTrip(trips, top.number)) {
     logTrip(JSON.parse(engine.trainJson(top.index, now)), "onboard");
   }
   $("onboard").replaceChildren(
@@ -2262,14 +2262,14 @@ function showPopup(open = false) {
       onTrain: (i) => selectTrain(JSON.parse(engine.trainJson(i, Date.now())), { fly: true }),
       appUrl: APP_URL,
       proLink: CONFIG.platform === "android" && !CONFIG.pro ? () => (openSheet("settings"), renderSettings()) : null,
-      trip: CONFIG.platform === "android" && !info.timetable_only ? tripButton(info) : null,
-      onHistory: CONFIG.apiBase && info.history_line
+      trip: CONFIG.platform === "android" && !info.timetable_only && info.number ? tripButton(info) : null,
+      onHistory: CONFIG.apiBase && info.history_line && info.number
         ? () => openHistory({ kind: "train", trainNo: info.number, line: info.history_line, product: info.history_product, title: trainTitle(info), days: FREE_DAYS })
         : null,
       history: info.timetable_only ? null : history.get(info.history_line, info.history_product),
       fav: favButton({ type: "train", number: info.number, label: trainTitle(info) }),
       onShare: canShare()
-        ? () => share({ title: trainTitle(info), text: t(lang, "shareTrain", { train: trainTitle(info) }), url: `${CONFIG.siteUrl}?train=${encodeURIComponent(info.number)}` })
+        ? () => share({ title: trainTitle(info), text: t(lang, "shareTrain", { train: trainTitle(info) }), url: trainUrl(CONFIG.siteUrl, info.number) })
         : null,
     },
   );
@@ -2470,7 +2470,8 @@ function reportAction(info, trip, now) {
   if (!REPORTS) return null;
   const key = `${info.trip_id}|${info.number}`;
   const list = trainReports(reportsDoc, info.trip_id).map((r) => ({ ...r, resolved: reportResolved(r, info), trust: trustFor(reportsStats.doc, r.kind) }));
-  const canSend = REPORTS_SEND && reportsDoc?.on === true && !info.canceled;
+  // The backend takes a report by the train's number too.
+  const canSend = REPORTS_SEND && reportsDoc?.on === true && !info.canceled && !!info.number;
   const redraw = () => {
     detailKey = "";
     showPopup(true);
@@ -2571,7 +2572,7 @@ function noticeAction(info, trip, now) {
       noticeFor = "";
       redraw();
       const text = noticeText(lang, kind, info, { title: trainTitle(info), stops: trip?.stops || [], nowSecs: (now ?? Date.now()) / 1000 });
-      const url = `${CONFIG.siteUrl}?train=${encodeURIComponent(info.number)}`;
+      const url = trainUrl(CONFIG.siteUrl, info.number);
       if (canShare()) await share({ title: t(lang, "noticeShare"), text, url });
       else if (await copyText(`${text}\n${url}`)) toast(t(lang, "noticeCopied"));
     },
@@ -2604,7 +2605,8 @@ function showTrainSheet(info, open, now) {
       pendingBack = { kind: "train", trip_id: info.trip_id, number: info.number, label: trainTitle(info) };
       showStation({ properties: { id: st.id, name: st.name }, geometry: { coordinates: [st.lon, st.lat] } });
     },
-    follow: {
+    // Followed by its number: not offered without one.
+    follow: info.number && {
       on: sameTrain(info.number, following),
       onToggle: () => {
         setFollowing(sameTrain(info.number, following) ? "" : info.number);
@@ -2621,14 +2623,14 @@ function showTrainSheet(info, open, now) {
     fav,
     notify: notifyAction(info, favItem),
     onShare: canShare()
-      ? () => share({ title: trainTitle(info), text: t(lang, "shareTrain", { train: trainTitle(info) }), url: `${CONFIG.siteUrl}?train=${encodeURIComponent(info.number)}` })
+      ? () => share({ title: trainTitle(info), text: t(lang, "shareTrain", { train: trainTitle(info) }), url: trainUrl(CONFIG.siteUrl, info.number) })
       : null,
-    onHistory: CONFIG.apiBase && info.history_line
+    onHistory: CONFIG.apiBase && info.history_line && info.number
       ? () => openHistory({ kind: "train", trainNo: info.number, line: info.history_line, product: info.history_product, title: trainTitle(info), days: FREE_DAYS })
       : null,
     notice: noticeAction(info, trip, now),
     report: reportAction(info, trip, now),
-    trip: CONFIG.platform === "android" && !info.timetable_only ? tripButton(info) : null,
+    trip: CONFIG.platform === "android" && !info.timetable_only && info.number ? tripButton(info) : null,
     onIncidents: (x) =>
       showIncidents({
         label: x.route,
@@ -3519,8 +3521,10 @@ function renderCommute() {
   );
 }
 
-/** Star button state for a popup; `redraw` refreshes that popup. */
+/** Star button state for a popup; `redraw` refreshes that popup. Null for
+ * what can't be saved: a train whose data has no number. */
 function favButton(item, redraw = () => showPopup(true)) {
+  if (!canSave(item)) return null;
   const k = JSON.stringify([item.type, item.number ?? item.id]);
   return {
     on: isFavourite(favs, item),
@@ -5397,7 +5401,7 @@ function renderFavAdd() {
     label: t(lang, "favAddLabel"),
     placeholder: t(lang, "favAddPh"),
     search: (q) => [
-      ...(engine ? JSON.parse(engine.searchJson(q, 4)) : []).map((h) => ({
+      ...(engine ? JSON.parse(engine.searchJson(q, 4)) : []).filter((h) => h.number).map((h) => ({
         key: `t:${h.number}`,
         icon: "arrowRight",
         name: trainTitle(h),

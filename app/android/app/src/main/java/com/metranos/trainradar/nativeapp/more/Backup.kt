@@ -24,6 +24,9 @@ object Favourites {
     fun key(f: JsObject): String =
         if (f["type"] == "train") "train:" + Js.str(f["number"]).replace(Regex("^0+"), "") else "station:" + Js.str(f["id"])
 
+    /** Whether [f] can be kept: a train with no number can't (the list keeps a train by it, and all of those would look saved). */
+    fun canSave(f: JsObject): Boolean = ID.matches(Js.str((if (f["type"] == "train") f["number"] else f["id"]) ?: ""))
+
     /** parseFavourites: the saved list, dropping anything malformed or repeated. */
     fun parse(json: String?): List<JsObject> = fromValue(Js.parseOrNull(json ?: "[]"))
 

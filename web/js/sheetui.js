@@ -332,6 +332,9 @@ export function trainSheet(lang, info, o = {}) {
   );
 }
 
+/** ["Train 2C65"], or nothing for a train whose data has no number (Lisbon's metro, most of Sweden). */
+const trainNo = (lang, number) => (number ? [t(lang, "trainNo", { n: number })] : []);
+
 /**
  * The station sheet. `o`: { sub, board (stationBoardJson), approaching,
  * tab "dep" | "arr", onTab, onDeparture(row), onTrain(info), onClose, fav,
@@ -423,14 +426,15 @@ export function stationSheet(lang, station, o = {}) {
   const board = o.board || [];
   const depRows = board.map((r) => {
     const late = r.delay !== null && Math.abs(r.delay) >= 60;
-    const small = [t(lang, "trainNo", { n: r.number })];
+    const small = trainNo(lang, r.number);
     if (late && !r.canceled) small.push(t(lang, r.terminates ? "arrivesAt" : "leavesAt", { time: formatClock(r.expected) }));
     return el(
       "li",
       { class: r.canceled ? "canceled" : "" },
+      // On a chosen date a row opens the train's day, looked up by its number: not a button without one.
       el(
-        "button",
-        { class: "dep-row", type: "button", onclick: () => o.onDeparture?.(r) },
+        o.planned && !r.number ? "div" : "button",
+        o.planned && !r.number ? { class: "dep-row" } : { class: "dep-row", type: "button", onclick: () => o.onDeparture?.(r) },
         el("span", { class: "dep-time" }, formatClock(r.sched)),
         el(
           "span",
@@ -468,7 +472,7 @@ export function stationSheet(lang, station, o = {}) {
           "span",
           { class: "dep-main" },
           el("span", { class: "dep-line" }, lineBadge(r.route, o.lineColor?.(r.route)), el("span", { class: "dep-dest" }, t(lang, "fromOrigin", { origin: r.other_end }))),
-          el("span", { class: "dep-sub" }, t(lang, "trainNo", { n: r.number })),
+          el("span", { class: "dep-sub" }, trainNo(lang, r.number).join("")),
         ),
       ),
     ),
@@ -490,7 +494,7 @@ export function stationSheet(lang, station, o = {}) {
             lineBadge(a.route || a.line, o.lineColor?.(a.route || a.line)),
             el("span", { class: "dep-dest" }, a.destination || trainTitle(a)),
           ),
-          el("span", { class: "dep-sub" }, [t(lang, "trainNo", { n: a.number }), minutesUntil(lang, a.eta), formatDistance(lang, a.distance_m)].join(" · ")),
+          el("span", { class: "dep-sub" }, [...trainNo(lang, a.number), minutesUntil(lang, a.eta), formatDistance(lang, a.distance_m)].join(" · ")),
         ),
         delayPill(lang, a.delay),
       ),

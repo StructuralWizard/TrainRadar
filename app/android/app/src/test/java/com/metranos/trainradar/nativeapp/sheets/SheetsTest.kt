@@ -1,5 +1,8 @@
 package com.metranos.trainradar.nativeapp.sheets
 
+import com.metranos.trainradar.nativeapp.notices.NoticeShare
+import com.metranos.trainradar.nativeapp.plan.PLANNED_INDEX
+import com.metranos.trainradar.nativeapp.plan.PlanSheets
 import com.metranos.trainradar.nativeapp.search.Station
 import com.metranos.trainradar.nativeapp.text.Format
 import com.metranos.trainradar.nativeapp.text.WebTexts
@@ -51,6 +54,25 @@ class SheetsTest {
         assertEquals("Position: estimated. Delay: from TfL." to null, note("TfL", "timetable", "renfe"))
         assertTrue(note("National Rail", "timetable", "renfe").first.contains("Network Rail"))
         assertTrue(note("Renfe", "vp_cer", "renfe").first.contains("Renfe"))
+    }
+
+    /** Lisbon's metro and most of Sweden's trains have no number: no "Train" with nothing after it. */
+    @Test
+    fun aTrainWithNoNumberShowsNone() {
+        assertEquals("Train 2C65", Sheets.trainNo(f.tx, "2C65"))
+        assertEquals("", Sheets.trainNo(f.tx, ""))
+        val row = """[{"index":1,"trip_id":"t","number":"","route":"Az","destination":"Reboleira","eta":${now + 120},"distance_m":630,"delay":null}]"""
+        val s = Sheets.station(f, "1", "Baixa", 38.7, -9.1, "[]", row, now * 1000, null, null, null)
+        assertEquals("in 2 min · 630 m", s.arriving.single().sub)
+        // Its link is the site's, not "?train=" with nothing after it.
+        assertEquals("https://mytrainradar.com/", NoticeShare.url("https://mytrainradar.com/", ""))
+        assertEquals("https://mytrainradar.com/?train=2C65", NoticeShare.url("https://mytrainradar.com/", "2C65"))
+        val sheet = Sheets.train(f, """{"number":"","route":"Az","delay":null,"feed":"timetable"}""", null, now * 1000, null, "https://mytrainradar.com/")!!
+        assertEquals("https://mytrainradar.com/", sheet.share.url)
+        // On a chosen date its row opens nothing: a train's day is looked up by its number.
+        fun planned(n: String) = PlanSheets.departures(f, """[{"trip_id":"t","number":"$n","route":"Az","other_end":"Reboleira","sched":$now}]""").single().index
+        assertEquals(null, planned(""))
+        assertEquals(PLANNED_INDEX, planned("2C65"))
     }
 
     /** "Cercanías" is Spain's own word: no "Cercanías Great Britain". */
