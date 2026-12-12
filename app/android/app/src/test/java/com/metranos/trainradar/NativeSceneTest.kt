@@ -195,4 +195,21 @@ class NativeSceneTest {
         val height = ys.max() - ys.min()
         assertEquals(MapMath.mercY(40.0 - 100 / 111_320.0) - MapMath.mercY(40.0 + 100 / 111_320.0), height, 1e-9)
     }
+
+    /** A bus's arrow and label carry its id, so they glide with its dot (they once flew in from another bus's place). */
+    @Test
+    fun aBusesArrowAndLabelKeepItsKey() {
+        val buses = listOf(SceneBus("b1", "12", 51.5, -0.1, 90f), SceneBus("b2", "", 51.6, -0.2, null), SceneBus("b3", "73", 51.7, -0.3, 10f))
+        val ls = NativeScene.buses(emptyList(), emptyList(), buses, emptyList(), "b1", null).associateBy { it.id }
+        assertEquals(listOf("b1", "b2", "b3"), ls["buses"]!!.keys.toList())
+        assertEquals(listOf("b1", "b3"), ls["bus-heading"]!!.keys.toList())
+        assertEquals(listOf("b1", "b3"), ls["bus-labels"]!!.keys.toList())
+    }
+
+    @Test
+    fun busModeDrawsNoRailLayers() {
+        val rail = NativeScene.user(40.0, -3.0, 100.0)
+        assertEquals(rail, NativeScene.railShown(false, rail))
+        assertTrue(NativeScene.railShown(true, rail).isEmpty())
+    }
 }

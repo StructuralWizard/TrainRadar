@@ -310,7 +310,7 @@ fun LiveMapScreen(
                 // Google's map, or the app's own: the other one starts where this one was.
                 val osm = osmMap && (settings.osm || !googleMap)
                 key(osm) { TrainMap(
-                    if (buses?.mode == true) emptyList() else ui.trains, layers, near, settings, ringed, target, start, sizeFactor, select,
+                    if (buses?.mode == true) emptyList() else ui.trains, NativeScene.railShown(buses?.mode == true, layers), near, settings, ringed, target, start, sizeFactor, select,
                     osm = osm,
                     last = lastCamera,
                     onStation = { id -> sheets?.onStation?.invoke(id) },
