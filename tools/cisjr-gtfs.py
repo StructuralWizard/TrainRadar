@@ -3,6 +3,7 @@
 
     python3 -I tools/cisjr-gtfs.py OUT.zip STATIONS.geojsonseq [DAYS]
         [--cache DIR] [--sources FILE] [--start YYYY-MM-DD] [--cancel-days N]
+    python3 -I tools/cisjr-gtfs.py --self-test
 
 DAYS from yesterday (default 9; the deploy asks for 63, for its plan-ahead
 timetables); cancellations are applied to the first N days (default 9).
@@ -21,7 +22,9 @@ registration, in two forms:
   changed path (engineering works).
 
 So: trains from NeTEx (the base, then each month's updates, a later
-publication of a path replacing the earlier one), minus the CZPTT
+publication of a path replacing the earlier one), or from CZPTT's base
+(`JR2027.ZIP`) while a new year's NeTEx one isn't out (2027's wasn't on the
+day before it started; the two hold the same trains), minus the CZPTT
 cancellations of the days built (a cancellation counts only if it's newer
 than the path it cancels). One trip per path and its operating days in the
 window, `trip_id` = the path's id (`PA/0054/KT----10018A/00/2027/` →
@@ -236,19 +239,82 @@ def parse_train(data, window):
     return out
 
 
+# Railway undertakings by company code: CZPTT has no names (these are NeTEx's).
+OPERATORS = {
+    "1154": "České dráhy, a.s.", "1156": "Železničná spoločnosť Slovensko, a.s.",
+    "1181": "ÖBB-Personenverkehr AG", "1251": "PKP INTERCITY S.A.", "2480": "DB Fernverkehr AG",
+    "2580": "DB Regio AG", "3164": "agilis Verkehrsgesellschaft mbH & Co. KG",
+    "3189": "ARRIVA vlaky s.r.o.", "3207": "METRANS Rail s.r.o.", "3230": "Die Länderbahn GmbH DLB",
+    "3246": "RegioJet a.s.", "3252": "Koleje Dolnośląskie S.A.", "3288": "GW Train Regio a.s.",
+    "3332": "KŽC Doprava, s.r.o.", "3366": "MBM rail s.r.o.", "3407": "CityRail, a.s.",
+    "3559": "AŽD Praha, s.r.o.", "3616": "Leo Express s.r.o.", "3642": "Railway Capital a.s.",
+    "3644": "Slezské zemské dráhy, o.p.s.", "3725": "Leo Express Tenders s.r.o.",
+    "3736": "Die Länderbahn CZ s.r.o.", "3752": "RegioJet ÚK a.s.", "3825": "Gepard Express, SE",
+    "3807": "Východočeská dráha s.r.o.",
+    "3896": "Train Charter Service B.V.", "3949": "RegioJet AT GmbH", "3963": "Koleje Śląskie Sp. z o.o.",
+    "3990": "RegioJet a. s.", "5135": "Osoblažská úzkorozchodná dráha o.p.s.",
+    "5148": "Fundacja Bieszczadzkiej Kolejki Leśnej", "5258": "Zubačka provoz s.r.o.",
+}
+
+
+def path_id(ident):
+    return "PA/{}/{}/{}/{}/".format(*(ident.findtext(k) or "" for k in ("Company", "Core", "Variant", "TimetableYear")))
+
+
+def calendar(cal):
+    start = dt.date.fromisoformat(cal.findtext("ValidityPeriod/StartDateTime")[:10])
+    return {start + dt.timedelta(days=i) for i, b in enumerate(cal.findtext("BitmapDays") or "") if b == "1"}
+
+
+def parse_czptt(data, window):
+    """One CZPTT train file → the same as parse_train gives for its NeTEx."""
+    root = ET.fromstring(data)
+    ident = next((i for i in root.iter("PlannedTransportIdentifiers") if i.findtext("ObjectType") == "PA"), None)
+    cal = root.find("CZPTTInformation/PlannedCalendar")
+    if ident is None or cal is None:
+        return []
+    days = calendar(cal) & window
+    if not days:
+        return []
+    stops, first = [], None
+    for order, loc in enumerate(root.iter("CZPTTLocation"), 1):
+        # 0001: it stops for passengers. Past the last of them the train may
+        # run on empty, with no commercial type.
+        if not loc.findtext("CommercialTrafficType"):
+            continue
+        if first is None:
+            first = loc
+        if "0001" not in {a.text for a in loc.iter("TrainActivityType")}:
+            continue
+        at = {t.get("TimingQualifierCode"): hms_seconds(t.findtext("Time")[:8], t.findtext("Offset")) for t in loc.iter("Timing")}
+        a, d = at.get("ALA"), at.get("ALD")
+        if a is None and d is None:
+            continue
+        place = loc.find("Location")
+        stops.append(((place.findtext("CountryCodeISO") or "") + (place.findtext("LocationPrimaryCode") or ""),
+                      place.findtext("PrimaryLocationName") or "", a if a is not None else d,
+                      d if d is not None else a, order))
+    if first is None:
+        return []
+    info = {
+        "number": root.findtext("CZPTTInformation/CZPTTLocation/OperationalTrainNumber") or "",
+        "category": first.findtext("CommercialTrafficType"),
+        "operator": OPERATORS.get(first.findtext("ResponsibleRU"), ""),
+    }
+    return [(path_id(ident), root.findtext("CZPTTCreation") or "", days, info, stops)]
+
+
 def cancellation(data):
     """A CZPTT cancellation → (PA id, its time, the days cancelled)."""
     root = ET.fromstring(data)
     pa = None
     for ident in root.iter("PlannedTransportIdentifiers"):
         if ident.findtext("ObjectType") == "PA":
-            pa = "PA/{}/{}/{}/{}/".format(*(ident.findtext(k) or "" for k in ("Company", "Core", "Variant", "TimetableYear")))
+            pa = path_id(ident)
     cal = root.find("PlannedCalendar")
     if pa is None or cal is None:
         return None
-    start = dt.date.fromisoformat(cal.findtext("ValidityPeriod/StartDateTime")[:10])
-    bits = cal.findtext("BitmapDays") or ""
-    return pa, root.findtext("CZPTTCancelation") or "", {start + dt.timedelta(days=i) for i, b in enumerate(bits) if b == "1"}
+    return pa, root.findtext("CZPTTCancelation") or "", calendar(cal)
 
 
 # -------------------------------------------------------------- stations
@@ -337,7 +403,8 @@ def convert(netex_zips, cancel_files, stations_path, window):
                 if not name.endswith(".xml"):
                     continue
                 counts["files"] += 1
-                for pa, published, days, info, stops in parse_train(z.read(name), window):
+                parse = parse_czptt if os.path.basename(name).startswith("PA_") else parse_train
+                for pa, published, days, info, stops in parse(z.read(name), window):
                     old = journeys.get(pa)
                     if old is None or published >= old[0]:
                         journeys[pa] = (published, days, info, stops)
@@ -408,6 +475,20 @@ def write(path, tables):
             z.writestr(name, s.getvalue())
 
 
+def fetch_base(year, netex, cache, sources):
+    """A timetable year's trains: NeTEx's file, else CZPTT's with the same
+    ones (2027's NeTEx hadn't come the day before it started)."""
+    base = next((n for n in netex if n.lower() == f"netex_gvd{year}.zip"), None)
+    if base:
+        return fetch(PORTAL + "netex/" + base, os.path.join(cache, base), sources, f"cz netex {year}", True)
+    szdc = f"draha/celostatni/szdc/{year}/"
+    base = next((n for n in listing(szdc) if n.lower() == f"jr{year}.zip"), None)
+    if not base:
+        raise SystemExit(f"no timetable for {year} on the portal")
+    print(f"cz: no NeTEx_GVD{year}.zip on the portal yet: {base} (CZPTT) instead", file=sys.stderr)
+    return fetch(PORTAL + szdc + base, os.path.join(cache, base), sources, f"cz czptt {year}", True)
+
+
 def download(window, cache, sources, cancel_days=9):
     """The NeTEx ZIPs, and the CZPTT cancellations of the window's first
     `cancel_days` days (further ahead, a plan: they'd be tens of thousands
@@ -417,16 +498,18 @@ def download(window, cache, sources, cancel_days=9):
     netex = listing("netex/")
     zips = []
     for year in list(years):
-        base = next((n for n in netex if n.lower() == f"netex_gvd{year}.zip"), None)
-        if not base:
-            # Next year's timetable is published some weeks before it starts
-            # (mid-December): until then, the window ends with this year's.
-            if year != years[0]:
-                print(f"cz: no NeTEx_GVD{year}.zip on the portal yet: built up to the timetable change", file=sys.stderr)
-                years.remove(year)
-                continue
-            raise SystemExit(f"no NeTEx_GVD{year}.zip on the portal")
-        zips.append(fetch(PORTAL + "netex/" + base, os.path.join(cache, base), sources, f"cz netex {year}", True))
+        try:
+            zips.append(fetch_base(year, netex, cache, sources))
+        except (OSError, SystemExit) as e:
+            # Next year's isn't there, or won't download: the window ends
+            # with this year's. For the year in course there's nothing to
+            # build (its updates are only the changed trains): the deploy
+            # then keeps the data it has.
+            if year == years[0]:
+                raise
+            print(f"cz: {e}: built up to the timetable change", file=sys.stderr)
+            years.remove(year)
+            continue
         for u in sorted(n for n in netex if n.lower().startswith(f"netex_gvd{year}_updates_")):
             zips.append(fetch(PORTAL + "netex/" + u, os.path.join(cache, u), sources, f"cz netex {u[-11:-4]}", True))
     # Cancellations whose first day is in the window or up to 3 days before
@@ -474,7 +557,47 @@ def download(window, cache, sources, cancel_days=9):
     return zips, data
 
 
+def self_test():
+    def loc(code, name, acts="0001", arr=None, dep=None, kind="84", day=0):
+        at = "".join(f'<Timing TimingQualifierCode="{q}"><Time>{t}:00.0000000+01:00</Time><Offset>{day}</Offset></Timing>'
+                     for q, t in (("ALA", arr), ("ALD", dep)) if t)
+        return (f"<CZPTTLocation><Location><CountryCodeISO>CZ</CountryCodeISO><LocationPrimaryCode>{code}</LocationPrimaryCode>"
+                f"<PrimaryLocationName>{name}</PrimaryLocationName></Location><TimingAtLocation>{at}</TimingAtLocation>"
+                f"<ResponsibleRU>1154</ResponsibleRU>{f'<CommercialTrafficType>{kind}</CommercialTrafficType>' if kind else ''}"
+                f"<TrainActivity><TrainActivityType>{acts}</TrainActivityType></TrainActivity>"
+                "<OperationalTrainNumber>8845</OperationalTrainNumber></CZPTTLocation>")
+
+    def train(root, when, bits, locs=""):
+        return (f"<{root}><Identifiers><PlannedTransportIdentifiers><ObjectType>PA</ObjectType><Company>0054</Company>"
+                "<Core>KT----23263A</Core><Variant>00</Variant><TimetableYear>2027</TimetableYear></PlannedTransportIdentifiers>"
+                f"</Identifiers>{when}{locs}<PlannedCalendar><BitmapDays>{bits}</BitmapDays><ValidityPeriod>"
+                "<StartDateTime>2026-12-13T00:00:00</StartDateTime></ValidityPeriod></PlannedCalendar>"
+                f"{'</CZPTTInformation>' if locs else ''}</{root}>").encode()
+
+    locs = "<CZPTTInformation>" + "".join([
+        loc("73074", "Beroun", dep="23:45"),
+        loc("53188", "Odb Lom", acts="0002", arr="23:50", dep="23:51"),
+        loc("57076", "Praha hl. n.", arr="00:30", dep="00:40", day=1),
+        loc("57276", "Praha-Vršovice", arr="00:50", kind=None, day=1),  # on, empty
+    ])
+    xml = train("CZPTTCISMessage", "<CZPTTCreation>2026-11-08T00:20:02</CZPTTCreation>", "101", locs)
+    day = dt.date(2026, 12, 13)
+    week = {day + dt.timedelta(days=i) for i in range(7)}
+    [(pa, published, days, info, stops)] = parse_czptt(xml, week)
+    assert (pa, published) == ("PA/0054/KT----23263A/00/2027/", "2026-11-08T00:20:02")
+    assert days == {day, day + dt.timedelta(days=2)}
+    assert info == {"number": "8845", "category": "84", "operator": "České dráhy, a.s."}
+    assert stops == [("CZ73074", "Beroun", 85500, 85500, 1), ("CZ57076", "Praha hl. n.", 88200, 88800, 3)], stops
+    assert parse_czptt(xml, {day + dt.timedelta(days=1)}) == []
+    cancel = train("CZCanceledPTTMessage", "<CZPTTCancelation>2026-12-01T10:00:00</CZPTTCancelation>", "001")
+    assert cancellation(cancel) == (pa, "2026-12-01T10:00:00", {day + dt.timedelta(days=2)})
+    print("self-test: ok")
+    return 0
+
+
 def main(argv):
+    if argv == ["--self-test"]:
+        return self_test()
     opts, args, i = {}, [], 0
     while i < len(argv):
         if argv[i].startswith("--"):
