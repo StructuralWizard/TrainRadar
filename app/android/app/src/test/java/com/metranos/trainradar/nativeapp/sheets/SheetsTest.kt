@@ -53,6 +53,16 @@ class SheetsTest {
         assertTrue(note("Renfe", "vp_cer", "renfe").first.contains("Renfe"))
     }
 
+    /** Lisbon's metro and most of Sweden's trains have no number: no "Train" with nothing after it. */
+    @Test
+    fun aTrainWithNoNumberShowsNone() {
+        assertEquals("Train 2C65", Sheets.trainNo(f.tx, "2C65"))
+        assertEquals("", Sheets.trainNo(f.tx, ""))
+        val row = """[{"index":1,"trip_id":"t","number":"","route":"Az","destination":"Reboleira","eta":${now + 120},"distance_m":630,"delay":null}]"""
+        val s = Sheets.station(f, "1", "Baixa", 38.7, -9.1, "[]", row, now * 1000, null, null, null)
+        assertEquals("in 2 min · 630 m", s.arriving.single().sub)
+    }
+
     /** "Cercanías" is Spain's own word: no "Cercanías Great Britain". */
     @Test
     fun onlySpainsNetworksAreCercanias() {

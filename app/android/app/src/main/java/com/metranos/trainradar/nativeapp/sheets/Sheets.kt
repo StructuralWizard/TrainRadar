@@ -362,6 +362,9 @@ object Sheets {
         return parts.joinToString(" ") to ("${tx.t(if (cer) "linkRenfe" else "linkRenfeLd")} ↗" to site)
     }
 
+    /** "Train 2C65", or nothing for a train whose data has no number (Lisbon's metro, most of Sweden). */
+    fun trainNo(tx: WebTexts, number: String): String = if (number.isEmpty()) "" else tx.t("trainNo", "n" to number)
+
     /** A commuter network's name: "Cercanías Madrid" in Spain; elsewhere the region's own name, "Great Britain". */
     fun network(tx: WebTexts, country: String, region: String): String = if (country == "es") tx.t("cercanias", "region" to region) else region
 
@@ -392,7 +395,7 @@ object Sheets {
             val canceled = r.optBoolean("canceled")
             val terminates = r.optBoolean("terminates")
             val late = delay != null && abs(delay) >= 60
-            val small = arrayListOf(tx.t("trainNo", "n" to r.optString("number")))
+            val small = listOf(trainNo(tx, r.optString("number"))).filterTo(ArrayList()) { it.isNotEmpty() }
             if (late && !canceled) small += tx.t(if (terminates) "arrivesAt" else "leavesAt", "time" to f.clock(r.optLong("expected")))
             val route = r.optString("route")
             BoardRow(
@@ -415,7 +418,7 @@ object Sheets {
                 route = route,
                 routeColor = cleanColor(lineColor(route)),
                 dest = a.str("destination") ?: trainTitle(a),
-                sub = listOf(tx.t("trainNo", "n" to a.optString("number")), f.minutesUntil(a.optLong("eta"), nowMs), f.distance(a.optDouble("distance_m", 0.0))).joinToString(" · "),
+                sub = listOf(trainNo(tx, a.optString("number")), f.minutesUntil(a.optLong("eta"), nowMs), f.distance(a.optDouble("distance_m", 0.0))).filter { it.isNotEmpty() }.joinToString(" · "),
                 pill = Pill(f.delayShort(delay), Format.delayClass(delay)),
                 canceled = false,
                 tripId = a.optString("trip_id"),
