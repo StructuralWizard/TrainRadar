@@ -108,12 +108,28 @@ pub struct Network {
     station_gid: HashMap<String, u32>,
     by_trip_id: HashMap<String, TripRef>,
     by_number: HashMap<String, Vec<TripRef>>,
+    /// Sydney's trips by id without its timetable version ([`unversioned`]).
+    by_unversioned: HashMap<String, Vec<TripRef>>,
     /// Region code → time zone, from the manifests' `tz`.
     zones: HashMap<String, Zone>,
     /// Regions the user chose not to see on the map (the layers sheet, e.g.
     /// London's Underground, DLR and Trams): their trains and lines are
     /// left out. By code, so it holds before the region loads.
     hidden: std::collections::HashSet<String>,
+}
+
+/// New South Wales' region code (tools/au).
+const SYDNEY: &str = "au-nsw";
+
+/// Sydney Trains' trip id without its timetable version, the third part:
+/// "308A.1478.144.2.H.8.93724998" → "308A.1478.2.H.8.93724998". The live
+/// feed moves to a new version before the published timetable does (143 and
+/// 144 on 13 Dec 2026), everything else the same. `None` for other ids.
+fn unversioned(trip_id: &str) -> Option<String> {
+    let p: Vec<&str> = trip_id.split('.').collect();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    (p.len() == 7 && digits(p[1]) && digits(p[2]) && digits(p[3]) && digits(p[6]))
+        .then(|| [p[0], p[1], p[3], p[4], p[5], p[6]].join("."))
 }
 
 /// Seconds a time zone's clock is behind Madrid's, for the zones that keep
@@ -364,6 +380,7 @@ impl Network {
     fn rebuild_indexes(&mut self) {
         self.by_trip_id.clear();
         self.by_number.clear();
+        self.by_unversioned.clear();
         for i in 0..self.regions.len() {
             self.index_region(i);
         }
@@ -376,7 +393,13 @@ impl Network {
                 region: ri as u16,
                 trip: ti as u32,
             };
-            self.by_trip_id.insert(r.tt.trip_id(t), tref);
+            let id = r.tt.trip_id(t);
+            if r.tt.region == SYDNEY
+                && let Some(k) = unversioned(&id)
+            {
+                self.by_unversioned.entry(k).or_default().push(tref);
+            }
+            self.by_trip_id.insert(id, tref);
             let n = train_number(t);
             if !n.is_empty() {
                 self.by_number.entry(n).or_default().push(tref);
@@ -667,6 +690,30 @@ impl Network {
         self.by_trip_id.get(trip_id).copied()
     }
 
+    /// The timetable's own id for a live trip id it lists under another
+    /// timetable version (Sydney's, [`unversioned`]); `None` when the id is
+    /// the timetable's already, or isn't in it. Of two versions of one trip,
+    /// the one running around `now`, else running today.
+    pub fn timetable_id(&self, trip_id: &str, now: i64) -> Option<String> {
+        if self.by_unversioned.is_empty() || self.by_trip_id.contains_key(trip_id) {
+            return None;
+        }
+        let same = self.by_unversioned.get(&unversioned(trip_id)?)?;
+        let runs_today = |t: &&TripRef| {
+            let r = &self.regions[t.region as usize];
+            // The day by the region's own clock.
+            let today = madrid_day(now - r.behind_at(now));
+            runs_on(&r.tt.header, &r.tt.trips[t.trip as usize], today)
+        };
+        let t = self
+            .best_run(same.iter().map(|&t| (t, true)), now)
+            .map(|m| m.trip)
+            .or_else(|| same.iter().find(runs_today).copied())
+            .or_else(|| same.first().copied())?;
+        let r = &self.regions[t.region as usize];
+        Some(r.tt.trip_id(&r.tt.trips[t.trip as usize]))
+    }
+
     /// Why a record doesn't match (for diagnostics).
     pub fn explain_no_match(&self, trip_id: &str, number: &str) -> &'static str {
         let n = number.trim_start_matches('0');
@@ -698,6 +745,16 @@ impl Network {
             Some(e) => vec![e],
             None => by_number(),
         };
+        self.best_run(candidates, now)
+    }
+
+    /// Of these trips' runs, the one whose span contains `now`, its middle
+    /// closest to it.
+    fn best_run(
+        &self,
+        candidates: impl IntoIterator<Item = (TripRef, bool)>,
+        now: i64,
+    ) -> Option<Match> {
         let today = madrid_day(now);
         let mut best: Option<(i64, Match)> = None;
         for (tref, exact) in candidates {
@@ -857,6 +914,30 @@ pub mod tests {
         // Outside the trip's span (8:00 run, at 20:00 even with slack): no match.
         assert!(n.match_trip("1004D100C3", "", local(20, 0)).is_none());
         assert!(n.match_trip("nope", "999", local(8, 5)).is_none());
+    }
+
+    #[test]
+    fn sydney_ids_match_across_timetable_versions() {
+        let mut tt = sample_timetable();
+        tt.region = SYDNEY.into();
+        let id = |v: &str| format!("308A.1478.{v}.2.H.8.93724998");
+        (tt.trips[0].service, tt.trips[0].id_rest) = (None, id("143"));
+        let mut n = Network::default();
+        n.load_timetable(&encode(&tt).unwrap()).unwrap();
+        let now = local(8, 5);
+        assert_eq!(n.timetable_id(&id("144"), now), Some(id("143")));
+        // Hours before it leaves, too: its delay shows in the planner.
+        assert_eq!(n.timetable_id(&id("144"), local(3, 0)), Some(id("143")));
+        // Already the timetable's, another run, or another kind of id.
+        assert_eq!(n.timetable_id(&id("143"), now), None);
+        let other = "308A.1478.144.2.H.8.93724999";
+        assert_eq!(n.timetable_id(other, now), None);
+        assert_eq!(n.timetable_id("1004D100C3", now), None);
+        // Only Sydney's timetable.
+        tt.region = "10".into();
+        let mut n = Network::default();
+        n.load_timetable(&encode(&tt).unwrap()).unwrap();
+        assert_eq!(n.timetable_id(&id("144"), now), None);
     }
 
     #[test]
