@@ -171,10 +171,32 @@ adapter!(Sweden, "sweden", SE);
 adapter!(Denmark, "denmark", DK);
 adapter!(Germany, "germany", DE);
 adapter!(Belgium, "belgium", BE);
-adapter!(Australia, "australia", AU);
 adapter!(NewZealand, "new-zealand", NZ);
 adapter!(Singapore, "singapore", SG);
 adapter!(Japan, "japan", JP);
+
+impl SourceAdapter for Australia {
+    fn id(&self) -> &'static str {
+        "australia"
+    }
+    fn feeds(&self) -> &'static [FeedSpec] {
+        &AU
+    }
+    fn decode(&self, kind: FeedKind, bytes: &[u8]) -> Result<FeedData, DecodeError> {
+        let mut data = crate::renfe::Renfe.decode(kind, bytes)?;
+        // The vehicles' labels are the run in words ("05:53 Bondi Junction
+        // Station to Waterfall Station") or a set of carriages ("RS038",
+        // "2546T-2553T"), never a train number: a matched train takes the
+        // timetable's (live.rs), as the boards do.
+        if let FeedData::Vehicles(vs) = &mut data {
+            for v in vs {
+                v.train_number.clear();
+                v.line.clear();
+            }
+        }
+        Ok(data)
+    }
+}
 
 impl SourceAdapter for Norway {
     fn id(&self) -> &'static str {
@@ -293,6 +315,54 @@ mod tests {
             norwegian_number("FLT:ServiceJourney:1-2614-3736-20261122"),
             "3736"
         );
+    }
+
+    #[test]
+    fn australian_labels_are_not_train_numbers() {
+        use crate::gtfs_rt::{
+            FeedEntity, FeedMessage, Position, TripDescriptor, VehicleDescriptor, VehiclePosition,
+        };
+        use prost::Message;
+        let vehicle = |id: &str, label: Option<&str>| FeedEntity {
+            id: Some(id.into()),
+            vehicle: Some(VehiclePosition {
+                trip: Some(TripDescriptor {
+                    trip_id: Some("600B.1478.144.2.T.8.93727027".into()),
+                    ..Default::default()
+                }),
+                vehicle: Some(VehicleDescriptor {
+                    id: Some(id.into()),
+                    label: label.map(str::to_owned),
+                    ..Default::default()
+                }),
+                position: Some(Position {
+                    latitude: -33.88,
+                    longitude: 151.2,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let msg = FeedMessage {
+            entity: vec![
+                vehicle("8891.5422", Some("05:23 Bondi Junction to Waterfall ")),
+                vehicle("2546T-2553T", None),
+            ],
+            ..Default::default()
+        };
+        let data = Australia
+            .decode(FeedKind::VehiclePositions, &msg.encode_to_vec())
+            .unwrap();
+        let FeedData::Vehicles(v) = data else {
+            panic!("vehicles")
+        };
+        assert_eq!(v.len(), 2);
+        assert!(
+            v.iter()
+                .all(|v| v.train_number.is_empty() && v.line.is_empty())
+        );
+        assert_eq!(v[0].trip_id, "600B.1478.144.2.T.8.93727027");
     }
 
     #[test]

@@ -616,8 +616,15 @@ impl Live {
                 if is_ghost(net, v, seen, matched, delay, now) {
                     continue;
                 }
+                let mut rt = v.clone();
+                // Australia's feed has no train numbers: the timetable's.
+                if feed == "vp_au"
+                    && let Some(m) = matched
+                {
+                    rt.train_number = crate::network::train_number(net.trip(m.trip));
+                }
                 trains.push(LiveTrain {
-                    rt: v.clone(),
+                    rt,
                     feed,
                     matched,
                     fix_time,
@@ -995,6 +1002,7 @@ mod tests {
             assert_eq!(own.len(), 1);
             assert!(!own[0].scheduled && own[0].matched.unwrap().exact);
             assert_eq!(own[0].delay, Some(240));
+            assert_eq!(own[0].rt.train_number, "308");
             assert!(live.trains.iter().all(|t| t.matched.is_some()));
             assert!(live.trip_update("308A.1478.143.2.H.8.93724998").is_some());
         };
