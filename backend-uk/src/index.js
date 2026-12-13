@@ -1,9 +1,10 @@
 // TrainRadar UK ingest Worker (plan 3, phase 3c). Separate from Spain's
 // backend/ so a UK problem never touches Renfe's poller or recorder.
 //
-// A Durable Object alarm, every minute: drain Network Rail's durable TRUST
-// subscription (drain.js), update each train's delay (trust.js), and write to
-// the shared live bucket, served from the same live domain as Spain's:
+// One connection to Network Rail's durable TRUST subscription, kept open
+// (link.js). A Durable Object alarm, every minute: take what arrived, update
+// each train's delay (trust.js), and write to the shared live bucket, served
+// from the same live domain as Spain's:
 //   uk/rt/trip_updates.pb   GTFS-Realtime TripUpdates (gtfsrt.js)
 //   uk/rt/tfl_updates.pb    London Underground, DLR and Trams: TfL's arrivals
 //                           matched to the timetable (tfl.js), with UK_TFL_APP_KEY
@@ -13,10 +14,9 @@
 
 import { connect } from "cloudflare:sockets";
 import { HOST, PORT } from "./drain.js";
-import { emptyState } from "./trust.js";
 import { CYCLE_MS, runCycle } from "./cycle.js";
-/** Trains per storage key (Durable Object values are size-limited). */
-const CHUNK = 400;
+import { Link } from "./link.js";
+import { pack, unpack } from "./persist.js";
 
 function workersOpen() {
   const s = connect({ hostname: HOST, port: PORT });
@@ -37,28 +37,17 @@ export class UkIngest {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    this.link = new Link();
   }
 
   enabled() {
     return this.env.UK_ENABLED === "true" && !!this.env.NETWORK_RAIL_USERNAME && !!this.env.NETWORK_RAIL_PASSWORD;
   }
 
-  async load() {
-    const meta = (await this.ctx.storage.get("meta")) || { chunks: 0, counts: emptyState().counts };
-    const state = { trains: {}, counts: meta.counts, kbAt: meta.kbAt || 0, kb: meta.kb || null, failingSince: meta.failingSince || null, feedLm: meta.feedLm || null, removed: meta.removed || [], removeTriedAt: meta.removeTriedAt || 0, failures: meta.failures || 0, nextLoginAt: meta.nextLoginAt || null, lastError: meta.lastError || null, lastLoginAt: meta.lastLoginAt || null };
-    for (let i = 0; i < meta.chunks; i++) {
-      for (const t of (await this.ctx.storage.get(`trains:${i}`)) || []) state.trains[t.id] = t;
-    }
-    return { state, meta };
-  }
-
-  async save(state, meta) {
-    const list = Object.values(state.trains);
-    const chunks = Math.ceil(list.length / CHUNK);
-    const puts = { meta: { chunks, counts: state.counts, kbAt: state.kbAt || 0, kb: state.kb || null, failingSince: state.failingSince || null, feedLm: state.feedLm || null, removed: state.removed || [], removeTriedAt: state.removeTriedAt || 0, failures: state.failures || 0, nextLoginAt: state.nextLoginAt || null, lastError: state.lastError || null, lastLoginAt: state.lastLoginAt || null } };
-    for (let i = 0; i < chunks; i++) puts[`trains:${i}`] = list.slice(i * CHUNK, (i + 1) * CHUNK);
+  async save(state, before) {
+    const { puts, chunks } = pack(state);
     await this.ctx.storage.put(puts);
-    for (let i = chunks; i < meta.chunks; i++) await this.ctx.storage.delete(`trains:${i}`);
+    for (let i = chunks; i < before; i++) await this.ctx.storage.delete(`trains:${i}`);
   }
 
   async fetch(request) {
@@ -74,11 +63,11 @@ export class UkIngest {
   }
 
   async alarm() {
-    if (!this.enabled()) return;
+    if (!this.enabled()) return this.link.close();
     const started = Date.now();
-    const { state, meta } = await this.load();
-    await runCycle({ state, env: this.env, open: workersOpen, now: started });
-    await this.save(state, meta);
+    const { state, chunks } = await unpack((k) => this.ctx.storage.get(k));
+    await runCycle({ state, env: this.env, open: workersOpen, link: this.link, now: started });
+    await this.save(state, chunks);
     await this.ctx.storage.setAlarm(started + CYCLE_MS);
   }
 }

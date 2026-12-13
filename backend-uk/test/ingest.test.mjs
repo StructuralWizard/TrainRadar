@@ -167,13 +167,13 @@ test("cycle: writes trip updates and status; a failed login keeps the last feed"
   assert.ok(!JSON.stringify(status).includes("pw"), "never the password");
 });
 
-test("cycle: after failed logins, backs off 1, 2, 4… minutes up to an hour; one success resets it", async () => {
+test("cycle: after failed logins, backs off 1, 2, 4… minutes up to an hour (a refusal: link.test.mjs); one success resets it", async () => {
   const bucket = fakeBucket();
   const env = { LIVE: bucket, NETWORK_RAIL_USERNAME: "me", NETWORK_RAIL_PASSWORD: "pw" };
   const state = emptyState();
   assert.deepEqual([1, 2, 3, 4, 7, 20].map(backoffMs), [60_000, 120_000, 240_000, 480_000, 3_600_000, 3_600_000]);
   const refused = () => {
-    const b = fakeBroker([], { busy: 99 });
+    const b = fakeBroker([], { badLogin: true });
     return b;
   };
   // Fails: no immediate retry, next login in a minute.
@@ -191,7 +191,7 @@ test("cycle: after failed logins, backs off 1, 2, 4… minutes up to an hour; on
   st = await runCycle({ state, env, open: b.open, now: T0 + 120_000 });
   assert.equal(b.seen.filter((f) => f.command === "CONNECT").length, 0, "waits: no login");
   assert.equal(st.skipped, true);
-  assert.match(st.error, /AMQ339009/);
+  assert.match(st.error, /bad login/);
   assert.equal(st.failingSince, new Date(T0).toISOString());
   assert.equal(st.feeds["trip_updates.pb"].fetchedAt, new Date(T0 + 60_000).toISOString(), "last real attempt");
   // Due again and it works: back to every minute.

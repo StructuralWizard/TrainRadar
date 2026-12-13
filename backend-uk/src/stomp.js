@@ -109,7 +109,10 @@ export class StompSession {
         this.waiting?.resolve(f.headers);
         this.waiting = null;
       } else if (f.command === "ERROR") {
-        const err = new Error(`STOMP ERROR: ${f.headers.message || new TextDecoder().decode(f.body).slice(0, 200)}`);
+        // The short message and, if it says more, the body (the reason).
+        const short = f.headers.message || "";
+        const body = new TextDecoder().decode(f.body).replace(/\s+/g, " ").trim().slice(0, 200);
+        const err = new Error(`STOMP ERROR: ${[short, short.includes(body) ? "" : body].filter(Boolean).join(": ")}`);
         if (this.waiting) {
           this.waiting.reject(err);
           this.waiting = null;
