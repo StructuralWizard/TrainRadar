@@ -414,8 +414,10 @@ except Exception as e:
     for op in vline metro; do [ -s "$dir/$op.zip" ] && parts+=("$dir/$op.zip"); done
     # Metro Trains' routes aren't route type 2 (Nov 2026: none kept): its
     # file is trains only, so the metro types are kept too. The trains'
-    # numbers are only in their ids, which start with the mode ("02-…").
-    python3 -I tools/gtfs-rail.py "$dir/gtfs.zip" "${parts[@]}" --parents --also=400,401,1 --number-from-id
+    # numbers are only in their ids, which start with the mode ("02-…"),
+    # and its replacement buses are routes of the same type: left out.
+    python3 -I tools/gtfs-rail.py "$dir/gtfs.zip" "${parts[@]}" --parents --also=400,401,1 --number-from-id \
+      --without="Replacement Bus"
     rm -f "${parts[@]}"
     region=australia-oceania/australia ;;
   nz-wlg)

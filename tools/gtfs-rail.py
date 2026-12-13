@@ -2,7 +2,7 @@
 """Cut GTFS feeds down to their trains, streaming, and merge them into one.
 
     python3 -I tools/gtfs-rail.py OUT.zip IN.zip [IN.zip ...] [--parents] [--also=401,1]
-        [--translations] [--number-from-id]
+        [--translations] [--number-from-id] [--without="Replacement Bus"]
 
 For countries whose national GTFS covers every mode (the Netherlands' is
 1.3 GB of stop times) or comes one file per operator (Norway's): the
@@ -16,6 +16,8 @@ kept stops, routes, trips and agencies come along (for tools/gtfs-tidy.py
 --lang, after the cut: Taiwan's national feed is too big to tidy whole).
 With --number-from-id, a trip without a short name takes its train number
 from the end of its id (Victoria's "02-FKN--79-T3-4830" is train 4830).
+With --without, routes of that short name are left out, whatever their type
+(Melbourne's replacement buses are under its trains' type).
 Standard library only.
 """
 
@@ -48,8 +50,9 @@ def good(d):
 
 
 def number_from_id(trip_id):
-    """"02-FKN--79-T3-4830" → "4830", "02-PKM--79-T3-C050" → "C050"; else ""."""
-    m = re.fullmatch(r"\d{2}-[A-Z0-9]+-.*-([A-Z]?\d{3,4})", trip_id)
+    """"02-FKN--79-T3-4830" → "4830", "02-PKM--79-T3-C050" → "C050",
+    "01-GEL--4-T2-8814T" → "8814T"; else ""."""
+    m = re.fullmatch(r"\d{2}-[A-Z0-9]+-.*-([A-Z]?\d{3,4}[A-Za-z]?)", trip_id)
     return m.group(1) if m else ""
 
 
@@ -84,10 +87,11 @@ def main(argv):
     parents = "--parents" in argv
     with_tr = "--translations" in argv
     from_id = "--number-from-id" in argv
+    without = {a[10:] for a in argv if a.startswith("--without=")}
     # Other route types to keep too (Sydney Metro is type 401 or 1).
     also = {t for a in argv if a.startswith("--also=") for t in a[7:].split(",") if t}
     rail = RAIL | also
-    args = [a for a in argv if a not in ("--parents", "--translations", "--number-from-id") and not a.startswith("--also=")]
+    args = [a for a in argv if a not in ("--parents", "--translations", "--number-from-id") and not a.startswith(("--also=", "--without="))]
     if len(args) < 2:
         print(__doc__, file=sys.stderr)
         return 2
@@ -110,10 +114,13 @@ def main(argv):
                     routes = set()
                     agencies = set()
                     dropped = {}
+                    left_out = 0
                     for row in r:
                         d = dict(zip(h, row))
                         t = d.get("route_type", "").strip()
-                        if t in rail:
+                        if d.get("route_short_name", "").strip() in without:
+                            left_out += 1
+                        elif t in rail:
                             routes.add(d["route_id"])
                             agencies.add(d.get("agency_id", ""))
                             tables["routes.txt"].add(h, row)
@@ -123,7 +130,8 @@ def main(argv):
                     # Which route types were left out, to spot a rail mode
                     # under another type (Sydney Metro, Melbourne's Metro).
                     print(f"{os.path.basename(path)}: {len(routes)} rail routes kept; dropped route types "
-                          + (", ".join(f"{t or '?'} ×{n}" for t, n in sorted(dropped.items())) or "none"))
+                          + (", ".join(f"{t or '?'} ×{n}" for t, n in sorted(dropped.items())) or "none")
+                          + (f"; {left_out} left out by name" if without else ""))
                     h, r = rows(z, "agency.txt")
                     for row in r:
                         d = dict(zip(h, row))
