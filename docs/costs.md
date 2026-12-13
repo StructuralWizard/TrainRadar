@@ -38,6 +38,9 @@ dashboard (Workers & Pages → Usage; R2 → Metrics; Billing) once a month.
   free 1M.
 - **Durable Object**: one alarm every ~5–15 s plus one cron call a minute:
   ~15,000 requests a day.
+- **The UK's connection** to Network Rail stays open ([backend-uk/README.md](../backend-uk/README.md)),
+  so its Durable Object is in memory all day: up to 128 MB × 86,400 s ≈ 11,000 GB-s a day, some
+  330,000 a month of the 400,000 Workers Paid includes; about $4 a month if all of it were on top.
 - **Client reads**: through the bucket's custom domain, cached reads are free and
   don't invoke a Worker. Through the `workers.dev` staging URL, every read is a
   Worker request (100,000/day on the free plan).
