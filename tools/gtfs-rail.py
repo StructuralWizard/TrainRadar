@@ -2,7 +2,7 @@
 """Cut GTFS feeds down to their trains, streaming, and merge them into one.
 
     python3 -I tools/gtfs-rail.py OUT.zip IN.zip [IN.zip ...] [--parents] [--also=401,1]
-        [--translations]
+        [--translations] [--number-from-id] [--without="Replacement Bus"]
 
 For countries whose national GTFS covers every mode (the Netherlands' is
 1.3 GB of stop times) or comes one file per operator (Norway's): the
@@ -14,12 +14,17 @@ same). Ids must not clash between inputs (Entur's and OVapi's are
 prefixed or global). With --translations, translations.txt's rows for the
 kept stops, routes, trips and agencies come along (for tools/gtfs-tidy.py
 --lang, after the cut: Taiwan's national feed is too big to tidy whole).
+With --number-from-id, a trip without a short name takes its train number
+from the end of its id (Victoria's "02-FKN--79-T3-4830" is train 4830).
+With --without, routes of that short name are left out, whatever their type
+(Melbourne's replacement buses are under its trains' type).
 Standard library only.
 """
 
 import csv
 import os
 import io
+import re
 import sys
 import zipfile
 
@@ -42,6 +47,13 @@ def good(d):
         return abs(float(d.get("stop_lat") or 0)) > 0.1 and abs(float(d.get("stop_lon") or 0)) > 0.01
     except ValueError:
         return False
+
+
+def number_from_id(trip_id):
+    """"02-FKN--79-T3-4830" → "4830", "02-PKM--79-T3-C050" → "C050",
+    "01-GEL--4-T2-8814T" → "8814T"; else ""."""
+    m = re.fullmatch(r"\d{2}-[A-Z0-9]+-.*-([A-Z]?\d{3,4}[A-Za-z]?)", trip_id)
+    return m.group(1) if m else ""
 
 
 class Table:
@@ -74,10 +86,12 @@ class Table:
 def main(argv):
     parents = "--parents" in argv
     with_tr = "--translations" in argv
+    from_id = "--number-from-id" in argv
+    without = {a[10:] for a in argv if a.startswith("--without=")}
     # Other route types to keep too (Sydney Metro is type 401 or 1).
     also = {t for a in argv if a.startswith("--also=") for t in a[7:].split(",") if t}
     rail = RAIL | also
-    args = [a for a in argv if a not in ("--parents", "--translations") and not a.startswith("--also=")]
+    args = [a for a in argv if a not in ("--parents", "--translations", "--number-from-id") and not a.startswith(("--also=", "--without="))]
     if len(args) < 2:
         print(__doc__, file=sys.stderr)
         return 2
@@ -100,10 +114,13 @@ def main(argv):
                     routes = set()
                     agencies = set()
                     dropped = {}
+                    left_out = 0
                     for row in r:
                         d = dict(zip(h, row))
                         t = d.get("route_type", "").strip()
-                        if t in rail:
+                        if d.get("route_short_name", "").strip() in without:
+                            left_out += 1
+                        elif t in rail:
                             routes.add(d["route_id"])
                             agencies.add(d.get("agency_id", ""))
                             tables["routes.txt"].add(h, row)
@@ -113,7 +130,8 @@ def main(argv):
                     # Which route types were left out, to spot a rail mode
                     # under another type (Sydney Metro, Melbourne's Metro).
                     print(f"{os.path.basename(path)}: {len(routes)} rail routes kept; dropped route types "
-                          + (", ".join(f"{t or '?'} ×{n}" for t, n in sorted(dropped.items())) or "none"))
+                          + (", ".join(f"{t or '?'} ×{n}" for t, n in sorted(dropped.items())) or "none")
+                          + (f"; {left_out} left out by name" if without else ""))
                     h, r = rows(z, "agency.txt")
                     for row in r:
                         d = dict(zip(h, row))
@@ -121,6 +139,7 @@ def main(argv):
                             tables["agency.txt"].add(h, row)
                     h, r = rows(z, "trips.txt")
                     trips, services, shapes = set(), set(), set()
+                    numbered = 0
                     for row in r:
                         d = dict(zip(h, row))
                         if d["route_id"] in routes:
@@ -128,8 +147,15 @@ def main(argv):
                             services.add(d["service_id"])
                             if d.get("shape_id"):
                                 shapes.add(d["shape_id"])
-                            tables["trips.txt"].add(h, row)
+                            if from_id and not d.get("trip_short_name"):
+                                d["trip_short_name"] = number_from_id(d["trip_id"])
+                                numbered += bool(d["trip_short_name"])
+                                tables["trips.txt"].add(list(d.keys()), list(d.values()))
+                            else:
+                                tables["trips.txt"].add(h, row)
                     counts["trips"] += len(trips)
+                    if from_id:
+                        print(f"{os.path.basename(path)}: {numbered} of {len(trips)} trips numbered from their id")
                     # Stops: which parent each platform has.
                     h, r = rows(z, "stops.txt")
                     stops = {row[h.index("stop_id")]: dict(zip(h, row)) for row in r}
