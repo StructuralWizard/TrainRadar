@@ -404,6 +404,12 @@ pub fn normalise_netherlands(feed: &mut Feed) -> Stats {
 /// first word ("EC 120" → "EC", "Os 7210" → "Os"); a train number only
 /// where the trip has one (Elron's trips are named by their ends instead).
 pub fn normalise_simple(feed: &mut Feed) -> Stats {
+    normalise_numbered(feed, |n| n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// [`normalise_simple`], with `is_number` saying which short names are train
+/// numbers; the others are cleared.
+fn normalise_numbered(feed: &mut Feed, is_number: fn(&str) -> bool) -> Stats {
     let mut st = Stats::default();
     for r in &mut feed.routes {
         let first = r
@@ -417,7 +423,7 @@ pub fn normalise_simple(feed: &mut Feed) -> Stats {
         }
     }
     for t in &mut feed.trips {
-        if !t.short_name.chars().all(|c| c.is_ascii_digit()) {
+        if !is_number(&t.short_name) {
             t.short_name.clear();
         }
         *st.by_product
@@ -709,12 +715,38 @@ pub fn split_germany(feed: &Feed) -> BTreeMap<String, Vec<&crate::load::Trip>> {
 /// short name, else its long name ("SJ Snabbtåg", "Pågatåg"); the train
 /// number only when it is one.
 pub fn normalise_sweden(feed: &mut Feed) -> Stats {
+    name_routes(feed);
+    normalise_simple(feed)
+}
+
+/// Routes without a short name take their long one.
+fn name_routes(feed: &mut Feed) {
     for r in &mut feed.routes {
         if r.short_name.trim().is_empty() {
             r.short_name = r.long_name.trim().to_owned();
         }
     }
-    normalise_simple(feed)
+}
+
+/// Is this one of Victoria's train numbers? Three or four digits, with a
+/// letter before them on five of Melbourne's lines ("C050" Pakenham and
+/// Cranbourne, "X228" Sandringham and Williamstown, "Z682" Sunbury) and after
+/// them on a few V/Line trains ("8814T").
+pub fn victorian_number(n: &str) -> bool {
+    let n = n
+        .strip_prefix(|c: char| c.is_ascii_uppercase())
+        .unwrap_or(n);
+    let n = n
+        .strip_suffix(|c: char| c.is_ascii_alphabetic())
+        .unwrap_or(n);
+    matches!(n.len(), 3 | 4) && n.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Victoria: like Sweden, but its train numbers may have a letter. Cleared,
+/// those trains would show the number their id starts with, the mode's ("2").
+pub fn normalise_victoria(feed: &mut Feed) -> Stats {
+    name_routes(feed);
+    normalise_numbered(feed, victorian_number)
 }
 
 #[cfg(test)]
@@ -830,6 +862,21 @@ mod tests {
         assert_eq!(it.routes[0].short_name, "RE11");
         assert_eq!(it.trips[0].short_name, "10512");
         assert_eq!(it.trips[1].short_name, "");
+
+        // Melbourne: numbers with a letter are kept, anything else cleared;
+        // a route without a short name takes its long one.
+        let mut vic = Feed {
+            routes: vec![route("Pakenham"), route("")],
+            trips: ["C946", "4830", "8814T", "02-PKM", "Pakenham"]
+                .map(|n| trip(0, n))
+                .into(),
+            ..Feed::default()
+        };
+        vic.routes[1].long_name = "Geelong".into();
+        normalise_victoria(&mut vic);
+        assert_eq!(vic.routes[1].short_name, "Geelong");
+        let kept: Vec<&str> = vic.trips.iter().map(|t| t.short_name.as_str()).collect();
+        assert_eq!(kept, ["C946", "4830", "8814T", "", ""]);
     }
 
     #[test]
