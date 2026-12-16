@@ -644,7 +644,7 @@ fn run_build(a: BuildArgs) -> Result<()> {
                 "de" => (nordic::normalise_germany(&mut feed), "DB"),
                 "be" => (nordic::normalise_sweden(&mut feed), "SNCB"),
                 "au-nsw" => (nordic::normalise_sweden(&mut feed), "TfNSW"),
-                "au-vic" => (nordic::normalise_sweden(&mut feed), "PTV"),
+                "au-vic" => (nordic::normalise_victoria(&mut feed), "PTV"),
                 "nz-wlg" => (nordic::normalise_sweden(&mut feed), "Metlink"),
                 "nz-akl" => (nordic::normalise_sweden(&mut feed), "AT"),
                 "sg" => (nordic::normalise_simple(&mut feed), "SMRT / SBS Transit"),
