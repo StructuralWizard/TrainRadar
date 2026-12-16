@@ -304,6 +304,23 @@ print(min(int(v["year"]) for v in json.load(sys.stdin)["activeVersions"] if v.ge
     rm -f "$dir/all.zip"
     if get "Trenord (dati.lombardia.it)" "https://www.dati.lombardia.it/download/3z4k-mxz9/application%2Fzip" "$dir/all.zip" && [ -s "$dir/all.zip" ]; then
       python3 -I tools/gtfs-rail.py "$dir/trenord.zip" "$dir/all.zip"
+      # The portal has served a timetable that had already ended (Dec 2026:
+      # its last day the 12th), and a file with no trains from today fails
+      # all of Italy's build: Italy is built without it then too.
+      last=$(python3 -I -c '
+import csv, io, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+days = []
+for name, col in (("calendar.txt", "end_date"), ("calendar_dates.txt", "date")):
+    if name in z.namelist():
+        for d in csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig")):
+            if name == "calendar.txt" or d.get("exception_type", "").strip() == "1":
+                days.append(d[col].strip())
+print(max(days, default=""))' "$dir/trenord.zip")
+      if [ -z "$last" ] || [ "$last" -lt "$(TZ=Europe/Rome date +%Y%m%d)" ]; then
+        echo "::warning::Trenord's GTFS ends on ${last:-no day}: Italy without Lombardy's Trenord trains." >&2
+        rm -f "$dir/trenord.zip"
+      fi
     else
       echo "::warning::Trenord's GTFS couldn't be downloaded: Italy without Lombardy's Trenord trains." >&2
     fi
