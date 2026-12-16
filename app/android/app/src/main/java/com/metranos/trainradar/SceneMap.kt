@@ -190,6 +190,15 @@ abstract class SceneMap(context: Context) : FrameLayout(context), DefaultLifecyc
     companion object {
         private val TRAIN_LAYERS = setOf("selected-ring", "stopped-ring", "trains", "trains-ring", "train-labels")
         private val USER_LAYERS = setOf("user-accuracy", "user")
+
+        /**
+         * Whether [box] is [south, west, north, east] on the globe, the right
+         * way round: a region whose source came out empty is published with an
+         * inside-out box, and Google's map throws on one.
+         */
+        fun isBox(box: DoubleArray): Boolean =
+            box.size == 4 && box.all { it.isFinite() } && box[0] >= -90.0 && box[2] <= 90.0 && box[0] <= box[2] &&
+                box[1] >= -180.0 && box[3] <= 180.0 && box[1] <= box[3]
     }
 }
 

@@ -1157,6 +1157,8 @@ fn run_build(a: BuildArgs) -> Result<()> {
     };
     report.push_str(&net_report);
 
+    build::fill_empty_boxes(&mut regions);
+
     let manifest = Manifest {
         format: trainradar_proto::FORMAT_VERSION,
         generated_at,

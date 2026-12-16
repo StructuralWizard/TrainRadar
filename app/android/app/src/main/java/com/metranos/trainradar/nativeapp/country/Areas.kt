@@ -1,5 +1,6 @@
 package com.metranos.trainradar.nativeapp.country
 
+import com.metranos.trainradar.SceneMap
 import com.metranos.trainradar.nativeapp.engine.Manifest
 import com.metranos.trainradar.nativeapp.search.Places
 import com.metranos.trainradar.nativeapp.search.Station
@@ -42,7 +43,7 @@ object Areas {
         val national = if (code == "es") "ld" else code
         val c = collator(lang)
         return regions
-            .filter { r -> r.bbox != null && r.code != national && r.code !in NOT_AREAS && !r.code.endsWith("-r") && (code != "es" || r.live != false) }
+            .filter { r -> r.bbox != null && SceneMap.isBox(r.bbox.toDoubleArray()) && r.code != national && r.code !in NOT_AREAS && !r.code.endsWith("-r") && (code != "es" || r.live != false) }
             .map { r -> CountryArea(r.code, areaName(r.name.ifEmpty { r.code }), r.bbox!!) }
             .filter { it.name.isNotEmpty() }
             .sortedWith { a, b -> c.compare(a.name, b.name) }

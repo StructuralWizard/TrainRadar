@@ -645,6 +645,28 @@ pub const ATTRIBUTION: &str = "Datos: © Renfe Operadora, CC BY 4.0 (data.renfe.
      OUIGO: horario del Punto de Acceso Nacional, Powered by MITRAMS (datos explotados). \
      Vías: © colaboradores de OpenStreetMap, ODbL. Procesados y combinados por TrainRadar.";
 
+/// A region with no stops (a source that came out empty) has an inside-out
+/// box (min above max). It gets the box of all the others instead, so a map
+/// told to show it shows the country rather than failing on it.
+pub fn fill_empty_boxes(regions: &mut [RegionEntry]) {
+    let ok = |b: &[f64; 4]| b[0] <= b[2] && b[1] <= b[3] && b.iter().all(|v| v.is_finite());
+    let all = regions.iter().map(|r| r.bbox).filter(ok).reduce(|a, b| {
+        [
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[2].max(b[2]),
+            a[3].max(b[3]),
+        ]
+    });
+    for r in regions.iter_mut().filter(|r| !ok(&r.bbox)) {
+        eprintln!(
+            "region {} has no stops: given the box of the whole country",
+            r.code
+        );
+        r.bbox = all.unwrap_or([0.0; 4]);
+    }
+}
+
 pub fn window_header(w: &Window, generated_at: i64) -> Header {
     Header::new(w.start as u32, w.days, generated_at)
 }
@@ -656,6 +678,43 @@ mod tests {
     use crate::load::{load, tests::sample_gtfs};
     use trainradar_proto::refdata::{decode_file, from_e5};
     use trainradar_proto::{decode, encode};
+
+    fn region(code: &str, bbox: [f64; 4]) -> RegionEntry {
+        RegionEntry {
+            code: code.into(),
+            name: code.into(),
+            bbox,
+            file: String::new(),
+            bytes: 0,
+            geometry: None,
+            operator: String::new(),
+            until: None,
+            live: false,
+            tz: "Europe/Madrid",
+            stats: RegionStats::default(),
+        }
+    }
+
+    #[test]
+    fn an_empty_region_gets_the_whole_country() {
+        let empty = [
+            from_e5(i32::MAX),
+            from_e5(i32::MAX),
+            from_e5(i32::MIN),
+            from_e5(i32::MIN),
+        ];
+        let mut r = vec![
+            region("a", [40.0, -4.0, 41.0, -3.0]),
+            region("ouigo", empty),
+            region("b", [37.0, -6.0, 38.0, 2.0]),
+        ];
+        fill_empty_boxes(&mut r);
+        assert_eq!(r[1].bbox, [37.0, -6.0, 41.0, 2.0]);
+        assert_eq!(r[0].bbox, [40.0, -4.0, 41.0, -3.0]);
+        let mut alone = vec![region("ouigo", empty)];
+        fill_empty_boxes(&mut alone);
+        assert_eq!(alone[0].bbox, [0.0; 4]);
+    }
 
     fn sample() -> Feed {
         let w = Window {

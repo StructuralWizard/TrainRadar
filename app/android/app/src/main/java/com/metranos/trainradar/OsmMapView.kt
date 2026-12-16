@@ -110,6 +110,7 @@ class OsmMapView(context: Context, lat: Double, lon: Double, googleZoom: Float, 
 
     override fun fitBox(box: DoubleArray) {
         val m = map ?: return
+        if (!isBox(box)) return
         val bounds = LatLngBounds.Builder().include(LatLng(box[0], box[1])).include(LatLng(box[2], box[3])).build()
         val pad = (40 * resources.displayMetrics.density).toInt()
         try {

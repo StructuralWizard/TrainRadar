@@ -50,6 +50,21 @@ class CountryTest {
     )!!
 
     @Test
+    fun anEmptyRegionIsNoArea() {
+        // A source that came out empty is published with an inside-out box
+        // (Northern Ireland, OUIGO on 16 Dec 2026): Google's map threw on it
+        // when the app went back to the area chosen last.
+        val empty = listOf(21474.83647, 21474.83647, -21474.83648, -21474.83648)
+        val areas = Areas.of(manifest(region("ni", "Northern Ireland", live = false, bbox = empty), region("gla", "Glasgow")), "uk")
+        assertEquals(listOf("gla"), areas.map { it.code })
+        assertFalse(com.metranos.trainradar.SceneMap.isBox(empty.toDoubleArray()))
+        assertFalse(com.metranos.trainradar.SceneMap.isBox(doubleArrayOf(90.0, 0.0, -90.0, 1.0)))
+        assertFalse(com.metranos.trainradar.SceneMap.isBox(doubleArrayOf(0.0, 0.0, 1.0)))
+        assertTrue(com.metranos.trainradar.SceneMap.isBox(doubleArrayOf(54.0, -8.2, 55.3, -5.4)))
+        assertTrue(com.metranos.trainradar.SceneMap.isBox(doubleArrayOf(0.0, 0.0, 0.0, 0.0)))
+    }
+
+    @Test
     fun theCountriesAreTheWebAppsWithTheirZonesAndViews() {
         // web/js/config.js offers every country of country.js, in its order.
         val config = File(repo, "web/js/config.js").readText()
