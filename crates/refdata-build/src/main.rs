@@ -867,6 +867,16 @@ fn run_build(a: BuildArgs) -> Result<()> {
                 );
                 report.push_str("  - ⚠ ends within two weeks: watch for Translink's next file\n");
             }
+            // Once it has ended (Dec 2026, until Translink's next file), no
+            // region rather than an empty one: the app fails on an empty
+            // region's box.
+            if feed.trips.is_empty() {
+                println!(
+                    "::warning::NI Railways has no trains in the window: built without Northern Ireland"
+                );
+                report.push_str("  - no trains in the window: left out\n");
+                continue;
+            }
             let trips: Vec<&load::Trip> = feed.trips.iter().collect();
             let (mut tt, legs, rs) =
                 build_timetable(&feed, &trips, build::NI, header.clone(), router.as_mut());
