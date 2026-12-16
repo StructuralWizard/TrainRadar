@@ -43,6 +43,26 @@ for f in files:
     print('  - warning: OUIGO dataset 1515 also has file %s (%s), updated %s; the build uses 1766'
           % (f.get('ficheroId'), f.get('nombre') or '?', f.get('fechaActualizacion') or '?'))
 " || true
+    # File 1766 ended on 12 Dec 2026 and nothing newer came: built from it,
+    # OUIGO is an empty region (no trains, an empty box, Dec 2026), so once
+    # its last day has passed Spain is built without it, as when the
+    # download fails.
+    last=$(python3 -I -c '
+import csv, io, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+days = []
+for name, col in (("calendar.txt", "end_date"), ("calendar_dates.txt", "date")):
+    if name in z.namelist():
+        for d in csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig")):
+            if name == "calendar.txt" or d.get("exception_type", "").strip() == "1":
+                days.append(d[col].strip())
+print(max(days, default=""))' gtfs/ouigo.zip || true)
+    if [ -z "$last" ] || [ "$last" -lt "$(TZ=Europe/Madrid date +%Y%m%d)" ]; then
+      echo "  - warning: OUIGO's timetable ends on ${last:-no day}: building without it"
+      rm -f gtfs/ouigo.zip
+      grep -v '^OUIGO GTFS' gtfs/sources.tsv >gtfs/sources.tsv.new || true
+      mv gtfs/sources.tsv.new gtfs/sources.tsv
+    fi
   else
     echo "- OUIGO (NAP): download failed, building without it"
     rm -f gtfs/ouigo.zip
